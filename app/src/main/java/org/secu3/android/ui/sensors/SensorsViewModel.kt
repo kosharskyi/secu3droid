@@ -35,14 +35,11 @@ import org.secu3.android.domain.sensors.SensorChartSample
 import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.ui.common.SensorPacketObserver
 import org.secu3.android.db.SensorConfigurationRepository
-import org.secu3.android.db.models.GaugeState
-import org.secu3.android.db.models.IndicatorState
 import org.secu3.android.models.SensorGaugeStyle
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.sensors.models.GaugeItem
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.ui.sensors.models.IndicatorItem
-import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import org.secu3.android.utils.logger.SecuLogger
 import org.secu3.android.utils.Task
@@ -67,7 +64,7 @@ class SensorsViewModel @Inject constructor(
     private val uiMessageQueue: UiMessageQueue,
 ) : ViewModel() {
 
-    data class ChoiceRequest<T>(val requestId: Long, val choices: List<T>)
+    internal val cardEditor = SensorCardEditor(repository, viewModelScope)
 
     private val _state = MutableStateFlow(readUiState())
     val state: StateFlow<SensorsUiState> = _state.asStateFlow()
@@ -91,12 +88,8 @@ class SensorsViewModel @Inject constructor(
     ) { configurations, packet, timingMode ->
         configurations.map { configuration ->
             val value = packet?.let { currentPacket ->
-                val raw = configuration.gaugeType.getGaugeItem(currentPacket)
-                val displayed = if (
-                    configuration.gaugeType == GaugeType.BEGIN_INJ_PHASE ||
-                    configuration.gaugeType == GaugeType.END_INJ_PHASE
-                ) timingMode.transform(raw) else raw
-                presentationCatalog.formatValue(configuration.gaugeType, displayed)
+                val type = configuration.gaugeType
+                presentationCatalog.formatReading(type, type.getGaugeItem(currentPacket), timingMode)
             }.orEmpty()
             GaugeItem(configuration, value)
         }
@@ -106,14 +99,6 @@ class SensorsViewModel @Inject constructor(
             IndicatorItem(configuration, packet?.let(configuration.indicatorType::isActive) ?: false)
         }
     }
-
-    private var nextChoiceRequestId = 0L
-    private val showAddGaugeFlow = MutableStateFlow<ChoiceRequest<GaugeType>?>(null)
-    val showAddGauge = showAddGaugeFlow.asStateFlow()
-    private val showAddChartFlow = MutableStateFlow<ChoiceRequest<GaugeType>?>(null)
-    val showAddChart = showAddChartFlow.asStateFlow()
-    private val showAddIndicatorFlow = MutableStateFlow<ChoiceRequest<IndicatorType>?>(null)
-    val showAddIndicator = showAddIndicatorFlow.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -226,18 +211,6 @@ class SensorsViewModel @Inject constructor(
         _chartSamples.value = emptyMap()
     }
 
-    fun consumeGaugeChoices(requestId: Long) {
-        if (showAddGaugeFlow.value?.requestId == requestId) showAddGaugeFlow.value = null
-    }
-
-    fun consumeChartChoices(requestId: Long) {
-        if (showAddChartFlow.value?.requestId == requestId) showAddChartFlow.value = null
-    }
-
-    fun consumeIndicatorChoices(requestId: Long) {
-        if (showAddIndicatorFlow.value?.requestId == requestId) showAddIndicatorFlow.value = null
-    }
-
     fun startWriteLog() {
         secuLogger.startLogging()
     }
@@ -249,35 +222,6 @@ class SensorsViewModel @Inject constructor(
     fun stopWriteLog() {
         secuLogger.stopLogging()
     }
-
-    fun addGaugeClick() {
-        viewModelScope.launch {
-            showAddGaugeFlow.value = ChoiceRequest(++nextChoiceRequestId, repository.getAvailableGaugeTypes())
-        }
-    }
-
-    fun addChartClick() {
-        viewModelScope.launch {
-            showAddChartFlow.value = ChoiceRequest(++nextChoiceRequestId, repository.getAvailableChartTypes())
-        }
-    }
-
-    fun addGauge(gauge: GaugeType) { viewModelScope.launch { repository.addGauge(gauge) } }
-    fun addChart(gauge: GaugeType) { viewModelScope.launch { repository.addChart(gauge) } }
-    fun deleteGauge(gauge: GaugeType) { viewModelScope.launch { repository.deleteGauge(gauge) } }
-    fun deleteChart(gauge: GaugeType) { viewModelScope.launch { repository.deleteChart(gauge) } }
-    fun updateGaugeState(gaugeState: GaugeState) { viewModelScope.launch { repository.updateGauges(listOf(gaugeState)) } }
-
-    fun addIndicatorClick() {
-        viewModelScope.launch {
-            showAddIndicatorFlow.value = ChoiceRequest(++nextChoiceRequestId, repository.getAvailableIndicatorTypes())
-        }
-    }
-
-    fun addIndicator(indicator: IndicatorType) { viewModelScope.launch { repository.addIndicator(indicator) } }
-    fun deleteIndicator(indicator: IndicatorType) { viewModelScope.launch { repository.deleteIndicator(indicator) } }
-    fun gaugesSwiped(swipedList: List<GaugeState>) { viewModelScope.launch { repository.updateGauges(swipedList) } }
-    fun indicatorsSwiped(swipedList: List<IndicatorState>) { viewModelScope.launch { repository.updateIndicators(swipedList) } }
 
     companion object {
         internal const val KEY_SELECTED_PAGE = "selected_sensors_page"

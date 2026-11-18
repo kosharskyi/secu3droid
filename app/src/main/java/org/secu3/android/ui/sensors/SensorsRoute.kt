@@ -30,13 +30,14 @@ internal fun SensorsRoute(
         factory = activity.defaultViewModelProviderFactory,
         extras = entry.defaultViewModelCreationExtras,
     )
+    val cardEditor = viewModel.cardEditor
     val connection by viewModel.connectionState.collectAsStateWithLifecycle(initialValue = null)
     val gauges by viewModel.gauges.collectAsStateWithLifecycle(emptyList())
     val indicators by viewModel.indicators.collectAsStateWithLifecycle(emptyList())
-    val gaugeChoices by viewModel.showAddGauge.collectAsStateWithLifecycle()
-    val chartChoices by viewModel.showAddChart.collectAsStateWithLifecycle()
+    val gaugeChoices by cardEditor.showAddGauge.collectAsStateWithLifecycle()
+    val chartChoices by cardEditor.showAddChart.collectAsStateWithLifecycle()
     val chartSamples by viewModel.chartSamples.collectAsStateWithLifecycle()
-    val indicatorChoices by viewModel.showAddIndicator.collectAsStateWithLifecycle()
+    val indicatorChoices by cardEditor.showAddIndicator.collectAsStateWithLifecycle()
     val sensors: SensorsPacket? by viewModel.sensors.collectAsStateWithLifecycle(initialValue = null)
     val rawSensors: AdcRawDatPacket? by viewModel.rawSensors.collectAsStateWithLifecycle(initialValue = null)
     val firmware: FirmwareInfoPacket? by viewModel.firmwareInfo.collectAsStateWithLifecycle()
@@ -84,22 +85,22 @@ internal fun SensorsRoute(
             },
             onNavigateUp = onNavigateUp,
             onSettings = onOpenSettings,
-            onAddGaugeRequest = viewModel::addGaugeClick,
-            onAddChartRequest = viewModel::addChartClick,
-            onAddIndicatorRequest = viewModel::addIndicatorClick,
-            onAddGauge = viewModel::addGauge,
-            onAddChart = viewModel::addChart,
-            onAddIndicator = viewModel::addIndicator,
-            onGaugeChoicesConsumed = viewModel::consumeGaugeChoices,
-            onChartChoicesConsumed = viewModel::consumeChartChoices,
-            onIndicatorChoicesConsumed = viewModel::consumeIndicatorChoices,
-            onDeleteGauge = viewModel::deleteGauge,
-            onDeleteChart = viewModel::deleteChart,
-            onDeleteIndicator = viewModel::deleteIndicator,
-            onUpdateGauge = viewModel::updateGaugeState,
-            onReorderGauges = viewModel::gaugesSwiped,
+            onAddGaugeRequest = cardEditor::addGaugeClick,
+            onAddChartRequest = cardEditor::addChartClick,
+            onAddIndicatorRequest = cardEditor::addIndicatorClick,
+            onAddGauge = cardEditor::addGauge,
+            onAddChart = cardEditor::addChart,
+            onAddIndicator = cardEditor::addIndicator,
+            onGaugeChoicesConsumed = cardEditor::consumeGaugeChoices,
+            onChartChoicesConsumed = cardEditor::consumeChartChoices,
+            onIndicatorChoicesConsumed = cardEditor::consumeIndicatorChoices,
+            onDeleteGauge = cardEditor::deleteGauge,
+            onDeleteChart = cardEditor::deleteChart,
+            onDeleteIndicator = cardEditor::deleteIndicator,
+            onUpdateGauge = cardEditor::updateGaugeState,
+            onReorderGauges = cardEditor::gaugesSwiped,
             chartSamples = chartSamples,
-            onReorderIndicators = viewModel::indicatorsSwiped,
+            onReorderIndicators = cardEditor::indicatorsSwiped,
             onStartLog = viewModel::startWriteLog,
             onStopLog = viewModel::stopWriteLog,
             onMark = { mark -> when (mark) { 1 -> viewModel.logMark1(); 2 -> viewModel.logMark2(); else -> viewModel.logMark3() } },

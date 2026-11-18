@@ -1132,10 +1132,10 @@ class SensorsScreenTest {
         var addedGauge: GaugeType? = null
         var addedIndicator: IndicatorType? = null
         var deletedIndicator: IndicatorType? = null
-        lateinit var indicatorChoices: androidx.compose.runtime.MutableState<SensorsViewModel.ChoiceRequest<IndicatorType>?>
+        lateinit var indicatorChoices: androidx.compose.runtime.MutableState<ChoiceRequest<IndicatorType>?>
         compose.setContent { SecuComposeTheme {
-            val gaugeChoices = remember { mutableStateOf<SensorsViewModel.ChoiceRequest<GaugeType>?>(SensorsViewModel.ChoiceRequest(1, listOf(GaugeType.VOLTAGE))) }
-            indicatorChoices = remember { mutableStateOf<SensorsViewModel.ChoiceRequest<IndicatorType>?>(null) }
+            val gaugeChoices = remember { mutableStateOf<ChoiceRequest<GaugeType>?>(ChoiceRequest(1, listOf(GaugeType.VOLTAGE))) }
+            indicatorChoices = remember { mutableStateOf<ChoiceRequest<IndicatorType>?>(null) }
             SensorsScreen(
                 emptyList(), listOf(IndicatorItem(IndicatorState(0, IndicatorType.THROTTLE, 0), false)),
                 gaugeChoices.value, indicatorChoices.value,
@@ -1146,7 +1146,7 @@ class SensorsScreenTest {
         } }
         compose.onNodeWithText(context.getString(presentationCatalog.gauge(GaugeType.VOLTAGE).title)).performClick()
         compose.runOnIdle { assertEquals(GaugeType.VOLTAGE, addedGauge) }
-        compose.runOnIdle { indicatorChoices.value = SensorsViewModel.ChoiceRequest(2, listOf(IndicatorType.CHECK_ENGINE)) }
+        compose.runOnIdle { indicatorChoices.value = ChoiceRequest(2, listOf(IndicatorType.CHECK_ENGINE)) }
         compose.onNodeWithText(context.getString(presentationCatalog.indicatorTitle(IndicatorType.CHECK_ENGINE))).performClick()
         compose.runOnIdle { assertEquals(IndicatorType.CHECK_ENGINE, addedIndicator) }
         compose.onNodeWithTag("indicator-THROTTLE").performClick()

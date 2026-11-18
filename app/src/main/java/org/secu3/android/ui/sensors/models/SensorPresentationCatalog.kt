@@ -26,6 +26,7 @@
 package org.secu3.android.ui.sensors.models
 
 import org.secu3.android.R
+import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
 import java.util.Locale
@@ -354,6 +355,12 @@ class SensorPresentationCatalog @Inject constructor() {
     fun gauge(type: GaugeType): GaugePresentation = gaugePresentations.getValue(type)
 
     fun indicatorTitle(type: IndicatorType): Int = indicatorTitles.getValue(type)
+
+    fun formatReading(type: GaugeType, value: Float, timingMode: InjectionTimingMode): String =
+        formatValue(type, displayValue(type, value, timingMode))
+
+    fun displayValue(type: GaugeType, value: Float, timingMode: InjectionTimingMode): Float =
+        if (type == GaugeType.BEGIN_INJ_PHASE || type == GaugeType.END_INJ_PHASE) timingMode.transform(value) else value
 
     fun formatValue(type: GaugeType, value: Float): String {
         if (!value.isFinite()) return "—"

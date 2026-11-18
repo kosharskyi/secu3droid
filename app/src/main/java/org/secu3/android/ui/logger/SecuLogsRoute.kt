@@ -44,6 +44,7 @@ internal fun SecuLogsRoute(
     activity: MainActivity,
     onNavigateUp: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenLog: (File) -> Unit,
 ) {
     val viewModel: SecuLogsViewModel = viewModel(
         viewModelStoreOwner = entry,
@@ -84,6 +85,7 @@ internal fun SecuLogsRoute(
             snackbarHostState = snackbarHostState,
             onBackClick = onNavigateUp,
             onOpenSettings = onOpenSettings,
+            onOpenLog = onOpenLog,
             onShareClick = { file -> activity.startActivity(Intent.createChooser(viewModel.getShareIntent(file), null)) },
             onDownloadClick = { file ->
                 coroutineScope.launch {

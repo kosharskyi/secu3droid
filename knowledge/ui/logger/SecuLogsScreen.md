@@ -17,3 +17,7 @@ The pending export path survives recreation in `SavedStateHandle`. Clear it befo
 ## Logging settings stay above the retained log list
 
 The toolbar action is available without a connection or files. Pop the settings destination to return to the existing Logs entry and retain its list state.
+
+## Opening a log keeps its file actions independent
+
+A click on a log card opens its file as a child destination of the retained list. Share, save, and delete consume their own clicks and continue to address the same row file.

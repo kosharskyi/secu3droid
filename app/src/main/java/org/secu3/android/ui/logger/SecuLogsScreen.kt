@@ -62,6 +62,7 @@ internal fun SecuLogsScreen(
     snackbarHostState: SnackbarHostState,
     onBackClick: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenLog: (File) -> Unit,
     onShareClick: (File) -> Unit,
     onDownloadClick: (File) -> Unit,
     pendingDeleteFile: File?,
@@ -102,6 +103,7 @@ internal fun SecuLogsScreen(
                 items(files, key = { it.absolutePath }) { file ->
                     LogFileCard(
                         file = file,
+                        onOpenClick = { onOpenLog(file) },
                         onShareClick = { onShareClick(file) },
                         onDownloadClick = { onDownloadClick(file) },
                         onDeleteClick = { onDeleteRequest(file) },
@@ -183,11 +185,13 @@ private fun EmptyLogsState(modifier: Modifier = Modifier) {
 @Composable
 private fun LogFileCard(
     file: File,
+    onOpenClick: () -> Unit,
     onShareClick: () -> Unit,
     onDownloadClick: () -> Unit,
     onDeleteClick: () -> Unit,
 ) {
     Card(
+        onClick = onOpenClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),

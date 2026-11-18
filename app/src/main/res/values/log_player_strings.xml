@@ -1,0 +1,19 @@
+<resources>
+    <string name="log_player_play">Play</string>
+    <string name="log_player_pause">Pause</string>
+    <string name="log_player_replay">Replay</string>
+    <string name="log_player_seek">Playback position</string>
+    <string name="log_player_empty">The log has no recorded samples.</string>
+    <string name="log_player_unsupported">This log format is unsupported.</string>
+    <string name="log_player_damaged">This log is damaged or has an invalid format.</string>
+    <string name="log_player_unavailable">Could not read the selected log.</string>
+    <string name="log_player_position" translatable="false">%1$s / %2$s</string>
+    <string name="log_player_previous_record">Previous record</string>
+    <string name="log_player_next_record">Next record</string>
+    <string name="log_player_speed">Playback speed</string>
+    <string name="log_player_options">Playback options</string>
+    <string name="log_player_pause_at_mark">Pause at a mark</string>
+    <string name="log_player_pause_at_check_engine">Pause at Check Engine</string>
+    <string name="log_player_timeline_events">Marks and Check Engine on the timeline</string>
+    <string name="log_player_mark">Mark %1$d</string>
+</resources>

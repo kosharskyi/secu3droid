@@ -58,7 +58,6 @@ import org.secu3.android.models.SensorGaugeStyle
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.ui.compose.SecuTabRow
-import org.secu3.android.ui.sensors.SensorsViewModel.ChoiceRequest
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import org.secu3.android.ui.sensors.models.GaugeItem
 import org.secu3.android.models.sensors.GaugeType
@@ -187,7 +186,7 @@ internal fun SensorsTabsScreen(
                         onAddChart = onAddChart,
                         onChartChoicesConsumed = onChartChoicesConsumed,
                         onDeleteChart = onDeleteChart,
-                        connectionState = connectionState,
+                        chartAvailable = connectionState == Connected,
                     )
                     else -> RawSensorsScreen(rawSensors.takeIf { connectionState == Connected }, capabilities = RawSensorCapabilities.from(firmwareInfo))
                 }

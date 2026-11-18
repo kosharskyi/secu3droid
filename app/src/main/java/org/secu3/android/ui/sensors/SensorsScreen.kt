@@ -75,12 +75,9 @@ import org.secu3.android.ui.sensors.models.GaugeScale
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.ui.sensors.models.IndicatorItem
 import org.secu3.android.models.sensors.IndicatorType
-import org.secu3.android.ui.sensors.SensorsViewModel.ChoiceRequest
 import org.secu3.android.ui.compose.LocalSecuPalette
 import org.secu3.android.domain.sensors.SensorChartSample
 import org.secu3.android.ui.sensors.chart.SensorChartCard
-import org.secu3.android.connection.Connected
-import org.secu3.android.connection.ConnectionState
 
 @Composable
 internal fun SensorsScreen(
@@ -104,7 +101,8 @@ internal fun SensorsScreen(
     onAddChart: (GaugeType) -> Unit = {},
     onChartChoicesConsumed: (Long) -> Unit = {},
     onDeleteChart: (GaugeType) -> Unit = {},
-    connectionState: ConnectionState? = Connected,
+    chartAvailable: Boolean = true,
+    chartEndMillis: Long? = null,
 ) {
     val latestReorderingChanged by rememberUpdatedState(onReorderingChanged)
     val gaugeReorder = remember { SensorGridReorderState(gauges, GaugeItem::stableKey) { latestReorderingChanged(it) } }
@@ -189,7 +187,8 @@ internal fun SensorsScreen(
                                     SensorChartCard(
                                         item = if (dataAvailable) item else item.copy(value = ""),
                                         samples = chartSamples[item.state.gaugeType].orEmpty(),
-                                        connectionState = connectionState,
+                                        available = chartAvailable,
+                                        endMillis = chartEndMillis,
                                         timingMode = injectionTimingMode,
                                         presentationCatalog = presentationCatalog,
                                         modifier = cardModifier,

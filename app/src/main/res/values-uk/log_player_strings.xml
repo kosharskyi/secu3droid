@@ -1,0 +1,18 @@
+<resources>
+    <string name="log_player_play">Відтворити</string>
+    <string name="log_player_pause">Пауза</string>
+    <string name="log_player_replay">Відтворити знову</string>
+    <string name="log_player_seek">Позиція відтворення</string>
+    <string name="log_player_empty">У логу немає записаних даних.</string>
+    <string name="log_player_unsupported">Цей формат логу не підтримується.</string>
+    <string name="log_player_damaged">Лог пошкоджений або має неправильний формат.</string>
+    <string name="log_player_unavailable">Не вдалося прочитати вибраний лог.</string>
+    <string name="log_player_previous_record">Попередній запис</string>
+    <string name="log_player_next_record">Наступний запис</string>
+    <string name="log_player_speed">Швидкість відтворення</string>
+    <string name="log_player_options">Параметри відтворення</string>
+    <string name="log_player_pause_at_mark">Пауза на мітці</string>
+    <string name="log_player_pause_at_check_engine">Пауза при Check Engine</string>
+    <string name="log_player_timeline_events">Мітки та Check Engine на шкалі</string>
+    <string name="log_player_mark">Мітка %1$d</string>
+</resources>

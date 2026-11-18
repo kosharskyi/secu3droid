@@ -69,3 +69,7 @@ The injected renderer receives scale, density, theme colors, and geometry explic
 ## Graph cards share the gauge grid order
 
 Persist graph cards beside gauge cards in the same ordered Room list. Their stable UI identity includes both card kind and sensor type because one gauge and one graph may show the same sensor. Keep indicators in their separate lower grid. Chart snapshots retain raw packets until the UI projection so adding, removing, or moving a graph does not reset the traces already being collected.
+
+## Live monitoring and log playback edit the same card configuration
+
+Both routes use `SensorCardEditor` with the same Room repository. Treat gauge/card identity, ordering, and numeric view as one configuration shared across routes. Live monitoring supplies chart availability from its connection, while playback supplies its own chart end time and current readouts. Neither source should signal the other's lifecycle.

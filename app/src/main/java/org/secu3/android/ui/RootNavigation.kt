@@ -10,6 +10,7 @@
 package org.secu3.android.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -27,6 +28,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.dialog
 import org.secu3.android.ui.start.StartRoute
 import org.secu3.android.ui.home.HomeRoute
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.navigation
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
@@ -52,6 +55,8 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 import org.secu3.android.ui.errors.ErrorsRoute
 import org.secu3.android.ui.firmware.FirmwareRoute
 import org.secu3.android.ui.logger.SecuLogsRoute
+import org.secu3.android.ui.logger.player.LOG_FILENAME_ARGUMENT
+import org.secu3.android.ui.logger.player.LogPlayerRoute
 import org.secu3.android.ui.logger.settings.LogSettingsRoute
 import org.secu3.android.ui.ltft.LtftMapsRoute
 import org.secu3.android.ui.parameters.ParametersRoute
@@ -75,6 +80,8 @@ internal const val ABOUT_ROUTE = "about"
 internal const val ERRORS_ROUTE = "errors"
 internal const val LTFT_MAPS_ROUTE = "ltft-maps"
 internal const val LOGS_ROUTE = "logs"
+private const val LOG_PLAYER_PATH = "log-player"
+internal const val LOG_PLAYER_ROUTE = "$LOG_PLAYER_PATH/{$LOG_FILENAME_ARGUMENT}"
 internal const val LOG_SETTINGS_ROUTE = "log-settings"
 internal const val FIRMWARE_ROUTE = "firmware"
 internal const val DASHBOARD_ROUTE = "dashboard"
@@ -132,6 +139,7 @@ internal fun RootNavigation(activity: MainActivity) {
             ERRORS_ROUTE -> "errors"
             LTFT_MAPS_ROUTE -> "ltft_maps"
             LOGS_ROUTE -> "logs"
+            LOG_PLAYER_ROUTE -> "log_player"
             LOG_SETTINGS_ROUTE -> "log_settings"
             FIRMWARE_ROUTE -> "firmware"
             DASHBOARD_ROUTE -> "dashboard"
@@ -224,7 +232,18 @@ internal fun RootNavigation(activity: MainActivity) {
                     activity,
                     onNavigateUp = { navController.popBackStack() },
                     onOpenSettings = { navController.navigate(LOG_SETTINGS_ROUTE) { launchSingleTop = true } },
+                    onOpenLog = { file ->
+                        if (navController.currentDestination?.route == LOGS_ROUTE) {
+                            navController.navigate("$LOG_PLAYER_PATH/${Uri.encode(file.name)}")
+                        }
+                    },
                 )
+            }
+            composable(
+                route = LOG_PLAYER_ROUTE,
+                arguments = listOf(navArgument(LOG_FILENAME_ARGUMENT) { type = NavType.StringType }),
+            ) { entry ->
+                LogPlayerRoute(entry, activity, onNavigateUp = { navController.popBackStack() })
             }
             composable(LOG_SETTINGS_ROUTE) { entry ->
                 LogSettingsRoute(entry, activity, onNavigateUp = { navController.popBackStack() })

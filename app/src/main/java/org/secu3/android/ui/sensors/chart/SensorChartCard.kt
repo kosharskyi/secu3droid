@@ -32,8 +32,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.secu3.android.R
-import org.secu3.android.connection.Connected
-import org.secu3.android.connection.ConnectionState
 import org.secu3.android.domain.sensors.SensorChartSample
 import org.secu3.android.domain.sensors.SensorChartSession
 import org.secu3.android.models.InjectionTimingMode
@@ -47,23 +45,30 @@ import java.text.NumberFormat
 internal fun SensorChartCard(
     item: GaugeItem,
     samples: List<SensorChartSample>,
-    connectionState: ConnectionState?,
+    available: Boolean,
     timingMode: InjectionTimingMode,
     presentationCatalog: SensorPresentationCatalog,
     modifier: Modifier = Modifier,
     onMenu: () -> Unit,
+    endMillis: Long? = null,
 ) {
     val type = item.state.gaugeType
     val gauge = presentationCatalog.gauge(type)
     val title = stringResource(gauge.title)
     val unit = stringResource(gauge.units).trim()
-    val displaySamples = remember(connectionState, samples, type, timingMode) {
-        if (connectionState != Connected) emptyList()
-        else if (type == GaugeType.BEGIN_INJ_PHASE || type == GaugeType.END_INJ_PHASE) {
-            samples.filter { it.value.isFinite() }.map { it.copy(value = timingMode.transform(it.value)) }.filter { it.value.isFinite() }
-        } else samples.filter { it.value.isFinite() }
+    val displaySamples = remember(available, samples, type, timingMode, presentationCatalog) {
+        if (!available) emptyList()
+        else samples.mapNotNull { sample ->
+            val value = presentationCatalog.displayValue(type, sample.value, timingMode)
+            when {
+                !value.isFinite() -> null
+                value == sample.value -> sample
+                else -> sample.copy(value = value)
+            }
+        }
     }
-    val current = displaySamples.lastOrNull()?.let { presentationCatalog.formatValue(type, it.value) } ?: "—"
+    val current = if (endMillis != null && available) item.value.ifBlank { "—" }
+    else displaySamples.lastOrNull()?.let { presentationCatalog.formatValue(type, it.value) } ?: "—"
     val colors = MaterialTheme.colorScheme
     Card(
         modifier = modifier.fillMaxWidth().testTag("sensor-chart-card-${type.name}"),
@@ -88,7 +93,7 @@ internal fun SensorChartCard(
             )
             if (displaySamples.isEmpty()) {
                 Text(
-                    stringResource(if (connectionState == Connected) R.string.sensor_chart_waiting else R.string.dashboard_status_no_data),
+                    stringResource(if (available && endMillis == null) R.string.sensor_chart_waiting else R.string.dashboard_status_no_data),
                     modifier = Modifier.fillMaxWidth(),
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall,
@@ -128,7 +133,7 @@ internal fun SensorChartCard(
                             val y = top + (bottom - top) * step / 2f
                             drawLine(colors.outlineVariant, Offset(left, y), Offset(right, y), 1.dp.toPx())
                         }
-                        val startTime = displaySamples.last().elapsedMillis - SensorChartSession.WINDOW_MILLIS
+                        val startTime = (endMillis ?: displaySamples.last().elapsedMillis) - SensorChartSession.WINDOW_MILLIS
                         val path = Path()
                         var latest = Offset.Zero
                         displaySamples.forEachIndexed { index, sample ->

@@ -157,7 +157,7 @@ class SensorsNavigationIntegrationTest {
             val existingChartTypes = initial.filter { it.state.isChart }.map { it.state.gaugeType }.toSet()
             chartType = existingGaugeTypes.firstOrNull { it !in existingChartTypes } ?: GaugeType.entries.first { it !in existingGaugeTypes }
             if (chartType !in existingGaugeTypes) {
-                sensorsViewModel!!.addGauge(chartType!!)
+                sensorsViewModel!!.cardEditor.addGauge(chartType!!)
                 addedGauge = true
                 runBlocking { withTimeout(5_000) { sensorsViewModel!!.gauges.first { items -> items.any { it.state.gaugeType == chartType && !it.state.isChart } } } }
             }
@@ -190,8 +190,8 @@ class SensorsNavigationIntegrationTest {
             val viewModel = sensorsViewModel
             val type = chartType
             if (viewModel != null && type != null) {
-                if (addedChart) viewModel.deleteChart(type)
-                if (addedGauge) viewModel.deleteGauge(type)
+                if (addedChart) viewModel.cardEditor.deleteChart(type)
+                if (addedGauge) viewModel.cardEditor.deleteGauge(type)
                 runBlocking {
                     withTimeout(5_000) {
                         viewModel.gauges.first { items ->
