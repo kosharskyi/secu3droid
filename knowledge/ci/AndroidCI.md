@@ -2,9 +2,9 @@
 
 The release workflow calls `android-ci.yml` before it restores signing material or builds a release APK. Its gate is the reusable workflow's debug build, unit tests, and lint; keep that workflow free of release secrets because debug checks use the tracked `app/src/debug/google-services.json`, and the debug manifest removes `FirebaseInitProvider`.
 
-## The compile SDK package ID differs from Gradle's integer API level
+## Compose requires the SDK platform's minor API level
 
-The project compiles against integer API level 37 with build tools 36.1.0. The SDK package ID for that compile platform is `platforms;android-37.0` even though Gradle's `compileSdk` remains `37`.
+Compose UI 1.13 declares a minimum compile SDK of 37.1 in its AAR metadata. Install `platforms;android-37.1` in both workflows and select minor API level 1 through the Gradle DSL. This requirement only applies to the compile SDK.
 
 ## Android SDK setup must explicitly request platform-tools
 
