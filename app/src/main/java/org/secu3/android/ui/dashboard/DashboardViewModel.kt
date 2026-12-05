@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.secu3.android.connection.Secu3ConnectionManager
+import org.secu3.android.domain.sensors.DashboardWarningSession
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.sensors.GaugeType
@@ -49,6 +50,7 @@ import javax.inject.Inject
 class DashboardViewModel @Inject constructor(
     private val secu3ConnectionManager: Secu3ConnectionManager,
     sensorPacketObserver: SensorPacketObserver,
+    warningSession: DashboardWarningSession,
     private val userPrefs: UserPrefs,
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
@@ -71,6 +73,9 @@ class DashboardViewModel @Inject constructor(
     }
 
     val connectionState = secu3ConnectionManager.connectionStateFlow
+    val warnings = warningSession.observe {
+        secu3ConnectionManager.sendNewTask(Task.Secu3ReadSensors)
+    }
 
     init {
         viewModelScope.launch {
@@ -87,10 +92,6 @@ class DashboardViewModel @Inject constructor(
                     }
                 }
         }
-    }
-
-    fun setTask(task: Task) {
-        secu3ConnectionManager.sendNewTask(task)
     }
 }
 

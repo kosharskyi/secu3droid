@@ -16,8 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -28,11 +31,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
-import kotlinx.coroutines.awaitCancellation
+import org.secu3.android.domain.sensors.DashboardWarnings
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.DASHBOARD_ROUTE
 import org.secu3.android.ui.compose.SecuComposeTheme
-import org.secu3.android.utils.Task
 
 @Composable
 internal fun DashboardRoute(
@@ -50,17 +52,18 @@ internal fun DashboardRoute(
     val connection by viewModel.connectionState.collectAsStateWithLifecycle(initialValue = null)
     val dashboardSettings by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var warnings by remember(entry.id) { mutableStateOf(DashboardWarnings()) }
     val previousWindowState = rememberSaveable(entry.id, saver = DashboardWindowState.Saver) {
         DashboardWindowState.capture(activity.window)
     }
 
     LaunchedEffect(lifecycle, viewModel, activity) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            viewModel.setTask(Task.Secu3ReadSensors)
             previousWindowState.enterDashboard(activity.window)
             try {
-                awaitCancellation()
+                viewModel.warnings.collect { warnings = it }
             } finally {
+                warnings = DashboardWarnings()
                 previousWindowState.restore(activity.window)
                 activity.applyKeepScreenOnPreference()
             }
@@ -86,6 +89,7 @@ internal fun DashboardRoute(
             dashboardSettings = dashboardSettings,
             presentationCatalog = viewModel.presentationCatalog,
             gaugeDialRenderer = viewModel.gaugeDialRenderer,
+            warnings = warnings,
             onOpenGaugeSettings = onOpenGaugeSettings,
         )
     }

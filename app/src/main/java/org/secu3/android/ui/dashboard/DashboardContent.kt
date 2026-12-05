@@ -86,6 +86,7 @@ import org.secu3.android.connection.Reconnecting
 import org.secu3.android.connection.UsbAwaitingEcu
 import org.secu3.android.connection.UsbReconnecting
 import org.secu3.android.connection.UsbReconnectingAwaitingEcu
+import org.secu3.android.domain.sensors.DashboardWarnings
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.sensors.GaugeType
@@ -106,6 +107,7 @@ fun DashboardContent(
     dashboardSettings: DashboardUiState,
     presentationCatalog: SensorPresentationCatalog,
     gaugeDialRenderer: GaugeDialRenderer,
+    warnings: DashboardWarnings = DashboardWarnings(),
     onOpenGaugeSettings: () -> Unit,
 ) {
     var dashboardDarkTheme by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -138,6 +140,7 @@ fun DashboardContent(
                         DashboardStatusBar(
                             data = liveData,
                             connectionState = connectionState,
+                            warnings = warnings,
                             compact = compact,
                             modifier = Modifier.weight(1f),
                         )
@@ -366,10 +369,8 @@ private fun previewDashboardData(
     intakeAirTemperature = 28f,
     knockRetard = 0f,
     ledCheckEngine = ledCheckEngine,
-    ledGasoline = true,
-    ledEco = false,
-    ledPower = false,
-    ledChoke = false,
+    ledGasValve = true,
+    ledThrottle = false,
     ledFan = ledFan,
     ledRevLimit = rpm > 6900f,
     primaryLeft = DashboardGaugeReading(GaugeType.RPM, rpm),
@@ -380,6 +381,7 @@ private fun previewDashboardData(
 private fun DashboardStatusBar(
     data: DashboardViewData?,
     connectionState: ConnectionState?,
+    warnings: DashboardWarnings,
     compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -406,6 +408,12 @@ private fun DashboardStatusBar(
     ) {
         StatusChip(statusText, statusColor, compact)
 
+        if (connectionState == Connected && warnings.lowOilPressure) {
+            StatusChip(stringResource(R.string.dashboard_warning_oil_pressure), MaterialTheme.colorScheme.error, compact)
+        }
+        if (connectionState == Connected && warnings.immobilizerLocked) {
+            StatusChip(stringResource(R.string.dashboard_warning_immobilizer), MaterialTheme.colorScheme.error, compact)
+        }
         if (data?.ledCheckEngine == true) {
             StatusChip(stringResource(R.string.dashboard_warning_check_engine), MaterialTheme.colorScheme.error, compact)
         }
@@ -415,9 +423,9 @@ private fun DashboardStatusBar(
             StatusChip(stringResource(R.string.dashboard_warning_hot), palette.warning, compact)
         }
         if ((data?.voltage ?: 14f) < 11.8f) {
-            StatusChip(stringResource(R.string.dashboard_warning_low_voltage), MaterialTheme.colorScheme.error, compact)
+            StatusChip(stringResource(R.string.dashboard_warning_critical_voltage), MaterialTheme.colorScheme.error, compact)
         } else if ((data?.voltage ?: 14f) < 12.3f) {
-            StatusChip(stringResource(R.string.dashboard_warning_voltage), palette.warning, compact)
+            StatusChip(stringResource(R.string.dashboard_warning_low_voltage), palette.warning, compact)
         }
         if ((data?.oilTemperature ?: 0f) >= 130f) {
             StatusChip(stringResource(R.string.dashboard_warning_oil_temp), MaterialTheme.colorScheme.error, compact)
@@ -433,17 +441,11 @@ private fun DashboardStatusBar(
         if (data?.ledFan == true) {
             StatusChip(stringResource(R.string.dashboard_indicator_fan), palette.warning, compact)
         }
-        if (data?.ledGasoline == true) {
-            StatusChip(stringResource(R.string.dashboard_indicator_gas), palette.success, compact)
+        if (data?.ledGasValve == true) {
+            StatusChip(stringResource(R.string.sensors_frag_status_gas_valve_label), palette.success, compact)
         }
-        if (data?.ledEco == true) {
-            StatusChip(stringResource(R.string.dashboard_indicator_eco), palette.success, compact)
-        }
-        if (data?.ledPower == true) {
-            StatusChip(stringResource(R.string.dashboard_indicator_power), palette.warning, compact)
-        }
-        if (data?.ledChoke == true) {
-            StatusChip(stringResource(R.string.dashboard_indicator_choke), palette.warning, compact)
+        if (data?.ledThrottle == true) {
+            StatusChip(stringResource(R.string.sensors_frag_status_throttle_label), palette.warning, compact)
         }
     }
 }

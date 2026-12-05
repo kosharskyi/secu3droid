@@ -73,6 +73,8 @@ import kotlin.math.abs
 import org.secu3.android.R
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.ConnectionState
+import org.secu3.android.domain.sensors.DashboardWarnings
+import org.secu3.android.models.packets.input.SensorsPacket
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.ui.sensors.GaugeDialRenderer
@@ -89,6 +91,7 @@ class DashboardContentTest {
     private var contentInstalled = false
     private lateinit var dataState: MutableState<DashboardViewData?>
     private lateinit var connectionState: MutableState<ConnectionState?>
+    private lateinit var warningState: MutableState<DashboardWarnings>
     private lateinit var narrowLayoutState: MutableState<Boolean>
     private lateinit var gaugeStyleState: MutableState<DashboardGaugeStyle>
     private val presentationCatalog = SensorPresentationCatalog()
@@ -163,15 +166,48 @@ class DashboardContentTest {
 
     @Test
     fun reportsWarningThresholdsAndDoesNotShowWarningsBelowThem() {
+        val lowVoltageLabel = context.getString(R.string.dashboard_warning_low_voltage)
+        val criticalVoltageLabel = context.getString(R.string.dashboard_warning_critical_voltage)
+
         showDashboard(data = sampleData(temperature = 105f, voltage = 11.7f), state = Connected)
         composeRule.onNodeWithText(context.getString(R.string.dashboard_warning_overheat)).assertIsDisplayed()
-        composeRule.onNodeWithText(context.getString(R.string.dashboard_warning_low_voltage)).assertIsDisplayed()
+        composeRule.onNodeWithText(criticalVoltageLabel).assertIsDisplayed()
+        composeRule.onAllNodesWithText(lowVoltageLabel).assertCountEquals(0)
 
-        showDashboard(data = sampleData(temperature = 99f, voltage = 12.5f), state = Connected)
+        showDashboard(data = sampleData(voltage = 11.8f), state = Connected)
+        composeRule.onNodeWithText(lowVoltageLabel).assertIsDisplayed()
+        composeRule.onAllNodesWithText(criticalVoltageLabel).assertCountEquals(0)
+
+        showDashboard(data = sampleData(temperature = 99f, voltage = 12.3f), state = Connected)
         composeRule.onAllNodesWithText(context.getString(R.string.dashboard_warning_overheat)).assertCountEquals(0)
         composeRule.onAllNodesWithText(context.getString(R.string.dashboard_warning_hot)).assertCountEquals(0)
-        composeRule.onAllNodesWithText(context.getString(R.string.dashboard_warning_low_voltage)).assertCountEquals(0)
-        composeRule.onAllNodesWithText(context.getString(R.string.dashboard_warning_voltage)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(criticalVoltageLabel).assertCountEquals(0)
+        composeRule.onAllNodesWithText(lowVoltageLabel).assertCountEquals(0)
+    }
+
+    @Test
+    fun keepsGasThrottleAndFuelCutIndicatorsAndOmitsPowerValve() {
+        val packet = SensorsPacket(voltage = 13.8f, sensorsFlags = 0b1_0000_1111)
+        showDashboard(DashboardViewData.inflate(packet), Connected)
+        composeRule.onNodeWithText(context.getString(R.string.sensors_frag_status_gas_valve_label)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.sensors_frag_status_throttle_label)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.dashboard_warning_rev_limit)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(context.getString(R.string.sensors_frag_status_power_valve_label)).assertCountEquals(0)
+    }
+
+    @Test
+    fun showsCriticalWarningsBeforeGaugeDataAndHidesThemOnDisconnect() {
+        val oilPressureLabel = context.getString(R.string.dashboard_warning_oil_pressure)
+        val immobilizerLabel = context.getString(R.string.dashboard_warning_immobilizer)
+        val warnings = DashboardWarnings(lowOilPressure = true, immobilizerLocked = true)
+
+        showDashboard(null, Connected, warnings)
+        composeRule.onNodeWithText(oilPressureLabel).assertIsDisplayed()
+        composeRule.onNodeWithText(immobilizerLabel).assertIsDisplayed()
+
+        showDashboard(null, Disconnected, warnings)
+        composeRule.onAllNodesWithText(oilPressureLabel).assertCountEquals(0)
+        composeRule.onAllNodesWithText(immobilizerLabel).assertCountEquals(0)
     }
 
     @Test
@@ -555,26 +591,38 @@ class DashboardContentTest {
     }
 
     @Composable
-    private fun dashboardTestContent(data: DashboardViewData?, state: ConnectionState?, style: DashboardGaugeStyle = DashboardGaugeStyle.Default) {
+    private fun dashboardTestContent(
+        data: DashboardViewData?,
+        state: ConnectionState?,
+        style: DashboardGaugeStyle = DashboardGaugeStyle.Default,
+        warnings: DashboardWarnings = DashboardWarnings(),
+    ) {
         DashboardContent(
             data = data,
             connectionState = state,
             dashboardSettings = DashboardUiState(gaugeStyle = style, settingsLoaded = true),
             presentationCatalog = presentationCatalog,
             gaugeDialRenderer = gaugeDialRenderer,
+            warnings = warnings,
             onOpenGaugeSettings = {}
         )
     }
 
     @Composable
-    private fun dashboardLayout(data: DashboardViewData?, state: ConnectionState?, narrow: Boolean, style: DashboardGaugeStyle = DashboardGaugeStyle.Default) {
+    private fun dashboardLayout(
+        data: DashboardViewData?,
+        state: ConnectionState?,
+        narrow: Boolean,
+        style: DashboardGaugeStyle = DashboardGaugeStyle.Default,
+        warnings: DashboardWarnings = DashboardWarnings(),
+    ) {
         org.secu3.android.ui.compose.SecuComposeTheme(darkTheme = false) {
             if (narrow) {
                 Box(Modifier.width(360.dp).fillMaxHeight()) {
-                    dashboardTestContent(data, state, style)
+                    dashboardTestContent(data, state, style, warnings)
                 }
             } else {
-                dashboardTestContent(data, state, style)
+                dashboardTestContent(data, state, style, warnings)
             }
         }
     }
@@ -635,20 +683,26 @@ class DashboardContentTest {
         }
     }
 
-    private fun showDashboard(data: DashboardViewData?, state: ConnectionState?) {
+    private fun showDashboard(
+        data: DashboardViewData?,
+        state: ConnectionState?,
+        warnings: DashboardWarnings = DashboardWarnings(),
+    ) {
         if (contentInstalled) {
             composeRule.runOnIdle {
                 dataState.value = data
                 connectionState.value = state
+                warningState.value = warnings
                 gaugeStyleState.value = DashboardGaugeStyle.Default
             }
         } else {
             dataState = mutableStateOf(data)
             connectionState = mutableStateOf(state)
+            warningState = mutableStateOf(warnings)
             narrowLayoutState = mutableStateOf(false)
             gaugeStyleState = mutableStateOf(DashboardGaugeStyle.Default)
             composeRule.setContent {
-                dashboardLayout(dataState.value, connectionState.value, narrowLayoutState.value, gaugeStyleState.value)
+                dashboardLayout(dataState.value, connectionState.value, narrowLayoutState.value, gaugeStyleState.value, warningState.value)
             }
             contentInstalled = true
         }
@@ -677,10 +731,8 @@ class DashboardContentTest {
         intakeAirTemperature = 28f,
         knockRetard = 0f,
         ledCheckEngine = false,
-        ledGasoline = true,
-        ledEco = false,
-        ledPower = false,
-        ledChoke = false,
+        ledGasValve = true,
+        ledThrottle = false,
         ledFan = false,
         ledRevLimit = false,
         primaryLeft = DashboardGaugeReading(GaugeType.RPM, 2250f),

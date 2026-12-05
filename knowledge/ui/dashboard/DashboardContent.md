@@ -42,6 +42,14 @@ The dashboard receives load and MAP as separate packet values, while firmware ca
 
 Clear the last sampled dashboard packet as soon as the connection state leaves `Connected`. Dashboard packets stay a non-replaying flow: each route collection starts without a packet and shows a value only after a fresh sensor packet arrives. Keep the Compose initial value null so stopping and resuming the route cannot reveal the previous session's reading; preserve existing null and zero-value behavior.
 
+## The throttle chip follows the ECU's configured throttle flag
+
+The throttle flag comes from the throttle switch or its configured sensor threshold. The physical choke position is a separate packet field.
+
+## The gas-valve chip follows the reported GAS_V input
+
+Firmware sends the raw GAS_V input in the sensor packet. A configured universal-output condition can select a different active fuel mode.
+
 ## Dashboard device selection is transport neutral
 
 Bluetooth device selection belongs to Start. Dashboard renders the common sensor packet and connection-state streams for whichever transport is active; it must not read Bluetooth preferences or warn that a Bluetooth device is missing, because a valid USB session does not require one.
