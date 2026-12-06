@@ -580,17 +580,8 @@
     <string name="raw_sensors_frag_add_io7_input_label">Input ADD_I7</string>
     <string name="raw_sensors_frag_add_io8_input_label">Input ADD_I8</string>
 
-    <string name="dashboard_gauges_title">Dashboard gauges</string>
-    <string name="dashboard_gauge_style">Dashboard gauge style</string>
     <string name="dashboard_gauge_style_filled_arc">Filled arc</string>
     <string name="dashboard_gauge_style_triangular_needle">Triangular needle</string>
-    <string name="dashboard_gauges_configure">Configure dashboard gauges</string>
-    <string name="dashboard_gauges_left">Left gauge</string>
-    <string name="dashboard_gauges_right">Right gauge</string>
-    <string name="dashboard_gauges_search">Search sensors</string>
-    <string name="dashboard_gauges_reset">Reset to defaults</string>
-    <string name="dashboard_gauges_no_results">No matching sensors</string>
-    <string name="dashboard_gauges_storage_error">Could not save or load dashboard gauges. Try again.</string>
     <string name="dashboard_status_online">Online</string>
     <string name="dashboard_status_connecting">Connecting</string>
     <string name="dashboard_status_offline">Offline</string>
@@ -604,19 +595,8 @@
     <string name="dashboard_warning_oil_hot">Oil hot</string>
     <string name="dashboard_warning_oil_pressure">Low oil pressure</string>
     <string name="dashboard_warning_immobilizer">Start blocked by immobilizer</string>
-    <string name="dashboard_warning_rev_limit">Fuel cut at rev limit</string>
     <string name="dashboard_warning_knock">Knock</string>
     <string name="dashboard_indicator_fan">Fan</string>
-    <string name="dashboard_readout_clt">CLT</string>
-    <string name="dashboard_readout_voltage">Volt</string>
-    <string name="dashboard_readout_load">Load</string>
-    <string name="dashboard_readout_tps">TPS</string>
-    <string name="dashboard_readout_oil">Oil</string>
-    <string name="dashboard_readout_afr">AFR</string>
-    <string name="dashboard_readout_fuel">Fuel</string>
-    <string name="dashboard_readout_map">MAP</string>
-    <string name="dashboard_readout_iat">IAT</string>
-    <string name="dashboard_readout_aux">Aux</string>
 
     <string name="service_working_in_background">Secu3Droid working in background</string>
     <string name="exit">Exit</string>

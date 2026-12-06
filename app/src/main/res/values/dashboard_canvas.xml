@@ -1,0 +1,10 @@
+<resources>
+    <string name="dashboard_custom_icon">Custom icon</string>
+    <string name="dashboard_controls">Dashboard controls</string>
+    <string name="dashboard_element_actions">Element actions</string>
+    <string name="dashboard_caption_coolant">Coolant</string>
+    <string name="dashboard_caption_voltage">Voltage</string>
+    <string name="dashboard_caption_load">Load</string>
+    <string name="dashboard_caption_tps">TPS</string>
+    <string name="dashboard_caption_fuel">Fuel</string>
+</resources>

@@ -34,7 +34,7 @@ The Activity reports destination and foreground changes separately to Start's Vi
 
 ## Connection navigation uses current state and route-aware automatic requests
 
-`MainActivityViewModel` observes status changes for its lifetime but only evaluates navigation while the Activity is resumed and unlocked. After pause it reacts to the manager's latest state, so an intermediate background disconnect followed by recovery does not replay stale routes. Automatic Connected-to-Home navigation is accepted only on Start, while explicit user navigation remains unrestricted. BT `Reconnecting` leaves the current destination intact; `UsbReconnecting` and `UsbReconnectingAwaitingEcu` return to Start using the status alone. StartRoute must not independently navigate on Connected.
+`MainActivityViewModel` observes status changes for its lifetime but only evaluates navigation while the Activity is resumed and unlocked. After pause it reacts to the manager's latest state, so an intermediate background disconnect followed by recovery does not replay stale routes. Automatic Connected-to-Home navigation is accepted only on Start, while explicit user navigation remains unrestricted. BT `Reconnecting` leaves the current destination intact; `UsbReconnecting` and `UsbReconnectingAwaitingEcu` request Start using the status alone. StartRoute must not independently navigate on Connected.
 
 ## Drain Activity navigation queues on the Lifecycle ON_RESUME event
 
@@ -48,9 +48,11 @@ Android calls `onPostResume()` before `ActivityPostResumed` moves AndroidX Lifec
 
 RootNavigation waits for the first successful UserPrefs snapshot before choosing the app appearance or creating the navigation host. An initial storage failure shows an error while UserPrefs retries automatically; failures after startup keep the current appearance and routes visible with the same error until a read succeeds. Do not add a manual recovery action or seed the app theme from a duplicate preference default.
 
-## Dashboard gauge settings temporarily releases Dashboard window policy
+## Both dashboard routes share the same landscape window policy
 
-The picker is an ordinary Navigation Compose destination above the retained Dashboard entry. Dashboard orientation and immersive/keep-screen behavior apply only while Dashboard is active; returning resumes them. Route changes reapply the Activity's existing keep-screen preference after updating its active route, because Dashboard's lifecycle cleanup can request that preference before the new route is published. Keep the Dashboard's saveable local theme state with the retained back-stack entry so opening and canceling settings does not reset it.
+The editor can open directly from Settings or over the retained Dashboard entry. Request landscape and hide system bars while either destination is current. Capture the normal window state once when entering either route and restore it synchronously after leaving both, so transitioning between them does not briefly restore bars, rotate the window, or shift the gear.
+
+Automatic connection navigation is deferred while either dashboard route is current. A disconnect clears the live readings and leaves the editor draft intact. MainActivity applies the latest pending automatic navigation after leaving both routes.
 
 ## Screen analytics follows restored navigation entries
 

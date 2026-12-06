@@ -1,0 +1,762 @@
+package org.secu3.android.ui.dashboard
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.secu3.android.R
+import org.secu3.android.connection.Connecting
+import org.secu3.android.connection.ConnectionAttempt
+import org.secu3.android.connection.Reconnecting
+import org.secu3.android.connection.UsbAwaitingEcu
+import org.secu3.android.connection.UsbReconnecting
+import org.secu3.android.connection.UsbReconnectingAwaitingEcu
+import org.secu3.android.domain.dashboard.DashboardAlignment
+import org.secu3.android.domain.dashboard.DashboardBounds
+import org.secu3.android.domain.dashboard.DashboardCondition
+import org.secu3.android.domain.dashboard.DashboardElement
+import org.secu3.android.domain.dashboard.DashboardIcon
+import org.secu3.android.domain.dashboard.DashboardKind
+import org.secu3.android.domain.dashboard.DashboardLayout
+import org.secu3.android.domain.dashboard.DashboardLayoutRepository
+import org.secu3.android.domain.dashboard.DashboardSignal
+import org.secu3.android.domain.dashboard.DashboardTelemetry
+import org.secu3.android.domain.sensors.SensorChartSession
+import org.secu3.android.models.DashboardGaugeStyle
+import org.secu3.android.models.InjectionTimingMode
+import org.secu3.android.models.sensors.GaugeType
+import org.secu3.android.models.sensors.IndicatorType
+import org.secu3.android.ui.compose.LocalSecuPalette
+import org.secu3.android.ui.compose.rememberAnimatedGaugeProgress
+import org.secu3.android.ui.sensors.GaugeDialRenderer
+import org.secu3.android.ui.sensors.GaugeRange
+import org.secu3.android.ui.sensors.models.GaugeScale
+import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
+import java.io.File
+import kotlin.math.abs
+
+@Composable
+internal fun DashboardCanvas(
+    layout: DashboardLayout,
+    presentationCatalog: SensorPresentationCatalog,
+    gaugeDialRenderer: GaugeDialRenderer,
+    modifier: Modifier = Modifier,
+    preview: DashboardCondition? = null,
+    selection: Set<String> = emptySet(),
+    onSelect: ((String?) -> Unit)? = null,
+    onTransformStart: (() -> Unit)? = null,
+    onTransform: ((String, DashboardBounds) -> Unit)? = null,
+    onTransformEnd: (() -> Unit)? = null,
+    telemetry: DashboardTelemetry = DashboardTelemetry(),
+    timingMode: InjectionTimingMode = InjectionTimingMode.Default,
+    snap: Boolean = false,
+    onEditElement: ((String) -> Unit)? = null,
+    protectControls: Boolean = false,
+) {
+    val currentSelection by rememberUpdatedState(selection)
+    val select by rememberUpdatedState(onSelect)
+    val editElement by rememberUpdatedState(onEditElement)
+    val snapGestures by rememberUpdatedState(snap)
+    val startTransform by rememberUpdatedState(onTransformStart)
+    val transform by rememberUpdatedState(onTransform)
+    val endTransform by rememberUpdatedState(onTransformEnd)
+    val hidden = layout.elements.filterNot { it.isVisible(preview ?: telemetry.condition(it)) }.mapTo(mutableSetOf()) { it.id }
+    val layers = remember(layout, hidden) { DashboardLayers(layout, hidden) }
+    val currentLayers by rememberUpdatedState(layers)
+    val colors = MaterialTheme.colorScheme
+
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val width = maxWidth
+        val height = maxHeight
+        val fontScale = minOf(width, height * DashboardLayout.ASPECT_RATIO).value / DashboardLayout.REFERENCE_WIDTH
+        val controls = if (protectControls) dashboardControlPosition().bounds(width, height) else null
+        val reserved by rememberUpdatedState(controls)
+        val gestures = if (onSelect == null) Modifier else Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val activeLayers = currentLayers
+                val position = Offset(down.position.x / size.width, down.position.y / size.height)
+                if (reserved?.let { activeLayers.contains(it, position) } == true) {
+                    return@awaitEachGesture
+                }
+                val slop = 24.dp.toPx()
+                val hit = activeLayers.hit(position, currentSelection, slop / size.width, slop / size.height)
+                var target: DashboardLayers.Hit? = null
+                var longPress = false
+                var zoom = 1f
+                var pinching = false
+                var delta = Offset.Zero
+                var event = currentEvent
+                try {
+                    while (event.changes.any { it.pressed }) {
+                        val next = if (hit != null && editElement != null && target == null) {
+                            val elapsed = event.changes.first().uptimeMillis - down.uptimeMillis
+                            val remaining = viewConfiguration.longPressTimeoutMillis - elapsed
+                            withTimeoutOrNull(remaining.coerceAtLeast(1L)) { awaitPointerEvent() }
+                        } else awaitPointerEvent()
+                        if (next == null) {
+                            longPress = true
+                            break
+                        }
+                        event = next
+                        if (event.changes.any { it.isConsumed }) break
+                        if (hit == null) continue
+                        if (event.changes.count { it.pressed } > 1) {
+                            pinching = true
+                            zoom *= event.calculateZoom()
+                        } else if (!pinching) {
+                            val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
+                            delta = pointer.position - down.position
+                        }
+                        if (target == null && (delta.getDistance() > viewConfiguration.touchSlop || pinching)) {
+                            target = activeLayers.transformTarget(hit)
+                            select?.invoke(target.element.id)
+                            startTransform?.invoke()
+                        }
+                        target?.let { moving ->
+                            val normalized = Offset(
+                                delta.x / size.width / moving.parent.width,
+                                delta.y / size.height / moving.parent.height,
+                            )
+                            val candidate = moving.transformed(normalized, zoom, pinching, snapGestures)
+                            val projected = candidate.inside(moving.parent)
+                            if (reserved?.let { activeLayers.contains(it, projected) } != true) {
+                                transform?.invoke(moving.element.id, candidate)
+                            }
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
+                    if (target == null && (longPress || event.changes.none { it.pressed }) &&
+                        event.changes.none { it.isConsumed }
+                    ) {
+                        val id = hit?.element?.id
+                        select?.invoke(id)
+                        val pressDuration = event.changes.first().uptimeMillis - down.uptimeMillis
+                        if (id != null && (longPress || pressDuration >= viewConfiguration.longPressTimeoutMillis)) {
+                            event.changes.forEach { it.consume() }
+                            editElement?.invoke(id)
+                        }
+                    }
+                } finally {
+                    if (target != null) endTransform?.invoke()
+                }
+            }
+        }
+
+        Box(
+            Modifier.size(width, height).clipToBounds().background(colors.surfaceContainerLowest)
+                .then(gestures).testTag("dashboard-canvas"),
+            contentAlignment = AbsoluteAlignment.TopLeft,
+        ) {
+            if (snap) Canvas(Modifier.fillMaxSize()) {
+                val grid = colors.outline.copy(alpha = .16f)
+                val frame = layers.coordinateFrame(selection.singleOrNull())
+                val left = frame.x * size.width
+                val top = frame.y * size.height
+                val right = left + frame.width * size.width
+                val bottom = top + frame.height * size.height
+                for (line in 1 until DashboardLayout.GRID_STEPS) {
+                    val fraction = line.toFloat() / DashboardLayout.GRID_STEPS
+                    val x = left + (right - left) * fraction
+                    val y = top + (bottom - top) * fraction
+                    drawLine(grid, Offset(x, top), Offset(x, bottom))
+                    drawLine(grid, Offset(left, y), Offset(right, y))
+                }
+            }
+            for (element in layers.children[null].orEmpty()) {
+                key(element.id) {
+                    DashboardLayer(
+                        element, layers.children[element.id].orEmpty(), width, height, fontScale,
+                        presentationCatalog, gaugeDialRenderer, telemetry, timingMode, preview, null,
+                    )
+                }
+            }
+            if (onSelect != null) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                    for (element in layout.elements) {
+                        val chosen = element.id in selection
+                        val bound = layers.absolute(element) ?: continue
+                        val origin = Offset(bound.x * size.width, bound.y * size.height)
+                        val extent = Size(bound.width * size.width, bound.height * size.height)
+                        val color = if (chosen) colors.primary else colors.outline.copy(alpha = .42f)
+                        drawRect(color, origin, extent, style = Stroke(
+                            width = if (chosen) 2.dp.toPx() else 1.dp.toPx(),
+                            pathEffect = if (chosen) null else dash,
+                        ))
+                        if (chosen && selection.size == 1 && !layers.isPackedChild(element)) {
+                            drawCircle(color, radius = 5.dp.toPx(), center = origin + Offset(extent.width, extent.height))
+                        }
+                    }
+                }
+            }
+            if (onEditElement != null) {
+                layers.selected(selection)?.let { element ->
+                    val bound = layers.absolute(element) ?: return@let
+                    val button = 48.dp
+                    val right = width * (bound.x + bound.width)
+                    val left = width * bound.x
+                    val x: Dp
+                    val y: Dp
+                    if (layers.isPackedChild(element)) {
+                        val frame = layers.coordinateFrame(element.id)
+                        val bottom = height * (frame.y + frame.height)
+                        x = left.coerceAtMost((width - button).coerceAtLeast(0.dp))
+                        y = if (bottom + button <= height) bottom else (height * frame.y - button).coerceAtLeast(0.dp)
+                    } else {
+                        val gap = 8.dp
+                        x = if (right + gap + button <= width) right + gap else (left - gap - button).coerceAtLeast(0.dp)
+                        y = (height * bound.y).coerceAtMost((height - button).coerceAtLeast(0.dp))
+                    }
+                    FilledTonalIconButton(
+                        onClick = { onEditElement(element.id) },
+                        modifier = Modifier.absoluteOffset(x, y).size(button).testTag("dashboard-edit-element"),
+                    ) {
+                        Icon(Icons.Filled.Tune, stringResource(R.string.dashboard_element_actions))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private class DashboardLayers(layout: DashboardLayout, hidden: Set<String>) {
+    private val byId = layout.elements.associateBy { it.id }
+    val children = layout.elements.groupBy { it.parentId }.mapValues { (id, layers) ->
+        val group = byId[id]
+        if (group?.packVisibleChildren == true) {
+            group.arrangeChildren(layers.filter { it.id !in hidden })
+        } else layers
+    }
+    private val onCanvas = children.values.flatten().associateBy { it.id }
+    private val canvas = DashboardBounds(0f, 0f, 1f, 1f)
+
+    fun coordinateFrame(id: String?) = byId[byId[id]?.parentId]?.contentBounds() ?: canvas
+
+    fun absolute(element: DashboardElement) = onCanvas[element.id]?.bounds?.inside(coordinateFrame(element.id))
+
+    fun isPackedChild(element: DashboardElement): Boolean = byId[element.parentId]?.packVisibleChildren == true
+
+    fun hit(position: Offset, selection: Set<String>, slopX: Float, slopY: Float): Hit? {
+        val selected = selected(selection)
+        val selectedBounds = selected?.let(::absolute)
+        if (selectedBounds != null && !isPackedChild(selected)) {
+            val xSlop = minOf(slopX, selectedBounds.width / 4f)
+            val ySlop = minOf(slopY, selectedBounds.height / 4f)
+            val right = selectedBounds.x + selectedBounds.width
+            val bottom = selectedBounds.y + selectedBounds.height
+            if (position.x in (selectedBounds.x - xSlop)..(right + xSlop) &&
+                position.y in (selectedBounds.y - ySlop)..(bottom + ySlop)
+            ) {
+                val horizontal = FrameEdge.at(position.x, selectedBounds.x, right, xSlop)
+                val vertical = FrameEdge.at(position.y, selectedBounds.y, bottom, ySlop)
+                if (horizontal != null || vertical != null) {
+                    return Hit(selected, coordinateFrame(selected.id), horizontal, vertical)
+                }
+            }
+        }
+        val target = when {
+            selectedBounds != null && !isPackedChild(selected) &&
+                contains(selectedBounds, position) && selected.parentId != null -> selected
+            else -> {
+                val root = children[null].orEmpty().lastOrNull { contains(it.bounds, position) }
+                if (root?.packVisibleChildren == true) {
+                    val frame = root.contentBounds()
+                    children[root.id].orEmpty().lastOrNull { contains(it.bounds.inside(frame), position) } ?: root
+                } else root
+            }
+        } ?: return null
+        return Hit(target, coordinateFrame(target.id))
+    }
+
+    fun transformTarget(hit: Hit): Hit {
+        val group = byId[hit.element.parentId]?.takeIf { it.packVisibleChildren == true } ?: return hit
+        return Hit(group, coordinateFrame(group.id))
+    }
+
+    fun selected(selection: Set<String>) = byId[selection.singleOrNull()]
+
+    fun contains(bounds: DashboardBounds, offset: Offset) =
+        offset.x in bounds.x..(bounds.x + bounds.width) && offset.y in bounds.y..(bounds.y + bounds.height)
+
+    fun contains(bounds: DashboardBounds, element: DashboardBounds) =
+        contains(bounds, Offset(element.x, element.y)) &&
+            contains(bounds, Offset(element.x + element.width, element.y + element.height))
+
+    data class Hit(
+        val element: DashboardElement,
+        val parent: DashboardBounds,
+        val horizontal: FrameEdge? = null,
+        val vertical: FrameEdge? = null,
+    ) {
+        fun transformed(delta: Offset, zoom: Float, pinching: Boolean, snap: Boolean): DashboardBounds {
+            val bounds = element.bounds
+            if (pinching) {
+                val minSize = DashboardBounds.MIN_SIZE
+                val minZoom = minOf(1f, maxOf(minSize / bounds.width, minSize / bounds.height))
+                val maxZoom = maxOf(1f, minOf(1f / bounds.width, 1f / bounds.height))
+                val factor = zoom.coerceIn(minZoom, maxZoom)
+                val width = bounds.width * factor
+                val height = bounds.height * factor
+                return DashboardBounds(
+                    bounds.x + delta.x + (bounds.width - width) / 2f,
+                    bounds.y + delta.y + (bounds.height - height) / 2f,
+                    width, height,
+                ).constrained(snap)
+            }
+            if (horizontal == null && vertical == null) {
+                return bounds.copy(x = bounds.x + delta.x, y = bounds.y + delta.y).constrained(snap)
+            }
+            val (left, width) = horizontal?.drag(bounds.x, bounds.width, delta.x, snap) ?: (bounds.x to bounds.width)
+            val (top, height) = vertical?.drag(bounds.y, bounds.height, delta.y, snap) ?: (bounds.y to bounds.height)
+            return DashboardBounds(left, top, width, height)
+        }
+    }
+
+    enum class FrameEdge {
+        Start, End;
+
+        fun drag(origin: Float, length: Float, delta: Float, snap: Boolean): Pair<Float, Float> {
+            if (delta == 0f) return origin to length
+            val end = origin + length
+            val minSize = minOf(DashboardBounds.MIN_SIZE, length)
+            return when (this) {
+                Start -> {
+                    val start = DashboardBounds.snapCoordinate(origin + delta, snap)
+                        .coerceIn(0f, (end - minSize).coerceAtLeast(0f))
+                    start to (end - start)
+                }
+                End -> {
+                    val movedEnd = DashboardBounds.snapCoordinate(end + delta, snap)
+                        .coerceIn((origin + minSize).coerceAtMost(1f), 1f)
+                    origin to (movedEnd - origin)
+                }
+            }
+        }
+
+        companion object {
+            fun at(point: Float, start: Float, end: Float, slop: Float): FrameEdge? = when {
+                abs(point - start) <= slop -> Start
+                abs(point - end) <= slop -> End
+                else -> null
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardLayer(
+    element: DashboardElement,
+    children: List<DashboardElement>,
+    parentWidth: Dp,
+    parentHeight: Dp,
+    fontScale: Float,
+    catalog: SensorPresentationCatalog,
+    renderer: GaugeDialRenderer,
+    telemetry: DashboardTelemetry,
+    timingMode: InjectionTimingMode,
+    preview: DashboardCondition?,
+    inherited: Color?,
+) {
+    val hasCondition = element.systemSignal != null || element.indicator != null
+    val condition = preview ?: telemetry.condition(element)
+    val rule = element.appearance(condition)
+    if (!element.isVisible(condition)) return
+
+    val override = rule.color?.takeIf { hasCondition }?.let(::Color)
+    val foreground = override ?: element.foreground?.let(::Color) ?: inherited
+    val color = foreground ?: MaterialTheme.colorScheme.onSurface
+    val bound = element.bounds
+    val w = parentWidth * bound.width
+    val h = parentHeight * bound.height
+    val alignmentBias = when (element.alignment) {
+        DashboardAlignment.Start -> -1f
+        DashboardAlignment.Center -> 0f
+        DashboardAlignment.End -> 1f
+    }
+    val align = BiasAlignment.Horizontal(alignmentBias)
+    val itemAlignment = BiasAlignment(alignmentBias, 0f)
+    val shape = RoundedCornerShape((element.corner * fontScale).dp)
+    val background = element.background?.let(::Color) ?: if (element.themeSurface == true) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else Color.Transparent
+    Box(
+        Modifier.absoluteOffset(parentWidth * bound.x, parentHeight * bound.y).size(w, h)
+            .clip(shape).background(background).testTag("dashboard-element-${element.id}"),
+        contentAlignment = itemAlignment,
+    ) {
+        val content = element.contentBounds()
+        val insetX = parentWidth * (content.x - bound.x)
+        val insetY = parentHeight * (content.y - bound.y)
+        Box(Modifier.fillMaxSize().padding(horizontal = insetX, vertical = insetY),
+            contentAlignment = if (element.kind == DashboardKind.Group) AbsoluteAlignment.TopLeft else itemAlignment) {
+            if (element.kind == DashboardKind.Group) {
+                for (child in children) key(child.id) {
+                    DashboardLayer(
+                        child, emptyList(), parentWidth * content.width, parentHeight * content.height, fontScale, catalog,
+                        renderer, telemetry, timingMode, preview, override ?: foreground,
+                    )
+                }
+            } else {
+                val kind = element.kind
+                val gauge = element.gauge
+                val presentation = gauge?.let(catalog::gauge)
+                val scale = remember(gauge, presentation, timingMode) {
+                    if (gauge != null && presentation != null &&
+                        (kind == DashboardKind.Dial || kind == DashboardKind.Bar || kind == DashboardKind.Graph)
+                    ) GaugeScale(gauge, presentation, timingMode) else null
+                }
+                val value = gauge?.let {
+                    if (preview != null && preview != DashboardCondition.Unavailable) {
+                        presentation!!.minValue + (presentation.maxValue - presentation.minValue) * .42f
+                    } else {
+                        telemetry.value(it)
+                    }
+                }?.let { catalog.displayValue(gauge, it, timingMode) }
+                val formatted = if (value != null) catalog.formatValue(gauge, value) else "—"
+                val label = presentation?.let { stringResource(it.title) }.orEmpty()
+                val unit = presentation?.let { stringResource(it.units) }.orEmpty()
+                val fontSize = (element.fontSize * fontScale).sp
+                when (kind) {
+                    DashboardKind.Dial -> if (scale != null) DashboardDial(
+                        element, scale, renderer, foreground, value, formatted, label, unit, fontScale, align,
+                    )
+                    DashboardKind.Bar, DashboardKind.Graph -> {
+                        val trace = gauge?.let { telemetry.history[it] }.orEmpty()
+                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = align) {
+                            Text(
+                                label, color = color, fontSize = (element.labelFontSize * fontScale).sp,
+                                lineHeight = (element.labelFontSize * fontScale).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            if (scale != null) {
+                                val track = MaterialTheme.colorScheme.surfaceVariant
+                                val accent = foreground ?: MaterialTheme.colorScheme.primary
+                                Canvas(Modifier.weight(1f).fillMaxWidth()) {
+                                    if (kind == DashboardKind.Graph) {
+                                        val right = trace.lastOrNull()?.elapsedMillis ?: 0L
+                                        drawLine(track, Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f))
+                                        val path = Path()
+                                        if (preview != null && preview != DashboardCondition.Unavailable) {
+                                            path.moveTo(0f, size.height * .74f)
+                                            path.lineTo(size.width * .25f, size.height * .58f)
+                                            path.lineTo(size.width * .5f, size.height * .65f)
+                                            path.lineTo(size.width * .75f, size.height * .39f)
+                                            path.lineTo(size.width, size.height * .58f)
+                                        }
+                                        var segment = false
+                                        for (sample in trace) {
+                                            val sampleValue = catalog.displayValue(scale.type, sample.value, timingMode)
+                                            val fraction = sampleValue.takeIf(Float::isFinite)?.let(scale::normalized)
+                                            if (fraction == null) {
+                                                segment = false
+                                                continue
+                                            }
+                                            val x = size.width * (1f - (right - sample.elapsedMillis).toFloat() / SensorChartSession.WINDOW_MILLIS)
+                                            val y = size.height * (1f - fraction)
+                                            if (segment) path.lineTo(x, y) else path.moveTo(x, y)
+                                            segment = true
+                                        }
+                                        drawPath(path, accent, style = Stroke(width = 2.dp.toPx()))
+                                    } else {
+                                        val barHeight = size.height * .30f
+                                        val barTop = Offset(0f, (size.height - barHeight) / 2f)
+                                        drawRect(track, barTop, Size(size.width, barHeight))
+                                        scale.normalized(value)?.let { drawRect(accent, barTop, Size(size.width * it, barHeight)) }
+                                    }
+                                }
+                            }
+                            Text("$formatted $unit".trim(), color = color, fontSize = fontSize, lineHeight = fontSize,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    DashboardKind.Icon -> DashboardIconImage(element, color, itemAlignment)
+                    DashboardKind.Indicator -> {
+                        val connecting = preview == null && when (telemetry.connection) {
+                            Connecting, Reconnecting, UsbAwaitingEcu, UsbReconnecting, UsbReconnectingAwaitingEcu,
+                            is ConnectionAttempt -> true
+                            else -> false
+                        }
+                        val text = element.text.ifBlank { dashboardSignalLabel(element, catalog, condition, connecting) }
+                        val indicatorColor = foreground ?: dashboardIndicatorColor(element, condition, connecting)
+                        if (text.isEmpty()) {
+                            Canvas(Modifier.fillMaxSize()) { drawCircle(indicatorColor, minOf(size.width, size.height) * .33f) }
+                        } else {
+                            Text(
+                                text, color = indicatorColor, fontSize = fontSize, lineHeight = fontSize,
+                                maxLines = if (element.themeSurface == true) 2 else 1, overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                fontWeight = if (element.themeSurface == true) FontWeight.Medium else FontWeight.Normal,
+                            )
+                        }
+                    }
+                    DashboardKind.Value, DashboardKind.Text, DashboardKind.Caption, DashboardKind.Unit -> {
+                        val text = when (kind) {
+                            DashboardKind.Value -> formatted
+                            DashboardKind.Caption -> element.text.ifBlank {
+                                if (element.shortCaption == true) shortDashboardCaption(gauge, label) else label
+                            }
+                            DashboardKind.Unit -> element.text.ifBlank { unit }
+                            else -> element.text
+                        }
+                        val styledCaption = kind == DashboardKind.Caption && element.shortCaption == true
+                        Text(
+                            text,
+                            color = if (styledCaption) foreground ?: MaterialTheme.colorScheme.onSurfaceVariant else color,
+                            fontSize = fontSize, lineHeight = fontSize,
+                            maxLines = if (kind == DashboardKind.Text) Int.MAX_VALUE else 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = when {
+                                kind == DashboardKind.Value -> FontWeight.Bold
+                                styledCaption -> FontWeight.SemiBold
+                                else -> FontWeight.Normal
+                            },
+                        )
+                    }
+                    DashboardKind.Group -> Unit
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun dashboardIndicatorColor(
+    element: DashboardElement,
+    condition: DashboardCondition,
+    connecting: Boolean,
+): Color {
+    val colors = MaterialTheme.colorScheme
+    if (condition == DashboardCondition.Unavailable) return colors.outline
+    val palette = LocalSecuPalette.current
+    if (condition == DashboardCondition.Inactive) {
+        return when {
+            element.themeSurface != true || element.systemSignal != DashboardSignal.Connection -> colors.onSurfaceVariant
+            connecting -> palette.warning
+            else -> colors.error
+        }
+    }
+    if (element.themeSurface != true) return colors.primary
+    return when (element.systemSignal) {
+        DashboardSignal.Overheat, DashboardSignal.CriticalVoltage, DashboardSignal.CriticalOilTemperature,
+        DashboardSignal.OilPressure, DashboardSignal.Knock -> colors.error
+        DashboardSignal.HotCoolant, DashboardSignal.LowVoltage, DashboardSignal.HotOil -> palette.warning
+        DashboardSignal.Connection -> palette.success
+        null -> when (element.indicator) {
+            IndicatorType.CHECK_ENGINE, IndicatorType.SYSTEM_LOCKED, IndicatorType.REV_LIM_FUEL_CUT -> colors.error
+            IndicatorType.COOLING_FAN, IndicatorType.THROTTLE -> palette.warning
+            IndicatorType.GAS_VALVE -> palette.success
+            else -> colors.primary
+        }
+    }
+}
+
+@Composable
+private fun shortDashboardCaption(gauge: GaugeType?, full: String): String {
+    val resId = when (gauge) {
+        GaugeType.TEMPERATURE -> R.string.dashboard_caption_coolant
+        GaugeType.VOLTAGE -> R.string.dashboard_caption_voltage
+        GaugeType.SYNTHETIC_LOAD -> R.string.dashboard_caption_load
+        GaugeType.IAC_VALVE -> R.string.dashboard_caption_tps
+        GaugeType.FUEL_LEVEL -> R.string.dashboard_caption_fuel
+        else -> return full
+    }
+    return stringResource(resId)
+}
+
+@Composable
+private fun DashboardDial(
+    element: DashboardElement,
+    scale: GaugeScale,
+    renderer: GaugeDialRenderer,
+    foreground: Color?,
+    value: Float?,
+    formatted: String,
+    title: String,
+    units: String,
+    fontScale: Float,
+    textAlignment: Alignment.Horizontal,
+) {
+    val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val density = LocalDensity.current
+    val sections = remember(scale, resources, context.theme) {
+        scale.sections.map { GaugeRange(it.start, it.end, Color(resources.getColor(it.color, context.theme))) }
+    }
+    val classic = remember(sections) { sections.map { it.start to (it.end to it.color) } }
+    val tickLabels = remember(scale) { scale.ticks.map(scale::format) }
+    val progress = scale.normalized(value)
+    val animated = rememberAnimatedGaugeProgress(progress ?: 0f)
+    val active = foreground ?: scale.sectionFor(value)?.let { Color(resources.getColor(it.color, context.theme)) } ?: colors.primary
+    val track = if (colors.background.luminance() > .5f) lerp(colors.outline, colors.background, .18f) else colors.surfaceVariant
+    val modern = element.gaugeStyle == DashboardGaugeStyle.PreciseArc || element.gaugeStyle == DashboardGaugeStyle.ThinNeedle
+    val below = element.gaugeStyle == DashboardGaugeStyle.Classic || element.gaugeStyle == DashboardGaugeStyle.ThinNeedle
+    Column(
+        Modifier.fillMaxSize().semantics { contentDescription = title },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (element.showDialTitle != false) {
+            Text(
+                title, modifier = Modifier.align(textAlignment), color = foreground ?: colors.onSurfaceVariant,
+                fontSize = (element.labelFontSize * fontScale).sp, lineHeight = (element.labelFontSize * fontScale).sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val edge = minOf(maxWidth, maxHeight)
+            val diameter = if (modern) (edge - 28.dp).coerceAtLeast(1.dp) else edge
+            val measure = remember(scale, diameter, density, modern) {
+                if (modern) renderer.measureNewGaugeDial(scale, diameter, density) else null
+            }
+            val readoutColor = foreground ?: colors.onSurface
+            val dialHeight = measure?.height ?: diameter
+            Canvas(Modifier.size(if (modern) diameter + 28.dp else diameter, dialHeight)) {
+                with(renderer) {
+                    drawDashboardGauge(
+                        element.gaugeStyle, scale, colors, sections, classic, animated().takeIf { progress != null },
+                        active, track, tickLabels, measure,
+                    )
+                }
+            }
+            if (!below) {
+                val shift = measure?.let { it.centerY - dialHeight / 2f } ?: 0.dp
+                Box(Modifier.absoluteOffset(y = shift)) {
+                    DashboardDialText(element, formatted, units, fontScale, readoutColor)
+                }
+            }
+        }
+        if (below) DashboardDialText(element, formatted, units, fontScale, foreground ?: colors.onSurface)
+    }
+}
+
+@Composable
+private fun DashboardDialText(element: DashboardElement, formatted: String, units: String, fontScale: Float, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(formatted, color = color, fontSize = (element.fontSize * fontScale).sp,
+            lineHeight = (element.fontSize * fontScale).sp,
+            maxLines = 1, fontWeight = FontWeight.Bold, overflow = TextOverflow.Ellipsis)
+        Text(units, color = color, fontSize = (element.unitFontSize * fontScale).sp,
+            lineHeight = (element.unitFontSize * fontScale).sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun DashboardIconImage(element: DashboardElement, color: Color, alignment: Alignment) {
+    val custom = element.customIcon
+    val tint = if (element.tintIcon) ColorFilter.tint(color) else null
+    val contentDescription = stringResource(when (element.icon) {
+        DashboardIcon.CheckEngine -> R.string.dashboard_warning_check_engine
+        DashboardIcon.Fan -> R.string.dashboard_indicator_fan
+        DashboardIcon.Fuel -> R.string.sensors_frag_fuel_level_label
+        DashboardIcon.Oil -> R.string.dashboard_warning_oil_pressure
+        DashboardIcon.Lock -> R.string.dashboard_warning_immobilizer
+    }).let { element.text.ifBlank { if (custom != null) stringResource(R.string.dashboard_custom_icon) else it } }
+    val modifier = Modifier.fillMaxSize()
+    if (custom != null) {
+        val directory = LocalContext.current.filesDir
+        val bitmap by produceState<ImageBitmap?>(null, custom, directory) {
+            value = withContext(Dispatchers.IO) {
+                val file = File(File(directory, DashboardLayoutRepository.ICON_DIRECTORY), "$custom.png")
+                BitmapFactory.decodeFile(file.path)?.asImageBitmap()
+            }
+        }
+        bitmap?.let { Image(it, contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment) }
+    } else {
+        val painter = when (element.icon) {
+            DashboardIcon.CheckEngine -> painterResource(R.drawable.indicators_check_engine_landscape)
+            DashboardIcon.Fan -> painterResource(R.drawable.indicators_fan_landscape)
+            DashboardIcon.Fuel -> painterResource(R.drawable.indicators_gasoline_landscape)
+            DashboardIcon.Oil -> painterResource(R.drawable.dashboard_oil_warning)
+            DashboardIcon.Lock -> androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Lock)
+        }
+        Image(painter, contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment)
+    }
+}
+
+@Composable
+private fun dashboardSignalLabel(
+    element: DashboardElement,
+    catalog: SensorPresentationCatalog,
+    condition: DashboardCondition,
+    connecting: Boolean,
+): String {
+    return when (element.systemSignal) {
+        DashboardSignal.Connection -> stringResource(when {
+            connecting -> R.string.dashboard_status_connecting
+            condition == DashboardCondition.Active -> R.string.dashboard_status_online
+            condition == DashboardCondition.Inactive -> R.string.dashboard_status_offline
+            else -> R.string.dashboard_status_no_data
+        })
+        DashboardSignal.OilPressure -> stringResource(R.string.dashboard_warning_oil_pressure)
+        DashboardSignal.HotCoolant -> stringResource(R.string.dashboard_warning_hot)
+        DashboardSignal.Overheat -> stringResource(R.string.dashboard_warning_overheat)
+        DashboardSignal.LowVoltage -> stringResource(R.string.dashboard_warning_low_voltage)
+        DashboardSignal.CriticalVoltage -> stringResource(R.string.dashboard_warning_critical_voltage)
+        DashboardSignal.HotOil -> stringResource(R.string.dashboard_warning_oil_hot)
+        DashboardSignal.CriticalOilTemperature -> stringResource(R.string.dashboard_warning_oil_temp)
+        DashboardSignal.Knock -> stringResource(R.string.dashboard_warning_knock)
+        null -> element.indicator?.let { stringResource(catalog.indicatorTitle(it)) }.orEmpty()
+    }
+}

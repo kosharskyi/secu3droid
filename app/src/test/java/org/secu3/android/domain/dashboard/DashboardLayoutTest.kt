@@ -1,0 +1,154 @@
+package org.secu3.android.domain.dashboard
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.secu3.android.models.DashboardGaugeStyle
+import org.secu3.android.models.sensors.GaugeType
+import org.secu3.android.models.sensors.IndicatorType
+
+class DashboardLayoutTest {
+    @Test
+    fun factoryMigratesBothBindingsAndStyle() {
+        val layout = DashboardLayout.factory(GaugeType.VOLTAGE, GaugeType.WBO_AFR, DashboardGaugeStyle.Classic)
+        val dials = layout.elements.filter { it.kind == DashboardKind.Dial }
+        assertEquals(listOf(GaugeType.VOLTAGE, GaugeType.WBO_AFR), dials.map { it.gauge })
+        assertTrue(dials.all { it.gaugeStyle == DashboardGaugeStyle.Classic })
+        assertTrue(layout.elements.any { it.gauge == GaugeType.TEMPERATURE })
+    }
+
+    @Test
+    fun factorySpreadsDriverReadoutsEvenlyAcrossTheBottom() {
+        val elements = DashboardLayout.factory().elements
+        assertTrue(elements.filter { it.kind == DashboardKind.Dial }.all { it.showDialTitle == false })
+        val cards = elements.filter { it.kind == DashboardKind.Group && it.packVisibleChildren != true }
+        assertEquals(listOf("coolant", "voltage", "fuel"), cards.map { it.id })
+        val first = cards.first().bounds
+        val last = cards.last().bounds
+        assertEquals(first.x, 1f - last.x - last.width, .0001f)
+        val gap = cards[1].bounds.x - first.x - first.width
+        for ((left, right) in cards.zipWithNext()) {
+            assertEquals(left.bounds.width, right.bounds.width, .0001f)
+            assertEquals(gap, right.bounds.x - left.bounds.x - left.bounds.width, .0001f)
+        }
+        assertEquals(
+            listOf(GaugeType.TEMPERATURE, GaugeType.VOLTAGE, GaugeType.FUEL_LEVEL),
+            cards.map { card -> elements.single { it.parentId == card.id && it.kind == DashboardKind.Value }.gauge },
+        )
+        val fuelIcon = elements.single { it.kind == DashboardKind.Icon && it.icon == DashboardIcon.Fuel }
+        assertEquals("fuel", fuelIcon.parentId)
+        assertTrue(elements.all { it.bounds.isValid() })
+    }
+
+    @Test
+    fun factoryWarningGroupContainsDriverSignalsAndFitsTwoRows() {
+        val elements = DashboardLayout.factory().elements
+        val group = elements.single { it.packVisibleChildren == true }
+        val warnings = elements.filter { it.parentId == group.id }
+        assertEquals(
+            listOf(IndicatorType.CHECK_ENGINE, IndicatorType.SYSTEM_LOCKED, IndicatorType.GAS_VALVE),
+            warnings.mapNotNull { it.indicator },
+        )
+        assertEquals(
+            setOf(
+                DashboardSignal.Connection, DashboardSignal.OilPressure,
+                DashboardSignal.Overheat, DashboardSignal.HotCoolant,
+                DashboardSignal.CriticalVoltage, DashboardSignal.LowVoltage,
+                DashboardSignal.CriticalOilTemperature, DashboardSignal.HotOil,
+            ),
+            warnings.mapNotNull { it.systemSignal }.toSet(),
+        )
+
+        val allActive = group.arrangeChildren(warnings)
+        assertEquals(2, allActive.map { it.bounds.y }.distinct().size)
+        assertTrue(allActive.all { it.bounds.isValid() })
+        val firstOfSecondRow = allActive.first { it.bounds.y > 0f }
+        assertEquals(0f, firstOfSecondRow.bounds.x, .0001f)
+    }
+
+    @Test
+    fun packedGroupUsesSiblingOrderAndUngroupsIntoThePreviewPositions() {
+        val factory = DashboardLayout.factory()
+        val changed = factory.layer(setOf("lock"), forward = false)
+        val group = changed.elements.single { it.packVisibleChildren == true }
+        val children = changed.elements.filter { it.parentId == group.id }
+        assertEquals(listOf("connection", "check-engine", "lock", "oil"), children.take(4).map { it.id })
+        val activeChildren = group.arrangeChildren(children.filter { it.isVisible(DashboardCondition.Active) })
+        val lock = activeChildren.single { it.id == "lock" }
+        val (ungrouped, _) = changed.ungroup(setOf(group.id), DashboardCondition.Active)
+        val detached = ungrouped.elements.single { it.id == "lock" }
+        assertEquals(null, detached.parentId)
+        assertBounds(lock.bounds.inside(group.contentBounds()), detached.bounds)
+    }
+
+    @Test
+    fun extraPackedRowsFitInsideTheirGroupWithoutChangingStoredStyles() {
+        val group = DashboardElement(
+            "group", DashboardKind.Group, DashboardBounds(0f, 0f, .8f, .15f), packVisibleChildren = true,
+        )
+        val children = List(5) { index ->
+            DashboardElement("$index", DashboardKind.Indicator, DashboardBounds(0f, 0f, .45f, .60f), parentId = group.id)
+        }
+
+        val arranged = group.arrangeChildren(children)
+        assertEquals(3, arranged.map { it.bounds.y }.distinct().size)
+        assertTrue(arranged.all { it.bounds.isValid() })
+        assertEquals(1f, arranged.last().bounds.y + arranged.last().bounds.height, .0001f)
+        assertTrue(arranged.first().fontSize < children.first().fontSize)
+        assertEquals(24f, children.first().fontSize)
+    }
+
+    @Test
+    fun groupKeepsPositionsAndUngroupUsesDisplayedBoundsWithPadding() {
+        val caption = DashboardElement("caption", DashboardKind.Text, DashboardBounds(.1f, .2f, .2f, .3f))
+        val number = DashboardElement("number", DashboardKind.Value, DashboardBounds(.3f, .4f, .3f, .2f), fontSize = 36f)
+        val original = DashboardLayout(listOf(caption, number))
+        val (grouped, selected) = original.group(setOf(caption.id, number.id))
+        val group = grouped.elements.first { it.id in selected }
+        val child = grouped.elements.first { it.id == number.id }
+        assertEquals(group.id, child.parentId)
+        assertBounds(number.bounds, child.bounds.inside(group.contentBounds()))
+        val moved = group.copy(bounds = DashboardBounds(.2f, .1f, .7f, .7f), padding = 20f)
+        val (ungrouped, restoredSelection) = grouped.change(moved).ungroup(selected)
+        assertEquals(setOf(caption.id, number.id), restoredSelection)
+        val detached = ungrouped.elements.first { it.id == number.id }
+        assertBounds(child.bounds.inside(moved.contentBounds()), detached.bounds)
+        assertEquals(36f, detached.fontSize)
+    }
+
+    @Test
+    fun duplicatingAGroupCopiesItsLayersWithNewIds() {
+        val original = DashboardLayout.factory()
+        val (layout, selected) = original.duplicate(setOf("coolant", "coolant-unit"))
+        val group = layout.elements.single { it.id in selected && it.kind == DashboardKind.Group }
+        val copiedChildren = layout.elements.filter { it.parentId == group.id }
+        val originalChildren = original.elements.filter { it.parentId == "coolant" }
+        assertEquals(originalChildren.map { it.kind }, copiedChildren.map { it.kind })
+        assertEquals(originalChildren.map { it.bounds }, copiedChildren.map { it.bounds })
+        assertTrue(copiedChildren.zip(originalChildren).all { (copy, source) -> copy.id != source.id })
+        assertNotEquals(original.elements.single { it.id == "coolant" }.bounds, group.bounds)
+        assertFalse(layout.delete(setOf(group.id)).elements.any { it.parentId == group.id })
+    }
+
+    @Test
+    fun resizingConstrictsTheBoundsAndDoesNotChangeFontSizes() {
+        val layout = DashboardLayout.factory()
+        val dial = layout.elements.first()
+        val resized = layout.change(
+            dial.copy(bounds = DashboardBounds(.99f, .96f, .29f, .29f)), snap = true,
+        ).elements.first()
+        assertTrue(resized.bounds.isValid())
+        assertEquals(.29f, resized.bounds.width, .001f)
+        assertEquals(dial.fontSize, resized.fontSize)
+        assertEquals(dial.unitFontSize, resized.unitFontSize)
+    }
+
+    private fun assertBounds(expected: DashboardBounds, actual: DashboardBounds) {
+        assertEquals(expected.x, actual.x, .0001f)
+        assertEquals(expected.y, actual.y, .0001f)
+        assertEquals(expected.width, actual.width, .0001f)
+        assertEquals(expected.height, actual.height, .0001f)
+    }
+}

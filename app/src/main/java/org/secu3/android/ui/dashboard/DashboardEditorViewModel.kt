@@ -1,0 +1,191 @@
+package org.secu3.android.ui.dashboard
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.secu3.android.domain.dashboard.DashboardBounds
+import org.secu3.android.domain.dashboard.DashboardCondition
+import org.secu3.android.domain.dashboard.DashboardElement
+import org.secu3.android.domain.dashboard.DashboardKind
+import org.secu3.android.domain.dashboard.DashboardLayout
+import org.secu3.android.domain.dashboard.DashboardLayoutRepository
+import org.secu3.android.ui.sensors.GaugeDialRenderer
+import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
+import java.io.IOException
+import javax.inject.Inject
+
+data class DashboardEditorState(
+    val layout: DashboardLayout? = null,
+    val selection: Set<String> = emptySet(),
+    val dirty: Boolean = false,
+    val saving: Boolean = false,
+    val saved: Boolean = false,
+    val loadFailed: Boolean = false,
+    val invalidLayout: Boolean = false,
+    val saveFailed: Boolean = false,
+    val importFailed: Boolean = false,
+    val importing: Boolean = false,
+    val canUndo: Boolean = false,
+    val snap: Boolean = false,
+    val preview: DashboardCondition = DashboardCondition.Active,
+)
+
+@HiltViewModel
+class DashboardEditorViewModel @Inject constructor(
+    private val repository: DashboardLayoutRepository,
+    val presentationCatalog: SensorPresentationCatalog,
+    val gaugeDialRenderer: GaugeDialRenderer,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(DashboardEditorState())
+    val state = mutableState.asStateFlow()
+
+    private var baseline: DashboardLayout? = null
+    private val undoHistory = ArrayDeque<DashboardEditorState>()
+    private var transformStart: DashboardEditorState? = null
+
+    init {
+        load()
+    }
+
+    fun load() {
+        if (state.value.layout != null) return
+        mutableState.update { it.copy(loadFailed = false, invalidLayout = false) }
+        viewModelScope.launch {
+            try {
+                val layout = repository.loadForEditing()
+                baseline = layout
+                mutableState.update { it.copy(layout = layout) }
+            } catch (failure: IOException) {
+                mutableState.update {
+                    it.copy(loadFailed = true, invalidLayout = failure is DashboardLayoutRepository.InvalidDashboardLayout)
+                }
+            }
+        }
+    }
+
+    fun recover() {
+        if (state.value.invalidLayout) {
+            mutableState.update { it.copy(layout = DashboardLayout.factory(), loadFailed = false, dirty = true) }
+        }
+    }
+
+    fun select(id: String?, multiple: Boolean = false) {
+        mutableState.update { current ->
+            val selection = when {
+                id == null -> emptySet()
+                !multiple -> setOf(id)
+                id in current.selection -> current.selection - id
+                else -> current.selection + id
+            }
+            current.copy(selection = selection, importFailed = false)
+        }
+    }
+
+    fun add(kind: DashboardKind) = edit { layout, selection -> layout.add(kind, selection.singleOrNull()) }
+    fun addReadout() = edit { layout, _ -> layout.addReadout() }
+
+    fun change(element: DashboardElement) = edit { layout, selection -> layout.change(element) to selection }
+
+    fun beginTransform() {
+        if (!state.value.saving) transformStart = state.value
+    }
+
+    fun transform(id: String, bounds: DashboardBounds) {
+        if (transformStart == null) return
+        edit(recordUndo = false) { layout, selection ->
+            val element = layout.elements.find { it.id == id } ?: return@edit layout to selection
+            layout.change(element.copy(bounds = bounds)) to selection
+        }
+    }
+
+    fun endTransform() {
+        val snapshot = transformStart ?: return
+        transformStart = null
+        if (snapshot.layout != state.value.layout) {
+            rememberUndo(snapshot)
+            mutableState.update { it.copy(canUndo = true) }
+        }
+    }
+
+    fun group() = edit { layout, selection -> layout.group(selection) }
+    fun ungroup() = edit { layout, selection -> layout.ungroup(selection, state.value.preview) }
+    fun duplicate() = edit { layout, selection -> layout.duplicate(selection) }
+    fun delete() = edit { layout, selection -> layout.delete(selection) to emptySet() }
+    fun layer(forward: Boolean) = edit { layout, selection -> layout.layer(selection, forward) to selection }
+    fun newLayout() = edit { _, _ -> DashboardLayout() to emptySet() }
+    fun reset() = edit { _, _ -> DashboardLayout.factory() to emptySet() }
+
+    fun toggleSnap() = mutableState.update { it.copy(snap = !it.snap) }
+    fun preview(condition: DashboardCondition) = mutableState.update { it.copy(preview = condition) }
+
+    fun undo() {
+        if (state.value.saving) return
+        val previous = undoHistory.removeLastOrNull() ?: return
+        mutableState.update {
+            it.copy(layout = previous.layout, selection = previous.selection, dirty = previous.layout != baseline,
+                canUndo = undoHistory.isNotEmpty(), saveFailed = false, importFailed = false)
+        }
+    }
+
+    fun save() {
+        val current = state.value
+        val layout = current.layout ?: return
+        if (current.saving || current.importing) return
+        mutableState.update { it.copy(saving = true, saveFailed = false) }
+        viewModelScope.launch {
+            try {
+                repository.save(layout)
+                baseline = layout
+                mutableState.update { it.copy(dirty = false, saving = false, saved = true) }
+            } catch (_: IOException) {
+                mutableState.update { it.copy(saving = false, saveFailed = true) }
+            }
+        }
+    }
+
+    fun importIcon(elementId: String, uri: Uri) {
+        if (state.value.importing || state.value.saving) return
+        mutableState.update { it.copy(importing = true, importFailed = false) }
+        viewModelScope.launch {
+            try {
+                val id = repository.importIcon(uri)
+                edit { layout, selection ->
+                    val element = layout.elements.find { it.id == elementId } ?: return@edit layout to selection
+                    layout.change(element.copy(customIcon = id, tintIcon = false)) to selection
+                }
+            } catch (_: IOException) {
+                mutableState.update { it.copy(importFailed = true) }
+            } catch (_: SecurityException) {
+                mutableState.update { it.copy(importFailed = true) }
+            } finally {
+                mutableState.update { it.copy(importing = false) }
+            }
+        }
+    }
+
+    private fun edit(
+        recordUndo: Boolean = true,
+        operation: (DashboardLayout, Set<String>) -> Pair<DashboardLayout, Set<String>>,
+    ) {
+        val current = state.value
+        val layout = current.layout ?: return
+        if (current.saving || current.saved) return
+        val (updated, selection) = operation(layout, current.selection)
+        if (updated == layout) return
+        if (recordUndo) rememberUndo(current)
+        mutableState.value = current.copy(
+            layout = updated, selection = selection, dirty = updated != baseline,
+            canUndo = undoHistory.isNotEmpty(), saveFailed = false,
+        )
+    }
+
+    private fun rememberUndo(state: DashboardEditorState) {
+        if (undoHistory.size == 30) undoHistory.removeFirst()
+        undoHistory.addLast(state)
+    }
+}

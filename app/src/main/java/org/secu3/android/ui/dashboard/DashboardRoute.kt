@@ -12,16 +12,35 @@ package org.secu3.android.ui.dashboard
 import android.content.pm.ActivityInfo
 import android.view.Window
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -31,67 +50,126 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
-import org.secu3.android.domain.sensors.DashboardWarnings
+import org.secu3.android.R
+import org.secu3.android.domain.dashboard.DashboardTelemetry
+import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.MainActivity
-import org.secu3.android.ui.DASHBOARD_ROUTE
 import org.secu3.android.ui.compose.SecuComposeTheme
 
 @Composable
 internal fun DashboardRoute(
     entry: NavBackStackEntry,
     activity: MainActivity,
-    activeRoute: String?,
-    onOpenGaugeSettings: () -> Unit,
+    onOpenEditor: () -> Unit,
 ) {
     val viewModel: DashboardViewModel = viewModel(
         viewModelStoreOwner = entry,
         factory = activity.defaultViewModelProviderFactory,
         extras = entry.defaultViewModelCreationExtras,
     )
-    val packet by viewModel.packetFlow.collectAsStateWithLifecycle(initialValue = null)
-    val connection by viewModel.connectionState.collectAsStateWithLifecycle(initialValue = null)
-    val dashboardSettings by viewModel.uiState.collectAsStateWithLifecycle()
+    val saved by viewModel.layout.collectAsStateWithLifecycle(initialValue = null)
+    val timingMode by viewModel.timingMode.collectAsStateWithLifecycle(initialValue = InjectionTimingMode.Default)
+    val layout = saved?.getOrNull()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var warnings by remember(entry.id) { mutableStateOf(DashboardWarnings()) }
-    val previousWindowState = rememberSaveable(entry.id, saver = DashboardWindowState.Saver) {
-        DashboardWindowState.capture(activity.window)
-    }
-
-    LaunchedEffect(lifecycle, viewModel, activity) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            previousWindowState.enterDashboard(activity.window)
+    var telemetry by remember(layout) { mutableStateOf(DashboardTelemetry()) }
+    LaunchedEffect(lifecycle, layout, viewModel) {
+        if (layout != null) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
-                viewModel.warnings.collect { warnings = it }
+                viewModel.telemetry(layout).collect { telemetry = it }
             } finally {
-                warnings = DashboardWarnings()
-                previousWindowState.restore(activity.window)
-                activity.applyKeepScreenOnPreference()
+                telemetry = DashboardTelemetry()
             }
         }
     }
-    DisposableEffect(activity, activeRoute) {
-        activity.requestedOrientation = if (activeRoute == DASHBOARD_ROUTE) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = expanded) { expanded = false }
+    var dashboardDarkTheme by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    DashboardTheme(darkTheme = dashboardDarkTheme) {
+        val dark = MaterialTheme.colorScheme.background.luminance() < .5f
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when {
+                    layout != null -> DashboardCanvas(
+                        layout, viewModel.presentationCatalog, viewModel.gaugeDialRenderer,
+                        Modifier.fillMaxSize(),
+                        telemetry = telemetry, timingMode = timingMode,
+                    )
+                    saved == null -> CircularProgressIndicator()
+                    else -> Text(stringResource(R.string.dashboard_editor_load_error))
+                }
+                DashboardControls(expanded = expanded, onToggle = { expanded = !expanded }) {
+                    DashboardControlAction(
+                        Icons.Filled.Edit, stringResource(R.string.dashboard_editor_title),
+                        onClick = { expanded = false; onOpenEditor() },
+                        modifier = Modifier.testTag("dashboard-open-editor"),
+                    )
+                    DashboardControlAction(
+                        if (dark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                        stringResource(if (dark) R.string.dashboard_theme_switch_to_light else R.string.dashboard_theme_switch_to_dark),
+                        onClick = { expanded = false; dashboardDarkTheme = !dark },
+                        modifier = Modifier.testTag("dashboard-theme-toggle"),
+                    )
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun DashboardTheme(darkTheme: Boolean?, content: @Composable () -> Unit) {
+    SecuComposeTheme(darkTheme = darkTheme) {
+        val inheritedColors = MaterialTheme.colorScheme
+        val warmLightColors = inheritedColors.copy(
+            background = Color(0xFFD9C7AC),
+            onBackground = Color(0xFF2E241B),
+            surface = Color(0xFFE9DCC8),
+            onSurface = Color(0xFF2E241B),
+            surfaceDim = Color(0xFFD0BFA5),
+            surfaceBright = Color(0xFFF2E7D6),
+            surfaceContainerLowest = Color(0xFFF4EADB),
+            surfaceContainerLow = Color(0xFFEFE3D1),
+            surfaceContainer = Color(0xFFE9DCC8),
+            surfaceContainerHigh = Color(0xFFE3D4BD),
+            surfaceContainerHighest = Color(0xFFDDCDB4),
+            surfaceVariant = Color(0xFFE3D4BD),
+            onSurfaceVariant = Color(0xFF493A2C),
+            outline = Color(0xFF786550),
+            outlineVariant = Color(0xFFC2AF93),
+        )
+        val colors = if (inheritedColors.background.luminance() >= 0.5f) {
+            warmLightColors
+        } else {
+            inheritedColors
+        }
+        MaterialTheme(colorScheme = colors) {
+            CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+        }
+    }
+}
+
+@Composable
+internal fun DashboardWindowEffect(activity: MainActivity) {
+    val previous = rememberSaveable(saver = DashboardWindowState.Saver) {
+        DashboardWindowState.capture(activity.window)
+    }
+    DisposableEffect(activity) {
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose {
             if (!activity.isChangingConfigurations) {
                 activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
         }
     }
-
-    SecuComposeTheme {
-        DashboardContent(
-            data = packet,
-            connectionState = connection,
-            dashboardSettings = dashboardSettings,
-            presentationCatalog = viewModel.presentationCatalog,
-            gaugeDialRenderer = viewModel.gaugeDialRenderer,
-            warnings = warnings,
-            onOpenGaugeSettings = onOpenGaugeSettings,
-        )
+    LaunchedEffect(activity) {
+        activity.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            previous.enterDashboard(activity.window)
+            try {
+                kotlinx.coroutines.awaitCancellation()
+            } finally {
+                previous.restore(activity.window)
+                activity.applyKeepScreenOnPreference()
+            }
+        }
     }
 }
 

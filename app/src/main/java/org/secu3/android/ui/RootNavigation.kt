@@ -64,7 +64,8 @@ import org.secu3.android.ui.parameters.settings.ParameterSettingsRoute
 import org.secu3.android.ui.settings.AboutScreen
 import org.secu3.android.ui.settings.SettingsRoute
 import org.secu3.android.ui.dashboard.DashboardRoute
-import org.secu3.android.ui.dashboard.DashboardGaugeSettingsRoute
+import org.secu3.android.ui.dashboard.DashboardWindowEffect
+import org.secu3.android.ui.dashboard.DashboardEditorRoute
 import org.secu3.android.ui.sensors.SensorsRoute
 import org.secu3.android.ui.sensors.settings.SensorsSettingsRoute
 import org.secu3.android.ui.diagnostics.DiagnosticsRoute
@@ -85,7 +86,7 @@ internal const val LOG_PLAYER_ROUTE = "$LOG_PLAYER_PATH/{$LOG_FILENAME_ARGUMENT}
 internal const val LOG_SETTINGS_ROUTE = "log-settings"
 internal const val FIRMWARE_ROUTE = "firmware"
 internal const val DASHBOARD_ROUTE = "dashboard"
-internal const val DASHBOARD_GAUGE_SETTINGS_ROUTE = "dashboard-gauge-settings"
+internal const val DASHBOARD_EDITOR_ROUTE = "dashboard-editor"
 internal const val SENSORS_ROUTE = "sensors"
 internal const val SENSOR_SETTINGS_ROUTE = "sensor-settings"
 internal const val DIAGNOSTICS_GRAPH_ROUTE = "diagnostics-graph"
@@ -143,7 +144,7 @@ internal fun RootNavigation(activity: MainActivity) {
             LOG_SETTINGS_ROUTE -> "log_settings"
             FIRMWARE_ROUTE -> "firmware"
             DASHBOARD_ROUTE -> "dashboard"
-            DASHBOARD_GAUGE_SETTINGS_ROUTE -> "dashboard_gauge_settings"
+            DASHBOARD_EDITOR_ROUTE -> "dashboard_editor"
             SENSORS_ROUTE -> "sensors"
             SENSOR_SETTINGS_ROUTE -> "sensor_settings"
             DIAGNOSTICS_ROUTE -> "diagnostics"
@@ -161,6 +162,9 @@ internal fun RootNavigation(activity: MainActivity) {
         }
     }
     SideEffect { activity.applyAppearance(dark) }
+    if (currentEntry?.destination?.route in setOf(DASHBOARD_ROUTE, DASHBOARD_EDITOR_ROUTE)) {
+        DashboardWindowEffect(activity)
+    }
     SecuComposeTheme(darkTheme = dark) {
       Box(Modifier.fillMaxSize()) {
         NavHost(
@@ -206,6 +210,7 @@ internal fun RootNavigation(activity: MainActivity) {
                 SettingsRoute(
                     entry,
                     activity,
+                    onOpenDashboardEditor = { navController.navigate(DASHBOARD_EDITOR_ROUTE) { launchSingleTop = true } },
                     onNavigateUp = { navController.popBackStack() },
                     onOpenAbout = { navController.navigate(ABOUT_ROUTE) { launchSingleTop = true } },
                 )
@@ -255,12 +260,11 @@ internal fun RootNavigation(activity: MainActivity) {
                 DashboardRoute(
                     entry = entry,
                     activity = activity,
-                    activeRoute = currentEntry?.destination?.route,
-                    onOpenGaugeSettings = { navController.navigate(DASHBOARD_GAUGE_SETTINGS_ROUTE) },
+                    onOpenEditor = { navController.navigate(DASHBOARD_EDITOR_ROUTE) },
                 )
             }
-            composable(DASHBOARD_GAUGE_SETTINGS_ROUTE) { entry ->
-                DashboardGaugeSettingsRoute(
+            composable(DASHBOARD_EDITOR_ROUTE) { entry ->
+                DashboardEditorRoute(
                     entry = entry,
                     activity = activity,
                     onNavigateUp = { navController.popBackStack() },

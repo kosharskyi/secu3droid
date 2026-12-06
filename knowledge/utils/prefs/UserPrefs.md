@@ -22,9 +22,9 @@ The stable `sensor_gauge_style` values are `current`, `precise_arc`, and `thin_n
 
 The stable `injection_timing_mode` values are `btdc_720`, `atdc_720`, `btdc_360`, and `atdc_360`; missing or unknown values read as the `btdc_720` default without repairing storage. Main Settings owns the selector, and Sensors, Dashboard, and Fuel Injection parameters consume this same snapshot. Parameter edits transform the displayed value back to the desktop ECU representation; unchanged rounded values retain the exact raw packet Float.
 
-## Dashboard gauge settings use stable values and one snapshot write
+## Legacy dashboard settings seed the factory layout
 
-`dashboard_left_gauge` and `dashboard_right_gauge` store `GaugeType.name`; missing or unknown names resolve in memory to RPM and vehicle speed respectively without repairing storage. `dashboard_gauge_style` stores one of `classic`, `precise_arc`, `thin_needle`, `filled_arc`, or `triangular_needle`; missing or unknown values resolve in memory to Filled Arc without repairing storage. Save the two gauge names and Dashboard style in one DataStore edit so observers receive a coherent Dashboard setup. This style setting is independent of `sensor_gauge_style` and does not change the Sensors choices or Room configuration.
+`dashboard_left_gauge` and `dashboard_right_gauge` store `GaugeType.name`; missing or unknown names resolve in memory to RPM and vehicle speed respectively without repairing storage. `dashboard_gauge_style` stores one of `classic`, `precise_arc`, `thin_needle`, `filled_arc`, or `triangular_needle`; missing or unknown values resolve in memory to Filled Arc without repairing storage. The dashboard layout repository reads them together until the user saves a layout. An explicit factory reset uses RPM, speed, and Filled Arc.
 
 ## Fuel consumption calibration is independent of the ECU injector parameter
 

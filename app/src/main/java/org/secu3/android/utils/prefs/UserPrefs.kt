@@ -99,7 +99,7 @@ class UserPrefs @Inject constructor(
         }
     }
 
-    private fun readSettings(preferences: Preferences) = Settings(
+    internal fun readSettings(preferences: Preferences) = Settings(
         showLogControls = preferences[writeLogKey] ?: false,
         isAlwaysWriteLogEnabled = preferences[alwaysWriteLogKey] ?: false,
         isBinaryLogFormatEnabled = preferences[writeBinaryKey] ?: false,

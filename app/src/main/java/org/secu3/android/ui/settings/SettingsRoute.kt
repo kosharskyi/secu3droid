@@ -58,6 +58,7 @@ internal fun SettingsRoute(
     activity: MainActivity,
     onNavigateUp: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenDashboardEditor: () -> Unit,
 ) {
     val viewModel: SettingsViewModel = viewModel(
         viewModelStoreOwner = entry,
@@ -171,6 +172,7 @@ internal fun SettingsRoute(
             onSelectDialog = viewModel::showDialog,
             onDismissDialog = viewModel::dismissDialog,
             onShowAbout = onOpenAbout,
+            onOpenDashboardEditor = onOpenDashboardEditor,
             onSelectAppearance = viewModel::setAppearanceMode,
             notificationAccessGranted = notificationAccessGranted,
             onConnectionNotifications = {

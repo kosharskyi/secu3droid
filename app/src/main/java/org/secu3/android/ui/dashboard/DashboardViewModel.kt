@@ -1,104 +1,65 @@
-/*
- *    SecuDroid  - An open source, free manager for SECU-3 engine control unit
- *    Copyright (C) 2024 Vitaliy O. Kosharskyi. Ukraine, Kyiv
- *
- *    SECU-3  - An open source, free engine control unit
- *    Copyright (C) 2007-2024 Alexey A. Shabelnikov. Ukraine, Kyiv
- *
- *    This program is free software: you can redistribute it and/or modify
- *    it under the terms of the GNU General Public License as published by
- *    the Free Software Foundation, either version 3 of the License, or
- *    (at your option) any later version.
- *
- *    This program is distributed in the hope that it will be useful,
- *    but WITHOUT ANY WARRANTY; without even the implied warranty of
- *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *    GNU General Public License for more details.
- *
- *    You should have received a copy of the GNU General Public License
- *    along with this program.  If not, see <http://www.gnu.org/licenses/>.
- *
- *    contacts:
- *                    http://secu-3.org
- *                    email: vetalkosharskiy@gmail.com
- */
-
 package org.secu3.android.ui.dashboard
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.retryWhen
 import org.secu3.android.connection.Secu3ConnectionManager
+import org.secu3.android.domain.dashboard.DashboardKind
+import org.secu3.android.domain.dashboard.DashboardLayout
+import org.secu3.android.domain.dashboard.DashboardLayoutRepository
+import org.secu3.android.domain.dashboard.DashboardTelemetry
 import org.secu3.android.domain.sensors.DashboardWarningSession
-import org.secu3.android.models.InjectionTimingMode
-import org.secu3.android.models.DashboardGaugeStyle
-import org.secu3.android.models.sensors.GaugeType
+import org.secu3.android.domain.sensors.SensorChartSession
 import org.secu3.android.ui.common.SensorPacketObserver
-import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import org.secu3.android.ui.sensors.GaugeDialRenderer
+import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import org.secu3.android.utils.Task
 import org.secu3.android.utils.prefs.UserPrefs
+import java.io.IOException
 import javax.inject.Inject
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
-    private val secu3ConnectionManager: Secu3ConnectionManager,
+    manager: Secu3ConnectionManager,
     sensorPacketObserver: SensorPacketObserver,
     warningSession: DashboardWarningSession,
-    private val userPrefs: UserPrefs,
+    private val chartSession: SensorChartSession,
+    repository: DashboardLayoutRepository,
+    userPrefs: UserPrefs,
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(DashboardUiState())
-    val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
-
-    val packetFlow = combine(
-        sensorPacketObserver.observeSensors(updateIntervalMs = 100L),
-        uiState,
-    ) { packet, settings ->
-        packet?.takeIf { settings.settingsLoaded }?.let {
-            DashboardViewData.inflate(
-                packet = it,
-                leftGauge = settings.leftGauge,
-                rightGauge = settings.rightGauge,
-                injectionTimingMode = settings.injectionTimingMode,
-            )
+    val layout = repository.layouts.map<DashboardLayout, Result<DashboardLayout>> { Result.success(it) }
+        .retryWhen { failure, _ ->
+            if (failure !is IOException) return@retryWhen false
+            emit(Result.failure(failure))
+            delay(1_000)
+            true
         }
+    val timingMode = userPrefs.observeSettings { }.map { it.injectionTimingMode }.distinctUntilChanged()
+
+    private val samples = combine(
+        sensorPacketObserver.observeSensors(100L),
+        manager.connectionStateFlow,
+        manager.firmwareInfo,
+        warningSession.observe { manager.sendNewTask(Task.Secu3ReadSensors) },
+    ) { packet, connection, firmware, warnings ->
+        DashboardTelemetry(packet, connection, warnings, firmware)
     }
 
-    val connectionState = secu3ConnectionManager.connectionStateFlow
-    val warnings = warningSession.observe {
-        secu3ConnectionManager.sendNewTask(Task.Secu3ReadSensors)
-    }
-
-    init {
-        viewModelScope.launch {
-            userPrefs.observeSettings { }
-                .collect { settings ->
-                    _uiState.update {
-                        it.copy(
-                            leftGauge = settings.dashboardLeftGauge,
-                            rightGauge = settings.dashboardRightGauge,
-                            gaugeStyle = settings.dashboardGaugeStyle,
-                            injectionTimingMode = settings.injectionTimingMode,
-                            settingsLoaded = true,
-                        )
-                    }
-                }
-        }
-    }
+    internal fun telemetry(layout: DashboardLayout) = layout.elements
+        .filter { it.kind == DashboardKind.Graph }
+        .mapNotNull { it.gauge }
+        .toSet()
+        .let { sources ->
+            if (sources.isEmpty()) samples
+            else combine(samples, chartSession.observe()) { latest, snapshot ->
+                latest.copy(history = latest.chartReadings(snapshot, sources))
+            }
+        }.onStart { emit(DashboardTelemetry()) }
 }
-
-data class DashboardUiState(
-    val leftGauge: GaugeType = UserPrefs.DEFAULT_DASHBOARD_LEFT_GAUGE,
-    val rightGauge: GaugeType = UserPrefs.DEFAULT_DASHBOARD_RIGHT_GAUGE,
-    val gaugeStyle: DashboardGaugeStyle = DashboardGaugeStyle.Default,
-    val injectionTimingMode: InjectionTimingMode = InjectionTimingMode.Default,
-    val settingsLoaded: Boolean = false,
-)

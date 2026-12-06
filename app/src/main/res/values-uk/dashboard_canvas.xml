@@ -1,0 +1,10 @@
+<resources>
+    <string name="dashboard_custom_icon">Власна іконка</string>
+    <string name="dashboard_controls">Дії панелі приладів</string>
+    <string name="dashboard_element_actions">Дії елемента</string>
+    <string name="dashboard_caption_coolant">Охол. рідина</string>
+    <string name="dashboard_caption_voltage">Напруга</string>
+    <string name="dashboard_caption_load">Навантаження</string>
+    <string name="dashboard_caption_tps">TPS</string>
+    <string name="dashboard_caption_fuel">Пальне</string>
+</resources>

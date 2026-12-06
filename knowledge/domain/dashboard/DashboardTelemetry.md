@@ -1,0 +1,7 @@
+## Firmware capability can distinguish some missing values from zero
+
+The processed `q` packet uses explicit sentinels for some readings and emits zero for several fields compiled out of certain firmware variants. Use known firmware options to identify capabilities and preserve legitimate zeros. A field can still report zero for both an unmapped physical input and a real reading when firmware exposes no distinction in this packet.
+
+## Oil pressure uses the warning session even if an analog value is present
+
+A warning binding uses `DashboardWarningSession` for the ECU error pulse and its hold interval. The numeric oil pressure binding reads the separate analog value. Disconnect clears both readings and graph history. Dashboard graphs share one `SensorChartSession`, with unavailable samples breaking the line.

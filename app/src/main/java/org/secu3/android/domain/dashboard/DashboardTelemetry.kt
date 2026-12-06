@@ -1,0 +1,92 @@
+package org.secu3.android.domain.dashboard
+
+import org.secu3.android.connection.Connected
+import org.secu3.android.connection.ConnectionState
+import org.secu3.android.domain.sensors.DashboardWarnings
+import org.secu3.android.domain.sensors.SensorChartSample
+import org.secu3.android.domain.sensors.SensorChartSnapshot
+import org.secu3.android.models.packets.input.FirmwareInfoPacket
+import org.secu3.android.models.packets.input.SensorsPacket
+import org.secu3.android.models.sensors.GaugeType
+import org.secu3.android.models.sensors.IndicatorType
+
+internal data class DashboardTelemetry(
+    val packet: SensorsPacket? = null,
+    val connection: ConnectionState? = null,
+    val warnings: DashboardWarnings = DashboardWarnings(),
+    val firmware: FirmwareInfoPacket? = null,
+    val history: Map<GaugeType, List<SensorChartSample>> = emptyMap(),
+) {
+    fun value(type: GaugeType): Float? = packet?.takeIf { connection == Connected }?.let { reading(type, it) }
+
+    fun condition(element: DashboardElement): DashboardCondition {
+        val data = packet?.takeIf { connection == Connected }
+        val active: Boolean? = when (element.systemSignal) {
+            DashboardSignal.Connection -> connection?.let { if (it == Connected) data?.let { true } else false }
+            DashboardSignal.OilPressure -> data?.takeUnless { firmware?.isSecu3T == true }?.let { warnings.lowOilPressure }
+            DashboardSignal.HotCoolant -> value(GaugeType.TEMPERATURE)?.let { it in 100f..<105f }
+            DashboardSignal.Overheat -> value(GaugeType.TEMPERATURE)?.let { it >= 105f }
+            DashboardSignal.LowVoltage -> value(GaugeType.VOLTAGE)?.let { it in 11.8f..<12.3f }
+            DashboardSignal.CriticalVoltage -> value(GaugeType.VOLTAGE)?.let { it < 11.8f }
+            DashboardSignal.HotOil -> value(GaugeType.OTS)?.let { it in 115f..<130f }
+            DashboardSignal.CriticalOilTemperature -> value(GaugeType.OTS)?.let { it >= 130f }
+            DashboardSignal.Knock -> value(GaugeType.KNOCK_RETARD)?.let { it > 0f }
+            null -> element.indicator?.let { type -> data?.let { indicator(type, it) } }
+        }
+        return when (active) {
+            true -> DashboardCondition.Active
+            false -> DashboardCondition.Inactive
+            null -> DashboardCondition.Unavailable
+        }
+    }
+
+    fun chartReadings(snapshot: SensorChartSnapshot, types: Set<GaugeType>): Map<GaugeType, List<SensorChartSample>> =
+        if (connection != Connected || snapshot.connectionState != Connected) emptyMap() else types.associateWith { type ->
+            snapshot.packetHistory.map { sample ->
+                SensorChartSample(sample.elapsedMillis, reading(type, sample.packet) ?: Float.NaN)
+            }
+        }
+
+    private fun indicator(type: IndicatorType, packet: SensorsPacket): Boolean? {
+        if (firmware != null) {
+            val available = when (type) {
+                IndicatorType.FI_FUEL -> !firmware.isFuelInjectEnabled &&
+                    (!firmware.isCarbAfrEnabled || firmware.isGdControlEnabled)
+                IndicatorType.POWER_VALVE -> !firmware.isFuelInjectEnabled
+                IndicatorType.AE, IndicatorType.REV_LIM_FUEL_CUT, IndicatorType.AFTERSTART_ENR ->
+                    firmware.isFuelInjectEnabled || firmware.isGdControlEnabled
+                IndicatorType.FLOOD_CLEAR_MODE ->
+                    firmware.isFuelInjectEnabled || firmware.isGdControlEnabled || firmware.isSmControlEnabled
+                IndicatorType.IAC_CLOSED_LOOP -> firmware.isFuelInjectEnabled
+                IndicatorType.EPAS_I_INPUT, IndicatorType.GPA4_I, IndicatorType.REFPRS_I, IndicatorType.ALTRN_I ->
+                    !firmware.isSecu3T
+                else -> true
+            }
+            if (!available) return null
+        }
+        return if (type == IndicatorType.SYSTEM_LOCKED) warnings.immobilizerLocked else type.isActive(packet)
+    }
+
+    private fun reading(type: GaugeType, packet: SensorsPacket): Float? {
+        val available = when (type) {
+            GaugeType.IAT -> packet.isAddI2Enabled
+            GaugeType.KNOCK_RETARD -> packet.knkret_use
+            GaugeType.FUEL_CONSUMPTION -> packet.speed > 0f && firmware?.isFuelInjectEnabled != false
+            GaugeType.INJ_PW, GaugeType.INJ_DUTY, GaugeType.BEGIN_INJ_PHASE, GaugeType.END_INJ_PHASE,
+            GaugeType.FUEL_CONSUMPTION_HZ, GaugeType.FUEL_CONSUMPTION_HOURLY, GaugeType.CONSUMED_FUEL ->
+                firmware?.isFuelInjectEnabled != false
+            GaugeType.CHOKE_POSITION -> firmware?.isSmControlEnabled != false && firmware?.isFuelInjectEnabled != true
+            GaugeType.IAT2, GaugeType.GRTS, GaugeType.FUEL_LEVEL, GaugeType.OIL_PRESSURE, GaugeType.OTS,
+            GaugeType.EXHAUST_GAS_TEMP, GaugeType.FUEL_TEMP, GaugeType.GAS_PRESSURE_SENS,
+            GaugeType.FUEL_PRESSURE_SENS, GaugeType.APPS1 -> firmware?.isSecu3T != true
+            GaugeType.EST_TORQUE, GaugeType.REQ_TORQUE -> firmware?.let { it.isObdSupported && it.isFuelInjectEnabled } != false
+            GaugeType.GAS_DISPENSER -> firmware?.isGdControlEnabled != false
+            GaugeType.FAN_DUTY -> firmware?.isCoolingFanPwmEnabled != false
+            GaugeType.WBO_AFR, GaugeType.AFR_DIFF -> packet.afr > 0f
+            GaugeType.WBO_AFR2, GaugeType.AFR_DIFF2 -> packet.afr2 > 0f
+            GaugeType.WBO_AFR_TABL -> packet.afrMap > 0f
+            else -> true
+        }
+        return if (available) type.getGaugeItem(packet).takeIf(Float::isFinite) else null
+    }
+}

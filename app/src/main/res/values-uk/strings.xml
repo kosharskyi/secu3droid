@@ -394,17 +394,8 @@
     <string name="raw_sensors_frag_add_io7_input_label">Вхід ADD_I7</string>
     <string name="raw_sensors_frag_add_io8_input_label">Вхід ADD_I8</string>
 
-    <string name="dashboard_gauges_title">Прилади панелі</string>
-    <string name="dashboard_gauge_style">Стиль шкал панелі приладів</string>
     <string name="dashboard_gauge_style_filled_arc">Заповнена дуга</string>
     <string name="dashboard_gauge_style_triangular_needle">Трикутна стрілка</string>
-    <string name="dashboard_gauges_configure">Налаштувати прилади панелі</string>
-    <string name="dashboard_gauges_left">Лівий прилад</string>
-    <string name="dashboard_gauges_right">Правий прилад</string>
-    <string name="dashboard_gauges_search">Пошук датчиків</string>
-    <string name="dashboard_gauges_reset">Відновити типові</string>
-    <string name="dashboard_gauges_no_results">Датчиків не знайдено</string>
-    <string name="dashboard_gauges_storage_error">Не вдалося зберегти або завантажити прилади панелі. Спробуйте ще раз.</string>
     <string name="dashboard_status_online">На звʼязку</string>
     <string name="dashboard_status_connecting">Підключення</string>
     <string name="dashboard_status_offline">Немає звʼязку</string>
@@ -418,19 +409,8 @@
     <string name="dashboard_warning_oil_hot">Олива гаряча</string>
     <string name="dashboard_warning_oil_pressure">Низький тиск оливи</string>
     <string name="dashboard_warning_immobilizer">Запуск заблоковано іммобілайзером</string>
-    <string name="dashboard_warning_rev_limit">Відсічка пального за обертами</string>
     <string name="dashboard_warning_knock">Детонація</string>
     <string name="dashboard_indicator_fan">Вентилятор</string>
-    <string name="dashboard_readout_clt">Темп.Дв.</string>
-    <string name="dashboard_readout_voltage">Напр.</string>
-    <string name="dashboard_readout_load">Навант.</string>
-    <string name="dashboard_readout_tps">Дрос.</string>
-    <string name="dashboard_readout_oil">Олива</string>
-    <string name="dashboard_readout_afr">AFR</string>
-    <string name="dashboard_readout_fuel">Паливо</string>
-    <string name="dashboard_readout_map">MAP</string>
-    <string name="dashboard_readout_iat">Впуск</string>
-    <string name="dashboard_readout_aux">Дод.</string>
 
     <string name="service_working_in_background">Secu3Droid працює у фоні</string>
     <string name="exit">Вихід</string>

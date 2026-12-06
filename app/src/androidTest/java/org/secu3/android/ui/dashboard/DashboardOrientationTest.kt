@@ -20,7 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.secu3.android.R
 import org.secu3.android.ui.DASHBOARD_ROUTE
-import org.secu3.android.ui.DASHBOARD_GAUGE_SETTINGS_ROUTE
+import org.secu3.android.ui.DASHBOARD_EDITOR_ROUTE
 import org.secu3.android.ui.HOME_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.utils.prefs.UserPrefs
@@ -29,7 +29,7 @@ import kotlinx.coroutines.runBlocking
 
 class DashboardOrientationTest {
     @Test
-    fun settingsRouteTemporarilyReleasesDashboardWindowStateAndBackRestoresIt() {
+    fun editorKeepsDashboardImmersiveUntilLeavingBothRoutes() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitNavigationReady(scenario)
             var keepScreenOnPreference = false
@@ -52,7 +52,7 @@ class DashboardOrientationTest {
                     val keepFlag = activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
                     observedHomeState = "route=$route orientation=${activity.requestedOrientation} bars=$bars keepScreenOn=$keepFlag expectedKeep=$keepScreenOnPreference"
                     if (route == HOME_ROUTE && activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED &&
-                        (bars and primarySystemBarsMask) == primarySystemBarsMask && keepFlag == keepScreenOnPreference
+                        (bars and WindowInsetsCompat.Type.statusBars()) != 0 && keepFlag == keepScreenOnPreference
                     ) {
                         homeSystemBarsMask = bars
                     }
@@ -66,31 +66,16 @@ class DashboardOrientationTest {
             assertDashboardActive(scenario)
 
             scenario.onActivity {
-                requireNotNull(it.rootNavigationController).navigate(DASHBOARD_GAUGE_SETTINGS_ROUTE)
+                requireNotNull(it.rootNavigationController).navigate(DASHBOARD_EDITOR_ROUTE)
             }
-            val timeoutAt = SystemClock.elapsedRealtime() + 10_000L
-            var settingsWindowRestored = false
-            var observedSettingsState = "not observed"
-            do {
-                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-                scenario.onActivity { activity ->
-                    val route = activity.rootNavigationController?.currentDestination?.route
-                    val bars = systemBarsVisibilityMask(activity)
-                    val keepFlag = activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
-                    observedSettingsState = "route=$route orientation=${activity.requestedOrientation} bars=$bars keepScreenOn=$keepFlag expectedKeep=$keepScreenOnPreference"
-                    settingsWindowRestored = route == DASHBOARD_GAUGE_SETTINGS_ROUTE &&
-                        activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED &&
-                        bars == requireNotNull(homeSystemBarsMask) &&
-                        keepFlag == keepScreenOnPreference
-                }
-                if (!settingsWindowRestored) SystemClock.sleep(50L)
-            } while (!settingsWindowRestored && SystemClock.elapsedRealtime() < timeoutAt)
-            assertTrue("settings route restores normal window mode ($observedSettingsState)", settingsWindowRestored)
+            awaitDashboardUiState(scenario, DASHBOARD_EDITOR_ROUTE)
+            assertDashboardActive(scenario, DASHBOARD_EDITOR_ROUTE)
 
             scenario.onActivity { requireNotNull(it.rootNavigationController).popBackStack() }
             awaitDashboardUiState(scenario)
             assertDashboardActive(scenario)
             scenario.onActivity { requireNotNull(it.rootNavigationController).popBackStack() }
+            awaitHomeWindowState(scenario, keepScreenOnPreference, requireNotNull(homeSystemBarsMask))
         }
     }
 
@@ -133,7 +118,8 @@ class DashboardOrientationTest {
                         originalLightNavigation = controller.isAppearanceLightNavigationBars
                         originalBarsBehavior = controller.systemBarsBehavior
                         originalSystemBarsMask = systemBarsVisibilityMask(activity)
-                        assertEquals(primarySystemBarsMask, originalSystemBarsMask and primarySystemBarsMask)
+                        // Large-screen taskbars can be stashed when the Activity is in portrait.
+                        assertTrue(originalSystemBarsMask and WindowInsetsCompat.Type.statusBars() != 0)
                         activity.openDashboard()
                     }
 
@@ -179,10 +165,10 @@ class DashboardOrientationTest {
         throw AssertionError("Navigation did not become ready after preferences loaded")
     }
 
-    private fun assertDashboardActive(scenario: ActivityScenario<MainActivity>) {
+    private fun assertDashboardActive(scenario: ActivityScenario<MainActivity>, route: String = DASHBOARD_ROUTE) {
         scenario.onActivity { activity ->
             assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, activity.requestedOrientation)
-            assertEquals(DASHBOARD_ROUTE, activity.rootNavigationController?.currentDestination?.route)
+            assertEquals(route, activity.rootNavigationController?.currentDestination?.route)
             assertEquals(0, systemBarsVisibilityMask(activity) and primarySystemBarsMask)
             assertEquals(
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE,
@@ -208,13 +194,13 @@ class DashboardOrientationTest {
     private val primarySystemBarsMask: Int
         get() = WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars()
 
-    private fun awaitDashboardUiState(scenario: ActivityScenario<MainActivity>) {
+    private fun awaitDashboardUiState(scenario: ActivityScenario<MainActivity>, route: String = DASHBOARD_ROUTE) {
         val timeoutAt = SystemClock.elapsedRealtime() + 10_000L
         var ready = false
         do {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             scenario.onActivity { activity ->
-                ready = activity.rootNavigationController?.currentDestination?.route == DASHBOARD_ROUTE &&
+                ready = activity.rootNavigationController?.currentDestination?.route == route &&
                     (systemBarsVisibilityMask(activity) and primarySystemBarsMask) == 0 &&
                     activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
             }

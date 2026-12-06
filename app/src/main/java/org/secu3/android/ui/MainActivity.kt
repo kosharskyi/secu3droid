@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
             userPrefs.observeSettings {
                 uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
             }.collect { settings ->
-                if (activeComposeRoute != DASHBOARD_ROUTE) {
+                if (!isDashboardActive()) {
                     if (settings.isKeepScreenAliveActive) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
@@ -164,6 +164,7 @@ class MainActivity : ComponentActivity() {
         val controller = rootNavController ?: return
         val destination = controller.currentDestination ?: return
         val request = viewModel.pendingNavigation.value ?: return
+        if (!request.userInitiated && destination.route in setOf(DASHBOARD_ROUTE, DASHBOARD_EDITOR_ROUTE)) return
         viewModel.completeNavigation(request)
         if (request.automaticHomeOnlyFromStart && destination.route != START_ROUTE) return
         val route = request.route
@@ -248,7 +249,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() {
         super.onResume()
-        if (activeComposeRoute == DASHBOARD_ROUTE) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (isDashboardActive()) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else applyKeepScreenOnPreference()
         if (!isDeviceUnlocked()) {
             startRouteForegroundHandler?.invoke(false)
@@ -318,11 +319,14 @@ class MainActivity : ComponentActivity() {
         accessibility.getRecommendedTimeoutMillis(nominalMillis.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
     }
 
+    private fun isDashboardActive() =
+        activeComposeRoute == DASHBOARD_ROUTE || activeComposeRoute == DASHBOARD_EDITOR_ROUTE
+
     internal fun applyKeepScreenOnPreference() {
         lifecycleScope.launch {
             try {
                 val keepScreenOn = viewModel.prefs.settings.first().isKeepScreenAliveActive
-                if (activeComposeRoute == DASHBOARD_ROUTE || keepScreenOn) {
+                if (isDashboardActive() || keepScreenOn) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

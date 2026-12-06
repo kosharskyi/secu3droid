@@ -1,0 +1,378 @@
+package org.secu3.android.domain.dashboard
+
+import androidx.annotation.Keep
+import org.secu3.android.models.DashboardGaugeStyle
+import org.secu3.android.models.sensors.GaugeType
+import org.secu3.android.models.sensors.IndicatorType
+import java.util.UUID
+import kotlin.math.round
+
+@Keep
+data class DashboardBounds(val x: Float, val y: Float, val width: Float, val height: Float) {
+    fun inside(parent: DashboardBounds) = DashboardBounds(
+        parent.x + x * parent.width, parent.y + y * parent.height,
+        width * parent.width, height * parent.height,
+    )
+
+    fun relativeTo(parent: DashboardBounds) = DashboardBounds(
+        (x - parent.x) / parent.width, (y - parent.y) / parent.height,
+        width / parent.width, height / parent.height,
+    )
+
+    internal fun constrained(snap: Boolean): DashboardBounds {
+        val w = width.coerceIn(MIN_SIZE, 1f)
+        val h = height.coerceIn(MIN_SIZE, 1f)
+        return DashboardBounds(snapCoordinate(x, snap).coerceIn(0f, 1f - w), snapCoordinate(y, snap).coerceIn(0f, 1f - h), w, h)
+    }
+
+    internal fun isValid(): Boolean =
+        x >= 0f && y >= 0f && width > 0f && height > 0f && x + width <= 1.0001f && y + height <= 1.0001f
+
+    companion object {
+        internal const val MIN_SIZE = .015f
+
+        internal fun snapCoordinate(value: Float, snap: Boolean): Float {
+            val steps = DashboardLayout.GRID_STEPS
+            return if (snap) round(value * steps) / steps else value
+        }
+    }
+}
+
+@Keep enum class DashboardKind { Dial, Bar, Graph, Value, Text, Caption, Unit, Indicator, Icon, Group }
+@Keep enum class DashboardSignal { OilPressure, Connection, HotCoolant, Overheat, LowVoltage, CriticalVoltage, HotOil, CriticalOilTemperature, Knock }
+@Keep enum class DashboardIcon { CheckEngine, Fan, Fuel, Oil, Lock }
+@Keep enum class DashboardAlignment { Start, Center, End }
+enum class DashboardCondition { Active, Inactive, Unavailable }
+
+@Keep
+data class DashboardAppearance(val visible: Boolean = true, val color: Long? = null)
+
+@Keep
+data class DashboardElement(
+    val id: String,
+    val kind: DashboardKind,
+    val bounds: DashboardBounds,
+    val parentId: String? = null,
+    val gauge: GaugeType? = null,
+    val indicator: IndicatorType? = null,
+    val systemSignal: DashboardSignal? = null,
+    val text: String = "",
+    val gaugeStyle: DashboardGaugeStyle = DashboardGaugeStyle.Default,
+    val icon: DashboardIcon = DashboardIcon.CheckEngine,
+    val customIcon: String? = null,
+    val tintIcon: Boolean = true,
+    val foreground: Long? = null,
+    val background: Long? = null,
+    val corner: Float = 0f,
+    val padding: Float = 0f,
+    val fontSize: Float = 24f,
+    val labelFontSize: Float = 16f,
+    val unitFontSize: Float = 14f,
+    val alignment: DashboardAlignment = DashboardAlignment.Center,
+    val active: DashboardAppearance = DashboardAppearance(),
+    val inactive: DashboardAppearance = DashboardAppearance(),
+    val unavailable: DashboardAppearance = DashboardAppearance(),
+    val showDialTitle: Boolean? = null,
+    val themeSurface: Boolean? = null,
+    val shortCaption: Boolean? = null,
+    val packVisibleChildren: Boolean? = null,
+) {
+    fun contentBounds(): DashboardBounds {
+        val horizontal = (padding / DashboardLayout.REFERENCE_WIDTH).coerceAtMost(bounds.width * .48f)
+        val vertical = (padding * DashboardLayout.ASPECT_RATIO / DashboardLayout.REFERENCE_WIDTH)
+            .coerceAtMost(bounds.height * .48f)
+        return DashboardBounds(
+            bounds.x + horizontal, bounds.y + vertical,
+            bounds.width - horizontal * 2f, bounds.height - vertical * 2f,
+        )
+    }
+
+    fun appearance(condition: DashboardCondition): DashboardAppearance = when (condition) {
+        DashboardCondition.Active -> active
+        DashboardCondition.Inactive -> inactive
+        DashboardCondition.Unavailable -> unavailable
+    }
+
+    fun isVisible(condition: DashboardCondition): Boolean =
+        (indicator == null && systemSignal == null) || appearance(condition).visible
+
+    internal fun arrangeChildren(visibleChildren: List<DashboardElement>): List<DashboardElement> {
+        if (packVisibleChildren != true) return visibleChildren
+
+        var x = 0f
+        var y = 0f
+        var rowHeight = 0f
+        val arranged = visibleChildren.map { child ->
+            val bounds = child.bounds
+            if (x > 0f && x + bounds.width > 1.0001f) {
+                x = 0f
+                y += rowHeight + .02f
+                rowHeight = 0f
+            }
+            val placed = child.copy(bounds = bounds.copy(x = x, y = y))
+            x += bounds.width + .01f
+            rowHeight = maxOf(rowHeight, bounds.height)
+            placed
+        }
+        val height = y + rowHeight
+        if (height <= 1f) return arranged
+        val scale = 1f / height
+        return arranged.map { child ->
+            child.copy(
+                bounds = child.bounds.copy(y = child.bounds.y * scale, height = child.bounds.height * scale),
+                fontSize = child.fontSize * scale,
+                labelFontSize = child.labelFontSize * scale,
+                unitFontSize = child.unitFontSize * scale,
+                padding = child.padding * scale,
+                corner = child.corner * scale,
+            )
+        }
+    }
+
+    companion object {
+        fun create(kind: DashboardKind, bounds: DashboardBounds, parentId: String? = null) = DashboardElement(
+            id = UUID.randomUUID().toString(),
+            kind = kind,
+            bounds = bounds,
+            parentId = parentId,
+            gauge = when (kind) {
+                DashboardKind.Dial, DashboardKind.Bar, DashboardKind.Graph, DashboardKind.Value,
+                DashboardKind.Caption, DashboardKind.Unit -> GaugeType.RPM
+                else -> null
+            },
+            indicator = IndicatorType.CHECK_ENGINE.takeIf { kind == DashboardKind.Indicator || kind == DashboardKind.Icon },
+        )
+    }
+}
+
+@Keep
+data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
+    fun add(kind: DashboardKind, selectedId: String?): Pair<DashboardLayout, Set<String>> {
+        val parent = elements.firstOrNull { it.id == selectedId }?.let {
+            if (it.kind == DashboardKind.Group) it.id else it.parentId
+        }
+        val bounds = when (kind) {
+            DashboardKind.Dial -> DashboardBounds(.28f, .18f, .44f, .64f)
+            DashboardKind.Graph -> DashboardBounds(.25f, .25f, .50f, .50f)
+            DashboardKind.Icon, DashboardKind.Indicator -> DashboardBounds(.43f, .40f, .14f, .20f)
+            else -> DashboardBounds(.3f, .40f, .4f, .20f)
+        }
+        val element = DashboardElement.create(kind, bounds, parent.takeUnless { kind == DashboardKind.Group })
+        return copy(elements = elements + element) to setOf(element.id)
+    }
+
+    fun addReadout(): Pair<DashboardLayout, Set<String>> {
+        val group = DashboardElement.create(DashboardKind.Group, DashboardBounds(.27f, .39f, .46f, .22f))
+            .copy(background = 0x226687a0, corner = 8f)
+        val caption = DashboardElement.create(DashboardKind.Caption, DashboardBounds(.03f, .04f, .94f, .36f), group.id)
+            .copy(fontSize = 16f)
+        val value = DashboardElement.create(DashboardKind.Value, DashboardBounds(.06f, .40f, .65f, .55f), group.id)
+            .copy(fontSize = 30f)
+        val unit = DashboardElement.create(DashboardKind.Unit, DashboardBounds(.71f, .40f, .25f, .55f), group.id)
+            .copy(fontSize = 16f)
+        return copy(elements = elements + listOf(group, caption, value, unit)) to setOf(group.id)
+    }
+
+    fun change(element: DashboardElement, snap: Boolean = false): DashboardLayout {
+        if (listOf(element.bounds.x, element.bounds.y, element.bounds.width, element.bounds.height).any { !it.isFinite() }) {
+            return this
+        }
+        return copy(elements = elements.map {
+            if (it.id == element.id) element.copy(
+                bounds = if (element.bounds == it.bounds) it.bounds else element.bounds.constrained(snap),
+                fontSize = element.fontSize.takeIf(Float::isFinite)?.coerceIn(4f, 200f) ?: it.fontSize,
+                labelFontSize = element.labelFontSize.takeIf(Float::isFinite)?.coerceIn(4f, 200f) ?: it.labelFontSize,
+                unitFontSize = element.unitFontSize.takeIf(Float::isFinite)?.coerceIn(4f, 200f) ?: it.unitFontSize,
+                corner = element.corner.takeIf(Float::isFinite)?.coerceIn(0f, 100f) ?: it.corner,
+                padding = element.padding.takeIf(Float::isFinite)?.coerceIn(0f, 100f) ?: it.padding,
+                text = element.text.take(300),
+            ) else it
+        })
+    }
+
+    fun group(selected: Set<String>): Pair<DashboardLayout, Set<String>> {
+        val parts = elements.filter { it.id in selected }
+        if (parts.size < 2 || parts.any { it.parentId != null || it.kind == DashboardKind.Group }) return this to selected
+        val left = parts.minOf { it.bounds.x }
+        val top = parts.minOf { it.bounds.y }
+        val groupBounds = DashboardBounds(
+            left, top, parts.maxOf { it.bounds.x + it.bounds.width } - left,
+            parts.maxOf { it.bounds.y + it.bounds.height } - top,
+        )
+        val group = DashboardElement.create(DashboardKind.Group, groupBounds)
+        val updated = elements.flatMap { element ->
+            if (element.id !in selected) listOf(element)
+            else if (element.id == parts.last().id) {
+                listOf(group) + parts.map { it.copy(parentId = group.id, bounds = it.bounds.relativeTo(groupBounds)) }
+            } else emptyList()
+        }
+        return copy(elements = updated) to setOf(group.id)
+    }
+
+    fun ungroup(
+        selected: Set<String>,
+        preview: DashboardCondition = DashboardCondition.Active,
+    ): Pair<DashboardLayout, Set<String>> {
+        val groups = elements.filter { it.id in selected && it.kind == DashboardKind.Group }.associateBy { it.id }
+        val detached = elements.filter { it.parentId in groups }.groupBy { it.parentId }
+        val updated = elements.flatMap { element ->
+            when {
+                element.parentId in groups -> emptyList()
+                element.id in groups -> {
+                    val children = detached[element.id].orEmpty()
+                    val flowBounds = if (element.packVisibleChildren == true) {
+                        element.arrangeChildren(children.filter { it.isVisible(preview) }).associate { it.id to it.bounds }
+                    } else emptyMap()
+                    children.map { child ->
+                        val bounds = flowBounds[child.id] ?: child.bounds
+                        child.copy(parentId = null, bounds = bounds.inside(element.contentBounds()))
+                    }
+                }
+                else -> listOf(element)
+            }
+        }
+        return copy(elements = updated) to ((selected - groups.keys) + detached.values.flatten().map { it.id })
+    }
+
+    fun duplicate(selected: Set<String>): Pair<DashboardLayout, Set<String>> {
+        val originals = elements.filter { it.id in selected || it.parentId in selected }
+        val ids = originals.associate { it.id to UUID.randomUUID().toString() }
+        val copies = originals.map { element ->
+            val parent = ids[element.parentId]
+            element.copy(
+                id = ids.getValue(element.id),
+                parentId = parent ?: element.parentId,
+                bounds = if (parent != null) element.bounds else element.bounds
+                    .copy(x = element.bounds.x + 0.025f, y = element.bounds.y + 0.025f).constrained(snap = false),
+            )
+        }
+        return copy(elements = elements + copies) to selected.mapNotNull(ids::get).toSet()
+    }
+
+    fun delete(selected: Set<String>) = copy(elements = elements.filterNot { it.id in selected || it.parentId in selected })
+
+    fun layer(selected: Set<String>, forward: Boolean): DashboardLayout {
+        val updated = elements.toMutableList()
+        val indices = if (forward) updated.indices.reversed() else updated.indices
+        for (index in indices) {
+            val element = updated[index]
+            if (element.id !in selected) continue
+            val siblings = if (forward) (index + 1)..updated.lastIndex else (index - 1) downTo 0
+            val neighbor = siblings.firstOrNull { updated[it].parentId == element.parentId } ?: continue
+            if (updated[neighbor].id in selected) continue
+            updated[index] = updated[neighbor]
+            updated[neighbor] = element
+        }
+        return copy(elements = updated)
+    }
+
+    companion object {
+        const val ASPECT_RATIO = 16f / 9f
+        const val REFERENCE_WIDTH = 640f
+        const val GRID_STEPS = 20
+
+        fun factory(
+            left: GaugeType = GaugeType.RPM,
+            right: GaugeType = GaugeType.VEHICLE_SPEED,
+            style: DashboardGaugeStyle = DashboardGaugeStyle.Default,
+        ): DashboardLayout {
+            val amber = 0xffffb347
+            val red = 0xffed6660
+            val hidden = DashboardAppearance(visible = false)
+            val sideMargin = .035f
+            val cardGap = .014f
+            val readouts = listOf("coolant" to GaugeType.TEMPERATURE, "voltage" to GaugeType.VOLTAGE, "fuel" to GaugeType.FUEL_LEVEL)
+            val cardWidth = (1f - 2 * sideMargin - (readouts.size - 1) * cardGap) / readouts.size
+            val warnings = DashboardElement(
+                "warnings", DashboardKind.Group, DashboardBounds(.035f, .071f, .85f, .153f),
+                packVisibleChildren = true,
+            )
+
+            fun dial(id: String, x: Float, gauge: GaugeType) = DashboardElement(
+                id, DashboardKind.Dial, DashboardBounds(x, .225f, .447f, .593f),
+                gauge = gauge, gaugeStyle = style, fontSize = 47f, unitFontSize = 15f, showDialTitle = false,
+            )
+
+            fun readout(id: String, index: Int, gauge: GaugeType): List<DashboardElement> {
+                val card = DashboardElement(
+                    id, DashboardKind.Group, DashboardBounds(sideMargin + index * (cardWidth + cardGap), .83f, cardWidth, .135f),
+                    corner = 13f, themeSurface = true,
+                )
+                val hasFuelIcon = gauge == GaugeType.FUEL_LEVEL
+                val captionX = if (hasFuelIcon) .28f else .10f
+                val cardLayers = mutableListOf(
+                    card,
+                    DashboardElement(
+                        "$id-label", DashboardKind.Caption, DashboardBounds(captionX, .08f, .90f - captionX, .35f),
+                        parentId = id, gauge = gauge, fontSize = 14f, alignment = DashboardAlignment.Start, shortCaption = true,
+                    ),
+                    DashboardElement(
+                        "$id-value", DashboardKind.Value, DashboardBounds(.10f, .43f, .64f, .51f),
+                        parentId = id, gauge = gauge, fontSize = 22f, alignment = DashboardAlignment.Start,
+                    ),
+                    DashboardElement(
+                        "$id-unit", DashboardKind.Unit, DashboardBounds(.74f, .53f, .17f, .41f),
+                        parentId = id, gauge = gauge, fontSize = 13f, alignment = DashboardAlignment.End,
+                    ),
+                )
+                if (hasFuelIcon) {
+                    cardLayers += DashboardElement(
+                        "fuel-icon", DashboardKind.Icon, DashboardBounds(.10f, .12f, .14f, .25f),
+                        parentId = id, icon = DashboardIcon.Fuel,
+                    )
+                }
+                return cardLayers
+            }
+
+            fun lamp(
+                id: String,
+                index: Int,
+                icon: DashboardIcon,
+                color: Long,
+                indicator: IndicatorType? = null,
+                signal: DashboardSignal? = null,
+            ) = DashboardElement(
+                id, DashboardKind.Icon,
+                DashboardBounds(.18f + index * .052f, .071f, .042f, .075f).relativeTo(warnings.bounds),
+                parentId = warnings.id, indicator = indicator, systemSignal = signal, icon = icon,
+                padding = 4f, corner = 7f, themeSurface = true,
+                active = DashboardAppearance(color = color), inactive = hidden, unavailable = hidden,
+            )
+
+            fun warningBounds(start: Float, top: Float, index: Int, width: Float) =
+                DashboardBounds(start + index * (width + .010f), top, width, .075f)
+
+            fun status(
+                id: String,
+                bounds: DashboardBounds,
+                indicator: IndicatorType? = null,
+                signal: DashboardSignal? = null,
+            ) = DashboardElement(
+                id, DashboardKind.Indicator, bounds.relativeTo(warnings.bounds),
+                parentId = warnings.id, indicator = indicator, systemSignal = signal,
+                fontSize = 11f, corner = 7f, themeSurface = true, padding = 1.5f,
+                inactive = if (signal == DashboardSignal.Connection) DashboardAppearance() else hidden,
+                unavailable = if (signal == DashboardSignal.Connection) DashboardAppearance() else hidden,
+            )
+
+            return DashboardLayout(
+                listOf(
+                    dial("left", .043f, left),
+                    dial("right", .510f, right),
+                    warnings,
+                    status("connection", DashboardBounds(.035f, .071f, .135f, .075f), signal = DashboardSignal.Connection),
+                    lamp("check-engine", 0, DashboardIcon.CheckEngine, amber, IndicatorType.CHECK_ENGINE),
+                    lamp("oil", 1, DashboardIcon.Oil, red, signal = DashboardSignal.OilPressure),
+                    lamp("lock", 2, DashboardIcon.Lock, red, IndicatorType.SYSTEM_LOCKED),
+                    status("overheat", warningBounds(.390f, .071f, 0, .116f), signal = DashboardSignal.Overheat),
+                    status("hot-coolant", warningBounds(.390f, .071f, 1, .116f), signal = DashboardSignal.HotCoolant),
+                    status("critical-voltage", warningBounds(.390f, .071f, 2, .116f), signal = DashboardSignal.CriticalVoltage),
+                    status("low-voltage", warningBounds(.390f, .071f, 3, .116f), signal = DashboardSignal.LowVoltage),
+                    status("critical-oil", warningBounds(.035f, .149f, 0, .133f), signal = DashboardSignal.CriticalOilTemperature),
+                    status("hot-oil", warningBounds(.035f, .149f, 1, .133f), signal = DashboardSignal.HotOil),
+                    status("gas-valve", warningBounds(.035f, .149f, 2, .133f), IndicatorType.GAS_VALVE),
+                ) + readouts.flatMapIndexed { index, (id, gauge) -> readout(id, index, gauge) },
+            )
+        }
+    }
+}
