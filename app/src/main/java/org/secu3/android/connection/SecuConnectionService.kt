@@ -25,6 +25,7 @@
 
 package org.secu3.android.connection
 
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.ServiceCompat
@@ -38,7 +39,10 @@ class SecuConnectionService : LifecycleService() {
     @Inject
     internal lateinit var notificationPublisher: ConnectionNotificationPublisher
 
-    override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int {
+    @Inject
+    internal lateinit var serviceManager: ServiceManager
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         var foregroundServiceType = 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             foregroundServiceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
@@ -46,7 +50,9 @@ class SecuConnectionService : LifecycleService() {
 
         ServiceCompat.startForeground(this, ConnectionNotificationPublisher.NOTIFICATION_ID, notificationPublisher.foregroundNotification(), foregroundServiceType)
 
-        return super.onStartCommand(intent, flags, startId)
+        return super.onStartCommand(intent, flags, startId).also {
+            if (intent != null) serviceManager.onForegroundStarted()
+        }
     }
 
     override fun onDestroy() {

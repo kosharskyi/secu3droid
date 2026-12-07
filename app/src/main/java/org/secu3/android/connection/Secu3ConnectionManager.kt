@@ -184,16 +184,16 @@ class Secu3ConnectionManager @Inject constructor(
 
     @Synchronized private fun reconcileConnectionService() {
         if (!isServiceEligibleState(currentConnectionState)) {
-            stopConnectionService()
+            serviceManager.stopService()
             return
         }
         when (backgroundWorkEnabled.value) {
             true -> try {
-                serviceManager.startForegroundService(SecuConnectionService::class.java)
+                serviceManager.startForegroundService()
             } catch (failure: Exception) {
                 Log.e(javaClass.simpleName, "Could not start connection service", failure)
             }
-            false -> stopConnectionService()
+            false -> serviceManager.stopService()
             null -> Unit
         }
     }
@@ -304,14 +304,6 @@ class Secu3ConnectionManager @Inject constructor(
 
     @Synchronized private fun drainPendingEvents(connection: Connection<*>) {
         connection.consumePendingEvents { handleConnectionEvent(connection, it) }
-    }
-
-    private fun stopConnectionService() {
-        try {
-            serviceManager.stopService(SecuConnectionService::class.java)
-        } catch (failure: Exception) {
-            Log.e(javaClass.simpleName, "Could not stop connection service", failure)
-        }
     }
 
     private fun isServiceEligibleState(state: ConnectionState) = state == Connected || state == Reconnecting ||

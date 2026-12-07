@@ -226,7 +226,7 @@ class SensorConfigurationObservationTest {
 
         suspend fun close() {
             InstrumentationRegistry.getInstrumentation().runOnMainSync { viewModelStore.clear() }
-            serviceManager.stopService(org.secu3.android.connection.SecuConnectionService::class.java)
+            serviceManager.stopService()
             (Secu3ConnectionManager::class.java.getDeclaredField("scope").apply { isAccessible = true }.get(manager) as CoroutineScope).cancel()
             ConnectionTestDriver(manager, usb).shutdown()
             ConnectionTestDriver(manager, bluetooth).shutdown()
