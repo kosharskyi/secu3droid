@@ -18,3 +18,5 @@ Connection duration uses monotonic timestamps at existing connection-state trans
 The app does not send ECU sensor values, packets, Bluetooth addresses or names, file names, paths, URIs, log contents, or raw exception messages. Some USB open errors and user cancellations do not have a reliable typed distinction in the current transport contract, so they are not labeled as connection failures. Cancelling or denying an export before a save starts does not create a failed export event.
 
 Firebase Analytics may also collect its standard app events and app/device information. The Android Advertising ID is disabled for Analytics and ad-personalization signals are disabled. Analytics initializes only after the saved setting is enabled. Crash reporting remains a separate Firebase service; its Analytics breadcrumb integration is disabled so Analytics does not need to initialize before the user's choice.
+
+Crash reports can include timestamps and fixed lifecycle messages for starting and stopping the background connection service. These messages contain no ECU data or device identifiers.

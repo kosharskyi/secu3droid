@@ -44,7 +44,7 @@ Request the service only when background work is enabled and the published statu
 
 The injected `ServiceManager` only issues Android service commands. It has no connection policy, owner tokens or ECU identity. Service destruction performs local foreground cleanup without calling the connection manager. A service-start failure must leave transport/status intact and allow a later reconciliation to retry; it must not terminate the outcome collector. Unknown preference policy preserves the current request only while the status remains eligible, never after a disconnect.
 
-The manager does not cache whether Android currently runs the service. Reissue start or stop commands whenever status and the known preference call for that action; Android treats repeated service commands idempotently. For an eligible status with an unknown preference, issue no policy command. Any ineligible status always issues stop, including while preference state is unknown. Notification refresh uses the same eligible-status and enabled-preference check.
+The manager does not cache whether Android currently runs the service. Reissue start or stop commands whenever status and the known preference call for that action. `ServiceManager` coalesces commands while an Android foreground start is pending. For an eligible status with an unknown preference, issue no policy command. Any ineligible status always issues stop, including while preference state is unknown. Notification refresh uses the same eligible-status and enabled-preference check.
 
 ## Session endings and retry progress must remain distinct state emissions
 

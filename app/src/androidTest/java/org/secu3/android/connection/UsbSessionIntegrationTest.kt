@@ -1,5 +1,7 @@
 package org.secu3.android.connection
 
+import android.Manifest
+import android.app.ActivityManager
 import android.os.Bundle
 import android.bluetooth.BluetoothManager
 import android.content.ComponentName
@@ -12,10 +14,13 @@ import android.hardware.usb.UsbConfiguration
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Binder
+import android.os.Build
 import android.os.Parcel
+import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelProvider
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -70,6 +75,8 @@ import org.secu3.android.utils.Task
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
 import org.secu3.android.utils.prefs.AppPrefs
+import org.secu3.android.ui.MainActivity
+import org.secu3.android.ui.MainActivityViewModel
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.ui.start.StartScreenViewModel
 import org.secu3.android.ui.home.HomeViewModel
@@ -1313,6 +1320,114 @@ class UsbSessionIntegrationTest {
         }
     }
 
+    @Test fun disconnectDefersServiceStopUntilForegroundPromotion() {
+        val fixture = Fixture(autoPromoteService = false)
+        try {
+            fixture.setWakeLockPreference(true)
+            fixture.selectBluetoothSessionForTest()
+            val commands = fixture.serviceContext.commandHistory
+            assertEquals(true, commands.last())
+            val startIndex = commands.lastIndex
+
+            fixture.manager.stopConnection()
+            assertEquals(Disconnected, fixture.manager.currentConnectionState)
+            assertEquals(startIndex, commands.lastIndex)
+
+            fixture.serviceManager.onForegroundStarted()
+            assertEquals(listOf(true, false), commands.drop(startIndex))
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test fun reEnablingBackgroundWorkCancelsStopWhileServiceIsStarting() {
+        val fixture = Fixture(autoPromoteService = false)
+        try {
+            fixture.setWakeLockPreference(true)
+            fixture.selectBluetoothSessionForTest()
+            val commands = fixture.serviceContext.commandHistory
+            assertEquals(true, commands.last())
+            val startIndex = commands.lastIndex
+
+            fixture.setWakeLockPreference(false)
+            fixture.setWakeLockPreference(true)
+            fixture.foregroundOnStart()
+            fixture.serviceManager.onForegroundStarted()
+            assertEquals(listOf(true), commands.drop(startIndex))
+            assertEquals(Connected, fixture.manager.currentConnectionState)
+
+            fixture.setWakeLockPreference(false)
+            runBlocking { fixture.await { commands.last() == false } }
+            assertEquals(listOf(true, false), commands.drop(startIndex))
+            assertEquals(Connected, fixture.manager.currentConnectionState)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test fun usbRetryCancelsDeferredStopWhileServiceIsStarting() {
+        val fixture = Fixture(autoPromoteService = false)
+        try {
+            fixture.setWakeLockPreference(true)
+            fixture.usbDriver.select("USB")
+            fixture.usbDriver.publish(Connected)
+            val commands = fixture.serviceContext.commandHistory
+            assertEquals(true, commands.last())
+            val startIndex = commands.lastIndex
+
+            fixture.usbDriver.fail(UsbReconnecting, ConnectionEvent.End.RETRYING)
+            fixture.serviceManager.onForegroundStarted()
+
+            assertEquals(UsbReconnecting, fixture.manager.currentConnectionState)
+            assertEquals(1, fixture.disconnectionCount())
+            assertEquals(listOf(true), commands.drop(startIndex))
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test fun realServiceProcessesRapidStopAndRestartAfterForegroundPromotion() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.BLUETOOTH_CONNECT)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val activityManager = requireNotNull(context.getSystemService(ActivityManager::class.java))
+            fun runningService() = activityManager.getRunningServices(Int.MAX_VALUE)
+                .firstOrNull { it.service.className == SecuConnectionService::class.java.name }
+
+            lateinit var services: ServiceManager
+            scenario.onActivity { activity ->
+                val manager = ViewModelProvider(activity)[MainActivityViewModel::class.java].connectionManager
+                val field = Secu3ConnectionManager::class.java.getDeclaredField("serviceManager")
+                field.isAccessible = true
+                services = field.get(manager) as ServiceManager
+            }
+            try {
+                scenario.onActivity {
+                    // The main thread cannot dispatch onStartCommand until this block returns.
+                    services.startForegroundService()
+                    services.stopService()
+                    assertNotNull(runningService())
+                }
+                runBlocking {
+                    withTimeout(10_000) { while (runningService() != null) delay(20) }
+                }
+                scenario.onActivity {
+                    services.startForegroundService()
+                    services.stopService()
+                    services.startForegroundService()
+                }
+                runBlocking {
+                    withTimeout(10_000) { while (runningService()?.foreground != true) delay(20) }
+                }
+            } finally {
+                services.stopService()
+            }
+        }
+    }
+
     @Test fun backgroundPreferenceEndsBtOnlyWhenTheAppActuallyLeavesForeground() {
         val fixture = Fixture()
         try {
@@ -1597,6 +1712,7 @@ class UsbSessionIntegrationTest {
     private inner class Fixture(
         private val delayedStore: DataStore<Preferences>? = null,
         btPrefs: UserPrefs? = null,
+        autoPromoteService: Boolean = true,
     ) {
         private val context = InstrumentationRegistry.getInstrumentation().targetContext
         private val prefsFixture: IsolatedUserPrefs? = if (delayedStore == null) IsolatedUserPrefs(context, "usb-session-${UUID.randomUUID()}") else null
@@ -1617,7 +1733,9 @@ class UsbSessionIntegrationTest {
         val logger = SecuLogger(prefs, FileHelper(context, analytics), UiMessageQueue(), SensorLogEncoder(), analytics)
         val serviceContext = RecordingServiceContext(context)
         private val notificationPublisher = ConnectionNotificationPublisher(serviceContext)
-        val serviceManager = ServiceManager(serviceContext)
+        val serviceManager = ServiceManager(serviceContext).also {
+            if (autoPromoteService) serviceContext.onStart = it::onForegroundStarted
+        }
         val manager = Secu3ConnectionManager(usb, bt, prefs, logger, serviceManager, notificationPublisher, analytics)
         private val viewModels = ViewModelStore()
         private var nextViewModelId = 0
@@ -1770,7 +1888,7 @@ class UsbSessionIntegrationTest {
         fun close() {
             InstrumentationRegistry.getInstrumentation().runOnMainSync { viewModels.clear() }
             manager.stopConnection()
-            serviceManager.stopService(SecuConnectionService::class.java)
+            serviceManager.stopService()
             stateObserver.cancel()
             (managerField("scope").get(manager) as CoroutineScope).cancel()
             usbDriver.shutdown()
@@ -1882,11 +2000,13 @@ class UsbSessionIntegrationTest {
         val stoppedServices = mutableListOf<Intent>()
         val commandHistory = CopyOnWriteArrayList<Boolean>()
         var failNextStart = false
+        var onStart: () -> Unit = {}
 
         override fun startForegroundService(service: Intent): ComponentName? {
             if (failNextStart) { failNextStart = false; throw IllegalStateException("service start failed") }
             startedServices += Intent(service)
             commandHistory += true
+            onStart()
             return service.component
         }
 
@@ -1894,6 +2014,7 @@ class UsbSessionIntegrationTest {
             if (failNextStart) { failNextStart = false; throw IllegalStateException("service start failed") }
             startedServices += Intent(service)
             commandHistory += true
+            onStart()
             return service.component
         }
 
