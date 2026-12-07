@@ -18,8 +18,10 @@
     <string name="dashboard_editor_add_icon">Icon</string>
     <string name="dashboard_editor_add_readout">Value + unit</string>
     <string name="dashboard_editor_undo">Undo</string>
-    <string name="dashboard_editor_snap_on">Snap on</string>
-    <string name="dashboard_editor_snap_off">Snap off</string>
+    <string name="dashboard_editor_snap_on">Grid on</string>
+    <string name="dashboard_editor_snap_off">Grid off</string>
+    <string name="dashboard_editor_guides_on">Alignment guides on</string>
+    <string name="dashboard_editor_guides_off">Alignment guides off</string>
     <string name="dashboard_editor_empty">New empty</string>
     <string name="dashboard_editor_layers">Layers</string>
     <string name="dashboard_editor_hidden">Hidden</string>

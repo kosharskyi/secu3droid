@@ -6,6 +6,10 @@ The whole window is the coordinate frame in both routes. Project saved bounds in
 
 Keep the opposite edge in place even when it is off the grid. Apply snapping in the canvas, where an edge drag and an element move can use different coordinates. The editor state receives the resulting bounds without snapping the origin a second time.
 
+## Alignment guides use the unsnapped drag position
+
+Match corresponding edges and centers of visible siblings in the same parent frame. Measure proximity in display units so a small group's guide feels like a top-level guide. A match takes priority over the grid on its axis. Drop the guide as soon as the pointer leaves the tolerance, even if the grid still rounds to the same position.
+
 ## The controls use the same screen corner on both routes
 
 Place the gear 12 dp from the top-right corner, adding display cutout insets. A top gesture inset can be deeper in immersive mode, so using it as padding would move the gear down. Its 40 dp surface has a 48 dp touch target. Menu actions expand downward. Transient bars, expanded actions and element dialogs stay above the canvas, so their bounds never change the projection. A drag wholly into the gear’s footprint keeps the last accessible position.

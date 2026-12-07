@@ -18,8 +18,10 @@
     <string name="dashboard_editor_add_icon">Іконка</string>
     <string name="dashboard_editor_add_readout">Значення + одиниця</string>
     <string name="dashboard_editor_undo">Скасувати</string>
-    <string name="dashboard_editor_snap_on">Прив’язка увімкнена</string>
-    <string name="dashboard_editor_snap_off">Прив’язка вимкнена</string>
+    <string name="dashboard_editor_snap_on">Сітка увімкнена</string>
+    <string name="dashboard_editor_snap_off">Сітка вимкнена</string>
+    <string name="dashboard_editor_guides_on">Напрямні увімкнені</string>
+    <string name="dashboard_editor_guides_off">Напрямні вимкнені</string>
     <string name="dashboard_editor_empty">Новий порожній</string>
     <string name="dashboard_editor_layers">Шари</string>
     <string name="dashboard_editor_hidden">Приховано</string>

@@ -27,9 +27,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -111,6 +113,7 @@ internal fun DashboardCanvas(
     telemetry: DashboardTelemetry = DashboardTelemetry(),
     timingMode: InjectionTimingMode = InjectionTimingMode.Default,
     snap: Boolean = false,
+    guides: Boolean = false,
     onEditElement: ((String) -> Unit)? = null,
     protectControls: Boolean = false,
 ) {
@@ -118,12 +121,14 @@ internal fun DashboardCanvas(
     val select by rememberUpdatedState(onSelect)
     val editElement by rememberUpdatedState(onEditElement)
     val snapGestures by rememberUpdatedState(snap)
+    val guideGestures by rememberUpdatedState(guides)
     val startTransform by rememberUpdatedState(onTransformStart)
     val transform by rememberUpdatedState(onTransform)
     val endTransform by rememberUpdatedState(onTransformEnd)
     val hidden = layout.elements.filterNot { it.isVisible(preview ?: telemetry.condition(it)) }.mapTo(mutableSetOf()) { it.id }
     val layers = remember(layout, hidden) { DashboardLayers(layout, hidden) }
     val currentLayers by rememberUpdatedState(layers)
+    var alignment by remember { mutableStateOf<DashboardLayers.Alignment?>(null) }
     val colors = MaterialTheme.colorScheme
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
@@ -142,6 +147,7 @@ internal fun DashboardCanvas(
                 }
                 val slop = 24.dp.toPx()
                 val hit = activeLayers.hit(position, currentSelection, slop / size.width, slop / size.height)
+                val guideTolerance = 8.dp.toPx()
                 var target: DashboardLayers.Hit? = null
                 var longPress = false
                 var zoom = 1f
@@ -180,9 +186,21 @@ internal fun DashboardCanvas(
                                 delta.y / size.height / moving.parent.height,
                             )
                             val candidate = moving.transformed(normalized, zoom, pinching, snapGestures)
-                            val projected = candidate.inside(moving.parent)
-                            if (reserved?.let { activeLayers.contains(it, projected) } != true) {
-                                transform?.invoke(moving.element.id, candidate)
+                            val area = reserved
+                            val match = if (guideGestures && !pinching && moving.isMove) {
+                                val proposed = moving.transformed(normalized, zoom, pinching, snap = false)
+                                val tolerance = Offset(
+                                    guideTolerance / size.width / moving.parent.width,
+                                    guideTolerance / size.height / moving.parent.height,
+                                )
+                                activeLayers.align(moving, proposed, candidate, tolerance)?.takeUnless {
+                                    area != null && activeLayers.contains(area, it.bounds.inside(moving.parent))
+                                }
+                            } else null
+                            alignment = match
+                            val applied = match?.bounds ?: candidate
+                            if (area == null || !activeLayers.contains(area, applied.inside(moving.parent))) {
+                                transform?.invoke(moving.element.id, applied)
                             }
                             event.changes.forEach { it.consume() }
                         }
@@ -199,6 +217,7 @@ internal fun DashboardCanvas(
                         }
                     }
                 } finally {
+                    alignment = null
                     if (target != null) endTransform?.invoke()
                 }
             }
@@ -250,6 +269,31 @@ internal fun DashboardCanvas(
                         }
                     }
                 }
+                alignment?.let { match ->
+                    Canvas(Modifier.fillMaxSize().testTag("dashboard-alignment-guides")) {
+                        val frame = match.frame
+                        val stroke = 1.dp.toPx()
+                        val guideColor = colors.primary.copy(alpha = .85f)
+                        match.x?.let { x ->
+                            val coordinate = (frame.x + x * frame.width) * size.width
+                            drawLine(
+                                guideColor,
+                                Offset(coordinate, frame.y * size.height),
+                                Offset(coordinate, (frame.y + frame.height) * size.height),
+                                stroke,
+                            )
+                        }
+                        match.y?.let { y ->
+                            val coordinate = (frame.y + y * frame.height) * size.height
+                            drawLine(
+                                guideColor,
+                                Offset(frame.x * size.width, coordinate),
+                                Offset((frame.x + frame.width) * size.width, coordinate),
+                                stroke,
+                            )
+                        }
+                    }
+                }
             }
             if (onEditElement != null) {
                 layers.selected(selection)?.let { element ->
@@ -281,7 +325,7 @@ internal fun DashboardCanvas(
     }
 }
 
-private class DashboardLayers(layout: DashboardLayout, hidden: Set<String>) {
+private class DashboardLayers(layout: DashboardLayout, private val hidden: Set<String>) {
     private val byId = layout.elements.associateBy { it.id }
     val children = layout.elements.groupBy { it.parentId }.mapValues { (id, layers) ->
         val group = byId[id]
@@ -291,12 +335,57 @@ private class DashboardLayers(layout: DashboardLayout, hidden: Set<String>) {
     }
     private val onCanvas = children.values.flatten().associateBy { it.id }
     private val canvas = DashboardBounds(0f, 0f, 1f, 1f)
+    private val anchors = listOf(0f, .5f, 1f)
 
     fun coordinateFrame(id: String?) = byId[byId[id]?.parentId]?.contentBounds() ?: canvas
 
     fun absolute(element: DashboardElement) = onCanvas[element.id]?.bounds?.inside(coordinateFrame(element.id))
 
     fun isPackedChild(element: DashboardElement): Boolean = byId[element.parentId]?.packVisibleChildren == true
+
+    fun align(moving: Hit, proposed: DashboardBounds, grid: DashboardBounds, tolerance: Offset): Alignment? {
+        val id = moving.element.id
+        val parentId = moving.element.parentId
+        if (id in hidden || (parentId != null && parentId in hidden)) return null
+        var bestX: AxisMatch? = null
+        var bestY: AxisMatch? = null
+        for (sibling in children[parentId].orEmpty()) {
+            if (sibling.id == id || sibling.id in hidden) continue
+            val reference = sibling.bounds
+            bestX = closestMatch(proposed.x, proposed.width, reference.x, reference.width, tolerance.x, bestX)
+            bestY = closestMatch(proposed.y, proposed.height, reference.y, reference.height, tolerance.y, bestY)
+        }
+        if (bestX == null && bestY == null) return null
+        return Alignment(
+            grid.copy(x = bestX?.origin ?: grid.x, y = bestY?.origin ?: grid.y),
+            moving.parent, bestX?.guide, bestY?.guide,
+        )
+    }
+
+    private fun closestMatch(
+        origin: Float,
+        length: Float,
+        referenceOrigin: Float,
+        referenceLength: Float,
+        tolerance: Float,
+        previous: AxisMatch?,
+    ): AxisMatch? {
+        var closest = previous
+        for (anchor in anchors) {
+            val alignedOrigin = referenceOrigin + anchor * (referenceLength - length)
+            val distance = abs(alignedOrigin - origin)
+            if (distance <= tolerance && distance < (closest?.distance ?: Float.POSITIVE_INFINITY) &&
+                alignedOrigin in 0f..(1f - length)
+            ) {
+                closest = AxisMatch(alignedOrigin, referenceOrigin + anchor * referenceLength, distance)
+            }
+        }
+        return closest
+    }
+
+    private data class AxisMatch(val origin: Float, val guide: Float, val distance: Float)
+
+    data class Alignment(val bounds: DashboardBounds, val frame: DashboardBounds, val x: Float?, val y: Float?)
 
     fun hit(position: Offset, selection: Set<String>, slopX: Float, slopY: Float): Hit? {
         val selected = selected(selection)
@@ -350,6 +439,8 @@ private class DashboardLayers(layout: DashboardLayout, hidden: Set<String>) {
         val horizontal: FrameEdge? = null,
         val vertical: FrameEdge? = null,
     ) {
+        val isMove: Boolean get() = horizontal == null && vertical == null
+
         fun transformed(delta: Offset, zoom: Float, pinching: Boolean, snap: Boolean): DashboardBounds {
             val bounds = element.bounds
             if (pinching) {
@@ -365,7 +456,7 @@ private class DashboardLayers(layout: DashboardLayout, hidden: Set<String>) {
                     width, height,
                 ).constrained(snap)
             }
-            if (horizontal == null && vertical == null) {
+            if (isMove) {
                 return bounds.copy(x = bounds.x + delta.x, y = bounds.y + delta.y).constrained(snap)
             }
             val (left, width) = horizontal?.drag(bounds.x, bounds.width, delta.x, snap) ?: (bounds.x to bounds.width)

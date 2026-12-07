@@ -18,8 +18,10 @@
     <string name="dashboard_editor_add_icon">Значок</string>
     <string name="dashboard_editor_add_readout">Значение + единица</string>
     <string name="dashboard_editor_undo">Отменить</string>
-    <string name="dashboard_editor_snap_on">Привязка включена</string>
-    <string name="dashboard_editor_snap_off">Привязка выключена</string>
+    <string name="dashboard_editor_snap_on">Сетка включена</string>
+    <string name="dashboard_editor_snap_off">Сетка выключена</string>
+    <string name="dashboard_editor_guides_on">Направляющие включены</string>
+    <string name="dashboard_editor_guides_off">Направляющие выключены</string>
     <string name="dashboard_editor_empty">Новый пустой</string>
     <string name="dashboard_editor_layers">Слои</string>
     <string name="dashboard_editor_hidden">Скрыто</string>

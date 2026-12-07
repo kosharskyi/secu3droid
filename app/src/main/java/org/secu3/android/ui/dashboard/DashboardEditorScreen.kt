@@ -97,6 +97,7 @@ internal fun DashboardEditorScreen(
     onLayer: (Boolean) -> Unit,
     onUndo: () -> Unit,
     onToggleSnap: () -> Unit,
+    onToggleGuides: () -> Unit,
     onPreview: (DashboardCondition) -> Unit,
     onNew: () -> Unit,
     onReset: () -> Unit,
@@ -152,6 +153,7 @@ internal fun DashboardEditorScreen(
                     preview = state.preview,
                     selection = state.selection,
                     snap = state.snap,
+                    guides = state.guides,
                     onSelect = { onSelect(it, false) },
                     onEditElement = { id ->
                         onSelect(id, false)
@@ -259,6 +261,7 @@ internal fun DashboardEditorScreen(
             onDismiss = { showMoreDialog = false },
             onUndo = { showMoreDialog = false; onUndo() },
             onToggleSnap = onToggleSnap,
+            onToggleGuides = onToggleGuides,
             onPreview = onPreview,
             onNew = { showMoreDialog = false; onNew() },
             onFactory = { showMoreDialog = false; showResetDialog = true },
@@ -444,6 +447,7 @@ private fun MoreDialog(
     onDismiss: () -> Unit,
     onUndo: () -> Unit,
     onToggleSnap: () -> Unit,
+    onToggleGuides: () -> Unit,
     onPreview: (DashboardCondition) -> Unit,
     onNew: () -> Unit,
     onFactory: () -> Unit,
@@ -454,8 +458,13 @@ private fun MoreDialog(
             OutlinedButton(onClick = onUndo, enabled = state.canUndo, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.dashboard_editor_undo))
             }
-            OutlinedButton(onClick = onToggleSnap, modifier = Modifier.fillMaxWidth().testTag("dashboard-editor-snap")) {
-                Text(stringResource(if (state.snap) R.string.dashboard_editor_snap_on else R.string.dashboard_editor_snap_off))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = onToggleSnap, modifier = Modifier.weight(1f).testTag("dashboard-editor-snap")) {
+                    Text(stringResource(if (state.snap) R.string.dashboard_editor_snap_on else R.string.dashboard_editor_snap_off))
+                }
+                OutlinedButton(onClick = onToggleGuides, modifier = Modifier.weight(1f).testTag("dashboard-editor-guides")) {
+                    Text(stringResource(if (state.guides) R.string.dashboard_editor_guides_on else R.string.dashboard_editor_guides_off))
+                }
             }
             Text(stringResource(R.string.dashboard_editor_preview), style = MaterialTheme.typography.titleSmall)
             DashboardCondition.entries.forEach { condition ->

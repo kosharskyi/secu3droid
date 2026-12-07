@@ -56,6 +56,7 @@ internal fun DashboardEditorRoute(
         onLayer = viewModel::layer,
         onUndo = viewModel::undo,
         onToggleSnap = viewModel::toggleSnap,
+        onToggleGuides = viewModel::toggleGuides,
         onPreview = viewModel::preview,
         onNew = viewModel::newLayout,
         onReset = viewModel::reset,

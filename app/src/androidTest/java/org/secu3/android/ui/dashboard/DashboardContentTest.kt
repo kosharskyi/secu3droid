@@ -164,6 +164,101 @@ class DashboardContentTest {
     }
 
     @Test
+    fun guidesAlignWithVisibleSiblingsBetweenGridLinesAndReleaseWhenDraggedAway() {
+        val moving = DashboardElement("moving", DashboardKind.Text, DashboardBounds(.10f, .10f, .14f, .14f))
+        val row = moving.copy(id = "row", bounds = moving.bounds.copy(x = .70f, y = .373f))
+        val column = moving.copy(id = "column", bounds = moving.bounds.copy(x = .337f, y = .72f))
+        val hidden = moving.copy(
+            id = "hidden", bounds = moving.bounds.copy(x = .340f, y = .376f),
+            indicator = IndicatorType.THROTTLE, inactive = DashboardAppearance(visible = false),
+        )
+        val initial = DashboardLayout(listOf(moving, row, column, hidden))
+        var layout by mutableStateOf(initial)
+        var guides by mutableStateOf(true)
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(
+                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    preview = DashboardCondition.Inactive, onSelect = {}, snap = true, guides = guides,
+                    onTransform = { _, bounds -> layout = layout.change(moving.copy(bounds = bounds)) },
+                )
+            }
+        }
+        val canvas = compose.onNodeWithTag("dashboard-canvas")
+        val lines = compose.onNodeWithTag("dashboard-alignment-guides")
+        fun assertPosition(x: Float, y: Float) = compose.runOnIdle {
+            val bounds = layout.elements.single { it.id == moving.id }.bounds
+            assertEquals(x, bounds.x, .001f)
+            assertEquals(y, bounds.y, .001f)
+        }
+        canvas.performTouchInput {
+            down(Offset(width * .17f, height * .17f))
+            moveTo(Offset(width * .410f, height * .446f))
+        }
+        assertPosition(.337f, .373f)
+        lines.assertIsDisplayed()
+        canvas.performTouchInput { moveTo(Offset(width * .51f, height * .53f)) }
+        assertPosition(.45f, .45f)
+        lines.assertDoesNotExist()
+        canvas.performTouchInput {
+            moveTo(Offset(width * .410f, height * .446f))
+            up()
+        }
+        assertPosition(.337f, .373f)
+        lines.assertDoesNotExist()
+
+        compose.runOnIdle {
+            layout = initial
+            guides = false
+        }
+        canvas.performTouchInput {
+            swipe(Offset(width * .17f, height * .17f), Offset(width * .410f, height * .446f))
+        }
+        assertPosition(.35f, .40f)
+        lines.assertDoesNotExist()
+    }
+
+    @Test
+    fun guidesAlignCentersInThePaddedGroupFrame() {
+        val group = DashboardElement(
+            "group", DashboardKind.Group, DashboardBounds(.20f, .20f, .60f, .60f), padding = 16f,
+        )
+        val moving = DashboardElement(
+            "moving", DashboardKind.Text, DashboardBounds(.10f, .10f, .24f, .20f), parentId = group.id,
+        )
+        val sibling = moving.copy(id = "sibling", bounds = DashboardBounds(.55f, .55f, .12f, .25f))
+        val frame = group.contentBounds()
+        val unrelated = moving.copy(
+            id = "unrelated", parentId = null,
+            bounds = moving.bounds.copy(x = .493f, y = .30f).inside(frame),
+        )
+        var layout by mutableStateOf(DashboardLayout(listOf(group, moving, sibling, unrelated)))
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(
+                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    selection = setOf(moving.id), onSelect = {}, guides = true,
+                    onTransform = { id, bounds ->
+                        val element = layout.elements.single { it.id == id }
+                        layout = layout.change(element.copy(bounds = bounds))
+                    },
+                )
+            }
+        }
+        compose.onNodeWithTag("dashboard-canvas").performTouchInput {
+            val from = Offset(width * (frame.x + .22f * frame.width), height * (frame.y + .20f * frame.height))
+            val to = Offset(width * (frame.x + .613f * frame.width), height * (frame.y + .40f * frame.height))
+            swipe(from, to)
+        }
+        compose.runOnIdle {
+            val bounds = layout.elements.single { it.id == moving.id }.bounds
+            assertEquals(.49f, bounds.x, .001f)
+            assertEquals(.30f, bounds.y, .003f)
+            assertEquals(group, layout.elements.first())
+        }
+    }
+
+    @Test
     fun selectsOnTapAndOpensElementActionsOnLongPress() {
         val element = DashboardElement("note", DashboardKind.Text, DashboardBounds(.2f, .2f, .4f, .4f), text = "Note")
         var selected by mutableStateOf(emptySet<String>())

@@ -32,6 +32,7 @@ data class DashboardEditorState(
     val importing: Boolean = false,
     val canUndo: Boolean = false,
     val snap: Boolean = false,
+    val guides: Boolean = true,
     val preview: DashboardCondition = DashboardCondition.Active,
 )
 
@@ -121,6 +122,7 @@ class DashboardEditorViewModel @Inject constructor(
     fun reset() = edit { _, _ -> DashboardLayout.factory() to emptySet() }
 
     fun toggleSnap() = mutableState.update { it.copy(snap = !it.snap) }
+    fun toggleGuides() = mutableState.update { it.copy(guides = !it.guides) }
     fun preview(condition: DashboardCondition) = mutableState.update { it.copy(preview = condition) }
 
     fun undo() {
