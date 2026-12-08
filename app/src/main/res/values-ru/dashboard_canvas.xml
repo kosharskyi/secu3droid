@@ -2,6 +2,15 @@
     <string name="dashboard_custom_icon">Своя иконка</string>
     <string name="dashboard_controls">Действия панели приборов</string>
     <string name="dashboard_settings_title">Настройки панели приборов</string>
+    <string name="dashboard_active_design">Текущий дизайн</string>
+    <string name="dashboard_designs_title">Дизайны панели</string>
+    <string name="dashboard_default_design">Основной</string>
+    <string name="dashboard_add_design">Добавить дизайн</string>
+    <string name="dashboard_edit_design">Редактировать дизайн «%1$s»</string>
+    <string name="dashboard_delete_design">Удалить дизайн «%1$s»</string>
+    <string name="dashboard_confirm_delete_design">Удалить «%1$s»?</string>
+    <string name="dashboard_design_name">Название дизайна</string>
+    <string name="dashboard_create_design">Создать</string>
     <string name="dashboard_element_actions">Действия элемента</string>
     <string name="dashboard_caption_coolant">Охл. жидкость</string>
     <string name="dashboard_caption_voltage">Напряжение</string>

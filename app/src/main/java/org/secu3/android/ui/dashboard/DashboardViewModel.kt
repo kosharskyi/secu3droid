@@ -34,7 +34,7 @@ class DashboardViewModel @Inject constructor(
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
 ) : ViewModel() {
-    val layout = repository.layouts.map<DashboardLayout, Result<DashboardLayout>> { Result.success(it) }
+    val layout = repository.activeLayout.map<DashboardLayout, Result<DashboardLayout>> { Result.success(it) }
         .retryWhen { failure, _ ->
             if (failure !is IOException) return@retryWhen false
             emit(Result.failure(failure))

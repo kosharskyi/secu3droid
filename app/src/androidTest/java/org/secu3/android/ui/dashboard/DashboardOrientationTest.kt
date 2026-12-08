@@ -19,8 +19,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.secu3.android.R
+import org.secu3.android.domain.dashboard.DashboardLayoutRepository.Companion.DEFAULT_DESIGN_ID
 import org.secu3.android.ui.DASHBOARD_ROUTE
 import org.secu3.android.ui.DASHBOARD_EDITOR_ROUTE
+import org.secu3.android.ui.DASHBOARD_EDITOR_PATH
 import org.secu3.android.ui.DASHBOARD_SETTINGS_ROUTE
 import org.secu3.android.ui.HOME_ROUTE
 import org.secu3.android.ui.MainActivity
@@ -73,7 +75,7 @@ class DashboardOrientationTest {
             assertDashboardActive(scenario, DASHBOARD_SETTINGS_ROUTE)
 
             scenario.onActivity {
-                requireNotNull(it.rootNavigationController).navigate(DASHBOARD_EDITOR_ROUTE)
+                requireNotNull(it.rootNavigationController).navigate("$DASHBOARD_EDITOR_PATH/$DEFAULT_DESIGN_ID")
             }
             awaitDashboardUiState(scenario, DASHBOARD_EDITOR_ROUTE)
             assertDashboardActive(scenario, DASHBOARD_EDITOR_ROUTE)

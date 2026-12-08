@@ -1,6 +1,7 @@
 package org.secu3.android.ui.dashboard
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,9 +40,11 @@ data class DashboardEditorState(
 @HiltViewModel
 class DashboardEditorViewModel @Inject constructor(
     private val repository: DashboardLayoutRepository,
+    savedStateHandle: SavedStateHandle,
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
 ) : ViewModel() {
+    private val designId = requireNotNull(savedStateHandle.get<String>(DASHBOARD_DESIGN_ID_ARGUMENT))
     private val mutableState = MutableStateFlow(DashboardEditorState())
     val state = mutableState.asStateFlow()
 
@@ -58,7 +61,7 @@ class DashboardEditorViewModel @Inject constructor(
         mutableState.update { it.copy(loadFailed = false, invalidLayout = false) }
         viewModelScope.launch {
             try {
-                val layout = repository.loadForEditing()
+                val layout = repository.loadForEditing(designId)
                 baseline = layout
                 mutableState.update { it.copy(layout = layout) }
             } catch (failure: IOException) {
@@ -141,7 +144,7 @@ class DashboardEditorViewModel @Inject constructor(
         mutableState.update { it.copy(saving = true, saveFailed = false) }
         viewModelScope.launch {
             try {
-                repository.save(layout)
+                repository.save(designId, layout)
                 baseline = layout
                 mutableState.update { it.copy(dirty = false, saving = false, saved = true) }
             } catch (_: IOException) {

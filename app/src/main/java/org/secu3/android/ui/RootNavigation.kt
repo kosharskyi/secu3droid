@@ -63,8 +63,9 @@ import org.secu3.android.ui.parameters.ParametersRoute
 import org.secu3.android.ui.parameters.settings.ParameterSettingsRoute
 import org.secu3.android.ui.settings.AboutScreen
 import org.secu3.android.ui.settings.SettingsRoute
+import org.secu3.android.ui.dashboard.DASHBOARD_DESIGN_ID_ARGUMENT
 import org.secu3.android.ui.dashboard.DashboardRoute
-import org.secu3.android.ui.dashboard.DashboardSettingsScreen
+import org.secu3.android.ui.dashboard.DashboardSettingsRoute
 import org.secu3.android.ui.dashboard.DashboardWindowEffect
 import org.secu3.android.ui.dashboard.DashboardEditorRoute
 import org.secu3.android.ui.sensors.SensorsRoute
@@ -88,7 +89,8 @@ internal const val LOG_SETTINGS_ROUTE = "log-settings"
 internal const val FIRMWARE_ROUTE = "firmware"
 internal const val DASHBOARD_ROUTE = "dashboard"
 internal const val DASHBOARD_SETTINGS_ROUTE = "dashboard-settings"
-internal const val DASHBOARD_EDITOR_ROUTE = "dashboard-editor"
+internal const val DASHBOARD_EDITOR_PATH = "dashboard-editor"
+internal const val DASHBOARD_EDITOR_ROUTE = "$DASHBOARD_EDITOR_PATH/{$DASHBOARD_DESIGN_ID_ARGUMENT}"
 private const val DASHBOARD_DARK_THEME_KEY = "dashboard-dark-theme"
 internal const val SENSORS_ROUTE = "sensors"
 internal const val SENSOR_SETTINGS_ROUTE = "sensor-settings"
@@ -277,14 +279,21 @@ internal fun RootNavigation(activity: MainActivity) {
                 val darkTheme by dashboardState
                     .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)
                     .collectAsStateWithLifecycle()
-                DashboardSettingsScreen(
+                DashboardSettingsRoute(
+                    entry = entry,
+                    activity = activity,
                     darkTheme = darkTheme,
                     onDarkThemeChange = { dashboardState[DASHBOARD_DARK_THEME_KEY] = it },
-                    onOpenEditor = { navController.navigate(DASHBOARD_EDITOR_ROUTE) { launchSingleTop = true } },
+                    onOpenEditor = { id ->
+                        navController.navigate("$DASHBOARD_EDITOR_PATH/${Uri.encode(id)}") { launchSingleTop = true }
+                    },
                     onNavigateUp = { navController.popBackStack() },
                 )
             }
-            composable(DASHBOARD_EDITOR_ROUTE) { entry ->
+            composable(
+                route = DASHBOARD_EDITOR_ROUTE,
+                arguments = listOf(navArgument(DASHBOARD_DESIGN_ID_ARGUMENT) { type = NavType.StringType }),
+            ) { entry ->
                 DashboardEditorRoute(
                     entry = entry,
                     activity = activity,

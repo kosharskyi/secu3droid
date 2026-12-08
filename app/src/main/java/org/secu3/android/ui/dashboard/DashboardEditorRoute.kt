@@ -13,6 +13,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import org.secu3.android.ui.MainActivity
 
+internal const val DASHBOARD_DESIGN_ID_ARGUMENT = "designId"
+
 @Composable
 internal fun DashboardEditorRoute(
     entry: NavBackStackEntry,

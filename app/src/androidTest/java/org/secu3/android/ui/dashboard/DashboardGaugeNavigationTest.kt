@@ -40,6 +40,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
+import org.secu3.android.domain.dashboard.DashboardLayoutRepository.Companion.DEFAULT_DESIGN_ID
 import org.secu3.android.ui.DASHBOARD_EDITOR_ROUTE
 import org.secu3.android.ui.DASHBOARD_ROUTE
 import org.secu3.android.ui.DASHBOARD_SETTINGS_ROUTE
@@ -81,7 +82,7 @@ class DashboardGaugeNavigationTest {
         composeRule.onNodeWithTag("dashboard-theme-toggle-row").performScrollTo().performClick()
         composeRule.onNodeWithText(nextSwitch).assertIsDisplayed()
 
-        composeRule.onNodeWithTag("dashboard-open-editor-row").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
         waitForRoute(DASHBOARD_EDITOR_ROUTE)
         assertEquals(liveGearBounds, controls.fetchSemanticsNode().boundsInRoot)
         assertEquals(liveCanvasBounds, composeRule.onNodeWithTag("dashboard-canvas").fetchSemanticsNode().boundsInRoot)
@@ -91,12 +92,12 @@ class DashboardGaugeNavigationTest {
         )
         composeRule.activity.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
-        composeRule.onNodeWithText(nextSwitch).assertIsDisplayed()
+        composeRule.onNodeWithText(nextSwitch).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription(activity.getString(R.string.back)).performClick()
         waitForRoute(DASHBOARD_ROUTE)
         controls.performClick()
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
-        composeRule.onNodeWithText(nextSwitch).assertIsDisplayed()
+        composeRule.onNodeWithText(nextSwitch).performScrollTo().assertIsDisplayed()
 
         composeRule.activity.runOnUiThread {
             requireNotNull(composeRule.activity.rootNavigationController).popBackStack(HOME_ROUTE, inclusive = false)
@@ -105,7 +106,7 @@ class DashboardGaugeNavigationTest {
         waitForRoute(DASHBOARD_ROUTE)
         controls.performClick()
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
-        composeRule.onNodeWithText(if (initiallyLight) switchToDark else switchToLight).assertIsDisplayed()
+        composeRule.onNodeWithText(if (initiallyLight) switchToDark else switchToLight).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -118,7 +119,7 @@ class DashboardGaugeNavigationTest {
         openDashboard()
         composeRule.onNodeWithTag("dashboard-controls").performClick()
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
-        composeRule.onNodeWithTag("dashboard-open-editor-row").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
         waitForRoute(DASHBOARD_EDITOR_ROUTE)
         composeRule.onNodeWithTag("dashboard-controls").performClick()
         composeRule.onNodeWithTag("dashboard-editor-more").assertIsDisplayed().performClick()

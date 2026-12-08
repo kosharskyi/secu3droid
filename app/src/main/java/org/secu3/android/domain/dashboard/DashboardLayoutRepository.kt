@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.TypeAdapter
+import com.google.gson.annotations.SerializedName
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
 import com.google.gson.stream.JsonWriter
@@ -32,6 +33,18 @@ import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
 
+data class DashboardDesign(
+    @SerializedName("id") val id: String,
+    @SerializedName("name") val name: String? = null,
+)
+
+data class DashboardDesignCatalog(
+    @SerializedName("designs") val designs: List<DashboardDesign>,
+    @SerializedName("activeDesignId") val activeDesignId: String,
+) {
+    val activeDesign: DashboardDesign get() = designs.first { it.id == activeDesignId }
+}
+
 @Singleton
 class DashboardLayoutRepository @Inject constructor(
     @Named(UserPrefs.USER_PREFS_DATASTORE) private val store: DataStore<Preferences>,
@@ -39,34 +52,106 @@ class DashboardLayoutRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
     private val iconStorage = Mutex()
-    private val key = stringPreferencesKey("dashboard_layout_v1")
+    private val defaultDesign = DashboardDesign(DEFAULT_DESIGN_ID)
+    private val defaultCatalog = DashboardDesignCatalog(listOf(defaultDesign), DEFAULT_DESIGN_ID)
+    private val defaultLayoutKey = stringPreferencesKey("dashboard_layout_v1")
+    private val catalogKey = stringPreferencesKey("dashboard_designs_v1")
     private val gson: Gson = GsonBuilder()
         .registerTypeAdapter(GaugeType::class.java, EnumNameAdapter(enumValues<GaugeType>()))
         .registerTypeAdapter(IndicatorType::class.java, EnumNameAdapter(enumValues<IndicatorType>()))
         .registerTypeAdapter(DashboardGaugeStyle::class.java, EnumNameAdapter(enumValues<DashboardGaugeStyle>()))
         .create()
 
-    val layouts = store.data.map { preferences ->
-        val json = preferences[key]
-        if (json == null) {
-            val legacy = prefs.readSettings(preferences)
-            DashboardLayout.factory(legacy.dashboardLeftGauge, legacy.dashboardRightGauge, legacy.dashboardGaugeStyle)
-        } else {
-            decode(json)
-        }
+    val designCatalog = store.data.map(::readCatalog).distinctUntilChanged()
+
+    val activeLayout = store.data.map { preferences ->
+        readLayout(preferences, readCatalog(preferences).activeDesignId)
     }.distinctUntilChanged()
 
-    suspend fun loadForEditing(): DashboardLayout = iconStorage.withLock {
-        layouts.first().also { pruneIcons(it) }
+    fun isValidDesignName(name: String) = name.isNotBlank()
+
+    suspend fun createDesign(name: String) {
+        require(isValidDesignName(name))
+        val design = DashboardDesign(UUID.randomUUID().toString(), name.trim())
+        val layoutJson = gson.toJson(DashboardLayout.factory())
+        store.edit { preferences ->
+            val catalog = readCatalog(preferences)
+            preferences[layoutKey(design.id)] = layoutJson
+            preferences[catalogKey] = gson.toJson(catalog.copy(designs = catalog.designs + design))
+        }
     }
 
-    suspend fun save(layout: DashboardLayout) = iconStorage.withLock {
+    suspend fun selectDesign(id: String) {
+        store.edit { preferences ->
+            val catalog = readCatalog(preferences)
+            requireDesign(catalog, id)
+            if (catalog.activeDesignId != id) {
+                readLayout(preferences, id)
+                preferences[catalogKey] = gson.toJson(catalog.copy(activeDesignId = id))
+            }
+        }
+    }
+
+    suspend fun deleteDesign(id: String) = iconStorage.withLock {
+        val snapshot = store.edit { preferences ->
+            val catalog = readCatalog(preferences)
+            val remaining = catalog.designs.filterNot { it.id == id }
+            val activeId = if (catalog.activeDesignId == id) remaining.first().id else catalog.activeDesignId
+            preferences[catalogKey] = gson.toJson(DashboardDesignCatalog(remaining, activeId))
+            preferences.remove(layoutKey(id))
+        }
+        pruneIcons(snapshot, readCatalog(snapshot))
+    }
+
+    suspend fun loadForEditing(id: String): DashboardLayout = iconStorage.withLock {
+        val snapshot = store.data.first()
+        val catalog = readCatalog(snapshot)
+        requireDesign(catalog, id)
+        readLayout(snapshot, id).also { pruneIcons(snapshot, catalog) }
+    }
+
+    suspend fun save(id: String, layout: DashboardLayout) = iconStorage.withLock {
         val json = withContext(Dispatchers.Default) {
             validate(layout)
             gson.toJson(layout)
         }
-        store.edit { it[key] = json }
-        pruneIcons(layout)
+        val snapshot = store.edit { preferences ->
+            requireDesign(readCatalog(preferences), id)
+            preferences[layoutKey(id)] = json
+        }
+        pruneIcons(snapshot, readCatalog(snapshot))
+    }
+
+    private fun requireDesign(catalog: DashboardDesignCatalog, id: String) {
+        if (catalog.designs.none { it.id == id }) throw IOException("Unknown dashboard design")
+    }
+
+    private fun layoutKey(id: String) =
+        if (id == DEFAULT_DESIGN_ID) defaultLayoutKey else stringPreferencesKey("dashboard_layout_$id")
+
+    private fun readCatalog(preferences: Preferences): DashboardDesignCatalog {
+        val json = preferences[catalogKey] ?: return defaultCatalog
+        return try {
+            gson.fromJson(json, DashboardDesignCatalog::class.java).also { catalog ->
+                val designs = catalog.designs
+                require(designs.all {
+                    it == defaultDesign || (uuid.matches(it.id) && isValidDesignName(requireNotNull(it.name)))
+                })
+                val ids = designs.map { it.id }.toSet()
+                require(ids.size == designs.size && catalog.activeDesignId in ids)
+            }
+        } catch (failure: RuntimeException) {
+            throw IOException("Invalid dashboard design catalog", failure)
+        }
+    }
+
+    private fun readLayout(preferences: Preferences, id: String): DashboardLayout {
+        preferences[layoutKey(id)]?.let { return decode(it) }
+        if (id != DEFAULT_DESIGN_ID) {
+            throw InvalidDashboardLayout(IllegalArgumentException("Missing dashboard layout"))
+        }
+        val legacy = prefs.readSettings(preferences)
+        return DashboardLayout.factory(legacy.dashboardLeftGauge, legacy.dashboardRightGauge, legacy.dashboardGaugeStyle)
     }
 
     private fun decode(json: String): DashboardLayout = try {
@@ -85,17 +170,25 @@ class DashboardLayoutRepository @Inject constructor(
             require(element.kind in DashboardKind.entries && element.gaugeStyle in DashboardGaugeStyle.entries)
             require(element.icon in DashboardIcon.entries && element.alignment in DashboardAlignment.entries)
             require(element.text.length <= 300)
-            require(element.customIcon == null || iconId.matches(element.customIcon))
+            require(element.customIcon == null || uuid.matches(element.customIcon))
             require(element.parentId == null ||
                 (element.kind != DashboardKind.Group && elements[element.parentId]?.kind == DashboardKind.Group))
             for (condition in DashboardCondition.entries) requireNotNull(element.appearance(condition))
         }
     }
 
-    private suspend fun pruneIcons(layout: DashboardLayout) = withContext(Dispatchers.IO) {
-        val retained = layout.elements.mapNotNull { it.customIcon }.toSet()
+    private suspend fun pruneIcons(snapshot: Preferences, catalog: DashboardDesignCatalog) = withContext(Dispatchers.IO) {
+        val retained = mutableSetOf<String>()
+        for (design in catalog.designs) {
+            val layout = try {
+                readLayout(snapshot, design.id)
+            } catch (_: InvalidDashboardLayout) {
+                return@withContext
+            }
+            layout.elements.mapNotNullTo(retained) { it.customIcon }
+        }
         File(context.filesDir, ICON_DIRECTORY).listFiles()?.forEach { file ->
-            if (file.extension == "png" && iconId.matches(file.nameWithoutExtension) && file.nameWithoutExtension !in retained) {
+            if (file.extension == "png" && uuid.matches(file.nameWithoutExtension) && file.nameWithoutExtension !in retained) {
                 file.delete()
             }
         }
@@ -161,6 +254,7 @@ class DashboardLayoutRepository @Inject constructor(
 
     companion object {
         const val ICON_DIRECTORY = "dashboard-icons"
-        private val iconId = Regex("[0-9a-f-]{36}")
+        const val DEFAULT_DESIGN_ID = "default"
+        private val uuid = Regex("[0-9a-f-]{36}")
     }
 }

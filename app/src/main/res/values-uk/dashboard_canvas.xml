@@ -2,6 +2,15 @@
     <string name="dashboard_custom_icon">Власна іконка</string>
     <string name="dashboard_controls">Дії панелі приладів</string>
     <string name="dashboard_settings_title">Налаштування приладової панелі</string>
+    <string name="dashboard_active_design">Поточний дизайн</string>
+    <string name="dashboard_designs_title">Дизайни панелі</string>
+    <string name="dashboard_default_design">Основний</string>
+    <string name="dashboard_add_design">Додати дизайн</string>
+    <string name="dashboard_edit_design">Редагувати дизайн «%1$s»</string>
+    <string name="dashboard_delete_design">Видалити дизайн «%1$s»</string>
+    <string name="dashboard_confirm_delete_design">Видалити «%1$s»?</string>
+    <string name="dashboard_design_name">Назва дизайну</string>
+    <string name="dashboard_create_design">Створити</string>
     <string name="dashboard_element_actions">Дії елемента</string>
     <string name="dashboard_caption_coolant">Охол. рідина</string>
     <string name="dashboard_caption_voltage">Напруга</string>

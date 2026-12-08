@@ -1,14 +1,22 @@
-## The first layout read preserves legacy gauges without writing to preferences
+## The main design keeps the existing layout key
 
-Until `dashboard_layout_v1` exists, derive the two factory dials from the old `dashboard_left_gauge`, `dashboard_right_gauge` and `dashboard_gauge_style` values in the same preferences snapshot. An explicitly saved empty layout takes precedence over those keys. Keep enum names stable across release builds because the document stores the names.
+The catalog defaults to the main design when `dashboard_designs_v1` is absent. The main design uses `dashboard_layout_v1`. Until that document exists, derive the two factory dials from `dashboard_left_gauge`, `dashboard_right_gauge` and `dashboard_gauge_style` in the same snapshot. An explicitly saved empty layout takes precedence over those keys. Keep enum names stable across release builds because the documents store the names.
+
+## Deleting the active design selects the first remaining design atomically
+
+Remove the document and update the catalog in the same transaction. The stored catalog remains authoritative when the main design is removed. Dashboard Settings exposes deletion only when another design will remain. Keep the confirmation open until the settings ViewModel observes the new catalog so the previous list cannot offer another deletion.
+
+## The editor writes the ID from its route
+
+Persist the catalog and a newly created document in one DataStore transaction. The live Dashboard reads the active ID and document from the same snapshot. Editor saves must target the ID in the destination arguments so edits to an inactive design keep the current selection intact.
 
 ## Diagnostic signals are opt-in on the Dashboard
 
 The factory preset is a driving display. An ECU status can be useful during setup without qualifying for the preset. In particular, the throttle switch reports the ECU's interpretation of pedal input, and nonzero knock retard reports an automatic correction. Keep diagnostic bindings available in the editor and preserve them in explicitly saved layouts.
 
-## Remove private PNGs only after resolving the saved layout
+## Remove private PNGs only after resolving all saved designs
 
-An imported image has a local UUID so it survives permission loss or removal of the source document. Copies of a layer share that UUID. Prune unused files after the preferences write succeeds or before opening the next editor draft. Existing drafts and their undo history can still need any image imported during editing. There is one editor destination at a time.
+An imported image has a local UUID so it survives permission loss or removal of the source document. Copies of a layer share that UUID. Prune unused files after the preferences write succeeds or before opening the next editor draft. Resolve references across all designs, including inactive ones. If a document fails to decode, keep the files until its contents can be resolved. Existing drafts and their undo history can still need any image imported during editing. There is one editor destination at a time.
 
 ## Optional appearance settings must decode from earlier documents
 
