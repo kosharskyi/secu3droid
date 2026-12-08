@@ -18,6 +18,8 @@ Business logic must not be implemented in UI layers, including Activities, Compo
 
 UI code may map domain state to presentation (including localized messages and styling), manage UI-only interaction/navigation state, and forward user actions to the owning components. ViewModels expose presentation state and coordinate those calls; they must not reconstruct domain/session history or duplicate business rules to infer outcomes. If presentation needs a distinction missing from a shared contract, extend the owning component's typed state/result and update its consumers and tests within the approved scope.
 
+Enforce a UI interaction restriction once in the UI when every supported entry point goes through UI flows that reliably prevent the disallowed action. Enforce domain invariants, data integrity, and authorization at the boundary responsible for them, including on paths that bypass the UI.
+
 Connection managers own connection establishment, reconnection, cancellation, transport-resource cleanup, connection status, and the common incoming packet stream. They must not know about screens, routes, ViewModels, or how packets are delivered to or displayed by particular UI consumers.
 
 Transport classes (`Connection`, `BtConnection`, and `UsbConnection`) expose their own states, outcomes, and packets. Coordinate logging and other consumer side effects in the connection manager using those existing contracts. Do not add transport methods, callbacks, or events solely to trigger a consumer action. Extend the shared transport contract only when it lacks a fact about the transport itself.
