@@ -48,11 +48,11 @@ Android calls `onPostResume()` before `ActivityPostResumed` moves AndroidX Lifec
 
 RootNavigation waits for the first successful UserPrefs snapshot before choosing the app appearance or creating the navigation host. An initial storage failure shows an error while UserPrefs retries automatically; failures after startup keep the current appearance and routes visible with the same error until a read succeeds. Do not add a manual recovery action or seed the app theme from a duplicate preference default.
 
-## Both dashboard routes share the same landscape window policy
+## All dashboard routes share the same landscape window policy
 
-The editor can open directly from Settings or over the retained Dashboard entry. Request landscape and hide system bars while either destination is current. Capture the normal window state once when entering either route and restore it synchronously after leaving both, so transitioning between them does not briefly restore bars, rotate the window, or shift the gear.
+Dashboard Settings sits over the retained Dashboard entry, and the editor sits over Dashboard Settings. Request landscape and hide system bars while any of the three destinations is current. Capture the normal window state once when entering the flow and restore it after leaving the flow, so transitioning between destinations does not briefly restore bars, rotate the window, or shift the gear.
 
-Automatic connection navigation is deferred while either dashboard route is current. A disconnect clears the live readings and leaves the editor draft intact. MainActivity applies the latest pending automatic navigation after leaving both routes.
+Automatic connection navigation is deferred across the three destinations. A disconnect clears the live readings and leaves the editor draft intact. MainActivity applies the latest pending automatic navigation after leaving the flow.
 
 ## Screen analytics follows restored navigation entries
 

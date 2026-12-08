@@ -64,6 +64,7 @@ import org.secu3.android.ui.parameters.settings.ParameterSettingsRoute
 import org.secu3.android.ui.settings.AboutScreen
 import org.secu3.android.ui.settings.SettingsRoute
 import org.secu3.android.ui.dashboard.DashboardRoute
+import org.secu3.android.ui.dashboard.DashboardSettingsScreen
 import org.secu3.android.ui.dashboard.DashboardWindowEffect
 import org.secu3.android.ui.dashboard.DashboardEditorRoute
 import org.secu3.android.ui.sensors.SensorsRoute
@@ -86,7 +87,9 @@ internal const val LOG_PLAYER_ROUTE = "$LOG_PLAYER_PATH/{$LOG_FILENAME_ARGUMENT}
 internal const val LOG_SETTINGS_ROUTE = "log-settings"
 internal const val FIRMWARE_ROUTE = "firmware"
 internal const val DASHBOARD_ROUTE = "dashboard"
+internal const val DASHBOARD_SETTINGS_ROUTE = "dashboard-settings"
 internal const val DASHBOARD_EDITOR_ROUTE = "dashboard-editor"
+private const val DASHBOARD_DARK_THEME_KEY = "dashboard-dark-theme"
 internal const val SENSORS_ROUTE = "sensors"
 internal const val SENSOR_SETTINGS_ROUTE = "sensor-settings"
 internal const val DIAGNOSTICS_GRAPH_ROUTE = "diagnostics-graph"
@@ -144,6 +147,7 @@ internal fun RootNavigation(activity: MainActivity) {
             LOG_SETTINGS_ROUTE -> "log_settings"
             FIRMWARE_ROUTE -> "firmware"
             DASHBOARD_ROUTE -> "dashboard"
+            DASHBOARD_SETTINGS_ROUTE -> "dashboard_settings"
             DASHBOARD_EDITOR_ROUTE -> "dashboard_editor"
             SENSORS_ROUTE -> "sensors"
             SENSOR_SETTINGS_ROUTE -> "sensor_settings"
@@ -162,7 +166,7 @@ internal fun RootNavigation(activity: MainActivity) {
         }
     }
     SideEffect { activity.applyAppearance(dark) }
-    if (currentEntry?.destination?.route in setOf(DASHBOARD_ROUTE, DASHBOARD_EDITOR_ROUTE)) {
+    if (activity.isDashboardRoute(currentEntry?.destination?.route)) {
         DashboardWindowEffect(activity)
     }
     SecuComposeTheme(darkTheme = dark) {
@@ -210,7 +214,6 @@ internal fun RootNavigation(activity: MainActivity) {
                 SettingsRoute(
                     entry,
                     activity,
-                    onOpenDashboardEditor = { navController.navigate(DASHBOARD_EDITOR_ROUTE) { launchSingleTop = true } },
                     onNavigateUp = { navController.popBackStack() },
                     onOpenAbout = { navController.navigate(ABOUT_ROUTE) { launchSingleTop = true } },
                 )
@@ -257,10 +260,28 @@ internal fun RootNavigation(activity: MainActivity) {
                 FirmwareRoute(entry, activity, onDismiss = { navController.popBackStack() })
             }
             composable(DASHBOARD_ROUTE) { entry ->
+                val darkTheme by entry.savedStateHandle
+                    .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)
+                    .collectAsStateWithLifecycle()
                 DashboardRoute(
                     entry = entry,
                     activity = activity,
-                    onOpenEditor = { navController.navigate(DASHBOARD_EDITOR_ROUTE) },
+                    darkTheme = darkTheme,
+                    onOpenSettings = { navController.navigate(DASHBOARD_SETTINGS_ROUTE) { launchSingleTop = true } },
+                )
+            }
+            composable(DASHBOARD_SETTINGS_ROUTE) { entry ->
+                val dashboardState = remember(entry) {
+                    navController.getBackStackEntry(DASHBOARD_ROUTE).savedStateHandle
+                }
+                val darkTheme by dashboardState
+                    .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)
+                    .collectAsStateWithLifecycle()
+                DashboardSettingsScreen(
+                    darkTheme = darkTheme,
+                    onDarkThemeChange = { dashboardState[DASHBOARD_DARK_THEME_KEY] = it },
+                    onOpenEditor = { navController.navigate(DASHBOARD_EDITOR_ROUTE) { launchSingleTop = true } },
+                    onNavigateUp = { navController.popBackStack() },
                 )
             }
             composable(DASHBOARD_EDITOR_ROUTE) { entry ->

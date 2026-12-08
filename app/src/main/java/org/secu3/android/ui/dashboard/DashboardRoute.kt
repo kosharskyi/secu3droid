@@ -12,13 +12,8 @@ package org.secu3.android.ui.dashboard
 import android.content.pm.ActivityInfo
 import android.view.Window
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
@@ -39,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -60,7 +54,8 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 internal fun DashboardRoute(
     entry: NavBackStackEntry,
     activity: MainActivity,
-    onOpenEditor: () -> Unit,
+    darkTheme: Boolean?,
+    onOpenSettings: () -> Unit,
 ) {
     val viewModel: DashboardViewModel = viewModel(
         viewModelStoreOwner = entry,
@@ -81,11 +76,7 @@ internal fun DashboardRoute(
             }
         }
     }
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = expanded) { expanded = false }
-    var dashboardDarkTheme by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    DashboardTheme(darkTheme = dashboardDarkTheme) {
-        val dark = MaterialTheme.colorScheme.background.luminance() < .5f
+    DashboardTheme(darkTheme = darkTheme) {
         Surface(color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 when {
@@ -97,26 +88,14 @@ internal fun DashboardRoute(
                     saved == null -> CircularProgressIndicator()
                     else -> Text(stringResource(R.string.dashboard_editor_load_error))
                 }
-                DashboardControls(expanded = expanded, onToggle = { expanded = !expanded }) {
-                    DashboardControlAction(
-                        Icons.Filled.Edit, stringResource(R.string.dashboard_editor_title),
-                        onClick = { expanded = false; onOpenEditor() },
-                        modifier = Modifier.testTag("dashboard-open-editor"),
-                    )
-                    DashboardControlAction(
-                        if (dark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                        stringResource(if (dark) R.string.dashboard_theme_switch_to_light else R.string.dashboard_theme_switch_to_dark),
-                        onClick = { expanded = false; dashboardDarkTheme = !dark },
-                        modifier = Modifier.testTag("dashboard-theme-toggle"),
-                    )
-                }
+                DashboardControls(onClick = onOpenSettings, label = R.string.dashboard_settings_title)
             }
         }
     }
 }
 
 @Composable
-private fun DashboardTheme(darkTheme: Boolean?, content: @Composable () -> Unit) {
+internal fun DashboardTheme(darkTheme: Boolean?, content: @Composable () -> Unit) {
     SecuComposeTheme(darkTheme = darkTheme) {
         val inheritedColors = MaterialTheme.colorScheme
         val warmLightColors = inheritedColors.copy(

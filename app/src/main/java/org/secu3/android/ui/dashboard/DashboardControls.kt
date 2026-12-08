@@ -1,5 +1,6 @@
 package org.secu3.android.ui.dashboard
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -68,9 +69,10 @@ internal fun dashboardControlPosition(): DashboardControlPosition {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BoxScope.DashboardControls(
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    actions: @Composable () -> Unit,
+    onClick: () -> Unit,
+    expanded: Boolean = false,
+    @StringRes label: Int = R.string.dashboard_controls,
+    actions: @Composable () -> Unit = {},
 ) {
     val position = dashboardControlPosition()
     BoxWithConstraints(Modifier.align(AbsoluteAlignment.TopRight)) {
@@ -81,10 +83,10 @@ internal fun BoxScope.DashboardControls(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SmallFloatingActionButton(
-                onClick = onToggle,
+                onClick = onClick,
                 modifier = Modifier.size(position.size).testTag("dashboard-controls"),
             ) {
-                Icon(Icons.Filled.Settings, stringResource(R.string.dashboard_controls), Modifier.size(20.dp))
+                Icon(Icons.Filled.Settings, stringResource(label), Modifier.size(20.dp))
             }
             if (expanded) {
                 val actionList = Modifier.heightIn(max = actionHeight).verticalScroll(rememberScrollState())

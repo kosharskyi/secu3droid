@@ -291,7 +291,7 @@ class DashboardContentTest {
                         onSelect = {}, protectControls = true,
                         onTransform = { _, bounds -> layout = layout.change(element.copy(bounds = bounds)) },
                     )
-                    DashboardControls(expanded = false, onToggle = {}) {}
+                    DashboardControls(onClick = {})
                 }
             }
         }

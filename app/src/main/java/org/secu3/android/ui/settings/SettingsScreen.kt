@@ -77,7 +77,6 @@ internal fun SettingsContent(
     onValidateFuelFlowPulsesPerLitre: (String) -> Boolean = { false },
     onSaveFuelFlowPulsesPerLitre: (String) -> Unit = {},
     onSelectInjectionTimingMode: (InjectionTimingMode) -> Unit = {},
-    onOpenDashboardEditor: () -> Unit = {},
     autoLaunchPermissionGranted: Boolean = true,
     onAutoLaunchPermission: () -> Unit = {},
 ) {
@@ -140,13 +139,6 @@ internal fun SettingsContent(
                 ) { onToggle(R.string.pref_usage_analytics_key, it) }
             }
             SettingsSection(title = stringResource(R.string.settings_group_instruments)) {
-                SettingsActionRow(
-                    title = stringResource(R.string.dashboard_editor_title),
-                    summary = stringResource(R.string.menu_dashboard),
-                    onClick = onOpenDashboardEditor,
-                    testTag = "settings-dashboard-editor",
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsActionRow(
                     title = stringResource(R.string.pref_fuel_flow_pulses_per_litre_title),
                     summary = stringResource(

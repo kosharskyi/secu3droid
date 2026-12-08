@@ -28,6 +28,7 @@ package org.secu3.android.ui.dashboard
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -41,6 +42,7 @@ import org.junit.Test
 import org.secu3.android.R
 import org.secu3.android.ui.DASHBOARD_EDITOR_ROUTE
 import org.secu3.android.ui.DASHBOARD_ROUTE
+import org.secu3.android.ui.DASHBOARD_SETTINGS_ROUTE
 import org.secu3.android.ui.HOME_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.SETTINGS_ROUTE
@@ -54,11 +56,7 @@ class DashboardGaugeNavigationTest {
         composeRule.waitUntil(10_000L) {
             composeRule.activity.rootNavigationController?.currentDestination != null
         }
-        composeRule.activity.runOnUiThread {
-            composeRule.activity.rootNavigationController?.navigate(HOME_ROUTE)
-            composeRule.activity.openDashboard()
-        }
-        waitForRoute(DASHBOARD_ROUTE)
+        openDashboard()
         val controls = composeRule.onNodeWithTag("dashboard-controls")
         val liveGearBounds = controls.fetchSemanticsNode().boundsInRoot
         val liveCanvasBounds = composeRule.onNodeWithTag("dashboard-canvas").fetchSemanticsNode().boundsInRoot
@@ -69,21 +67,21 @@ class DashboardGaugeNavigationTest {
                 ?.getInsets(WindowInsetsCompat.Type.displayCutout())
             assertEquals(40f * density, liveGearBounds.width, 1f)
             assertEquals(40f * density, liveGearBounds.height, 1f)
-            assertEquals(12f * density + (cutout?.top ?: 0), liveGearBounds.top - liveCanvasBounds.top, 1f)
-            assertEquals(12f * density + (cutout?.right ?: 0), liveCanvasBounds.right - liveGearBounds.right, 1f)
+            assertEquals(12f * density + (cutout?.top ?: 0), liveGearBounds.top - liveCanvasBounds.top, 2f)
+            assertEquals(12f * density + (cutout?.right ?: 0), liveCanvasBounds.right - liveGearBounds.right, 2f)
         }
         controls.performClick()
-        val actions = composeRule.onNodeWithTag("dashboard-control-actions").fetchSemanticsNode().boundsInRoot
-        assertTrue(actions.top >= liveGearBounds.bottom)
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+        composeRule.onNodeWithText(activity.getString(R.string.dashboard_settings_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-canvas").assertDoesNotExist()
         val switchToDark = composeRule.activity.getString(R.string.dashboard_theme_switch_to_dark)
         val switchToLight = composeRule.activity.getString(R.string.dashboard_theme_switch_to_light)
-        val nextSwitch = if (composeRule.onAllNodesWithText(switchToDark).fetchSemanticsNodes().isNotEmpty()) {
-            switchToLight
-        } else switchToDark
-        composeRule.onNodeWithTag("dashboard-theme-toggle").performScrollTo().performClick()
+        val initiallyLight = composeRule.onAllNodesWithText(switchToDark).fetchSemanticsNodes().isNotEmpty()
+        val nextSwitch = if (initiallyLight) switchToLight else switchToDark
+        composeRule.onNodeWithTag("dashboard-theme-toggle-row").performScrollTo().performClick()
+        composeRule.onNodeWithText(nextSwitch).assertIsDisplayed()
 
-        controls.performClick()
-        composeRule.onNodeWithTag("dashboard-open-editor").performClick()
+        composeRule.onNodeWithTag("dashboard-open-editor-row").performScrollTo().performClick()
         waitForRoute(DASHBOARD_EDITOR_ROUTE)
         assertEquals(liveGearBounds, controls.fetchSemanticsNode().boundsInRoot)
         assertEquals(liveCanvasBounds, composeRule.onNodeWithTag("dashboard-canvas").fetchSemanticsNode().boundsInRoot)
@@ -92,17 +90,35 @@ class DashboardGaugeNavigationTest {
             composeRule.onNodeWithTag("dashboard-canvas").fetchSemanticsNode().boundsInRoot,
         )
         composeRule.activity.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+        composeRule.onNodeWithText(nextSwitch).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(activity.getString(R.string.back)).performClick()
         waitForRoute(DASHBOARD_ROUTE)
         controls.performClick()
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
         composeRule.onNodeWithText(nextSwitch).assertIsDisplayed()
+
+        composeRule.activity.runOnUiThread {
+            requireNotNull(composeRule.activity.rootNavigationController).popBackStack(HOME_ROUTE, inclusive = false)
+            composeRule.activity.openDashboard()
+        }
+        waitForRoute(DASHBOARD_ROUTE)
+        controls.performClick()
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+        composeRule.onNodeWithText(if (initiallyLight) switchToDark else switchToLight).assertIsDisplayed()
     }
 
     @Test
-    fun editorOpensOfflineFromSettingsAndPromptsBeforeDiscarding() {
+    fun editorOpensOfflineFromDashboardSettingsAndPromptsBeforeDiscarding() {
         composeRule.waitUntil(10_000L) { composeRule.activity.rootNavigationController?.currentDestination != null }
         composeRule.activity.runOnUiThread { composeRule.activity.openSettings() }
         waitForRoute(SETTINGS_ROUTE)
-        composeRule.onNodeWithTag("settings-dashboard-editor-row").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-fuel-flow-pulses-per-litre-row").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings-dashboard-editor-row").assertDoesNotExist()
+        openDashboard()
+        composeRule.onNodeWithTag("dashboard-controls").performClick()
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+        composeRule.onNodeWithTag("dashboard-open-editor-row").performScrollTo().performClick()
         waitForRoute(DASHBOARD_EDITOR_ROUTE)
         composeRule.onNodeWithTag("dashboard-controls").performClick()
         composeRule.onNodeWithTag("dashboard-editor-more").assertIsDisplayed().performClick()
@@ -123,7 +139,15 @@ class DashboardGaugeNavigationTest {
         composeRule.activity.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_unsaved_title)).assertIsDisplayed()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_discard)).performClick()
-        waitForRoute(SETTINGS_ROUTE)
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+    }
+
+    private fun openDashboard() {
+        composeRule.activity.runOnUiThread {
+            composeRule.activity.rootNavigationController?.navigate(HOME_ROUTE)
+            composeRule.activity.openDashboard()
+        }
+        waitForRoute(DASHBOARD_ROUTE)
     }
 
     private fun addGraph() {

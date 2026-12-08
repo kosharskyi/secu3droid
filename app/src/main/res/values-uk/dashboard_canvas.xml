@@ -1,6 +1,7 @@
 <resources>
     <string name="dashboard_custom_icon">Власна іконка</string>
     <string name="dashboard_controls">Дії панелі приладів</string>
+    <string name="dashboard_settings_title">Налаштування приладової панелі</string>
     <string name="dashboard_element_actions">Дії елемента</string>
     <string name="dashboard_caption_coolant">Охол. рідина</string>
     <string name="dashboard_caption_voltage">Напруга</string>

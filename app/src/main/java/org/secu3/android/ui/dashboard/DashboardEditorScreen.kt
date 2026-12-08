@@ -175,7 +175,7 @@ internal fun DashboardEditorScreen(
 
             DashboardControls(
                 expanded = controlsExpanded && layout != null,
-                onToggle = { if (!busy) controlsExpanded = !controlsExpanded },
+                onClick = { if (!busy) controlsExpanded = !controlsExpanded },
                 actions = {
                     DashboardControlAction(
                         icon = Icons.Filled.Add,

@@ -166,7 +166,7 @@ class MainActivity : ComponentActivity() {
         val controller = rootNavController ?: return
         val destination = controller.currentDestination ?: return
         val request = viewModel.pendingNavigation.value ?: return
-        if (!request.userInitiated && destination.route in setOf(DASHBOARD_ROUTE, DASHBOARD_EDITOR_ROUTE)) return
+        if (!request.userInitiated && isDashboardRoute(destination.route)) return
         viewModel.completeNavigation(request)
         if (request.automaticHomeOnlyFromStart && destination.route != START_ROUTE) return
         val route = request.route
@@ -322,8 +322,12 @@ class MainActivity : ComponentActivity() {
         accessibility.getRecommendedTimeoutMillis(nominalMillis.toInt(), AccessibilityManager.FLAG_CONTENT_TEXT).toLong()
     }
 
-    private fun isDashboardActive() =
-        activeComposeRoute == DASHBOARD_ROUTE || activeComposeRoute == DASHBOARD_EDITOR_ROUTE
+    internal fun isDashboardRoute(route: String?): Boolean = when (route) {
+        DASHBOARD_ROUTE, DASHBOARD_SETTINGS_ROUTE, DASHBOARD_EDITOR_ROUTE -> true
+        else -> false
+    }
+
+    private fun isDashboardActive() = isDashboardRoute(activeComposeRoute)
 
     internal fun applyKeepScreenOnPreference() {
         lifecycleScope.launch {
