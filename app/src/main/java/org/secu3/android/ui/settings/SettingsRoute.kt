@@ -10,6 +10,7 @@
 package org.secu3.android.ui.settings
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -33,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -86,12 +88,18 @@ internal fun SettingsRoute(
         }
     }
     var notificationAccessGranted by remember(activity) { mutableStateOf(hasConnectionNotificationAccess()) }
+    var autoLaunchPermissionGranted by remember(viewModel) { mutableStateOf(viewModel.hasAutoLaunchPermission()) }
+    var autoLaunchPermissionDialog by rememberSaveable { mutableStateOf(false) }
     var notificationPermissionDialog by remember { mutableStateOf(false) }
     var notificationSettingsDialog by remember { mutableStateOf(false) }
     var openNotificationChannelSettings by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationAccessGranted = hasConnectionNotificationAccess()
         if (granted && notificationAccessGranted) activity.refreshConnectionNotification()
+    }
+    val autoLaunchPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        autoLaunchPermissionGranted = viewModel.hasAutoLaunchPermission()
+        if (autoLaunchPermissionGranted) viewModel.setAutoLaunchEnabled(true)
     }
     val requestNotificationPermission: () -> Unit = {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasRuntimeNotificationPermission()) {
@@ -125,12 +133,20 @@ internal fun SettingsRoute(
             launch { viewModel.dialog.collect { dialog = it } }
         }
     }
+    LaunchedEffect(lifecycle, viewModel) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.autoLaunchNotificationRequests.collect {
+                if (!hasRuntimeNotificationPermission()) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
     androidx.compose.runtime.DisposableEffect(lifecycle, activity) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 val wasAllowed = notificationAccessGranted
                 notificationAccessGranted = hasConnectionNotificationAccess()
                 if (!wasAllowed && notificationAccessGranted) activity.refreshConnectionNotification()
+                autoLaunchPermissionGranted = viewModel.hasAutoLaunchPermission()
             }
         }
         lifecycle.addObserver(observer)
@@ -151,8 +167,8 @@ internal fun SettingsRoute(
             dialog = dialog,
             onNavigateUp = onNavigateUp,
             onToggle = { key, value ->
-                if (key == R.string.pref_wakelock_key) {
-                    coroutineScope.launch {
+                when {
+                    key == R.string.pref_wakelock_key -> coroutineScope.launch {
                         try {
                             activity.onBackgroundWorkPreferenceChanged(value)
                             if (value && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasRuntimeNotificationPermission()) {
@@ -164,8 +180,15 @@ internal fun SettingsRoute(
                             activity.uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
                         }
                     }
-                } else viewModel.setBooleanPreference(key, value)
+                    key == R.string.pref_auto_launch_key -> {
+                        if (value && !viewModel.hasAutoLaunchPermission()) autoLaunchPermissionDialog = true
+                        else viewModel.setAutoLaunchEnabled(value)
+                    }
+                    else -> viewModel.setBooleanPreference(key, value)
+                }
             },
+            autoLaunchPermissionGranted = autoLaunchPermissionGranted,
+            onAutoLaunchPermission = { autoLaunchPermissionDialog = true },
             onEditRetries = { viewModel.showDialog(SettingsDialog.Retries) },
             onValidateRetries = viewModel::isValidRetries,
             onSaveRetries = viewModel::saveRetries,
@@ -191,6 +214,34 @@ internal fun SettingsRoute(
             onSaveFuelFlowPulsesPerLitre = viewModel::saveFuelFlowPulsesPerLitre,
             onSelectInjectionTimingMode = viewModel::setInjectionTimingMode,
         )
+        if (autoLaunchPermissionDialog) {
+            AlertDialog(
+                onDismissRequest = { autoLaunchPermissionDialog = false },
+                title = { Text(activity.getString(R.string.auto_launch_permission_title)) },
+                text = { Text(activity.getString(R.string.auto_launch_permission_message)) },
+                confirmButton = {
+                    Button(onClick = {
+                        autoLaunchPermissionDialog = false
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.fromParts("package", activity.packageName, null),
+                        )
+                        try {
+                            autoLaunchPermissionLauncher.launch(intent)
+                        } catch (_: ActivityNotFoundException) {
+                            viewModel.showAutoLaunchUnavailable()
+                        } catch (_: SecurityException) {
+                            viewModel.showAutoLaunchUnavailable()
+                        }
+                    }) { Text(activity.getString(R.string.auto_launch_permission_open_settings)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { autoLaunchPermissionDialog = false }) {
+                        Text(activity.getString(android.R.string.cancel))
+                    }
+                },
+            )
+        }
         if (notificationPermissionDialog) {
             AlertDialog(
                 onDismissRequest = { notificationPermissionDialog = false },

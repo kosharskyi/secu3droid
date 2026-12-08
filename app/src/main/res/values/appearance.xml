@@ -10,6 +10,14 @@
     <string name="log_settings_title">Logging settings</string>
     <string name="settings_group_connection">Connection</string>
     <string name="settings_group_display">Display and power</string>
+    <string name="pref_auto_launch_title">Auto-launch</string>
+    <string name="pref_auto_launch_summary">Opens Secu3droid after device startup and when a charger is connected.</string>
+    <string name="auto_launch_permission_title">Auto-launch permission</string>
+    <string name="auto_launch_permission_message">To open Secu3droid from the background, select Secu3droid in Android settings and allow it to display over other apps.</string>
+    <string name="auto_launch_permission_missing">Auto-launch is paused until you allow Secu3droid to display over other apps.</string>
+    <string name="auto_launch_permission_open_settings">Open Android settings</string>
+    <string name="auto_launch_unavailable">Could not enable auto-launch.</string>
+    <string name="auto_launch_notification">Listening for charger connection to open Secu3droid</string>
     <string name="settings_group_instruments">Instruments</string>
     <string name="settings_group_privacy">Privacy</string>
     <string name="pref_usage_analytics_title">Share usage statistics</string>

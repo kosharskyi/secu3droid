@@ -55,6 +55,7 @@ data class SettingsUiState(
     val fuelFlowPulsesPerLitre: String = "16000",
     val injectionTimingMode: InjectionTimingMode = InjectionTimingMode.Default,
     val usageAnalyticsEnabled: Boolean = false,
+    val autoLaunchEnabled: Boolean = false,
 )
 
 @Composable
@@ -77,6 +78,8 @@ internal fun SettingsContent(
     onSaveFuelFlowPulsesPerLitre: (String) -> Unit = {},
     onSelectInjectionTimingMode: (InjectionTimingMode) -> Unit = {},
     onOpenDashboardEditor: () -> Unit = {},
+    autoLaunchPermissionGranted: Boolean = true,
+    onAutoLaunchPermission: () -> Unit = {},
 ) {
     val appearanceLabel: (AppearanceMode) -> Int = { mode ->
         when (mode) {
@@ -168,6 +171,21 @@ internal fun SettingsContent(
                     checked = state.keepScreenOn,
                     testTag = "settings-toggle-${R.string.pref_keep_screen_key}",
                 ) { onToggle(R.string.pref_keep_screen_key, it) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsToggleRow(
+                    title = stringResource(R.string.pref_auto_launch_title),
+                    summary = stringResource(R.string.pref_auto_launch_summary),
+                    checked = state.autoLaunchEnabled,
+                    testTag = "settings-toggle-${R.string.pref_auto_launch_key}",
+                ) { onToggle(R.string.pref_auto_launch_key, it) }
+                if (state.autoLaunchEnabled && !autoLaunchPermissionGranted) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsActionRow(
+                        title = stringResource(R.string.auto_launch_permission_title),
+                        summary = stringResource(R.string.auto_launch_permission_missing),
+                        onClick = onAutoLaunchPermission,
+                    )
+                }
             }
             SettingsSection {
                 SettingsActionRow(

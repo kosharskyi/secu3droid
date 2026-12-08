@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import androidx.navigation.NavDestination
 import androidx.navigation.NavHostController
 import dagger.hilt.android.AndroidEntryPoint
+import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.utils.analytics.UsageAnalytics
@@ -42,6 +43,7 @@ import org.secu3.android.utils.analytics.UsageAnalytics
 class MainActivity : ComponentActivity() {
     @Inject lateinit var uiMessageQueue: UiMessageQueue
     @Inject lateinit var usageAnalytics: UsageAnalytics
+    @Inject lateinit var autoLaunch: AutoLaunchController
     private val viewModel: MainActivityViewModel by viewModels()
     internal val userPrefs get() = viewModel.prefs
     private var rootNavController: NavHostController? = null
@@ -249,6 +251,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() {
         super.onResume()
+        lifecycleScope.launch { autoLaunch.onAppResumed() }
         if (isDashboardActive()) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else applyKeepScreenOnPreference()
         if (!isDeviceUnlocked()) {

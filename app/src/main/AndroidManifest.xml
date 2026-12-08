@@ -54,7 +54,10 @@
         android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Need this permission to download new release apk   -->
     <uses-permission
@@ -88,6 +91,23 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice"
             />
+
+        <receiver
+            android:name=".autolaunch.AutoLaunchBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".autolaunch.AutoLaunchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Listens for charger connection after the user opts in to automatically opening Secu3droid" />
+        </service>
 
         <activity android:name=".ui.MainActivity"
             android:launchMode="singleTask"

@@ -9,6 +9,14 @@
     <string name="log_settings_title">Налаштування логування</string>
     <string name="settings_group_connection">З’єднання</string>
     <string name="settings_group_display">Екран і живлення</string>
+    <string name="pref_auto_launch_title">Автозапуск</string>
+    <string name="pref_auto_launch_summary">Відкриває Secu3droid після завантаження пристрою та при підключенні зарядки.</string>
+    <string name="auto_launch_permission_title">Дозвіл на автозапуск</string>
+    <string name="auto_launch_permission_message">Щоб Secu3droid міг відкриватися з фону, виберіть його в налаштуваннях Android і дозвольте показ поверх інших застосунків.</string>
+    <string name="auto_launch_permission_missing">Автозапуск призупинено. Дозвольте показ Secu3droid поверх інших застосунків, щоб поновити його.</string>
+    <string name="auto_launch_permission_open_settings">Відкрити налаштування Android</string>
+    <string name="auto_launch_unavailable">Не вдалося ввімкнути автозапуск.</string>
+    <string name="auto_launch_notification">Secu3droid відкриється при підключенні зарядки</string>
     <string name="settings_group_instruments">Прилади</string>
     <string name="settings_group_privacy">Приватність</string>
     <string name="pref_usage_analytics_title">Ділитися статистикою використання</string>

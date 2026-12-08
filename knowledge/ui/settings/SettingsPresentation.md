@@ -29,3 +29,7 @@ The About link uses `start=2147483647` because phpBB resolves an offset beyond t
 ## About keeps the Settings entry on the back stack
 
 Pop the About destination to return to the existing Settings entry. It owns the saved scroll position across the round trip and Activity recreation.
+
+## The overlay settings result does not report whether permission was granted
+
+Read the current permission after returning from Android settings. First-time opt-in is only stored after a grant. Revoking the permission suspends a stored opt-in and leaves it visible so the user can turn it off or restore permission.

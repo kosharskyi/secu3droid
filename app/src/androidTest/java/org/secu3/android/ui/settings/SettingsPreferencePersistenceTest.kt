@@ -48,6 +48,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
+import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.ABOUT_ROUTE
 import org.secu3.android.ui.MainActivity
@@ -65,6 +66,23 @@ import java.util.UUID
 
 class SettingsPreferencePersistenceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun disablingAutoLaunchPersistsAcrossActivityRecreation() {
+        val prefs = compose.activity.userPrefs
+        val original = runBlocking { prefs.settings.first().isAutoLaunchEnabled }
+        val tag = "settings-toggle-${R.string.pref_auto_launch_key}"
+        try {
+            runBlocking { prefs.setAutoLaunchEnabled(true) }
+            compose.onNodeWithContentDescription("Settings icon").performClick()
+            compose.onNodeWithTag(tag).performScrollTo().assertIsOn().performClick()
+            compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().isAutoLaunchEnabled } }
+
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithTag(tag).performScrollTo().assertIsOff()
+        } finally {
+            runBlocking { prefs.setAutoLaunchEnabled(original) }
+        }
+    }
 
     @Test fun usageAnalyticsConsentPersistsAcrossActivityRecreation() {
         val original = runBlocking { compose.activity.userPrefs.settings.first().isUsageAnalyticsEnabled }
@@ -205,7 +223,7 @@ class SettingsPreferencePersistenceTest {
             withContext(Dispatchers.Main) {
                 val prefs = UserPrefs(base, failingStore)
                 val analytics = org.secu3.android.utils.analytics.UsageAnalytics(base, prefs)
-                viewModel = SettingsViewModel(prefs, messages, analytics)
+                viewModel = SettingsViewModel(prefs, messages, analytics, AutoLaunchController(base, prefs))
                 store.put("fuel-flow-failure", viewModel)
                 viewModel.showDialog(SettingsDialog.FuelFlowPulsesPerLitre)
             }

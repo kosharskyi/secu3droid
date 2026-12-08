@@ -15,11 +15,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import org.secu3.android.R
+import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.utils.prefs.AppearanceMode
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.utils.prefs.UserPrefs
@@ -32,11 +35,14 @@ class SettingsViewModel @Inject constructor(
     private val userPrefs: UserPrefs,
     private val uiMessageQueue: UiMessageQueue,
     private val usageAnalytics: UsageAnalytics,
+    private val autoLaunch: AutoLaunchController,
 ) : ViewModel() {
     private val _state = MutableStateFlow<SettingsUiState?>(null)
     val state: StateFlow<SettingsUiState?> = _state.asStateFlow()
     private val _dialog = MutableStateFlow<SettingsDialog?>(null)
     val dialog: StateFlow<SettingsDialog?> = _dialog.asStateFlow()
+    private val autoLaunchNotificationRequest = Channel<Unit>(Channel.CONFLATED)
+    internal val autoLaunchNotificationRequests = autoLaunchNotificationRequest.receiveAsFlow()
 
     init {
         viewModelScope.launch {
@@ -52,6 +58,22 @@ class SettingsViewModel @Inject constructor(
                 R.string.pref_usage_analytics_key -> usageAnalytics.setUserConsent(value)
             }
         })
+    }
+
+    fun hasAutoLaunchPermission(): Boolean = autoLaunch.hasLaunchPermission()
+
+    fun setAutoLaunchEnabled(enabled: Boolean) {
+        persist(write = {
+            if (autoLaunch.setEnabled(enabled)) {
+                if (enabled) autoLaunchNotificationRequest.trySend(Unit)
+            } else {
+                showAutoLaunchUnavailable()
+            }
+        })
+    }
+
+    fun showAutoLaunchUnavailable() {
+        uiMessageQueue.publish(R.string.auto_launch_unavailable, UiMessageDuration.LONG)
     }
 
     fun saveRetries(value: String) {
@@ -97,6 +119,7 @@ class SettingsViewModel @Inject constructor(
             fuelFlowPulsesPerLitre = settings.fuelFlowPulsesPerLitre.toString(),
             injectionTimingMode = settings.injectionTimingMode,
             usageAnalyticsEnabled = settings.isUsageAnalyticsEnabled,
+            autoLaunchEnabled = settings.isAutoLaunchEnabled,
         )
 
     private fun persist(write: suspend () -> Unit, onSuccess: () -> Unit = {}) {
