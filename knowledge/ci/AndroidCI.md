@@ -2,6 +2,10 @@
 
 The release workflow calls `android-ci.yml` before it restores signing material or builds a release APK. Its gate is the reusable workflow's debug build, unit tests, and lint; keep that workflow free of release secrets because debug checks use the tracked `app/src/debug/google-services.json`, and the debug manifest removes `FirebaseInitProvider`.
 
+## Release publishing works with tags on maintenance branches
+
+`gh release create --fail-on-no-commits` compares the latest published tag with the default branch and requires an `ahead` result. A maintenance branch can produce a valid patch tag while the default branch reports `diverged` from the previous release. The workflow verifies the remote tag and its Android version before publishing.
+
 ## Compose requires the SDK platform's minor API level
 
 Compose UI 1.13 declares a minimum compile SDK of 37.1 in its AAR metadata. Install `platforms;android-37.1` in both workflows and select minor API level 1 through the Gradle DSL. This requirement only applies to the compile SDK.

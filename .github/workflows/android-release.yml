@@ -83,5 +83,4 @@ jobs:
             "build/release/Secu3Droid-${{ github.ref_name }}.apk" \
             --title "${{ github.ref_name }} (for firmware 5.0)" \
             --generate-notes \
-            --verify-tag \
-            --fail-on-no-commits
+            --verify-tag
