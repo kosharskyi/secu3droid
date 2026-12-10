@@ -95,7 +95,7 @@ class ConnectionLifecycleTest {
             }
             withTimeout(2_000) { started.await() }
         }
-        fun enqueue(packet: RawPacket) = enqueuePacket(checkNotNull(connectionJob), packet)
+        fun enqueue(packet: RawPacket) = enqueuePacket(packet)
         suspend fun confirmFirmware(packet: RawPacket) = receivePacket(checkNotNull(connectionJob), packet)
         fun shutdown() { scope.cancel(); backgroundScope.cancel() }
         override fun onFirmwarePacket(job: Job) = publishState(job, Connected)
