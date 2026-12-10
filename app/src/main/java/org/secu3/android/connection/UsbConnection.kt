@@ -158,7 +158,7 @@ open class UsbConnection @Inject constructor(
             for (index in 0 until count.coerceAtLeast(0)) {
                 receiver.receive(buffer[index].toInt() and 255)?.let {
                     lastPacketAt = SystemClock.elapsedRealtime()
-                    enqueuePacket(job, RawPacket(it))
+                    enqueuePacket(RawPacket(it))
                 }
             }
             if (SystemClock.elapsedRealtime() - lastPacketAt >= ECU_PACKET_TIMEOUT_MS) throw UsbEcuResponseTimeoutException()

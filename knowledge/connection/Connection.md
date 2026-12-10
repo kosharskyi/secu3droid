@@ -20,6 +20,6 @@ The request overload uses the transport's packet flow without replay. It subscri
 
 The transport queues full outcomes under `connectionLock` and only signals that work is available. The manager is the single queue consumer and drains it while holding its connection-selection lock. Wake signals may conflate; the actual outcomes must not, because even an immediate loss/recovery pair invalidates in-flight consumer work. No job identity or generation is attached to an outcome.
 
-Starting a new run clears undelivered old outcomes before installing its job. The manager must consume the old disconnect before admitting that run; a queued wake from the old run then finds only the current queue. Source coroutines still check `connectionJob` before enqueueing, and asynchronous endpoint closing never publishes another status.
+Starting a new run clears undelivered old outcomes before installing its job. The manager consumes the old disconnect before admitting that run, so a queued wake from the old run finds only the current queue. Status publication checks `connectionJob` before queuing an outcome. Asynchronous endpoint closing never publishes another status.
 
 The drain callback runs with the connection lock held, so its caller must already hold the manager lock. Worker publication only queues and signals; it must not call the manager directly and invert that lock order. A normal outcome has no `end`; `RETRYING` marks established loss while transport work continues, and `STOPPED` releases that transport.

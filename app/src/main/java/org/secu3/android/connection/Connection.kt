@@ -114,23 +114,21 @@ abstract class Connection<E : Any> {
         target
     }
 
-    protected fun enqueuePacket(job: Job, raw: RawPacket) {
+    protected fun enqueuePacket(raw: RawPacket) {
         synchronized(connectionLock) {
-            if (isCurrent(job)) incomingPackets?.trySend(raw)
+            incomingPackets?.trySend(raw)
         }
     }
 
     internal suspend fun receivePacket(job: Job, raw: RawPacket) {
-        if (!isCurrent(job)) return
         val packet = raw.parse(firmware, currentFuelFlowPulsesPerLitre) ?: return
-        synchronized(connectionLock) {
-            if (!isCurrent(job)) return
-            if (packet is FirmwareInfoPacket) {
+        if (packet is FirmwareInfoPacket) {
+            synchronized(connectionLock) {
                 firmware = packet
                 onFirmwarePacket(job)
             }
         }
-        if (isCurrent(job)) _packets.emit(packet)
+        _packets.emit(packet)
     }
 
     protected open fun onFirmwarePacket(job: Job) {
