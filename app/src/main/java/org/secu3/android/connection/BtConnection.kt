@@ -94,7 +94,6 @@ class BtConnection @Inject constructor(
                 finishAttempt(job, ConnectionTimeout, ConnectionEvent.End.STOPPED)
                 return
             }
-            val attempt = beginAttempt(job) ?: return
             publishState(job, if (established) Reconnecting else Connecting)
             attempts++
             if (attempts > 1 && !established) publishState(job, ConnectionAttempt(attempts))
@@ -107,10 +106,10 @@ class BtConnection @Inject constructor(
             }
             if (!isCurrent(job)) return
             requestFirmware()
-            markConnected(job, attempt)
+            publishState(job, Connected)
             established = true
             try {
-                readSocket(job, socket, attempt)
+                readSocket(job, socket)
                 if (isCurrent(job)) throw IOException("Bluetooth socket closed")
             } catch (failure: IOException) {
                 currentCoroutineContext().ensureActive()
@@ -149,7 +148,7 @@ class BtConnection @Inject constructor(
         }
     }
 
-    private suspend fun readSocket(job: Job, socket: BluetoothSocket, attempt: Long) {
+    private suspend fun readSocket(job: Job, socket: BluetoothSocket) {
         if (!isCurrentEndpoint(socket) || !isCurrent(job)) return
         val receiver = PacketReceiver()
         val reader = BufferedReader(InputStreamReader(socket.inputStream, StandardCharsets.ISO_8859_1))
@@ -157,7 +156,7 @@ class BtConnection @Inject constructor(
             val packet = receiver.readNext(reader)
             currentCoroutineContext().ensureActive()
             if (!isCurrentEndpoint(socket) || !isCurrent(job)) return
-            enqueuePacket(attempt, RawPacket(packet))
+            enqueuePacket(job, RawPacket(packet))
         }
     }
 

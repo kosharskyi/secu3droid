@@ -279,7 +279,7 @@ class UsbSessionIntegrationTest {
                     assertTrue(fixture.attemptPackets.subscriptionCount.value > existingSubscribers)
                     requestSent = true
                     launch(start = CoroutineStart.UNDISPATCHED) {
-                        fixture.emitUsbPacket(1L, firmwarePacket())
+                        fixture.emitUsbPacket(firmwarePacket())
                     }
                 }.first()
             }
@@ -321,7 +321,7 @@ class UsbSessionIntegrationTest {
 
             fixture.attach(74)
             fixture.await { fixture.usbDriver.packets.subscriptionCount.value > 0 }
-            fixture.emitUsbPacket(1L, firmwarePacket())
+            fixture.emitUsbPacket(firmwarePacket())
             assertTrue(withTimeout(3_000) { packets.receive() } is FirmwareInfoPacket)
         } finally {
             collector.cancel()
@@ -381,7 +381,7 @@ class UsbSessionIntegrationTest {
         val device = usbDevice("/dev/bus/usb/099/001", 0x1234, 0x5678)
         try {
             fixture.startUsbConnection(device)
-            fixture.await(6_000) { Connection::class.java.getDeclaredField("nextAttemptId").apply { isAccessible = true }.getLong(fixture.usb) >= 2 }
+            fixture.await(6_000) { fixture.usb.openCount >= 2 }
             assertEquals(Connecting, fixture.manager.currentConnectionState)
             assertEquals(0, fixture.disconnectionCount())
         } finally { fixture.close() }
@@ -462,12 +462,12 @@ class UsbSessionIntegrationTest {
             fixture.elapsedRealtime = 1_250L
 
             step = "fail first attempt"
-            fixture.failUsbAttempt(1L, noResponse = true)
+            fixture.failUsbAttempt(noResponse = true)
             fixture.elapsedRealtime = 46_250L
             step = "begin retry"
-            fixture.beginUsbRetry(2L)
+            fixture.beginUsbRetry()
             step = "second firmware"
-            fixture.confirmFirmware(2L)
+            fixture.confirmFirmware()
             fixture.elapsedRealtime += 2_750L
             fixture.manager.stopConnection()
             fixture.manager.stopConnection()
@@ -495,7 +495,7 @@ class UsbSessionIntegrationTest {
             fixture.attach(115)
             fixture.startUsbReader()
             val transportJob = fixture.activeUsbRunJob()
-            fixture.await(9_000) { fixture.activeUsbAttemptId() == 2L }
+            fixture.await(9_000) { fixture.usb.openCount >= 2 }
             assertEquals(UsbAwaitingEcu, fixture.manager.currentConnectionState)
             assertEquals(transportJob, fixture.activeUsbRunJob())
             assertEquals(0, fixture.disconnectionCount())
@@ -599,42 +599,34 @@ class UsbSessionIntegrationTest {
         }
     }
 
-    @Test fun noResponseForConfirmedUsbClearsFirmwareAndIgnoresStaleAttempts() = runBlocking {
+    @Test fun noResponseForConfirmedUsbClearsFirmwareUntilRecovery() = runBlocking {
         val fixture = Fixture()
         try {
             fixture.attach(108)
             fixture.confirmFirmware()
             val transportJob = fixture.activeUsbRunJob()
             assertTrue(fixture.manager.isUsbReady)
-            fixture.failUsbAttempt(0L, true)
-            assertTrue("an earlier attempt cannot invalidate the confirmed retry", fixture.manager.isUsbReady)
-
-            fixture.failUsbAttempt(1L, true)
+            fixture.failUsbAttempt(noResponse = true)
             assertEquals(UsbReconnectingAwaitingEcu, fixture.manager.currentConnectionState)
             assertNull(fixture.manager.firmwareInfo.value)
             assertFalse(fixture.manager.isUsbReady)
             assertEquals("an established ECU loss publishes Disconnected", 1, fixture.disconnectionCount())
             assertEquals("retry stays within the selected transport run", transportJob, fixture.activeUsbRunJob())
-            fixture.emitUsbPacket(1L, firmwarePacket())
-            delay(100)
-            assertEquals("late firmware from a timed-out attempt cannot restore Connected", UsbReconnectingAwaitingEcu, fixture.manager.currentConnectionState)
-            assertNull(fixture.manager.firmwareInfo.value)
-
-            fixture.beginUsbRetry(2L)
+            fixture.beginUsbRetry()
             assertEquals("ignition guidance remains active after the established connection loses ECU replies", UsbReconnectingAwaitingEcu, fixture.manager.currentConnectionState)
-            fixture.confirmFirmware(2L)
+            fixture.confirmFirmware()
             assertEquals(Connected, fixture.manager.currentConnectionState)
             assertTrue("a new attempt on the same attachment restores the send gate", fixture.manager.isConnected)
             assertNotNull(fixture.manager.firmwareInfo.value)
             assertEquals("new firmware confirmation supersedes the loss status", Connected, fixture.states.last())
 
-            fixture.failUsbAttempt(2L, false)
+            fixture.failUsbAttempt(noResponse = false)
             assertEquals("ordinary transport failures end the recovered session", 2, fixture.disconnectionCount())
             assertNull(fixture.manager.firmwareInfo.value)
             assertFalse(fixture.manager.isUsbReady)
 
-            fixture.beginUsbRetry(3L)
-            fixture.confirmFirmware(3L)
+            fixture.beginUsbRetry()
+            fixture.confirmFirmware()
             assertEquals(Connected, fixture.states.last())
             assertTrue(fixture.manager.isConnected)
         } finally {
@@ -649,7 +641,7 @@ class UsbSessionIntegrationTest {
             fixture.confirmFirmware()
             val transportJob = fixture.activeUsbRunJob()
 
-            fixture.failUsbAttempt(1L, true)
+            fixture.failUsbAttempt(noResponse = true)
             assertEquals(1, fixture.disconnectionCount())
             assertEquals(transportJob, fixture.activeUsbRunJob())
 
@@ -667,18 +659,17 @@ class UsbSessionIntegrationTest {
             fixture.attach(113)
             // Keep the production coordinator running; only physical USB opening is bypassed.
             fixture.startUsbReader()
-            fixture.await { fixture.activeUsbAttemptId() == 1L }
-            fixture.confirmFirmware(1L)
+            fixture.confirmFirmware()
 
             repeat(2) { index ->
-                val attemptId = index + 1L
+                val openCount = fixture.usb.openCount
                 val transportJob = fixture.activeUsbRunJob()
-                fixture.failUsbAttempt(attemptId, true)
+                fixture.failUsbAttempt(noResponse = true)
                 assertEquals(index + 1, fixture.disconnectionCount())
                 assertEquals(transportJob, fixture.activeUsbRunJob())
 
-                fixture.await(6_000) { fixture.activeUsbAttemptId() == attemptId + 1 }
-                    fixture.confirmFirmware(attemptId + 1)
+                fixture.await(6_000) { fixture.usb.openCount > openCount && fixture.usb.isConnected }
+                fixture.confirmFirmware()
                 assertEquals(Connected, fixture.states.last())
                 assertEquals(Connected, fixture.manager.currentConnectionState)
             }
@@ -695,7 +686,7 @@ class UsbSessionIntegrationTest {
             fixture.startUsbReader()
             fixture.await(6_000) { fixture.manager.currentConnectionState == UsbAwaitingEcu }
             assertFalse(fixture.manager.isConnected)
-            assertNull(fixture.usb.activeAttemptId)
+            assertFalse(fixture.usb.isConnected)
             assertEquals(0, fixture.disconnectionCount())
         } finally { fixture.close() }
     }
@@ -705,7 +696,7 @@ class UsbSessionIntegrationTest {
         try {
             fixture.attach(116)
             fixture.startUsbReader()
-            fixture.await { fixture.activeUsbAttemptId() == 1L }
+            fixture.await { fixture.usb.isConnected }
             fixture.queueUsbInput(firmwarePacketWire())
             fixture.await { fixture.manager.currentConnectionState == Connected }
             fixture.closeUsbEndpoint()
@@ -969,7 +960,6 @@ class UsbSessionIntegrationTest {
             assertTrue(fixture.manager.isConnectionRunning)
             assertTrue(fixture.serviceContext.commandHistory.takeLast(2).all { it })
 
-            fixture.btDriver.setAttempt(2L)
             fixture.btDriver.publish(Connected)
             assertEquals(Connected, fixture.states.last())
         } finally { fixture.close() }
@@ -996,7 +986,6 @@ class UsbSessionIntegrationTest {
             fixture.logger.awaitCommandsForTests()
             assertEquals(automaticFile, fileHelper.listOfLogs.single { it !in existingLogs })
 
-            fixture.btDriver.setAttempt(1L)
             fixture.btDriver.publish(Connected)
             fixture.btDriver.fail(Reconnecting, ConnectionEvent.End.RETRYING)
             fixture.await { fixture.manager.currentConnectionState == Reconnecting }
@@ -1006,7 +995,6 @@ class UsbSessionIntegrationTest {
 
             fixture.logger.stopLogging()
             fixture.logger.awaitCommandsForTests()
-            fixture.btDriver.setAttempt(2L)
             fixture.btDriver.fail(Reconnecting, ConnectionEvent.End.RETRYING)
             fixture.await { fixture.manager.currentConnectionState == Reconnecting }
             fixture.logger.awaitCommandsForTests()
@@ -1087,11 +1075,10 @@ class UsbSessionIntegrationTest {
             assertTrue("the first packet is logged after the manager admits the session", automaticFile.exists())
 
             fixture.confirmFirmware()
-            val attemptId = requireNotNull(fixture.activeUsbAttemptId())
             val emptySessionBytes = automaticFile.length()
-            fixture.emitUsbPacket(attemptId, sensorFlowFrame())
+            fixture.emitUsbPacket(sensorFlowFrame())
             fixture.await { automaticFile.length() > emptySessionBytes }
-            fixture.failUsbAttempt(attemptId, noResponse = true)
+            fixture.failUsbAttempt(noResponse = true)
             fixture.logger.awaitCommandsForTests()
 
             assertTrue(fixture.logger.isLoggerStarted)
@@ -1465,30 +1452,6 @@ class UsbSessionIntegrationTest {
         }
     }
 
-    @Test fun staleUsbPacketsCannotConfirmOrNavigateAReplacementRetryAttempt() = runBlocking {
-        val fixture = Fixture()
-        try {
-            fixture.attach(91)
-            fixture.emitUsbPacket(9, firmwarePacket())
-            delay(100)
-            assertFalse(fixture.manager.isConnected)
-
-            fixture.confirmFirmware(10)
-            assertEquals(Connected, fixture.manager.currentConnectionState)
-            fixture.beginUsbRetry(11)
-            fixture.emitUsbPacket(10, firmwarePacket())
-            delay(100)
-            assertFalse(fixture.manager.isConnected)
-            assertEquals(Connecting, fixture.manager.currentConnectionState)
-
-            fixture.confirmFirmware(11)
-            assertTrue(fixture.manager.isConnected)
-            assertEquals(Connected, fixture.manager.currentConnectionState)
-        } finally {
-            fixture.close()
-        }
-    }
-
     @Test fun backgroundPolicyStopsConfirmedUsbAndPublishesDisconnected() = runBlocking {
         val fixture = Fixture()
         try {
@@ -1766,7 +1729,7 @@ class UsbSessionIntegrationTest {
         val btDriver = ConnectionTestDriver(manager, bt)
         val attemptPackets get() = usbDriver.packets
         val attemptFailures get() = manager.connectionStateFlow.map { ConnectionEvent(it) }
-        suspend fun emitUsbPacket(attempt: Long, packet: RawPacket) = usbDriver.emit(packet, attempt)
+        suspend fun emitUsbPacket(packet: RawPacket) = usbDriver.emit(packet)
         suspend fun emitBluetoothPacket(packet: RawPacket) = btDriver.emit(packet)
 
         // The endpoint injection matches existing transport integration fixtures. It bypasses only
@@ -1835,7 +1798,6 @@ class UsbSessionIntegrationTest {
 
         fun startUsbReader(): Unit = synchronized(manager) {
             manager.stopConnection()
-            connectionField("nextAttemptId").setLong(usb, 0L)
             val device = usbDevice("/test/usb/reader", 0x1234, 0x5678)
             usb.testDevice = device
             usb.permissionGranted = true
@@ -1845,14 +1807,13 @@ class UsbSessionIntegrationTest {
         }
         fun queueUsbInput(bytes: ByteArray) { fakeInput.offer(bytes) }
 
-        suspend fun confirmFirmware(attemptId: Long = 1L) {
-            usbDriver.setAttempt(attemptId)
-            usbDriver.emit(firmwarePacket(), attemptId)
+        suspend fun confirmFirmware() {
+            await { usb.isConnected }
+            usbDriver.emit(firmwarePacket())
             await { manager.isConnected && manager.currentConnectionState == Connected && manager.fwInfo != null }
         }
-        suspend fun beginUsbRetry(attemptId: Long) {
+        fun beginUsbRetry() {
             restoreUsbEndpoint()
-            usbDriver.setAttempt(attemptId)
             if (usb.currentConnectionState != UsbAwaitingEcu && usb.currentConnectionState != UsbReconnecting &&
                 usb.currentConnectionState != UsbReconnectingAwaitingEcu
             ) usbDriver.publish(Connecting)
@@ -1863,10 +1824,8 @@ class UsbSessionIntegrationTest {
             withTimeout(timeoutMillis) { while (!predicate()) delay(10) }
         }
 
-        fun activeUsbAttemptId() = usb.activeAttemptId
-        suspend fun failUsbAttempt(attemptId: Long, noResponse: Boolean) {
-            if (usb.activeAttemptId != attemptId) return
-            val end = if (usb.readyAttemptId == attemptId) ConnectionEvent.End.RETRYING else null
+        suspend fun failUsbAttempt(noResponse: Boolean) {
+            val end = if (manager.isUsbReady) ConnectionEvent.End.RETRYING else null
             val state = when {
                 noResponse && end == ConnectionEvent.End.RETRYING -> UsbReconnectingAwaitingEcu
                 noResponse -> UsbAwaitingEcu
@@ -1925,7 +1884,7 @@ class UsbSessionIntegrationTest {
         var testDevice: UsbDevice? = null
         var permissionGranted = true
         var throwSecurityExceptionOnOpen = false
-        var openCount = 0
+        @Volatile var openCount = 0
         override fun attachedDevice(device: UsbDevice): UsbDevice? = testDevice?.takeIf {
             it.deviceId == device.deviceId && it.deviceName == device.deviceName &&
                 it.vendorId == device.vendorId && it.productId == device.productId

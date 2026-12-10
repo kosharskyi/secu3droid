@@ -79,7 +79,7 @@ class Secu3ConnectionManager @Inject constructor(
 
     val isConnectionRunning get() = currentConnection?.isRunning == true
     val isConnected get() = currentConnection?.isReady == true
-    val isUsbReady get() = currentConnection === usbConnection && usbConnection.readyAttemptId != null
+    val isUsbReady get() = currentConnection === usbConnection && usbConnection.currentConnectionState == Connected
 
     fun supportsUsbDevice(device: UsbDevice): Boolean = usbConnection.supportsSerialConnection(device)
 

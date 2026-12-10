@@ -396,7 +396,6 @@ class DiagnosticsNavigationIntegrationTest {
             state.set(replacement, state.type.enumConstants!!.first { (it as Enum<*>).name == "CONNECTED" })
             BluetoothSocket::class.java.getDeclaredField("mSocketOS").apply { isAccessible = true }
                 .set(replacement, output)
-            driver.setAttempt(2L)
             socket = replacement
             driver.installEndpoint(replacement)
             driver.publish(Connected)

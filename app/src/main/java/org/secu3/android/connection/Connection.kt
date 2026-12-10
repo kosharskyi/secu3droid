@@ -13,11 +13,7 @@ import org.secu3.android.models.packets.out.ChangeModePacket
 import org.secu3.android.utils.Task
 import org.secu3.android.utils.prefs.UserPrefs
 
-internal data class ConnectionPacket(val attemptId: Long, val packet: InputPacket)
-
 abstract class Connection<E : Any> {
-    private data class ReceivedFrame(val attemptId: Long, val raw: RawPacket)
-
     protected val OUTPUT_PACKET_SYMBOL = 0x21
     protected val END_PACKET_SYMBOL = 0x0D
     protected val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -27,21 +23,16 @@ abstract class Connection<E : Any> {
     @Volatile protected var connectionJob: Job? = null
     @Volatile var isRunning = false
         protected set
-    private var nextAttemptId = 0L
     private val pendingEvents = ArrayDeque<ConnectionEvent>()
     private val _eventAvailable = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     internal val eventAvailable: Flow<Unit> = _eventAvailable.asSharedFlow()
-    @Volatile internal var activeAttemptId: Long? = null
-        private set
-    internal val readyAttemptId: Long? get() = activeAttemptId.takeIf { currentConnectionState == Connected }
     @Volatile var currentConnectionState: ConnectionState = Disconnected
         protected set
     @Volatile private var currentFuelFlowPulsesPerLitre: Int? = null
     @Volatile private var firmware: FirmwareInfoPacket? = null
-    private var incomingPackets: Channel<ReceivedFrame>? = null
-    private val _packets = MutableSharedFlow<ConnectionPacket>()
-    val receivedPacketFlow: Flow<InputPacket> = _packets
-        .filter { it.attemptId == activeAttemptId }.map { it.packet }
+    private var incomingPackets: Channel<RawPacket>? = null
+    private val _packets = MutableSharedFlow<InputPacket>()
+    val receivedPacketFlow: Flow<InputPacket> = _packets.asSharedFlow()
 
     private val endpointLock = Any()
     private var endpoint: E? = null
@@ -56,14 +47,9 @@ abstract class Connection<E : Any> {
     }
     val isConnected: Boolean
         get() = synchronized(endpointLock) { endpoint?.let(::isEndpointOpen) == true }
-    val isReady: Boolean get() = synchronized(connectionLock) { readyAttemptId != null && isConnected }
-    /** A one-shot response cannot cross a reconnect, even on the same transport. */
-    fun receivedPacketFlow(onSubscribed: () -> Unit): Flow<InputPacket> = flow {
-        val attempt = activeAttemptId ?: return@flow awaitCancellation()
-        emitAll(_packets.onSubscription {
-            if (activeAttemptId == attempt) onSubscribed()
-        }.filter { it.attemptId == attempt && activeAttemptId == attempt }.map { it.packet })
-    }
+    val isReady: Boolean get() = synchronized(connectionLock) { currentConnectionState == Connected && isConnected }
+    fun receivedPacketFlow(onSubscribed: () -> Unit): Flow<InputPacket> =
+        _packets.onSubscription { if (isRunning) onSubscribed() }
 
     protected fun observePacketCalibration(prefs: UserPrefs) {
         backgroundScope.launch {
@@ -74,11 +60,11 @@ abstract class Connection<E : Any> {
 
     protected fun launchConnection(run: suspend (Job) -> Unit): Job {
         stopConnection()
-        val incoming = Channel<ReceivedFrame>(Channel.UNLIMITED)
+        val incoming = Channel<RawPacket>(Channel.UNLIMITED)
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val owner = currentCoroutineContext()[Job]!!
             val parser = launch {
-                for (frame in incoming) receivePacket(frame.attemptId, frame.raw)
+                for (raw in incoming) receivePacket(owner, raw)
             }
             publishState(owner, Connecting)
             try { run(owner) } finally {
@@ -106,16 +92,6 @@ abstract class Connection<E : Any> {
         connectionJob === job && job.isActive && isRunning
     }
 
-    protected fun beginAttempt(job: Job): Long? = synchronized(connectionLock) {
-        if (!isCurrent(job)) return null
-        (++nextAttemptId).also {
-            activeAttemptId = it
-            firmware = null
-        }
-    }
-
-    protected fun isCurrentAttempt(attempt: Long): Boolean = isRunning && activeAttemptId == attempt
-
     protected fun publishState(job: Job, state: ConnectionState, end: ConnectionEvent.End? = null) {
         synchronized(connectionLock) {
             if (connectionJob !== job || !job.isActive) return
@@ -124,22 +100,13 @@ abstract class Connection<E : Any> {
         }
     }
 
-    protected fun markConnected(job: Job, attempt: Long) {
-        synchronized(connectionLock) {
-            if (!isCurrent(job) || !isCurrentAttempt(attempt)) return
-            publishState(job, Connected)
-        }
-    }
-
-    /** Invalidating before cleanup prevents a late parsed reply from reopening the attempt. */
     protected fun finishAttempt(job: Job, state: ConnectionState, end: ConnectionEvent.End? = null) {
-        invalidateAttempt(job, activeAttemptId, state, end)?.let(::closeEndpoint)
+        invalidateAttempt(job, state, end)?.let(::closeEndpoint)
     }
 
     /** State invalidation is atomic; closing the captured resource happens outside the lock. */
-    protected fun invalidateAttempt(job: Job, attempt: Long?, state: ConnectionState, end: ConnectionEvent.End? = null): E? = synchronized(connectionLock) {
-        if (!isCurrent(job) || activeAttemptId != attempt) return null
-        activeAttemptId = null
+    protected fun invalidateAttempt(job: Job, state: ConnectionState, end: ConnectionEvent.End? = null): E? = synchronized(connectionLock) {
+        if (!isCurrent(job)) return null
         firmware = null
         val target = detachCurrentEndpoint()
         publishState(job, state, end)
@@ -147,28 +114,27 @@ abstract class Connection<E : Any> {
         target
     }
 
-    protected fun enqueuePacket(attempt: Long, raw: RawPacket) {
+    protected fun enqueuePacket(job: Job, raw: RawPacket) {
         synchronized(connectionLock) {
-            if (isCurrentAttempt(attempt)) incomingPackets?.trySend(ReceivedFrame(attempt, raw))
+            if (isCurrent(job)) incomingPackets?.trySend(raw)
         }
     }
 
-    internal suspend fun receivePacket(attempt: Long, raw: RawPacket) {
-        val job = connectionJob ?: return
-        if (!isCurrentAttempt(attempt) || !isCurrent(job)) return
+    internal suspend fun receivePacket(job: Job, raw: RawPacket) {
+        if (!isCurrent(job)) return
         val packet = raw.parse(firmware, currentFuelFlowPulsesPerLitre) ?: return
         synchronized(connectionLock) {
-            if (!isCurrentAttempt(attempt) || !isCurrent(job)) return
+            if (!isCurrent(job)) return
             if (packet is FirmwareInfoPacket) {
                 firmware = packet
-                onFirmwarePacket(job, attempt)
+                onFirmwarePacket(job)
             }
         }
-        if (isCurrentAttempt(attempt) && isCurrent(job)) _packets.emit(ConnectionPacket(attempt, packet))
+        if (isCurrent(job)) _packets.emit(packet)
     }
 
-    protected open fun onFirmwarePacket(job: Job, attempt: Long) {
-        if (readyAttemptId == attempt) publishState(job, Connected)
+    protected open fun onFirmwarePacket(job: Job) {
+        if (currentConnectionState == Connected) publishState(job, Connected)
     }
 
     protected fun requestFirmware() = sendData(ChangeModePacket.getPacket(Task.Secu3ReadFirmwareInfo))
@@ -183,7 +149,6 @@ abstract class Connection<E : Any> {
             connectionJob = null
             incomingPackets?.cancel()
             incomingPackets = null
-            activeAttemptId = null
             firmware = null
             currentConnectionState = Disconnected
             if (wasRunning) enqueueEventLocked(ConnectionEvent(Disconnected, end = ConnectionEvent.End.STOPPED))
