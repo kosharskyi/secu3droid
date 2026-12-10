@@ -1,6 +1,6 @@
 ## USB adapter presence never confirms an ECU
 
-Only a valid firmware-info packet confirms each USB attempt. Opening plus initial firmware wait and subsequent valid-frame silence have five-second deadlines. The opening/handshake watchdog can invalidate and close an installed port while its open operation is still blocked; the read-loop silence check alone cannot provide that guarantee. The ECU streams every supported non-silent context, and the app does not select silent mode. Noise, partial frames and bad checksums cannot refresh liveness. Measure silence from the last checksum-valid frame read from the port. The connection queue lets this deadline run independently of packet delivery.
+Only a valid firmware-info packet confirms each USB attempt. Opening plus initial firmware wait and subsequent valid-frame silence have five-second deadlines. The opening/handshake watchdog can invalidate and close an installed port while its open operation is still blocked; the read-loop silence check alone cannot provide that guarantee. Wait for the watchdog to finish before retrying with a replacement port. The ECU streams every supported non-silent context, and the app does not select silent mode. Noise, partial frames and bad checksums cannot refresh liveness. Measure silence from the last checksum-valid frame read from the port. The connection queue lets this deadline run independently of packet delivery.
 
 ## The attachment remains admitted while unlimited USB attempts run
 

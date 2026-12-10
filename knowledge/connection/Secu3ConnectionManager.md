@@ -20,15 +20,15 @@ Consume the typed outcome rather than inferring loss from packet silence or reco
 
 Before a USB command, reconcile missing/replaced attachments and drain the old terminal outcome. Android can reuse a device ID, and both physical devices use the same `UsbConnection` instance. A failed attachment snapshot must remain non-destructive. Start cancels its pending permission request when Bluetooth starts, so a delayed grant cannot start USB later.
 
-`isUsbReady` means the selected transport is USB and its current attempt has confirmed firmware. It deliberately remains true while the physical endpoint is closed but the confirmed attempt has not yet been invalidated; UI exit/cancel rules must use this fact rather than physical endpoint availability.
+`isUsbReady` means the selected transport is USB and its status is `Connected`. It deliberately remains true after the physical endpoint closes until the transport changes status. UI exit and cancel rules use this fact to cover that interval.
 
 ## Logger packet writes backpressure the common collector
 
 Await each `SecuLogger.logPacket` call to preserve ordered delivery. UI sampling must not change logger delivery. The transport's incoming queue keeps that backpressure away from hardware reads. The manager forwards parsed transport packets without caching their latest values for screens.
 
-## The merged packet stream relies on exclusive transport operation and attempt fencing
+## The merged packet stream relies on exclusive transport operation
 
-`receivedPacketFlow` merges both transport streams without consulting manager selection state. Only one transport request is admitted at a time; each `Connection` rejects packets outside its active attempt. A one-shot request captures the current `Connection` when collection begins and remains bound to that attempt instead of following a later `currentConnection` change.
+`receivedPacketFlow` merges both transport streams without consulting manager selection state. Only one transport request is admitted at a time. A one-shot request captures the current `Connection` when collection begins and can continue receiving from that transport through a retry until its own deadline or cancellation.
 
 ## Firmware state describes only the current transport request
 

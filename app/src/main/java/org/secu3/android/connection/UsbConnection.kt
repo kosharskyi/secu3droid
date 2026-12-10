@@ -90,7 +90,6 @@ open class UsbConnection @Inject constructor(
     private suspend fun runConnection(job: Job, device: UsbDevice) {
         var established = false
         while (isCurrent(job)) {
-            val attempt = beginAttempt(job) ?: return
             if (!hasUsbPermission(device)) {
                 stopAttemptForPermissionFailure(job)
                 return
@@ -100,21 +99,29 @@ open class UsbConnection @Inject constructor(
             ) {
                 publishState(job, if (established) UsbReconnecting else Connecting)
             }
+            var openingExpired = false
             val handshakeTimeout = scope.launch {
                 delay(ECU_PACKET_TIMEOUT_MS)
                 val target = synchronized(connectionLock) {
-                    if (!isCurrent(job) || !isCurrentAttempt(attempt) || readyAttemptId == attempt) return@launch
-                    invalidateAttempt(job, attempt, if (established) UsbReconnectingAwaitingEcu else UsbAwaitingEcu)
+                    if (!isCurrent(job) || currentConnectionState == Connected) return@launch
+                    openingExpired = true
+                    invalidateAttempt(job, if (established) UsbReconnectingAwaitingEcu else UsbAwaitingEcu)
                 }
                 target?.let(::closeEndpoint)
             }
             try {
-                val port = connectToDevice(device)
-                currentCoroutineContext().ensureActive()
-                if (!isCurrent(job)) return
-                if (!isCurrentAttempt(attempt) || !isCurrentEndpoint(port)) throw IOException("USB opening expired")
-                requestFirmware()
-                readPort(job, port, attempt)
+                try {
+                    val port = connectToDevice(device)
+                    currentCoroutineContext().ensureActive()
+                    if (!isCurrent(job)) return
+                    if (synchronized(connectionLock) { openingExpired || !isCurrentEndpoint(port) }) {
+                        throw IOException("USB opening expired")
+                    }
+                    requestFirmware()
+                    readPort(job, port)
+                } finally {
+                    handshakeTimeout.cancelAndJoin()
+                }
             } catch (failure: Exception) {
                 currentCoroutineContext().ensureActive()
                 if (!isCurrent(job)) return
@@ -123,7 +130,7 @@ open class UsbConnection @Inject constructor(
                     Log.e(javaClass.simpleName, "USB permission was revoked during an attempt", failure)
                     return
                 }
-                val end = if (readyAttemptId == attempt) ConnectionEvent.End.RETRYING else null
+                val end = if (currentConnectionState == Connected) ConnectionEvent.End.RETRYING else null
                 if (end == ConnectionEvent.End.RETRYING) established = true
                 val state = when {
                     failure is UsbEcuResponseTimeoutException || currentConnectionState == UsbAwaitingEcu ||
@@ -134,34 +141,34 @@ open class UsbConnection @Inject constructor(
                 }
                 finishAttempt(job, state, end)
                 Log.e(javaClass.simpleName, "USB attempt failed: ${failure.message}")
-            } finally {
-                handshakeTimeout.cancel()
             }
             delay(RETRY_DELAY_MS)
         }
     }
 
-    private suspend fun readPort(job: Job, port: UsbSerialPort, attempt: Long) {
+    private suspend fun readPort(job: Job, port: UsbSerialPort) {
         val receiver = PacketReceiver()
         var lastPacketAt = SystemClock.elapsedRealtime()
-        while (isCurrent(job) && isCurrentEndpoint(port) && isCurrentAttempt(attempt)) {
+        while (isCurrent(job) && isCurrentEndpoint(port)) {
             val buffer = ByteArray(MAX_PACKET_SIZE)
             val count = port.read(buffer, 1_000)
             currentCoroutineContext().ensureActive()
-            if (!isCurrent(job) || !isCurrentAttempt(attempt)) return
+            if (!isCurrent(job)) return
             if (!isCurrentEndpoint(port)) throw IOException("USB serial port closed")
             for (index in 0 until count.coerceAtLeast(0)) {
                 receiver.receive(buffer[index].toInt() and 255)?.let {
                     lastPacketAt = SystemClock.elapsedRealtime()
-                    enqueuePacket(attempt, RawPacket(it))
+                    enqueuePacket(job, RawPacket(it))
                 }
             }
             if (SystemClock.elapsedRealtime() - lastPacketAt >= ECU_PACKET_TIMEOUT_MS) throw UsbEcuResponseTimeoutException()
         }
-        if (isCurrent(job) && isCurrentAttempt(attempt)) throw IOException("USB serial port closed")
+        if (isCurrent(job)) throw IOException("USB serial port closed")
     }
 
-    override fun onFirmwarePacket(job: Job, attempt: Long) { markConnected(job, attempt) }
+    override fun onFirmwarePacket(job: Job) {
+        if (isConnected) publishState(job, Connected)
+    }
 
     private fun stopAttemptForPermissionFailure(job: Job) {
         synchronized(connectionLock) {

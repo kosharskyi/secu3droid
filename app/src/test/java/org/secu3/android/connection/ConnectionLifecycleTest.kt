@@ -2,7 +2,6 @@ package org.secu3.android.connection
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
 import org.secu3.android.models.RawPacket
@@ -34,38 +33,18 @@ class ConnectionLifecycleTest {
         } finally { connection.stopConnection(); connection.shutdown() }
     }
 
-    @Test fun replacedAttemptCannotConfirmItsSuccessor() = runBlocking {
+    @Test fun firmwareConfirmsConnectionUntilStop() = runBlocking {
         val connection = TestConnection()
         try {
-            val first = connection.start()
-            val second = connection.start()
-            assertTrue(first != second)
+            connection.start()
             assertTrue(connection.isConnected)
             assertFalse(connection.isReady)
-            connection.receivePacket(first, firmware())
-            assertFalse(connection.isReady)
-            connection.receivePacket(second, firmware())
+            connection.confirmFirmware(firmware())
             assertTrue(connection.isReady)
-            assertEquals(second, connection.readyAttemptId)
             connection.stopConnection()
             assertFalse(connection.isReady)
             assertEquals(Disconnected, connection.currentConnectionState)
         } finally { connection.shutdown() }
-    }
-
-    @Test fun subscribedRequestCannotAcceptReplyFromReplacementAttempt() = runBlocking {
-        val connection = TestConnection()
-        val subscribed = CompletableDeferred<Unit>()
-        try {
-            connection.start()
-            val reply = async(start = CoroutineStart.UNDISPATCHED) {
-                withTimeoutOrNull(200) { connection.receivedPacketFlow { subscribed.complete(Unit) }.first() }
-            }
-            subscribed.await()
-            val replacement = connection.start()
-            connection.receivePacket(replacement, firmware())
-            assertNull(reply.await())
-        } finally { connection.stopConnection(); connection.shutdown() }
     }
 
     @Test fun queuedFramesKeepTheirOrderWhileSubscriberIsSlow() = runBlocking {
@@ -80,44 +59,16 @@ class ConnectionLifecycleTest {
             }
         }
         try {
-            val attempt = connection.start()
-            connection.enqueue(attempt, firmware("first"))
+            connection.start()
+            connection.enqueue(firmware("first"))
             assertEquals("first", withTimeout(2_000) { delivered.receive() })
-            connection.enqueue(attempt, firmware("second"))
-            connection.enqueue(attempt, firmware("third"))
-            connection.enqueue(attempt, firmware("fourth"))
+            connection.enqueue(firmware("second"))
+            connection.enqueue(firmware("third"))
+            connection.enqueue(firmware("fourth"))
             release.complete(Unit)
             assertEquals(listOf("second", "third", "fourth"), withTimeout(2_000) {
                 List(3) { delivered.receive() }
             })
-        } finally {
-            collector.cancel()
-            connection.stopConnection()
-            connection.shutdown()
-        }
-    }
-
-    @Test fun retryInTheSameRunSkipsQueuedFramesFromItsPredecessor() = runBlocking {
-        val connection = TestConnection()
-        val delivered = Channel<String>(Channel.UNLIMITED)
-        val release = CompletableDeferred<Unit>()
-        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
-            connection.receivedPacketFlow.collect { packet ->
-                val tag = (packet as FirmwareInfoPacket).tag.trimEnd()
-                delivered.send(tag)
-                if (tag == "first") release.await()
-            }
-        }
-        try {
-            val first = connection.start()
-            connection.enqueue(first, firmware("first"))
-            assertEquals("first", withTimeout(2_000) { delivered.receive() })
-            connection.enqueue(first, firmware("stale"))
-            val replacement = connection.retry()
-            connection.enqueue(replacement, firmware("fresh"))
-            release.complete(Unit)
-            assertEquals("fresh", withTimeout(2_000) { delivered.receive() })
-            assertEquals(replacement, connection.readyAttemptId)
         } finally {
             collector.cancel()
             connection.stopConnection()
@@ -135,24 +86,19 @@ class ConnectionLifecycleTest {
             }
             withTimeout(2_000) { published.await() }
         }
-        suspend fun start(): Long {
-            val started = CompletableDeferred<Long>()
-            launchConnection { job ->
-                val attempt = beginAttempt(job)!!
+        suspend fun start() {
+            val started = CompletableDeferred<Unit>()
+            launchConnection {
                 check(installEndpoint(Unit))
-                started.complete(attempt)
+                started.complete(Unit)
                 awaitCancellation()
             }
-            return withTimeout(2_000) { started.await() }
+            withTimeout(2_000) { started.await() }
         }
-        fun enqueue(attempt: Long, packet: RawPacket) = enqueuePacket(attempt, packet)
-        fun retry(): Long {
-            val owner = checkNotNull(connectionJob)
-            publishState(owner, Reconnecting)
-            return checkNotNull(beginAttempt(owner))
-        }
+        fun enqueue(packet: RawPacket) = enqueuePacket(checkNotNull(connectionJob), packet)
+        suspend fun confirmFirmware(packet: RawPacket) = receivePacket(checkNotNull(connectionJob), packet)
         fun shutdown() { scope.cancel(); backgroundScope.cancel() }
-        override fun onFirmwarePacket(job: Job, attempt: Long) = markConnected(job, attempt)
+        override fun onFirmwarePacket(job: Job) = publishState(job, Connected)
         override fun isEndpointOpen(endpoint: Unit) = true
         override fun writeEndpoint(endpoint: Unit, bytes: ByteArray) = Unit
         override fun closeEndpoint(endpoint: Unit) = Unit
