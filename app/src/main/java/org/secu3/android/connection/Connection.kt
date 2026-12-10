@@ -3,6 +3,7 @@ package org.secu3.android.connection
 import android.util.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import org.secu3.android.models.RawPacket
 import org.secu3.android.models.packets.base.InputPacket
@@ -15,6 +16,8 @@ import org.secu3.android.utils.prefs.UserPrefs
 internal data class ConnectionPacket(val attemptId: Long, val packet: InputPacket)
 
 abstract class Connection<E : Any> {
+    private data class ReceivedFrame(val attemptId: Long, val raw: RawPacket)
+
     protected val OUTPUT_PACKET_SYMBOL = 0x21
     protected val END_PACKET_SYMBOL = 0x0D
     protected val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -35,6 +38,7 @@ abstract class Connection<E : Any> {
         protected set
     @Volatile private var currentFuelFlowPulsesPerLitre: Int? = null
     @Volatile private var firmware: FirmwareInfoPacket? = null
+    private var incomingPackets: Channel<ReceivedFrame>? = null
     private val _packets = MutableSharedFlow<ConnectionPacket>()
     val receivedPacketFlow: Flow<InputPacket> = _packets
         .filter { it.attemptId == activeAttemptId }.map { it.packet }
@@ -70,16 +74,28 @@ abstract class Connection<E : Any> {
 
     protected fun launchConnection(run: suspend (Job) -> Unit): Job {
         stopConnection()
+        val incoming = Channel<ReceivedFrame>(Channel.UNLIMITED)
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val owner = currentCoroutineContext()[Job]!!
+            val parser = launch {
+                for (frame in incoming) receivePacket(frame.attemptId, frame.raw)
+            }
             publishState(owner, Connecting)
             try { run(owner) } finally {
-                synchronized(connectionLock) { if (connectionJob === owner) connectionJob = null }
+                parser.cancel()
+                incoming.cancel()
+                synchronized(connectionLock) {
+                    if (connectionJob === owner) {
+                        connectionJob = null
+                        incomingPackets = null
+                    }
+                }
             }
         }
         synchronized(connectionLock) {
             pendingEvents.clear()
             connectionJob = job
+            incomingPackets = incoming
             isRunning = true
         }
         job.start()
@@ -131,6 +147,12 @@ abstract class Connection<E : Any> {
         target
     }
 
+    protected fun enqueuePacket(attempt: Long, raw: RawPacket) {
+        synchronized(connectionLock) {
+            if (isCurrentAttempt(attempt)) incomingPackets?.trySend(ReceivedFrame(attempt, raw))
+        }
+    }
+
     internal suspend fun receivePacket(attempt: Long, raw: RawPacket) {
         val job = connectionJob ?: return
         if (!isCurrentAttempt(attempt) || !isCurrent(job)) return
@@ -159,6 +181,8 @@ abstract class Connection<E : Any> {
             isRunning = false
             job = connectionJob
             connectionJob = null
+            incomingPackets?.cancel()
+            incomingPackets = null
             activeAttemptId = null
             firmware = null
             currentConnectionState = Disconnected

@@ -24,7 +24,7 @@ Before a USB command, reconcile missing/replaced attachments and drain the old t
 
 ## Logger packet writes backpressure the common collector
 
-Await each `SecuLogger.logPacket` call. UI sampling must not change logger delivery; fire-and-forget logging or another unlimited queue would remove this backpressure. The manager forwards parsed transport packets without caching their latest values for screens.
+Await each `SecuLogger.logPacket` call to preserve ordered delivery. UI sampling must not change logger delivery. The transport's incoming queue keeps that backpressure away from hardware reads. The manager forwards parsed transport packets without caching their latest values for screens.
 
 ## The merged packet stream relies on exclusive transport operation and attempt fencing
 

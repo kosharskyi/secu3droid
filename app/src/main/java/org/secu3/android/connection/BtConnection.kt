@@ -157,7 +157,7 @@ class BtConnection @Inject constructor(
             val packet = receiver.readNext(reader)
             currentCoroutineContext().ensureActive()
             if (!isCurrentEndpoint(socket) || !isCurrent(job)) return
-            receivePacket(attempt, RawPacket(packet))
+            enqueuePacket(attempt, RawPacket(packet))
         }
     }
 

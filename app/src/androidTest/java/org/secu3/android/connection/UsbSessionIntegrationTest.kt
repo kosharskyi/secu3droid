@@ -559,7 +559,7 @@ class UsbSessionIntegrationTest {
 
             assertEquals(UsbReconnectingAwaitingEcu, noResponse.await().state)
             assertTrue(
-                "a valid ECU packet starts a fresh full liveness interval after delivery",
+                "a valid ECU packet starts a fresh full liveness interval when read",
                 (System.nanoTime() - validPacketQueuedAt) / 1_000_000 >= 4_500,
             )
         } finally {
@@ -567,46 +567,33 @@ class UsbSessionIntegrationTest {
         }
     }
 
-    @Test fun delayedPacketConsumerDoesNotCauseFalseEcuSilenceTimeout() = runBlocking {
+    @Test fun slowPacketConsumerDoesNotBlockUsbReadsOrSilenceDetection() = runBlocking {
         val fixture = Fixture()
         val firstPacketReceived = CompletableDeferred<Unit>()
         val releaseFirstPacket = CompletableDeferred<Unit>()
-        val secondPacketReceived = CompletableDeferred<Unit>()
-        val secondPacketRead = CompletableDeferred<Unit>()
-        val packetReadCount = AtomicInteger()
         val slowConsumer = launch(start = CoroutineStart.UNDISPATCHED) {
             fixture.usb.receivedPacketFlow.collect {
                 if (firstPacketReceived.complete(Unit)) releaseFirstPacket.await()
-                else secondPacketReceived.complete(Unit)
-            }
-        }
-        val packetObserver = launch(start = CoroutineStart.UNDISPATCHED) {
-            fixture.attemptPackets.collect {
-                if (packetReadCount.incrementAndGet() == 2) secondPacketRead.complete(Unit)
             }
         }
         try {
             fixture.attach(111)
             val noResponse = async(start = CoroutineStart.UNDISPATCHED) {
-                withTimeout(16_000) { fixture.attemptFailures.first { it.state == UsbReconnectingAwaitingEcu } }
+                withTimeout(18_000) { fixture.attemptFailures.first { it.state == UsbReconnectingAwaitingEcu } }
             }
             fixture.startUsbReader()
             val wirePacket = firmwarePacketWire()
-            fixture.queueUsbInput(wirePacket + wirePacket)
-            withTimeout(3_000) { secondPacketRead.await() }
-            delay(5_500)
-            assertFalse("read loop must stay suspended while the packet consumer is backpressured", noResponse.isCompleted)
-            releaseFirstPacket.complete(Unit)
-            withTimeout(3_000) { secondPacketReceived.await() }
-
-            assertNull(
-                "consumer suspension must not spend the ECU packet deadline",
-                withTimeoutOrNull(4_500) { noResponse.await() },
-            )
+            fixture.queueUsbInput(wirePacket)
+            withTimeout(3_000) { firstPacketReceived.await() }
+            repeat(12) {
+                fixture.queueUsbInput(wirePacket)
+                delay(500)
+            }
+            fixture.await { fixture.usbChunksRead.get() == 13 }
+            assertFalse("valid USB frames must keep the connection alive", noResponse.isCompleted)
             assertEquals(UsbReconnectingAwaitingEcu, noResponse.await().state)
         } finally {
             releaseFirstPacket.complete(Unit)
-            packetObserver.cancel()
             slowConsumer.cancel()
             fixture.close()
         }
@@ -1774,6 +1761,7 @@ class UsbSessionIntegrationTest {
         private var fakeEndpointOpen: AtomicBoolean? = null
         private var fakePort: UsbSerialPort? = null
         private val fakeInput = LinkedBlockingQueue<ByteArray>()
+        val usbChunksRead = AtomicInteger()
         val usbDriver = ConnectionTestDriver(manager, usb)
         val btDriver = ConnectionTestDriver(manager, bt)
         val attemptPackets get() = usbDriver.packets
@@ -1803,7 +1791,11 @@ class UsbSessionIntegrationTest {
                     "read" -> {
                         val destination = args!![0] as ByteArray
                         val bytes = fakeInput.poll(1_000, TimeUnit.MILLISECONDS)
-                        if (bytes == null) 0 else { bytes.copyInto(destination); bytes.size }
+                        if (bytes == null) 0 else {
+                            bytes.copyInto(destination)
+                            usbChunksRead.incrementAndGet()
+                            bytes.size
+                        }
                     }
                     "toString" -> "isolated-usb-session-test"
                     "hashCode" -> System.identityHashCode(proxy)
