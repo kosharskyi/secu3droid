@@ -152,9 +152,8 @@ open class UsbConnection @Inject constructor(
             if (!isCurrentEndpoint(port)) throw IOException("USB serial port closed")
             for (index in 0 until count.coerceAtLeast(0)) {
                 receiver.receive(buffer[index].toInt() and 255)?.let {
-                    receivePacket(attempt, RawPacket(it))
-                    // Downstream/logger suspension must not consume the USB silence deadline.
                     lastPacketAt = SystemClock.elapsedRealtime()
+                    enqueuePacket(attempt, RawPacket(it))
                 }
             }
             if (SystemClock.elapsedRealtime() - lastPacketAt >= ECU_PACKET_TIMEOUT_MS) throw UsbEcuResponseTimeoutException()
