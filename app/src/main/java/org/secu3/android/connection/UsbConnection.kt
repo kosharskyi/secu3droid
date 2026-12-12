@@ -59,8 +59,9 @@ open class UsbConnection @Inject constructor(
 
     fun reconcileAttachments(snapshot: Result<List<UsbDevice>>) {
         synchronized(connectionLock) {
-            val devices = snapshot.getOrNull() ?: return@synchronized
-            activeDevice?.takeIf { active -> devices.none { samePhysicalDevice(it, active) } }?.let { onDeviceDetached(it.deviceId) }
+            val devices = snapshot.getOrNull() ?: return
+            val active = activeDevice ?: return
+            if (devices.none { samePhysicalDevice(it, active) }) stopConnection()
         }
     }
 
@@ -149,13 +150,13 @@ open class UsbConnection @Inject constructor(
     private suspend fun readPort(job: Job, port: UsbSerialPort) {
         val receiver = PacketReceiver()
         var lastPacketAt = SystemClock.elapsedRealtime()
+        val buffer = ByteArray(PacketReceiver.MAX_PACKET_SIZE)
         while (isCurrent(job) && isCurrentEndpoint(port)) {
-            val buffer = ByteArray(MAX_PACKET_SIZE)
             val count = port.read(buffer, 1_000)
             currentCoroutineContext().ensureActive()
             if (!isCurrent(job)) return
             if (!isCurrentEndpoint(port)) throw IOException("USB serial port closed")
-            for (index in 0 until count.coerceAtLeast(0)) {
+            for (index in 0 until count) {
                 receiver.receive(buffer[index].toInt() and 255)?.let {
                     lastPacketAt = SystemClock.elapsedRealtime()
                     enqueuePacket(RawPacket(it))

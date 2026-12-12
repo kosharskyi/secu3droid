@@ -29,7 +29,7 @@ abstract class Connection<E : Any> {
     @Volatile var currentConnectionState: ConnectionState = Disconnected
         protected set
     @Volatile private var currentFuelFlowPulsesPerLitre: Int? = null
-    @Volatile private var firmware: FirmwareInfoPacket? = null
+    private var firmware: FirmwareInfoPacket? = null
     private var incomingPackets: Channel<RawPacket>? = null
     private val _packets = MutableSharedFlow<InputPacket>()
     val receivedPacketFlow: Flow<InputPacket> = _packets.asSharedFlow()
@@ -121,7 +121,7 @@ abstract class Connection<E : Any> {
     }
 
     internal suspend fun receivePacket(job: Job, raw: RawPacket) {
-        val packet = raw.parse(firmware, currentFuelFlowPulsesPerLitre) ?: return
+        val packet = raw.parse(currentFuelFlowPulsesPerLitre) ?: return
         if (packet is FirmwareInfoPacket) {
             synchronized(connectionLock) {
                 firmware = packet
@@ -223,10 +223,6 @@ abstract class Connection<E : Any> {
         return (PacketReceiver.escapeTx(checksummed) + END_PACKET_SYMBOL)
             .map { it.toByte() }
             .toByteArray()
-    }
-
-    companion object {
-        internal const val MAX_PACKET_SIZE = PacketReceiver.MAX_PACKET_SIZE
     }
 
 }

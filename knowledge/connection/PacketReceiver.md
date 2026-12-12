@@ -2,6 +2,8 @@
 
 Bluetooth and USB must feed the same receiver logic. Keep one receiver per transport read loop, retain a partial frame between reads, and create a fresh receiver after reconnect. Only a literal `@` starts a frame; after overflow or a malformed frame discard noise until the next header. An escaped `@` is payload and must not restart assembly.
 
+Each accepted frame must own its decoded bytes. The parser may still be consuming a queued frame when the transport reuses the receiver's buffer for the next one.
+
 ## The 250-byte limit applies after decoding escapes
 
 The header and descriptor are literal, but each subsequent byte, including either checksum byte, can occupy two wire bytes. A decoded 250-byte packet may therefore require up to 498 bytes before the terminating CR. Limiting the encoded buffer to 250 rejects otherwise valid packets.

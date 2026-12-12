@@ -22,7 +22,7 @@ class SensorsPacketTest {
             payload[99] = rawTarget ushr 8
             payload[100] = rawTarget and 0xFF
             val packet = RawPacket(intArrayOf('@'.code, 'q'.code) + payload + intArrayOf(0, 0))
-                .parse(null) as SensorsPacket
+                .parse() as SensorsPacket
 
             assertEquals(measuredAfr1 / 128f, packet.afr, 0f)
             assertEquals(measuredAfr2 / 128f, packet.afr2, 0f)
@@ -49,7 +49,7 @@ class SensorsPacketTest {
             payload[112] = 0x00; payload[113] = 0x64 // est torque sentinel: 50 Nm
             payload[114] = 0x00; payload[115] = 0xC8 // requested torque sentinel: 100 Nm
             val packet = RawPacket(intArrayOf('@'.code, 'q'.code) + payload + intArrayOf(0, 0))
-                .parse(null) as SensorsPacket
+                .parse() as SensorsPacket
 
             assertEquals(fuelTemp, packet.fts, .0001f)
             assertEquals(oilTemp, packet.ots, .0001f)
@@ -73,7 +73,7 @@ class SensorsPacketTest {
             payload[77] = raw ushr 8; payload[78] = raw and 255
             payload[79] = 0x01; payload[80] = 0x00 // oil pressure = 1
             val packet = RawPacket(intArrayOf('@'.code, 'q'.code) + payload + intArrayOf(0, 0))
-                .parse(null) as SensorsPacket
+                .parse() as SensorsPacket
 
             assertEquals(temperature, packet.egts, .0001f)
             assertEquals(1f, packet.ftls, .0001f)
@@ -89,7 +89,7 @@ class SensorsPacketTest {
             payload[79] = oilPressure ushr 8; payload[80] = oilPressure and 255
             payload[82] = maf ushr 8; payload[83] = maf and 255
             return RawPacket(intArrayOf('@'.code, 'q'.code) + payload + intArrayOf(0, 0))
-                .parse(null) as SensorsPacket
+                .parse() as SensorsPacket
         }
 
         val negative = parseWithWords(knock = 0xFFE0, fuelLevel = 0xFFC0, oilPressure = 0xFF00, maf = 0xFFC0)
@@ -126,7 +126,7 @@ class SensorsPacketTest {
             payload[29] = speedRaw ushr 8; payload[30] = speedRaw and 255
             payload[34] = flowRaw ushr 8; payload[35] = flowRaw and 255
             return RawPacket(intArrayOf('@'.code, 'q'.code) + payload + intArrayOf(0, 0))
-                .parse(null, pulsesPerLitre) as SensorsPacket
+                .parse(pulsesPerLitre) as SensorsPacket
         }
 
         val at100Kmh = parseWithSpeedAndFlow(speedRaw = 3200, flowRaw = 2560)

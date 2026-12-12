@@ -57,20 +57,13 @@ import org.secu3.android.models.packets.out.params.StarterParamPacket
 import org.secu3.android.models.packets.out.params.TemperatureParamPacket
 import org.secu3.android.models.packets.out.params.UniOutParamPacket
 
-data class RawPacket(val data: IntArray)  {
+data class RawPacket(val data: IntArray) {
 
-    fun parse(
-        firmwarePacket: FirmwareInfoPacket?,
-        fuelFlowPulsesPerLitre: Int? = 16_000,
-    ): InputPacket? {
+    fun parse(fuelFlowPulsesPerLitre: Int? = 16_000): InputPacket? {
+        if (data.size < 4 || data[0] != '@'.code || data.any { it !in 0..0xFF }) return null
+
         return try {
-            if (data.size < 4 || data.any { it !in 0..0xFF } || data[0] != '@'.code) {
-                return null
-            }
-
-            val packetData = data.sliceArray(0 until data.size - 2)
-
-            return when (packetData[1].toChar()) {
+            when (data[1].toChar()) {
                 SensorsPacket.DESCRIPTOR -> {
                     val pulsesPerLitre = fuelFlowPulsesPerLitre ?: return null
                     SensorsPacket(fuelFlowPulsesPerLitre = pulsesPerLitre)
@@ -108,7 +101,7 @@ data class RawPacket(val data: IntArray)  {
                 OpCompNc.DESCRIPTOR -> OpCompNc()
 
                 else -> null
-            }?.parse(packetData)
+            }?.parse(data.copyOf(data.size - 2))
         } catch (e: IllegalArgumentException) {
             e.printStackTrace()
             null

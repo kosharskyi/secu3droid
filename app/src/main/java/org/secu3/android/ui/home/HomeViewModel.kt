@@ -81,7 +81,8 @@ class HomeViewModel @Inject constructor(
     fun confirmExit() {
         if (isUsbSessionLocked || _returnToStart.value) return
         dismissDialog()
-        if (manager.stopConnection()) _returnToStart.value = true
+        manager.stopConnection()
+        _returnToStart.value = true
     }
     fun consumeReturnToStart() {
         _returnToStart.value = false

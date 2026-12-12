@@ -33,10 +33,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.secu3.android.models.RawPacket
 import org.secu3.android.utils.prefs.UserPrefs
-import java.io.BufferedReader
 import java.io.IOException
-import java.io.InputStreamReader
-import java.nio.charset.StandardCharsets
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -66,7 +63,7 @@ class BtConnection @Inject constructor(
                 runConnection(job, address)
             } catch (failure: IOException) {
                 currentCoroutineContext().ensureActive()
-                if (isCurrent(job)) finishAttempt(job, ConnectionFailed(failure), ConnectionEvent.End.STOPPED)
+                finishAttempt(job, ConnectionFailed(failure), ConnectionEvent.End.STOPPED)
                 prepared.completeExceptionally(failure)
             } finally {
                 if (!prepared.isCompleted) prepared.cancel()
@@ -132,7 +129,7 @@ class BtConnection @Inject constructor(
             val newSocket = device.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"))
             socket = newSocket
             val installed = synchronized(connectionLock) {
-                connectionJob === job && isRunning && installEndpoint(newSocket)
+                connectionJob === job && installEndpoint(newSocket)
             }
             if (!installed) throw IOException("Bluetooth connection is no longer current")
             bluetoothAdapter.cancelDiscovery()
@@ -151,9 +148,9 @@ class BtConnection @Inject constructor(
     private suspend fun readSocket(job: Job, socket: BluetoothSocket) {
         if (!isCurrentEndpoint(socket) || !isCurrent(job)) return
         val receiver = PacketReceiver()
-        val reader = BufferedReader(InputStreamReader(socket.inputStream, StandardCharsets.ISO_8859_1))
+        val input = socket.inputStream.buffered()
         while (isCurrentEndpoint(socket) && isCurrent(job)) {
-            val packet = receiver.readNext(reader)
+            val packet = receiver.readNext(input)
             currentCoroutineContext().ensureActive()
             if (!isCurrentEndpoint(socket) || !isCurrent(job)) return
             enqueuePacket(RawPacket(packet))

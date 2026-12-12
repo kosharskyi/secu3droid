@@ -197,7 +197,7 @@ class UsbSessionIntegrationTest {
             assertTrue(fixture.manager.isUsbReady)
             assertTrue(fixture.manager.isConnectionRunning)
 
-            assertTrue(fixture.manager.stopConnection())
+            fixture.manager.stopConnection()
             assertFalse(fixture.manager.isUsbReady)
             assertFalse(fixture.manager.isConnectionRunning)
         } finally {
@@ -259,7 +259,7 @@ class UsbSessionIntegrationTest {
             fixture.await { fixture.manager.firmwareInfo.value != null }
             assertSame(fixture.manager.fwInfo, fixture.manager.firmwareInfo.first())
 
-            assertTrue(fixture.manager.stopConnection())
+            fixture.manager.stopConnection()
             assertNull(fixture.manager.firmwareInfo.value)
             assertNull(fixture.manager.fwInfo)
         } finally {
@@ -760,7 +760,11 @@ class UsbSessionIntegrationTest {
             fixture.attach(82)
             fixture.confirmFirmware()
 
-            assertTrue(fixture.manager.stopConnection())
+            synchronized(fixture.manager) {
+                val beforeStop = fixture.serviceContext.commandHistory.size
+                fixture.manager.stopConnection()
+                assertEquals(listOf(false), fixture.serviceContext.commandHistory.drop(beforeStop))
+            }
             assertFalse(fixture.manager.isUsbReady)
             assertFalse(fixture.manager.isConnectionRunning)
             assertEquals(Disconnected, fixture.manager.currentConnectionState)
@@ -1480,7 +1484,7 @@ class UsbSessionIntegrationTest {
 
             fixture.confirmFirmware()
             assertTrue(fixture.manager.isConnected)
-            assertTrue(fixture.manager.stopConnection())
+            fixture.manager.stopConnection()
         } finally {
             fixture.close()
         }

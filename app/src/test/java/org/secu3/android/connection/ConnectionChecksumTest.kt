@@ -8,21 +8,21 @@ class ConnectionChecksumTest {
 
     @Test
     fun isChecksumValid_rejectsShortFramesAndMissingHeaderWithoutThrowing() {
-        for (length in 0..3) assertFalse(PacketReceiver.isChecksumValid(IntArray(length)))
-        assertFalse(PacketReceiver.isChecksumValid(intArrayOf(0, 'x'.code, 0, 0)))
+        for (length in 0..3) assertFalse(accepts(IntArray(length)))
+        assertFalse(accepts(intArrayOf(0, 'x'.code, 0, 0)))
     }
 
     @Test
     fun checksumMatchesIndependentFirmwareGoldenBytes() {
-        assertTrue(PacketReceiver.isChecksumValid(intArrayOf(0x40, 'v'.code, 1, 2, 3, 4, 0x22, 0x0E)))
-        assertFalse(PacketReceiver.isChecksumValid(intArrayOf(0x40, 'v'.code, 1, 2, 3, 4, 0x0E, 0x22)))
+        assertTrue(accepts(intArrayOf(0x40, 'v'.code, 1, 2, 3, 4, 0x22, 0x0E)))
+        assertFalse(accepts(intArrayOf(0x40, 'v'.code, 1, 2, 3, 4, 0x0E, 0x22)))
     }
 
     @Test
     fun isChecksumValid_acceptsPacketWithMatchingChecksum() {
         val packet = packetWithChecksum(0x40, 'x'.code, 0x01, 0x02)
 
-        assertTrue(PacketReceiver.isChecksumValid(packet))
+        assertTrue(accepts(packet))
     }
 
     @Test
@@ -30,7 +30,7 @@ class ConnectionChecksumTest {
         val packet = packetWithChecksum(0x40, 'x'.code, 0x01, 0x02)
         packet[packet.lastIndex] = packet[packet.lastIndex] xor 0x01
 
-        assertFalse(PacketReceiver.isChecksumValid(packet))
+        assertFalse(accepts(packet))
     }
 
     @Test
@@ -38,7 +38,13 @@ class ConnectionChecksumTest {
         val packet = packetWithChecksum(0x40, 'x'.code, 0x01, 0x02)
         packet[packet.lastIndex - 1] = packet[packet.lastIndex - 1] xor 0x01
 
-        assertFalse(PacketReceiver.isChecksumValid(packet))
+        assertFalse(accepts(packet))
+    }
+
+    private fun accepts(frame: IntArray): Boolean {
+        val receiver = PacketReceiver()
+        frame.forEach { receiver.receive(it) }
+        return receiver.receive(0x0D) != null
     }
 
     private fun packetWithChecksum(vararg data: Int): IntArray {

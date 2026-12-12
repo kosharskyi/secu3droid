@@ -43,9 +43,7 @@ data class ConnectionAttempt(val currentAttempt: Int) : ConnectionState()
 
 data object ConnectionTimeout : ConnectionState()
 
-data class ConnectionError(val e: Exception) : ConnectionState()
 data class ConnectionFailed(val e: Exception) : ConnectionState()
-data class ConnectionLost(val e: Exception) : ConnectionState()
 
 /** A transport status plus the lifecycle outcome that accompanies it. */
 data class ConnectionEvent(

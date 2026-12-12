@@ -14,7 +14,7 @@ USB admission validates attachment identity, serial support, permission, and idl
 
 ## USB failures do not use Bluetooth terminal error states
 
-USB open and ECU failures remain in the USB retry states; the transport does not emit `ConnectionFailed` or `ConnectionLost`. Do not infer a USB error notification from selected-device metadata in the Activity.
+USB open and ECU failures remain in the USB retry states; the transport does not emit `ConnectionFailed`. Do not infer a USB error notification from selected-device metadata in the Activity.
 
 ## An unavailable USB snapshot is not an empty attachment list
 

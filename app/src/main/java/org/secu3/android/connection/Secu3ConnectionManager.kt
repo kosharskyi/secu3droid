@@ -93,16 +93,12 @@ class Secu3ConnectionManager @Inject constructor(
         connectionSuccessReported = false
         if (automaticLoggingEnabled == true) secuLogger.startLogging()
         selectConnection(usbConnection)
-        drainPendingEvents(usbConnection)
     }
 
     /** Reconcile physical attachment changes without starting a newly discovered device. */
     @Synchronized fun reconcileUsbAttachments() = reconcileUsbAttachments(usbConnection.attachedDevicesSnapshot())
     @Synchronized internal fun reconcileUsbAttachments(snapshot: Result<List<UsbDevice>>) {
         usbConnection.reconcileAttachments(snapshot)
-        if (usbConnection.isRunning && currentConnection !== usbConnection) {
-            selectConnection(usbConnection)
-        }
         drainPendingEvents(usbConnection)
     }
 
@@ -127,7 +123,7 @@ class Secu3ConnectionManager @Inject constructor(
             connectionSuccessReported = false
             if (automaticLoggingEnabled == true) secuLogger.startLogging()
             launch(start = CoroutineStart.UNDISPATCHED) { btConnection.startConnection() }
-                .also { selectConnection(btConnection); drainPendingEvents(btConnection) }
+                .also { selectConnection(btConnection) }
         }
         start.join()
     }
@@ -140,7 +136,7 @@ class Secu3ConnectionManager @Inject constructor(
         drainPendingEvents(connection)
     }
 
-    @Synchronized fun stopConnection(): Boolean {
+    @Synchronized fun stopConnection() {
         currentConnection?.let { active ->
             active.stopConnection()
             drainPendingEvents(active)
@@ -148,7 +144,6 @@ class Secu3ConnectionManager @Inject constructor(
         if (currentConnection != null || currentConnectionState != Disconnected || _firmwareInfo.value != null) {
             finishConnection()
         }
-        return true
     }
 
     /** UI reports visibility; the manager applies the shared USB/Bluetooth background policy. */
@@ -203,7 +198,7 @@ class Secu3ConnectionManager @Inject constructor(
         currentConnection?.takeIf { it.isReady }?.sendData(packet)
     }
 
-    @Synchronized private fun handleConnectionEvent(connection: Connection<*>, event: ConnectionEvent) {
+    private fun handleConnectionEvent(connection: Connection<*>, event: ConnectionEvent) {
         if (connection !== currentConnection) return
         _firmwareInfo.value = event.firmware
         val transport = if (connection === usbConnection) "usb" else "bluetooth"
@@ -230,14 +225,19 @@ class Secu3ConnectionManager @Inject constructor(
                 event.state == UsbReconnectingAwaitingEcu) && event.end == ConnectionEvent.End.RETRYING ->
                 usageAnalytics.logConnectionResult(transport, "failure", "connection_lost", "attempt")
         }
-        if (event.end != null) {
-            if (event.end == ConnectionEvent.End.STOPPED) {
+        when (event.end) {
+            ConnectionEvent.End.STOPPED -> {
                 finishConnection()
-            } else if (automaticLoggingEnabled != true) secuLogger.stopLogging()
-            if (connection !== btConnection || event.end == ConnectionEvent.End.STOPPED) {
-                publishConnectionState(Disconnected)
-                reconcileConnectionService()
+                if (event.state == Disconnected) return
             }
+            ConnectionEvent.End.RETRYING -> {
+                if (automaticLoggingEnabled != true) secuLogger.stopLogging()
+                if (connection === usbConnection) {
+                    publishConnectionState(Disconnected)
+                    reconcileConnectionService()
+                }
+            }
+            null -> Unit
         }
         publishConnectionState(event.state)
         reconcileConnectionService()

@@ -87,7 +87,7 @@ class PacketTest {
     fun rawPacket_parsesCheckEngineErrorsPacket() {
         val parsed = RawPacket(
             intArrayOf('@'.code, 'v'.code, 0x01, 0x02, 0x03, 0x04, 0, 0)
-        ).parse(null) as CheckEngineErrorsPacket
+        ).parse() as CheckEngineErrorsPacket
 
         assertEquals(0x01020304, parsed.errors)
         assertTrue(parsed.isError(2))
@@ -98,10 +98,10 @@ class PacketTest {
     fun rawPacket_rejectsOverlongErrorMasksAndAcceptsFollowingValidFrames() {
         for (descriptor in listOf('v', 'x')) {
             val overlongFrame = intArrayOf('@'.code, descriptor.code, 0x12, 0x34, 0x56, 0x78, 0x9A, 0, 0)
-            assertNull("descriptor=$descriptor", RawPacket(overlongFrame).parse(null))
+            assertNull("descriptor=$descriptor", RawPacket(overlongFrame).parse())
 
             val validFrame = intArrayOf('@'.code, descriptor.code, 0x80, 0, 0, 1, 0, 0)
-            assertTrue("valid descriptor=$descriptor", RawPacket(validFrame).parse(null) != null)
+            assertTrue("valid descriptor=$descriptor", RawPacket(validFrame).parse() != null)
         }
     }
 
@@ -148,7 +148,7 @@ class PacketTest {
         val frame = intArrayOf('@'.code, 'y'.code) + signatureBytes +
             intArrayOf(0x00, 0x02, 0x00, 0x00, 0x50, 0, 0)
 
-        val parsed = RawPacket(frame).parse(null) as FirmwareInfoPacket
+        val parsed = RawPacket(frame).parse() as FirmwareInfoPacket
 
         assertEquals(signature, parsed.tag)
         assertEquals(1 shl 17, parsed.options)
@@ -163,30 +163,30 @@ class PacketTest {
 
     @Test
     fun rawPacket_returnsNullForUnknownDescriptor() {
-        val parsed = RawPacket(intArrayOf('@'.code, '?'.code, 0, 0)).parse(null)
+        val parsed = RawPacket(intArrayOf('@'.code, '?'.code, 0, 0)).parse()
 
         assertNull(parsed)
     }
 
     @Test
     fun rawPacket_returnsNullWhenKnownPacketIsTooShort() {
-        val parsed = RawPacket(intArrayOf('@'.code, 'v'.code, 0x01, 0, 0)).parse(null)
+        val parsed = RawPacket(intArrayOf('@'.code, 'v'.code, 0x01, 0, 0)).parse()
 
         assertNull(parsed)
     }
 
     @Test
     fun rawPacket_returnsNullForEmptyAndShortOperationPackets() {
-        assertNull(RawPacket(intArrayOf()).parse(null))
-        assertNull(RawPacket(intArrayOf('@'.code, 'u'.code)).parse(null))
-        assertNull(RawPacket(intArrayOf('@'.code, 'u'.code, 0)).parse(null))
+        assertNull(RawPacket(intArrayOf()).parse())
+        assertNull(RawPacket(intArrayOf('@'.code, 'u'.code)).parse())
+        assertNull(RawPacket(intArrayOf('@'.code, 'u'.code, 0)).parse())
     }
 
     @Test
     fun rawPacket_rejectsInvalidEnvelopeBytes() {
-        assertNull(RawPacket(intArrayOf('!'.code, 'v'.code, 0, 0, 0, 0)).parse(null))
-        assertNull(RawPacket(intArrayOf('@'.code, 'v'.code, -1, 0, 0, 0)).parse(null))
-        assertNull(RawPacket(intArrayOf('@'.code, 'v'.code, 256, 0, 0, 0)).parse(null))
+        assertNull(RawPacket(intArrayOf('!'.code, 'v'.code, 0, 0, 0, 0)).parse())
+        assertNull(RawPacket(intArrayOf('@'.code, 'v'.code, -1, 0, 0, 0)).parse())
+        assertNull(RawPacket(intArrayOf('@'.code, 'v'.code, 256, 0, 0, 0)).parse())
     }
 
     @Test
@@ -195,8 +195,8 @@ class PacketTest {
         val zeroCount = intArrayOf('@'.code, 'p'.code, 0, 0) + name + intArrayOf(0, 0)
         val invalidIndex = intArrayOf('@'.code, 'p'.code, 2, 2) + name + intArrayOf(0, 0)
 
-        assertNull(RawPacket(zeroCount).parse(null))
-        assertNull(RawPacket(invalidIndex).parse(null))
+        assertNull(RawPacket(zeroCount).parse())
+        assertNull(RawPacket(invalidIndex).parse())
     }
 
     @Test
@@ -230,10 +230,10 @@ class PacketTest {
             for (presentPayloadBytes in 0 until payloadSize) {
                 val truncatedFrame = intArrayOf('@'.code, descriptor.code) +
                     payload.copyOf(presentPayloadBytes) + intArrayOf(0, 0)
-                assertNull("descriptor=$descriptor payload=$presentPayloadBytes", RawPacket(truncatedFrame).parse(null))
+                assertNull("descriptor=$descriptor payload=$presentPayloadBytes", RawPacket(truncatedFrame).parse())
             }
 
-            assertTrue("valid frame after truncations for descriptor=$descriptor", RawPacket(validFrame).parse(null) != null)
+            assertTrue("valid frame after truncations for descriptor=$descriptor", RawPacket(validFrame).parse() != null)
         }
     }
 
@@ -244,7 +244,7 @@ class PacketTest {
             0xC4, 0x0C, 0x0C, 0x80, 0x02, 0x07, 0x03, 0x01, 0x13, 0xAA, 0xBB
         )
         val parsed = RawPacket(intArrayOf('@'.code, 'o'.code) + payload + intArrayOf(0, 0))
-            .parse(null) as StarterParamPacket
+            .parse() as StarterParamPacket
 
         assertArrayEquals(intArrayOf('o'.code) + payload, parsed.pack())
     }

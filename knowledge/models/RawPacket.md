@@ -4,7 +4,7 @@ The transport owns frame checksum validation. `RawPacket` validates the packet e
 
 ## Sensor descriptors may be deferred until calibration is available
 
-The connection manager passes the current persisted fuel-flow calibration into this parser. A `null` calibration suppresses only SENSOR_DAT decoding; other descriptors, including firmware info, continue through the same sequential stream. Standalone callers that omit the argument retain the default of 16000 pulses per litre. See [connection](../connection/Connection.md) for preference-loading and live-update behavior.
+Each transport passes the current persisted fuel-flow calibration into this parser. Firmware information is delivered to consumers independently of descriptor decoding. A `null` calibration suppresses only SENSOR_DAT decoding; other descriptors, including firmware info, continue through the same sequential stream. Standalone callers that omit the argument retain the default of 16000 pulses per litre. See [connection](../connection/Connection.md) for preference-loading and live-update behavior.
 
 ## Error mask packets have exactly four decoded payload bytes
 

@@ -41,17 +41,20 @@ class ConnectionEscapingTest {
     @Test
     fun escRxPacket_rejectsIncompleteAndWrongDirectionEscapes() {
         for (tail in listOf(intArrayOf(10), intArrayOf(10, 0x81), intArrayOf(10, 0x99), intArrayOf(10, 10))) {
-            assertNull(PacketReceiver.unescapeRx(intArrayOf(0x40, 'x'.code) + tail))
+            val receiver = PacketReceiver()
+            (intArrayOf(0x40, 'x'.code, 0, 0) + tail).forEach { receiver.receive(it) }
+            assertNull(receiver.receive(0x0D))
         }
     }
 
     @Test
     fun escRxPacket_unescapesIncomingReservedBytes() {
-        val packet = intArrayOf(0x40, 'x'.code, 0x0A, 0x82, 0x0A, 0x83, 0x0A, 0x84)
+        val packet = intArrayOf(0x40, 'x'.code, 0x0A, 0x82, 0x0A, 0x83, 0x0A, 0x84, 0x3E, 0x5A)
 
-        val unescaped = PacketReceiver.unescapeRx(packet)
+        val receiver = PacketReceiver()
+        packet.forEach { receiver.receive(it) }
 
-        assertArrayEquals(intArrayOf(0x40, 'x'.code, 0x40, 0x0D, 0x0A), unescaped)
+        assertArrayEquals(intArrayOf(0x40, 'x'.code, 0x40, 0x0D, 0x0A, 0x3E, 0x5A), receiver.receive(0x0D))
     }
 
 }

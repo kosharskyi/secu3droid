@@ -133,7 +133,7 @@ class ParameterWireParityTest {
         frame[0] = 64; frame[1] = 'o'.code
         frame[9] = 0x03; frame[10] = 0xE8 // cold: raw 1000 ticks, indices follow STARTR_PAR
         frame[11] = 0x07; frame[12] = 0xD0 // hot: raw 2000 ticks
-        val packet = RawPacket(frame + intArrayOf(0, 0)).parse(null) as StarterParamPacket
+        val packet = RawPacket(frame + intArrayOf(0, 0)).parse() as StarterParamPacket
         assertEquals(3.2f, packet.injPrimeCold, .000001f)
         assertEquals(6.4f, packet.injPrimeHot, .000001f)
         assertArrayEquals(frame.drop(1).toIntArray(), packet.pack())

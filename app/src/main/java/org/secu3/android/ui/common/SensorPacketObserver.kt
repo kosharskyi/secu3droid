@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.sample
 import org.secu3.android.connection.Connected
@@ -45,8 +44,7 @@ class SensorPacketObserver internal constructor(
                 packets
                     .filterIsInstance<T>()
                     .sample(updateIntervalMs)
-                    .map<T, T?> { it }
-                    .onStart { emit(null) }
+                    .onStart<T?> { emit(null) }
             }
         }
     }

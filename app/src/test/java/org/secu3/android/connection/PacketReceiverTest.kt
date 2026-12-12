@@ -5,7 +5,6 @@ import org.junit.Test
 import org.secu3.android.models.RawPacket
 import org.secu3.android.models.packets.input.CheckEngineErrorsPacket
 import java.io.EOFException
-import java.io.StringReader
 
 class PacketReceiverTest {
     // Firmware Fletcher words: sum1 includes payload length; wire order is sum2, sum1.
@@ -35,7 +34,7 @@ class PacketReceiverTest {
         val packets = collect(intArrayOf(1, 2, 3, 13, 10, 0x82) + valid + escaped + valid)
         assertEquals(3, packets.size)
         assertArrayEquals(packets.first(), packets.last())
-        val model = RawPacket(packets.first()).parse(null) as CheckEngineErrorsPacket
+        val model = RawPacket(packets.first()).parse() as CheckEngineErrorsPacket
         assertEquals(0x01020304, model.errors)
     }
 
@@ -126,14 +125,14 @@ class PacketReceiverTest {
 
     @Test(timeout = 1_000) fun eofOnEmptyOrTruncatedInputIsReportedInsteadOfSpinning() {
         for (cut in 0 until escaped.size) {
-            val reader = StringReader(escaped.take(cut).map(Int::toChar).joinToString(""))
+            val reader = escaped.copyOf(cut).map(Int::toByte).toByteArray().inputStream()
             assertThrows(EOFException::class.java) { PacketReceiver().readNext(reader) }
         }
     }
 
     @Test fun readerSkipsCorruptFrameThenReturnsValidFramesAndReportsEof() {
         val bad = valid.copyOf().also { it[6] = it[6] xor 1 }
-        val reader = StringReader((bad + valid + valid).map(Int::toChar).joinToString(""))
+        val reader = (bad + valid + valid).map(Int::toByte).toByteArray().inputStream()
         val receiver = PacketReceiver()
         repeat(2) { assertArrayEquals(valid.dropLast(1).toIntArray(), receiver.readNext(reader)) }
         assertThrows(EOFException::class.java) { receiver.readNext(reader) }
