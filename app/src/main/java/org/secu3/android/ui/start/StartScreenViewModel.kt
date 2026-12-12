@@ -1,8 +1,6 @@
 package org.secu3.android.ui.start
 
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
@@ -18,13 +16,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.first
 import java.io.IOException
 import java.util.UUID
 import org.secu3.android.R
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.messages.UiMessageQueue
-import org.secu3.android.connection.BluetoothDeviceAddress
 import org.secu3.android.connection.BluetoothPermissionPolicy
 import org.secu3.android.connection.ConnectionTimeout
 import org.secu3.android.connection.UsbAwaitingEcu
@@ -33,15 +29,14 @@ import org.secu3.android.connection.UsbReconnectingAwaitingEcu
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.Disconnected
 import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.utils.prefs.UserPrefs
+import org.secu3.android.connection.BluetoothDeviceSetup
 import javax.inject.Inject
 
 internal data class UsbPermissionRequest(val device: UsbDevice, val token: String)
 
 @HiltViewModel
 internal open class StartScreenViewModel @Inject constructor(
-    private val prefs: UserPrefs,
-    private val bluetoothManager: BluetoothManager,
+    val bluetoothSetup: BluetoothDeviceSetup,
     private val locationManager: LocationManager,
     private val connectionManager: Secu3ConnectionManager,
     private val packageManager: PackageManager,
@@ -52,7 +47,7 @@ internal open class StartScreenViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(StartScreenState())
     val uiState = _uiState.asStateFlow()
     private val connectionState = connectionManager.connectionStateFlow
-    private val bluetoothAdapter: BluetoothAdapter? get() = runCatching { bluetoothManager.adapter }.getOrNull()
+    private var selectedCompanion: BluetoothDevice? = null
     private var usbDevice: UsbDevice? = null
     private val devices = mutableListOf<BluetoothDevice>()
     var pendingBluetoothPermissions: Array<String> = emptyArray()
@@ -78,32 +73,13 @@ internal open class StartScreenViewModel @Inject constructor(
         }
     }
 
-    fun isBtEnabled() = try { bluetoothAdapter?.isEnabled ?: false } catch (_: SecurityException) { false }
+    fun isBtEnabled() = bluetoothSetup.isEnabled
     fun isLocationEnabled(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.P || Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || locationManager.isLocationEnabled
     fun markLocationSettingsLaunched() { returnFromLocationSettings = true }
     fun consumeLocationSettingsReturn(): Boolean = returnFromLocationSettings.also { returnFromLocationSettings = false }
     fun selectedUsbDevice(): UsbDevice? = usbDevice
-    suspend fun isBtDeviceAddressNotSelected(): Boolean {
-        val address = BluetoothDeviceAddress.normalize(prefs.settings.first().bluetoothDeviceAddress) ?: return true
-        val adapter = bluetoothAdapter ?: return true
-        val found = try {
-            BluetoothDeviceAddress.find(address, adapter.bondedDevices, ::bluetoothAddress)
-        } catch (_: SecurityException) {
-            return true
-        }
-        if (found == null) prefs.clearBluetoothDeviceAddress()
-        return found == null
-    }
-    fun getBluetoothDeviceName(device: BluetoothDevice): String? = try { device.name } catch (_: SecurityException) { null }
+    private fun getBluetoothDeviceName(device: BluetoothDevice): String? = try { device.name } catch (_: SecurityException) { null }
     private fun bluetoothAddress(device: BluetoothDevice): String? = try { device.address } catch (_: SecurityException) { null }
-    private fun bondState(device: BluetoothDevice) = try { device.bondState } catch (_: SecurityException) { null }
-    private suspend fun saveDevice(device: BluetoothDevice) {
-        prefs.setBluetoothDevice(
-            BluetoothDeviceAddress.normalize(bluetoothAddress(device)),
-            getBluetoothDeviceName(device),
-        )
-    }
-
     fun startBtDiscovery() = startBtDiscovery(resetDevices = true)
 
     fun markBluetoothEnableRequested() { waitingForBluetoothEnableResult = isStartRouteActive }
@@ -137,6 +113,8 @@ internal open class StartScreenViewModel @Inject constructor(
         connectionJob?.cancel()
         connectionJob = null
         if (clearPendingBond) {
+            (selectedCompanion ?: pendingBluetoothBondDevice)?.let(::discardSelection)
+            selectedCompanion = null
             bluetoothBondGate.cancel()
             pendingBluetoothBondDevice = null
         }
@@ -230,23 +208,18 @@ internal open class StartScreenViewModel @Inject constructor(
 
     private fun startBtDiscovery(resetDevices: Boolean) {
         if (!isStartRouteActive) return
-        try {
-            val adapter = bluetoothAdapter ?: return
-            if (!adapter.isEnabled) return
-            if (discoveryActive && adapter.isDiscovering) return
-            if (adapter.isDiscovering) adapter.cancelDiscovery()
-            if (resetDevices) {
-                devices.clear()
-                devices.addAll(adapter.bondedDevices)
-            }
-            discoveryActive = true
-            if (resetDevices) publishDevices(show = true)
-            if (!adapter.startDiscovery()) discoveryActive = false
-        } catch (_: SecurityException) { discoveryActive = false; setConnecting(false) }
+        if (!bluetoothSetup.isEnabled || (discoveryActive && bluetoothSetup.isDiscovering())) return
+        if (bluetoothSetup.isDiscovering()) bluetoothSetup.cancelDiscovery()
+        if (resetDevices) {
+            devices.clear()
+            devices.addAll(bluetoothSetup.bondedDevices())
+            publishDevices(show = true)
+        }
+        discoveryActive = bluetoothSetup.startDiscovery()
     }
     fun cancelBtDiscovery() {
+        if (discoveryActive) bluetoothSetup.cancelDiscovery()
         discoveryActive = false
-        try { bluetoothAdapter?.cancelDiscovery() } catch (_: SecurityException) { }
     }
     fun addDiscoveredDevice(device: BluetoothDevice) {
         if (!discoveryActive) return
@@ -258,33 +231,59 @@ internal open class StartScreenViewModel @Inject constructor(
     fun selectBluetoothDevice(address: String) {
         if (!isStartRouteActive) return
         val device = devices.firstOrNull { bluetoothAddress(it) == address } ?: return
+        selectDevice(device)
+    }
+
+    fun onCompanionSelected(device: BluetoothDevice?) {
+        if (!startRouteCurrent) return
+        selectedCompanion = device
+        resumePendingBluetoothBond()
+    }
+
+    private fun selectDevice(device: BluetoothDevice) {
+        val address = bluetoothAddress(device) ?: return
         cancelBtDiscovery()
-        when (bondState(device)) {
+        when (bluetoothSetup.ensureBond(device)) {
             BluetoothDevice.BOND_BONDED -> startBluetoothConnection(device)
-            else -> {
+            BluetoothDevice.BOND_BONDING -> {
                 bluetoothBondGate.begin(address)
                 pendingBluetoothBondDevice = device
                 setConnecting(true)
-                val started = try { device.createBond() } catch (_: SecurityException) { false }
-                if (!started) { bluetoothBondGate.cancel(); pendingBluetoothBondDevice = null; setConnecting(false) }
             }
+            else -> discardSelection(device)
         }
         _uiState.value = _uiState.value.copy(showBluetoothDevices = false)
     }
+    private fun discardSelection(device: BluetoothDevice) {
+        val address = bluetoothAddress(device) ?: return
+        viewModelScope.launch {
+            try {
+                bluetoothSetup.discardUnselectedAssociation(address)
+            } catch (_: IOException) {
+                uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
+            }
+        }
+    }
+
     fun onBondStateChanged(device: BluetoothDevice) {
         if (!isStartRouteActive) return
         val address = bluetoothAddress(device) ?: return
         if (!bluetoothBondGate.matches(address)) return
-        when (bondState(device)) {
+        when (bluetoothSetup.bondState(device)) {
             BluetoothDevice.BOND_BONDED -> { bluetoothBondGate.complete(address); pendingBluetoothBondDevice = null; startBluetoothConnection(device) }
             BluetoothDevice.BOND_BONDING -> setConnecting(true)
-            else -> { bluetoothBondGate.complete(address); pendingBluetoothBondDevice = null; setConnecting(false) }
+            else -> { bluetoothBondGate.complete(address); pendingBluetoothBondDevice = null; discardSelection(device); setConnecting(false) }
         }
     }
     fun resumePendingBluetoothBond() {
         if (!isStartRouteActive) return
+        selectedCompanion?.let {
+            selectedCompanion = null
+            selectDevice(it)
+            return
+        }
         val device = pendingBluetoothBondDevice ?: return
-        if (bondState(device) != null) onBondStateChanged(device)
+        if (bluetoothSetup.bondState(device) != null) onBondStateChanged(device)
     }
     fun showBluetoothRationale() { _uiState.value = _uiState.value.copy(showBluetoothRationale = true) }
     fun dismissBluetoothRationale() { _uiState.value = _uiState.value.copy(showBluetoothRationale = false) }
@@ -312,17 +311,25 @@ internal open class StartScreenViewModel @Inject constructor(
         )
         _uiState.value = _uiState.value.copy(usbAwaitingEcu = usbAwaitingEcu)
     }
-    fun startBluetoothConnection(selectedDevice: BluetoothDevice? = null) {
+    fun startBluetoothConnection(selectedDevice: BluetoothDevice? = null, onSelect: () -> Unit = ::startBtDiscovery) {
         if (!isStartRouteActive) return
         if (connectionJob?.isActive == true) return
         cancelPendingUsbPermission()
         cancelBtDiscovery()
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
-                selectedDevice?.let { saveDevice(it) }
-                if (isBtDeviceAddressNotSelected()) {
+                if (selectedDevice != null && !bluetoothSetup.saveBondedDevice(selectedDevice)) {
+                    discardSelection(selectedDevice)
+                    uiMessageQueue.publish(R.string.bluetooth_setup_failed, UiMessageDuration.LONG)
+                    return@launch
+                }
+                if (bluetoothSetup.savedBondedDevice() == null) {
+                    if (selectedDevice != null) {
+                        uiMessageQueue.publish(R.string.bluetooth_setup_failed, UiMessageDuration.LONG)
+                        return@launch
+                    }
                     if (!isStartRouteActive) return@launch
-                    startBtDiscovery()
+                    onSelect()
                     return@launch
                 }
                 if (!isStartRouteActive) return@launch
@@ -345,6 +352,7 @@ internal open class StartScreenViewModel @Inject constructor(
         cancelPendingUsbPermission()
         connectionJob?.cancel()
         connectionJob = null
+        pendingBluetoothBondDevice?.let(::discardSelection)
         bluetoothBondGate.cancel()
         pendingBluetoothBondDevice = null
         discoveryActive = false

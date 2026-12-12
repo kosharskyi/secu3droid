@@ -53,6 +53,7 @@ class Secu3ConnectionManager @Inject constructor(
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     @Volatile private var currentConnection: Connection<*>? = null
+    private var automaticBluetoothStart = false
     private var appVisible = false
     private val backgroundWorkEnabled = MutableStateFlow<Boolean?>(null)
     private var automaticLoggingEnabled: Boolean? = null
@@ -112,7 +113,7 @@ class Secu3ConnectionManager @Inject constructor(
         currentConnection?.let(::drainPendingEvents)
     }
 
-    suspend fun startBtConnection() = coroutineScope {
+    suspend fun startBtConnection(expectedAddress: String? = null) = coroutineScope {
         val callerContext = currentCoroutineContext()
         val start = synchronized(this@Secu3ConnectionManager) {
             drainCurrentConnectionOutcome()
@@ -122,8 +123,11 @@ class Secu3ConnectionManager @Inject constructor(
             usageAnalytics.connectionRunStarted("bluetooth")
             connectionSuccessReported = false
             if (automaticLoggingEnabled == true) secuLogger.startLogging()
-            launch(start = CoroutineStart.UNDISPATCHED) { btConnection.startConnection() }
-                .also { selectConnection(btConnection) }
+            launch(start = CoroutineStart.UNDISPATCHED) { btConnection.startConnection(expectedAddress) }
+                .also {
+                    automaticBluetoothStart = expectedAddress != null
+                    selectConnection(btConnection)
+                }
         }
         start.join()
     }
@@ -252,6 +256,7 @@ class Secu3ConnectionManager @Inject constructor(
     private fun finishConnection() {
         usageAnalytics.connectionRunEnded()
         currentConnection = null
+        automaticBluetoothStart = false
         _firmwareInfo.value = null
         secuLogger.stopLogging()
         publishConnectionState(Disconnected)
@@ -306,6 +311,7 @@ class Secu3ConnectionManager @Inject constructor(
         connection.consumePendingEvents { handleConnectionEvent(connection, it) }
     }
 
-    private fun isServiceEligibleState(state: ConnectionState) = state == Connected || state == Reconnecting ||
+    private fun isServiceEligibleState(state: ConnectionState) = (automaticBluetoothStart && state != Disconnected && state != ConnectionTimeout) ||
+        state == Connected || state == Reconnecting ||
         state == UsbReconnecting || state == UsbReconnectingAwaitingEcu
 }

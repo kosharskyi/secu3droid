@@ -499,4 +499,8 @@
     <string name="fuel_density_unit">г/см³</string>
     <string name="parameter_settings_restore_defaults">Відновити типові значення</string>
     <string name="retry">Повторити</string>
+    <string name="connect_on_power">Підключатися до збереженого ЕБУ при підключенні зарядки</string>
+    <string name="bluetooth_auto_launch">Відкривати Secu3droid і підключатися при виявленні ЕБУ</string>
+    <string name="bluetooth_auto_launch_summary">Потрібен попередньо вибраний адаптер, який сам встановлює Bluetooth-з’єднання або передає BLE-оголошення.</string>
+    <string name="bluetooth_setup_failed">Не вдалося налаштувати Bluetooth. Увімкніть Bluetooth і геолокацію та виберіть ЕБУ на стартовому екрані.</string>
 </resources>

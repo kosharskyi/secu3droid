@@ -1,5 +1,6 @@
 package org.secu3.android.ui
 
+import java.io.IOException
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.first
 import androidx.navigation.NavDestination
 import androidx.navigation.NavHostController
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Job
 import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.ui.messages.UiMessageDuration
@@ -48,6 +50,8 @@ class MainActivity : ComponentActivity() {
     internal val userPrefs get() = viewModel.prefs
     private var rootNavController: NavHostController? = null
     internal val rootNavigationController: NavHostController? get() = rootNavController
+    private var pendingAutomaticToken: String? = null
+    private var automaticStartJob: Job? = null
     private var pendingUsbIntentDevice: UsbDevice? = null
     private var startUsbIntentHandler: ((UsbDevice?) -> Unit)? = null
     private var startRouteActivityHandler: ((Boolean) -> Unit)? = null
@@ -63,6 +67,7 @@ class MainActivity : ComponentActivity() {
             if (event == Lifecycle.Event.ON_RESUME) {
                 processPendingNavigation()
                 deliverPendingUsbIntent()
+                resumeAutomaticConnection()
             }
         })
         lifecycleScope.launch {
@@ -97,6 +102,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        pendingAutomaticToken = savedInstanceState?.getString(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
+            ?: intent.getStringExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
         if (savedInstanceState == null) handleUsbIntent(intent)
         setContent { RootNavigation(this) }
         lifecycleScope.launch {
@@ -216,6 +223,29 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleUsbIntent(intent)
+        intent.getStringExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST)?.let { pendingAutomaticToken = it }
+        resumeAutomaticConnection()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        pendingAutomaticToken?.let { outState.putString(AutoLaunchController.EXTRA_CONNECTION_REQUEST, it) }
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun resumeAutomaticConnection() {
+        if (pendingAutomaticToken == null || !isDeviceUnlocked() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (automaticStartJob?.isActive == true) return
+        automaticStartJob = lifecycleScope.launch {
+            try {
+                while (true) {
+                    val token = pendingAutomaticToken ?: break
+                    autoLaunch.onAutomaticLaunchResumed(token)
+                    if (pendingAutomaticToken == token) pendingAutomaticToken = null
+                }
+            } catch (_: IOException) {
+                uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
+            }
+        }
     }
 
     private fun handleUsbIntent(intent: Intent) {
@@ -255,6 +285,7 @@ class MainActivity : ComponentActivity() {
         if (isDashboardActive()) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else applyKeepScreenOnPreference()
         if (!isDeviceUnlocked()) {
+            automaticStartJob?.cancel()
             startRouteForegroundHandler?.invoke(false)
             viewModel.onConnectionNavigationPaused()
             viewModel.connectionManager.onAppBackgrounded()
@@ -271,6 +302,7 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!isDeviceUnlocked()) {
+            automaticStartJob?.cancel()
             startRouteForegroundHandler?.invoke(false)
             viewModel.onConnectionNavigationPaused()
             viewModel.connectionManager.onAppBackgrounded()
@@ -282,6 +314,7 @@ class MainActivity : ComponentActivity() {
             reconcileUsbAttachments()
             processPendingNavigation()
             deliverPendingUsbIntent()
+            resumeAutomaticConnection()
         }
     }
 
@@ -289,6 +322,7 @@ class MainActivity : ComponentActivity() {
         getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
 
     override fun onPause() {
+        automaticStartJob?.cancel()
         viewModel.onConnectionNavigationPaused()
         super.onPause()
     }

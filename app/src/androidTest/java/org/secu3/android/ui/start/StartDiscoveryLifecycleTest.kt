@@ -4,6 +4,13 @@ import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.os.Build
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import android.accessibilityservice.AccessibilityService
+import android.location.LocationManager
+import androidx.core.location.LocationManagerCompat
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -33,6 +40,26 @@ class StartDiscoveryLifecycleTest {
                 InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(targetPackageName, permission)
             }
         }
+    }
+
+    @Test fun cancellingSystemPickerReturnsToIdleWithoutSelectingAnAdapter() {
+        val (vm, _) = viewModelAndEnabledAdapter()
+        val activity = compose.activity
+        assumeTrue(vm.bluetoothSetup.supportsSystemPicker)
+        assumeTrue(LocationManagerCompat.isLocationEnabled(activity.getSystemService(LocationManager::class.java)))
+        assumeTrue(runBlocking { activity.userPrefs.settings.first().bluetoothDeviceAddress } == null)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        compose.onNodeWithTag("start-connect-button").performClick()
+        compose.waitUntil(10_000) {
+            automation.rootInActiveWindow?.packageName?.toString() == "com.android.companiondevicemanager"
+        }
+        assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+        compose.waitUntil(10_000) {
+            automation.rootInActiveWindow?.packageName?.toString() == activity.packageName
+        }
+        assertFalse(vm.uiState.value.connecting)
+        assertFalse(vm.uiState.value.showBluetoothDevices)
+        assertEquals(null, runBlocking { activity.userPrefs.settings.first().bluetoothDeviceAddress })
     }
 
     @Test fun openPickerRestartsDiscoveryAfterPauseAndRetainsItsRows() {

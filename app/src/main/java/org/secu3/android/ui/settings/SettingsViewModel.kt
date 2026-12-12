@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.secu3.android.R
+import org.secu3.android.connection.BluetoothDeviceSetup
+import org.secu3.android.connection.BluetoothPermissionPolicy
 import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.utils.prefs.AppearanceMode
 import org.secu3.android.models.InjectionTimingMode
@@ -36,6 +38,8 @@ class SettingsViewModel @Inject constructor(
     private val uiMessageQueue: UiMessageQueue,
     private val usageAnalytics: UsageAnalytics,
     private val autoLaunch: AutoLaunchController,
+    val bluetoothSetup: BluetoothDeviceSetup,
+    val bluetoothPermissions: BluetoothPermissionPolicy,
 ) : ViewModel() {
     private val _state = MutableStateFlow<SettingsUiState?>(null)
     val state: StateFlow<SettingsUiState?> = _state.asStateFlow()
@@ -54,6 +58,7 @@ class SettingsViewModel @Inject constructor(
     fun setBooleanPreference(keyResource: Int, value: Boolean) {
         persist(write = {
             when (keyResource) {
+                R.string.connect_on_power -> userPrefs.setConnectOnPowerEnabled(value)
                 R.string.pref_keep_screen_key -> userPrefs.setKeepScreenAliveActive(value)
                 R.string.pref_usage_analytics_key -> usageAnalytics.setUserConsent(value)
             }
@@ -70,6 +75,20 @@ class SettingsViewModel @Inject constructor(
                 showAutoLaunchUnavailable()
             }
         })
+    }
+
+    fun setBluetoothAutoLaunch(enabled: Boolean, requestAssociation: ((String) -> Unit)? = null) {
+        persist(write = {
+            if (!bluetoothSetup.setPresenceEnabled(enabled)) {
+                val address = bluetoothSetup.savedBondedDevice()?.address
+                if (enabled && requestAssociation != null && address != null) requestAssociation(address)
+                else showBluetoothSetupError()
+            }
+        })
+    }
+
+    fun showBluetoothSetupError() {
+        uiMessageQueue.publish(R.string.bluetooth_setup_failed, UiMessageDuration.LONG)
     }
 
     fun showAutoLaunchUnavailable() {
@@ -120,6 +139,9 @@ class SettingsViewModel @Inject constructor(
             injectionTimingMode = settings.injectionTimingMode,
             usageAnalyticsEnabled = settings.isUsageAnalyticsEnabled,
             autoLaunchEnabled = settings.isAutoLaunchEnabled,
+            bluetoothPresenceSupported = bluetoothSetup.supportsPresence,
+            bluetoothAutoLaunch = settings.isBluetoothAutoLaunchEnabled,
+            connectOnPower = settings.isConnectOnPowerEnabled,
         )
 
     private fun persist(write: suspend () -> Unit, onSuccess: () -> Unit = {}) {

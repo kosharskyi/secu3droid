@@ -36,6 +36,10 @@
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="s" />
 
+    <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
+    <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
+
     <uses-feature
         android:name="android.hardware.usb.host"
         android:required="false" />
@@ -91,6 +95,16 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice"
             />
+
+        <service
+            android:name=".connection.BluetoothPresenceService"
+            android:enabled="@bool/bluetooth_presence_supported"
+            android:exported="true"
+            android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE">
+            <intent-filter>
+                <action android:name="android.companion.CompanionDeviceService" />
+            </intent-filter>
+        </service>
 
         <receiver
             android:name=".autolaunch.AutoLaunchBootReceiver"

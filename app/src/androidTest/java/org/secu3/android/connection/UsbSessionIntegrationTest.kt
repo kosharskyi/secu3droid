@@ -93,8 +93,7 @@ class UsbSessionIntegrationTest {
         val store = DelayedPreferencesDataStore(mutablePreferencesOf(addressKey to "02:00:00:00:00:01"))
         val fixture = Fixture(delayedStore = store)
         val viewModel = StartScreenViewModel(
-            fixture.prefs,
-            context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager,
+            BluetoothDeviceSetup(context, context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager, fixture.prefs),
             context.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
             fixture.manager,
             context.packageManager,
@@ -178,8 +177,7 @@ class UsbSessionIntegrationTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val fixture = Fixture()
         val viewModel = StartScreenViewModel(
-            fixture.prefs,
-            context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager,
+            BluetoothDeviceSetup(context, context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager, fixture.prefs),
             context.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
             fixture.manager,
             context.packageManager,
@@ -834,6 +832,30 @@ class UsbSessionIntegrationTest {
             } finally {
                 fixture.close()
             }
+        }
+    }
+
+    @Test fun automaticBluetoothPreflightKeepsServiceUntilChangedTargetIsRejected() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val key = stringPreferencesKey(context.getString(org.secu3.android.R.string.pref_bluetooth_device_address_key))
+        val store = DelayedPreferencesDataStore(mutablePreferencesOf(key to "02:00:00:00:00:02"))
+        val fixture = Fixture(btPrefs = UserPrefs(context, store))
+        try {
+            fixture.setWakeLockPreference(true)
+            fixture.manager.onAppBackgrounded()
+            val preflight = launch { fixture.manager.startBtConnection("02:00:00:00:00:01") }
+            fixture.await { fixture.serviceIsStarted() }
+            assertEquals(Connecting, fixture.manager.currentConnectionState)
+            fixture.manager.startBtConnection("02:00:00:00:00:01")
+            store.releaseInitialRead.complete(Unit)
+            preflight.join()
+            fixture.await { fixture.manager.currentConnectionState == Disconnected }
+            assertFalse(fixture.serviceIsStarted())
+            assertFalse(fixture.isBluetoothRunning())
+            assertFalse(fixture.states.any { it is ConnectionAttempt || it is ConnectionFailed })
+        } finally {
+            store.releaseInitialRead.complete(Unit)
+            fixture.close()
         }
     }
 
@@ -1785,8 +1807,7 @@ class UsbSessionIntegrationTest {
         fun allowUsbPortOpen() { usb.nextPort = ::createPort }
 
         fun startViewModel(snapshot: Result<List<UsbDevice>>) = TestStartScreenViewModel(
-            prefs,
-            bluetoothManager,
+            BluetoothDeviceSetup(context, bluetoothManager, prefs),
             context.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
             manager,
             context.packageManager,
@@ -1909,8 +1930,7 @@ class UsbSessionIntegrationTest {
     }
 
     private class TestStartScreenViewModel(
-        prefs: UserPrefs,
-        bluetoothManager: BluetoothManager,
+        bluetoothSetup: BluetoothDeviceSetup,
         locationManager: LocationManager,
         connectionManager: Secu3ConnectionManager,
         packageManager: android.content.pm.PackageManager,
@@ -1918,7 +1938,7 @@ class UsbSessionIntegrationTest {
         bluetoothPermissionPolicy: BluetoothPermissionPolicy,
         uiMessageQueue: UiMessageQueue,
     ) : StartScreenViewModel(
-        prefs, bluetoothManager, locationManager, connectionManager, packageManager,
+        bluetoothSetup, locationManager, connectionManager, packageManager,
         usbManager, bluetoothPermissionPolicy, uiMessageQueue,
     ) {
         var snapshot: Result<List<UsbDevice>> = Result.success(emptyList())

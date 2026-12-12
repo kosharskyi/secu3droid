@@ -1,0 +1,3 @@
+<resources>
+    <bool name="bluetooth_presence_supported">false</bool>
+</resources>

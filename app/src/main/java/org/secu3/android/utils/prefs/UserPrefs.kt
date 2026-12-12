@@ -63,6 +63,8 @@ class UserPrefs @Inject constructor(
     private val csvDelimiterKey = stringPreferencesKey(context.getString(R.string.pref_log_csv_delimeter_key))
     private val keepScreenKey = booleanPreferencesKey(context.getString(R.string.pref_keep_screen_key))
     private val wakeLockKey = booleanPreferencesKey(context.getString(R.string.pref_wakelock_key))
+    private val bluetoothAutoLaunchKey = booleanPreferencesKey("bluetooth_auto_launch")
+    private val connectOnPowerKey = booleanPreferencesKey("connect_on_power")
     private val autoLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_auto_launch_key))
     private val usageAnalyticsEnabledKey = booleanPreferencesKey(USAGE_ANALYTICS_ENABLED_KEY)
     private val notificationPermissionRequestedKey = booleanPreferencesKey(context.getString(R.string.connection_notifications_permission_requested_key))
@@ -108,6 +110,8 @@ class UserPrefs @Inject constructor(
         csvDelimiter = preferences[csvDelimiterKey] ?: ";",
         isKeepScreenAliveActive = preferences[keepScreenKey] ?: false,
         isWakeLockEnabled = preferences[wakeLockKey] ?: false,
+        isBluetoothAutoLaunchEnabled = preferences[bluetoothAutoLaunchKey] ?: false,
+        isConnectOnPowerEnabled = preferences[connectOnPowerKey] ?: false,
         isAutoLaunchEnabled = preferences[autoLaunchKey] ?: false,
         isUsageAnalyticsEnabled = preferences[usageAnalyticsEnabledKey] ?: false,
         hasRequestedConnectionNotificationPermission = preferences[notificationPermissionRequestedKey] ?: false,
@@ -147,16 +151,22 @@ class UserPrefs @Inject constructor(
     suspend fun setCsvDelimiter(value: String) = update { this[csvDelimiterKey] = value }
     suspend fun setKeepScreenAliveActive(value: Boolean) = update { this[keepScreenKey] = value }
     suspend fun setWakeLockEnabled(value: Boolean) = update { this[wakeLockKey] = value }
+    suspend fun setBluetoothAutoLaunchEnabled(value: Boolean) = update { this[bluetoothAutoLaunchKey] = value }
+    suspend fun setConnectOnPowerEnabled(value: Boolean) = update { this[connectOnPowerKey] = value }
     suspend fun setAutoLaunchEnabled(value: Boolean) = update { this[autoLaunchKey] = value }
     suspend fun setUsageAnalyticsEnabled(value: Boolean) = update { this[usageAnalyticsEnabledKey] = value }
     suspend fun setConnectionNotificationPermissionRequested(value: Boolean) = update { this[notificationPermissionRequestedKey] = value }
     suspend fun setAppearanceMode(value: AppearanceMode) = update { this[appearanceKey] = value.preferenceValue }
     suspend fun setBluetoothDevice(address: String?, name: String?) = update {
+        if (!address.equals(this[bluetoothAddressKey], ignoreCase = true)) remove(bluetoothAutoLaunchKey)
         if (address == null) remove(bluetoothAddressKey) else this[bluetoothAddressKey] = address
         if (name == null) remove(bluetoothNameKey) else this[bluetoothNameKey] = name
     }
 
-    suspend fun clearBluetoothDeviceAddress() = update { remove(bluetoothAddressKey) }
+    suspend fun clearBluetoothDeviceAddress() = update {
+        remove(bluetoothAddressKey)
+        remove(bluetoothAutoLaunchKey)
+    }
     suspend fun setConnectionRetries(value: Int) = update { this[connectionRetriesKey] = value.toString() }
 
     suspend fun setLogExportDirectoryUri(value: String?) = update {
@@ -207,6 +217,8 @@ class UserPrefs @Inject constructor(
         val csvDelimiter: String,
         val isKeepScreenAliveActive: Boolean,
         val isWakeLockEnabled: Boolean,
+        val isBluetoothAutoLaunchEnabled: Boolean,
+        val isConnectOnPowerEnabled: Boolean,
         val isAutoLaunchEnabled: Boolean,
         val isUsageAnalyticsEnabled: Boolean,
         val hasRequestedConnectionNotificationPermission: Boolean,

@@ -691,4 +691,8 @@
     <string name="fuel_density_unit">g/cm³</string>
     <string name="parameter_settings_restore_defaults">Restore Defaults</string>
     <string name="retry">Retry</string>
+    <string name="connect_on_power">Connect to the saved ECU when charging starts</string>
+    <string name="bluetooth_auto_launch">Open Secu3droid and connect when the ECU is detected</string>
+    <string name="bluetooth_auto_launch_summary">Requires a previously selected adapter that connects automatically or advertises over Bluetooth LE.</string>
+    <string name="bluetooth_setup_failed">Bluetooth setup could not finish. Turn on Bluetooth and Location, and select your ECU on the start screen.</string>
 </resources>

@@ -39,3 +39,7 @@ Configuration recreation retains the ViewModel, but a fresh Start entry does not
 ## Connected navigation belongs to the Activity ViewModel
 
 The shared status collector handles both Bluetooth and USB Home transitions. StartRoute must not react to a replayed Connected independently, because two navigation owners can consume the same recovery while a permission dialog pauses the Activity.
+
+## A companion picker result can precede foreground resume
+
+Retain the selected device until Start is active and unlocked again. Check bonding before saving the device or handing the selection to the connection manager. The system picker and the fallback discovery sheet have separate lifecycle owners.

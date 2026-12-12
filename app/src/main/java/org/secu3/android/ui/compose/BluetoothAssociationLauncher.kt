@@ -1,0 +1,81 @@
+package org.secu3.android.ui.compose
+
+import android.app.Activity
+import android.bluetooth.BluetoothDevice
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import android.content.Intent
+import android.location.LocationManager
+import android.provider.Settings
+import androidx.core.location.LocationManagerCompat
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
+import org.secu3.android.connection.BluetoothDeviceSetup
+
+@Composable
+internal fun rememberBluetoothAssociationLauncher(
+    activity: Activity,
+    setup: BluetoothDeviceSetup,
+    onError: () -> Unit,
+    onSelection: (BluetoothDevice?) -> Unit,
+): (String?) -> Unit {
+    val selection by rememberUpdatedState(onSelection)
+    val error by rememberUpdatedState(onError)
+    var preparing by rememberSaveable { mutableStateOf(false) }
+    var launched by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        launched = false
+        val device = if (result.resultCode == Activity.RESULT_OK) setup.selectedDevice(result.data) else null
+        if (device == null && result.resultCode != Activity.RESULT_CANCELED) error()
+        selection(device)
+    }
+    var filterAddress by rememberSaveable { mutableStateOf<String?>(null) }
+    var waitingForLocation by rememberSaveable { mutableStateOf(false) }
+    fun locationEnabled() = activity.getSystemService(LocationManager::class.java)?.let {
+        LocationManagerCompat.isLocationEnabled(it)
+    } == true
+    val location = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        waitingForLocation = false
+        preparing = locationEnabled()
+    }
+    LaunchedEffect(preparing) {
+        if (preparing) {
+            try {
+                when (val result = setup.requestAssociation(activity, filterAddress)) {
+                    is BluetoothDeviceSetup.AssociationResult.Choose -> {
+                        launcher.launch(IntentSenderRequest.Builder(result.sender).build())
+                        launched = true
+                    }
+                    is BluetoothDeviceSetup.AssociationResult.Selected -> selection(result.device)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                error()
+            }
+            preparing = false
+        }
+    }
+    return { address ->
+        if (!launched && !preparing && !waitingForLocation) {
+            filterAddress = address
+            if (locationEnabled()) preparing = true
+            else {
+                waitingForLocation = true
+                try {
+                    location.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    waitingForLocation = false
+                    error()
+                }
+            }
+        }
+    }
+}

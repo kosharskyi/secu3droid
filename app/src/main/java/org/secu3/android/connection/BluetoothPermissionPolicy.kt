@@ -14,7 +14,9 @@ class BluetoothPermissionPolicy @Inject constructor() {
         manufacturer: String = Build.MANUFACTURER,
         brand: String = Build.BRAND,
         model: String = Build.MODEL,
+        systemPicker: Boolean = false,
     ): Array<String> {
+        if (apiLevel < 31 && systemPicker) return arrayOf(Manifest.permission.BLUETOOTH)
         val base = if (apiLevel >= 31) {
             arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN).let {
                 if (apiLevel == 31 && isXiaomiDevice(manufacturer, brand, model)) it + Manifest.permission.BLUETOOTH else it

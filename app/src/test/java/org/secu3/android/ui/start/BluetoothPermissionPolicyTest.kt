@@ -30,6 +30,19 @@ class BluetoothPermissionPolicyTest {
         )
     }
 
+    @Test fun systemPickerSkipsLocationAcrossLegacyAndroidVersions() {
+        for (api in 26..30) {
+            assertArrayEquals(
+                arrayOf(Manifest.permission.BLUETOOTH),
+                policy.connectionPermissions(api, manufacturer = "", brand = "", model = "", systemPicker = true),
+            )
+        }
+        assertArrayEquals(
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN),
+            policy.connectionPermissions(33, manufacturer = "", brand = "", model = "", systemPicker = true),
+        )
+    }
+
     @Test fun connectionAndDiscoveryKeepTheirDistinctPermissionSets() {
         assertArrayEquals(
             arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT),

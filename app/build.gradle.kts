@@ -55,7 +55,7 @@ android {
 
     defaultConfig {
         applicationId = "org.secu3.android"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName

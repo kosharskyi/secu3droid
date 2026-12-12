@@ -48,7 +48,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
-import org.secu3.android.autolaunch.AutoLaunchController
+import android.bluetooth.BluetoothManager
+import org.secu3.android.connection.BluetoothDeviceSetup
+import org.secu3.android.connection.BluetoothPermissionPolicy
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.ABOUT_ROUTE
 import org.secu3.android.ui.MainActivity
@@ -81,6 +83,28 @@ class SettingsPreferencePersistenceTest {
             compose.onNodeWithTag(tag).performScrollTo().assertIsOff()
         } finally {
             runBlocking { prefs.setAutoLaunchEnabled(original) }
+        }
+    }
+
+    @Test fun chargerConnectionIsAnIndependentOptIn() {
+        val prefs = compose.activity.userPrefs
+        val original = runBlocking { prefs.settings.first() }
+        try {
+            runBlocking {
+                prefs.setAutoLaunchEnabled(true)
+                prefs.setConnectOnPowerEnabled(false)
+            }
+            compose.onNodeWithContentDescription("Settings icon").performClick()
+            compose.onNodeWithTag("connect-on-power").performScrollTo().assertIsOff().performClick()
+            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isConnectOnPowerEnabled } }
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithTag("connect-on-power").performScrollTo().assertIsOn()
+            assertEquals(original.isBluetoothAutoLaunchEnabled, runBlocking { prefs.settings.first().isBluetoothAutoLaunchEnabled })
+        } finally {
+            runBlocking {
+                prefs.setAutoLaunchEnabled(original.isAutoLaunchEnabled)
+                prefs.setConnectOnPowerEnabled(original.isConnectOnPowerEnabled)
+            }
         }
     }
 
@@ -223,7 +247,8 @@ class SettingsPreferencePersistenceTest {
             withContext(Dispatchers.Main) {
                 val prefs = UserPrefs(base, failingStore)
                 val analytics = org.secu3.android.utils.analytics.UsageAnalytics(base, prefs)
-                viewModel = SettingsViewModel(prefs, messages, analytics, AutoLaunchController(base, prefs))
+                val setup = BluetoothDeviceSetup(base, base.getSystemService(BluetoothManager::class.java), prefs)
+                viewModel = SettingsViewModel(prefs, messages, analytics, compose.activity.autoLaunch, setup, BluetoothPermissionPolicy())
                 store.put("fuel-flow-failure", viewModel)
                 viewModel.showDialog(SettingsDialog.FuelFlowPulsesPerLitre)
             }

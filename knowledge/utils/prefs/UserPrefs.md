@@ -36,7 +36,7 @@ Older installs may still contain the `columns_count` SharedPreferences key. No c
 
 ## Bluetooth selection identity is the stored address
 
-`bluetoothDeviceAddress` is the only Bluetooth identity used to validate, start, or reconnect a connection. `bluetoothDeviceName` is retained as display metadata only; older installs that have only the name must select their device again instead of guessing among bonded devices with duplicate names.
+`bluetoothDeviceAddress` is the only Bluetooth identity used to validate, start, or reconnect a connection. `bluetoothDeviceName` is retained as display metadata only; older installs that have only the name must select their device again instead of guessing among bonded devices with duplicate names. Replacing or clearing that MAC also clears Bluetooth presence auto-launch in the same DataStore edit; a consent for one ECU must not transfer to another.
 
 ## The `wakelock` setting is the shared USB and Bluetooth background policy
 

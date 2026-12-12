@@ -40,7 +40,7 @@ Unknown policy stays unknown until DataStore succeeds; a later storage failure r
 
 ## The foreground service follows statuses and never controls the transport
 
-Request the service only when background work is enabled and the published status is `Connected`, `Reconnecting`, `UsbReconnecting` or `UsbReconnectingAwaitingEcu`. Initial `Connecting` and `UsbAwaitingEcu` do not request it. Every `Disconnected` stops it; a following USB retry status can start it again. A later confirmed connection starts it when enabled.
+Request the service only when background work is enabled and the published status is `Connected`, `Reconnecting`, `UsbReconnecting` or `UsbReconnectingAwaitingEcu`. An automatic Bluetooth start also covers its initial attempts when background work is enabled. User-initiated initial attempts and `UsbAwaitingEcu` do not request it. Every `Disconnected` stops it; a following USB retry status can start it again. A later confirmed connection starts it when enabled.
 
 The injected `ServiceManager` only issues Android service commands. It has no connection policy, owner tokens or ECU identity. Service destruction performs local foreground cleanup without calling the connection manager. A service-start failure must leave transport/status intact and allow a later reconciliation to retry; it must not terminate the outcome collector. Unknown preference policy preserves the current request only while the status remains eligible, never after a disconnect.
 

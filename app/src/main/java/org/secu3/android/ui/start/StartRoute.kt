@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import org.secu3.android.ui.compose.rememberBluetoothAssociationLauncher
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,9 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
             else pendingBluetoothContinuation.value = true
         }
     }
+    val launchAssociation = rememberBluetoothAssociationLauncher(activity, vm.bluetoothSetup, {
+        activity.uiMessageQueue.publish(R.string.bluetooth_setup_failed, UiMessageDuration.LONG)
+    }, vm::onCompanionSelected)
     val checkBluetoothConfiguration: () -> Unit = {
         when {
             !vm.isStartRouteActive -> Unit
@@ -72,11 +76,14 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
                 vm.markBluetoothEnableRequested()
                 btEnableLauncher.launch(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
             }
-            !vm.isLocationEnabled() -> {
+            !vm.bluetoothSetup.supportsSystemPicker && !vm.isLocationEnabled() -> {
                 vm.markLocationSettingsLaunched()
                 context.startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
             }
-            else -> vm.startBluetoothConnection()
+            else -> vm.startBluetoothConnection {
+                if (vm.bluetoothSetup.supportsSystemPicker) launchAssociation(null)
+                else vm.startBtDiscovery()
+            }
         }
     }
     SideEffect { continueBluetooth.value = checkBluetoothConfiguration }
@@ -188,7 +195,7 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
                     if (inProgress) vm.cancelConnection()
                     else if (vm.selectedUsbDevice() != null) requestUsbPermissionOrConnect(vm.selectedUsbDevice())
                     else {
-                        val permissions = vm.bluetoothPermissionPolicy.connectionPermissions()
+                        val permissions = vm.bluetoothPermissionPolicy.connectionPermissions(systemPicker = vm.bluetoothSetup.supportsSystemPicker)
                         if (permissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) {
                             checkBluetoothConfiguration()
                         } else {

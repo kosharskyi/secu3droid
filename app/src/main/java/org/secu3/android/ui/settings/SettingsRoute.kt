@@ -18,6 +18,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import org.secu3.android.ui.compose.rememberBluetoothAssociationLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -100,6 +101,14 @@ internal fun SettingsRoute(
         autoLaunchPermissionGranted = viewModel.hasAutoLaunchPermission()
         if (autoLaunchPermissionGranted) viewModel.setAutoLaunchEnabled(true)
     }
+    val associateSavedDevice = rememberBluetoothAssociationLauncher(
+        activity, viewModel.bluetoothSetup, viewModel::showBluetoothSetupError,
+    ) { device ->
+        if (device != null) viewModel.setBluetoothAutoLaunch(true)
+    }
+    val presencePermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.isNotEmpty() && grants.values.all { it }) viewModel.setBluetoothAutoLaunch(true, associateSavedDevice)
+    }
     val requestNotificationPermission: () -> Unit = {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasRuntimeNotificationPermission()) {
             notificationAccessGranted = hasConnectionNotificationAccess()
@@ -178,6 +187,12 @@ internal fun SettingsRoute(
                         } catch (failure: IOException) {
                             activity.uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
                         }
+                    }
+                    key == R.string.bluetooth_auto_launch -> {
+                        val permissions = viewModel.bluetoothPermissions.connectionPermissions(systemPicker = true)
+                        if (value && permissions.any { ContextCompat.checkSelfPermission(activity, it) != PackageManager.PERMISSION_GRANTED }) {
+                            presencePermissions.launch(permissions)
+                        } else viewModel.setBluetoothAutoLaunch(value, associateSavedDevice)
                     }
                     key == R.string.pref_auto_launch_key -> {
                         if (value && !viewModel.hasAutoLaunchPermission()) autoLaunchPermissionDialog = true

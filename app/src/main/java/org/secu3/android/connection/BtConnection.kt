@@ -46,7 +46,7 @@ class BtConnection @Inject constructor(
     private val bluetoothAdapter: BluetoothAdapter? = bluetoothManager.adapter
     init { observePacketCalibration(prefs) }
 
-    suspend fun startConnection() {
+    suspend fun startConnection(expectedAddress: String? = null) {
         val prepared = CompletableDeferred<Unit>()
         val owner = launchConnection { job ->
             try {
@@ -54,7 +54,8 @@ class BtConnection @Inject constructor(
                 currentCoroutineContext().ensureActive()
                 if (!isCurrent(job)) return@launchConnection
                 val address = BluetoothDeviceAddress.normalize(settings.bluetoothDeviceAddress)
-                if (address == null || runCatching { bluetoothAdapter?.isEnabled != true }.getOrDefault(true)) {
+                if (address == null || (expectedAddress != null && address != expectedAddress) ||
+                    runCatching { bluetoothAdapter?.isEnabled != true }.getOrDefault(true)) {
                     finishAttempt(job, Disconnected, ConnectionEvent.End.STOPPED)
                     prepared.complete(Unit)
                     return@launchConnection

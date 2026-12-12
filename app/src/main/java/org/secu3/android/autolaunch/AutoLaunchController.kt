@@ -1,5 +1,7 @@
 package org.secu3.android.autolaunch
 
+import android.app.KeyguardManager
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -8,6 +10,11 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
+import java.util.UUID
+import org.secu3.android.connection.BluetoothDeviceAddress
+import org.secu3.android.connection.BluetoothDeviceSetup
+import org.secu3.android.connection.BluetoothPermissionPolicy
+import org.secu3.android.connection.Secu3ConnectionManager
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
@@ -20,8 +27,15 @@ import org.secu3.android.utils.prefs.UserPrefs
 class AutoLaunchController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val userPrefs: UserPrefs,
+    private val bluetoothSetup: BluetoothDeviceSetup,
+    private val permissions: BluetoothPermissionPolicy,
+    private val connections: Secu3ConnectionManager,
 ) {
     private val preferenceUpdate = Mutex()
+
+    private data class PendingConnection(val token: String, val address: String, val fromPower: Boolean)
+    private var pending: PendingConnection? = null
+    private val autoConnection = Mutex()
 
     fun hasLaunchPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
         Settings.canDrawOverlays(context)
@@ -51,9 +65,53 @@ class AutoLaunchController @Inject constructor(
         openApp()
     }
 
-    internal suspend fun onPowerConnected() {
-        if (isEnabled()) openApp()
+    internal suspend fun onPowerConnected() = autoConnection.withLock {
+        val settings = userPrefs.settings.first()
+        if (settings.isAutoLaunchEnabled && hasLaunchPermission()) {
+            if (settings.isConnectOnPowerEnabled) launchForDevice(settings, fromPower = true)
+            else openApp()
+        }
     }
+
+    internal suspend fun onBluetoothPresent(address: String) = autoConnection.withLock {
+        val settings = userPrefs.settings.first()
+        if (settings.isBluetoothAutoLaunchEnabled && BluetoothDeviceAddress.matches(address, settings.bluetoothDeviceAddress)) {
+            launchForDevice(settings, fromPower = false)
+        }
+    }
+
+    private suspend fun launchForDevice(settings: UserPrefs.Settings, fromPower: Boolean) {
+        val unlocked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
+        val address = BluetoothDeviceAddress.normalize(settings.bluetoothDeviceAddress)
+        if (address == null || connections.isConnectionRunning || !canConnect()) {
+            if (fromPower && unlocked) openApp()
+            return
+        }
+        if (settings.isWakeLockEnabled) {
+            if (unlocked) openApp()
+            connections.startBtConnection(address)
+        } else if (unlocked) {
+            val request = PendingConnection(UUID.randomUUID().toString(), address, fromPower)
+            pending = request
+            openApp(request.token)
+        }
+    }
+
+    internal suspend fun onAutomaticLaunchResumed(token: String) = autoConnection.withLock {
+        val request = pending?.takeIf { it.token == token } ?: return@withLock
+        val settings = userPrefs.settings.first()
+        val enabled = if (request.fromPower) settings.isAutoLaunchEnabled && settings.isConnectOnPowerEnabled && hasLaunchPermission()
+            else settings.isBluetoothAutoLaunchEnabled
+        if (enabled && BluetoothDeviceAddress.matches(request.address, settings.bluetoothDeviceAddress) && canConnect()) {
+            connections.startBtConnection(request.address)
+        }
+        pending = null
+    }
+
+    private suspend fun canConnect(): Boolean =
+        permissions.connectionPermissions(systemPicker = true).all {
+            context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+        } && bluetoothSetup.isEnabled && bluetoothSetup.savedBondedDevice() != null
 
     private suspend fun isEnabled(): Boolean = userPrefs.settings.first().isAutoLaunchEnabled && hasLaunchPermission()
 
@@ -69,15 +127,18 @@ class AutoLaunchController @Inject constructor(
         return false
     }
 
-    private fun openApp() {
+    private fun openApp(token: String? = null) {
         try {
-            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (token != null) intent.putExtra(EXTRA_CONNECTION_REQUEST, token)
+            context.startActivity(intent)
         } catch (failure: SecurityException) {
             Log.w(TAG, "Cannot open Secu3droid automatically", failure)
         }
     }
 
-    private companion object {
+    internal companion object {
+        const val EXTRA_CONNECTION_REQUEST = "org.secu3.android.AUTO_CONNECTION_REQUEST"
         const val TAG = "AutoLaunchController"
     }
 }

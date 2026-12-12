@@ -33,3 +33,7 @@ Pop the About destination to return to the existing Settings entry. It owns the 
 ## The overlay settings result does not report whether permission was granted
 
 Read the current permission after returning from Android settings. First-time opt-in is only stored after a grant. Revoking the permission suspends a stored opt-in and leaves it visible so the user can turn it off or restore permission.
+
+## Existing Bluetooth selections may need an association
+
+A working Classic bond can predate companion setup. Enabling ECU detection offers a system association filtered to the saved device before observation starts. The charger option does not require an association.
