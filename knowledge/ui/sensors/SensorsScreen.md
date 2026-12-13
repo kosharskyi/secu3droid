@@ -73,3 +73,7 @@ Persist graph cards beside gauge cards in the same ordered Room list. Their stab
 ## Live monitoring and log playback edit the same card configuration
 
 Both routes use `SensorCardEditor` with the same Room repository. Treat gauge/card identity, ordering, and numeric view as one configuration shared across routes. Live monitoring supplies chart availability from its connection, while playback supplies its own chart end time and current readouts. Neither source should signal the other's lifecycle.
+
+## Opening the add menu removes the card popup immediately
+
+A card dropdown lives in a separate popup window above the in-screen add buttons. Remove it from composition when the add menu opens. Letting it animate closed would leave its window over the newly expanded buttons during the exit transition. The small add buttons reserve 48dp of clickable layout around each 40dp surface, including the transparent space that used to separate the buttons.

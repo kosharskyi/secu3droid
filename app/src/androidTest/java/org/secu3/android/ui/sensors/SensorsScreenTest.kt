@@ -51,6 +51,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.performClick
@@ -669,6 +670,84 @@ class SensorsScreenTest {
         compose.runOnIdle { assertEquals(GaugeType.RPM, deleted) }
     }
 
+    @Test fun addMenuAndCardMenuCloseEachOther() {
+        compose.setContent { SecuComposeTheme {
+            SensorsScreen(
+                gauges = listOf(GaugeItem(GaugeState(1, GaugeType.RPM, 0, true), "2400")),
+                indicators = listOf(IndicatorItem(IndicatorState(0, IndicatorType.THROTTLE, 0), false)),
+                gaugeChoices = null,
+                indicatorChoices = null,
+                onAddGaugeRequest = {},
+                onAddIndicatorRequest = {},
+                onAddGauge = {},
+                onAddIndicator = {},
+                onGaugeChoicesConsumed = {},
+                onIndicatorChoicesConsumed = {},
+                onDeleteGauge = {},
+                onDeleteIndicator = {},
+                onUpdateGauge = {},
+                onReorderGauges = {},
+                onReorderIndicators = {},
+                presentationCatalog = presentationCatalog,
+                renderer = renderer,
+            )
+        } }
+
+        val addButton = compose.onNodeWithTag("sensors-add")
+        val gaugeButton = compose.onNodeWithTag("sensors-add-gauge")
+        val delete = compose.onNodeWithText(context.getString(R.string.delete))
+
+        compose.onNodeWithTag("indicator-THROTTLE").performTouchInput { click() }
+        delete.assertIsDisplayed()
+        // Activate the FAB directly while the focusable card popup is still open.
+        addButton.performSemanticsAction(SemanticsActions.OnClick) { it() }
+        delete.assertDoesNotExist()
+        gaugeButton.assertIsDisplayed()
+
+        compose.onNodeWithTag("gauge-RPM").performTouchInput { click() }
+        gaugeButton.assertDoesNotExist()
+        delete.assertIsDisplayed()
+    }
+
+    @Test fun addButtonsRespondToTapsOutsideTheVisibleButton() {
+        val requestedActions = mutableListOf<String>()
+        compose.setContent { SecuComposeTheme {
+            SensorsScreen(
+                gauges = emptyList(),
+                indicators = emptyList(),
+                gaugeChoices = null,
+                indicatorChoices = null,
+                onAddGaugeRequest = { requestedActions += "gauge" },
+                onAddIndicatorRequest = { requestedActions += "indicator" },
+                onAddGauge = {},
+                onAddIndicator = {},
+                onGaugeChoicesConsumed = {},
+                onIndicatorChoicesConsumed = {},
+                onDeleteGauge = {},
+                onDeleteIndicator = {},
+                onUpdateGauge = {},
+                onReorderGauges = {},
+                onReorderIndicators = {},
+                presentationCatalog = presentationCatalog,
+                renderer = renderer,
+                onAddChartRequest = { requestedActions += "chart" },
+            )
+        } }
+
+        val actions = listOf("gauge", "chart", "indicator")
+        for (action in actions) {
+            compose.onNodeWithTag("sensors-add").performTouchInput { click() }
+            val button = compose.onNodeWithTag("sensors-add-$action")
+            val bounds = button.fetchSemanticsNode().boundsInRoot
+            val minimumSize = with(compose.density) { 48.dp.roundToPx() }
+            assertTrue(bounds.width >= minimumSize && bounds.height >= minimumSize)
+            val edge = with(compose.density) { 2.dp.toPx() }
+            button.performTouchInput { click(Offset(edge, center.y)) }
+            button.assertDoesNotExist()
+        }
+        compose.runOnIdle { assertEquals(actions, requestedActions) }
+    }
+
     @Test fun switchingGaugeViewEqualizesAndShrinksMixedRowCards() {
         val gauges = mutableStateOf(
             listOf(
@@ -1132,9 +1211,10 @@ class SensorsScreenTest {
         var addedGauge: GaugeType? = null
         var addedIndicator: IndicatorType? = null
         var deletedIndicator: IndicatorType? = null
+        val gaugeOptions = GaugeType.entries.filterNot { it == GaugeType.VOLTAGE }.take(20) + GaugeType.VOLTAGE
         lateinit var indicatorChoices: androidx.compose.runtime.MutableState<ChoiceRequest<IndicatorType>?>
         compose.setContent { SecuComposeTheme {
-            val gaugeChoices = remember { mutableStateOf<ChoiceRequest<GaugeType>?>(ChoiceRequest(1, listOf(GaugeType.VOLTAGE))) }
+            val gaugeChoices = remember { mutableStateOf<ChoiceRequest<GaugeType>?>(ChoiceRequest(1, gaugeOptions)) }
             indicatorChoices = remember { mutableStateOf<ChoiceRequest<IndicatorType>?>(null) }
             SensorsScreen(
                 emptyList(), listOf(IndicatorItem(IndicatorState(0, IndicatorType.THROTTLE, 0), false)),
@@ -1144,7 +1224,10 @@ class SensorsScreenTest {
                     presentationCatalog = presentationCatalog, renderer = renderer,
                 )
         } }
-        compose.onNodeWithText(context.getString(presentationCatalog.gauge(GaugeType.VOLTAGE).title)).performClick()
+        compose.onNodeWithText(context.getString(presentationCatalog.gauge(GaugeType.VOLTAGE).title))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         compose.runOnIdle { assertEquals(GaugeType.VOLTAGE, addedGauge) }
         compose.runOnIdle { indicatorChoices.value = ChoiceRequest(2, listOf(IndicatorType.CHECK_ENGINE)) }
         compose.onNodeWithText(context.getString(presentationCatalog.indicatorTitle(IndicatorType.CHECK_ENGINE))).performClick()

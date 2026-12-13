@@ -30,6 +30,7 @@ import org.secu3.android.ui.compose.DropdownShape
 import org.secu3.android.ui.compose.rememberAnimatedGaugeProgress
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -57,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
@@ -112,7 +114,7 @@ internal fun SensorsScreen(
     val latestIndicators by rememberUpdatedState(indicators)
     val latestDragging by rememberUpdatedState(dragging)
     var menuFor by remember { mutableStateOf<String?>(null) }
-    var fabExpanded by remember { mutableStateOf(false) }
+    val fabExpanded = menuFor == ADD_MENU
     var gaugeDialog by remember { mutableStateOf<List<GaugeType>?>(null) }
     var chartDialog by remember { mutableStateOf<List<GaugeType>?>(null) }
     var indicatorDialog by remember { mutableStateOf<List<IndicatorType>?>(null) }
@@ -200,9 +202,9 @@ internal fun SensorsScreen(
                                     cardModifier,
                                     onMenu = { menuFor = dragKey },
                                 )
-                                DropdownMenu(
+                                if (!fabExpanded) DropdownMenu(
                                     expanded = menuFor == dragKey,
-                                    onDismissRequest = { menuFor = null },
+                                    onDismissRequest = { if (menuFor == dragKey) menuFor = null },
                                     shape = DropdownShape,
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -272,9 +274,9 @@ internal fun SensorsScreen(
                                     onMenu = { menuFor = dragKey },
                                     dataAvailable = dataAvailable,
                                 )
-                                DropdownMenu(
+                                if (!fabExpanded) DropdownMenu(
                                     expanded = menuFor == dragKey,
-                                    onDismissRequest = { menuFor = null },
+                                    onDismissRequest = { if (menuFor == dragKey) menuFor = null },
                                     shape = DropdownShape,
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -293,29 +295,101 @@ internal fun SensorsScreen(
         }
         Column(Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalAlignment = Alignment.End) {
             if (fabExpanded) {
-                SmallFloatingActionButton(onClick = { fabExpanded = false; onAddIndicatorRequest() }, modifier = Modifier.padding(bottom = 8.dp).testTag("sensors-add-indicator"), containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(painterResource(R.drawable.ic_indicator), stringResource(R.string.sensors_add_indicator)) }
-                SmallFloatingActionButton(onClick = { fabExpanded = false; onAddChartRequest() }, modifier = Modifier.padding(bottom = 8.dp).testTag("sensors-add-chart"), containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(Icons.AutoMirrored.Filled.ShowChart, stringResource(R.string.sensor_chart_add)) }
-                SmallFloatingActionButton(onClick = { fabExpanded = false; onAddGaugeRequest() }, modifier = Modifier.padding(bottom = 8.dp).testTag("sensors-add-gauge"), containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(painterResource(R.drawable.ic_gauge), stringResource(R.string.sensors_add_gauge)) }
+                SensorAddButton("sensors-add-indicator", onClick = { menuFor = null; onAddIndicatorRequest() }) {
+                    Icon(painterResource(R.drawable.ic_indicator), stringResource(R.string.sensors_add_indicator))
+                }
+                SensorAddButton("sensors-add-chart", onClick = { menuFor = null; onAddChartRequest() }) {
+                    Icon(Icons.AutoMirrored.Filled.ShowChart, stringResource(R.string.sensor_chart_add))
+                }
+                SensorAddButton("sensors-add-gauge", onClick = { menuFor = null; onAddGaugeRequest() }) {
+                    Icon(painterResource(R.drawable.ic_gauge), stringResource(R.string.sensors_add_gauge))
+                }
             }
-            FloatingActionButton(onClick = { fabExpanded = !fabExpanded }, modifier = Modifier.testTag("sensors-add"), containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(Icons.Default.Add, stringResource(R.string.sensors_add)) }
+            FloatingActionButton(
+                onClick = { menuFor = if (fabExpanded) null else ADD_MENU },
+                modifier = Modifier.testTag("sensors-add"),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) {
+                Icon(Icons.Default.Add, stringResource(R.string.sensors_add))
+            }
         }
     }
 
     gaugeDialog?.let { choices ->
-        AlertDialog(onDismissRequest = { gaugeDialog = null }, title = { Text(stringResource(R.string.select_gauge_to_add)) },
-            text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { choices.forEach { type -> TextButton(onClick = { gaugeDialog = null; onAddGauge(type) }) { Text(stringResource(presentationCatalog.gauge(type).title)) } } } },
-            confirmButton = { TextButton(onClick = { gaugeDialog = null }) { Text(stringResource(android.R.string.cancel)) } })
+        SensorAddDialog(
+            title = stringResource(R.string.select_gauge_to_add),
+            choices = choices,
+            label = { stringResource(presentationCatalog.gauge(it).title) },
+            onAdd = onAddGauge,
+            onDismiss = { gaugeDialog = null },
+        )
     }
     chartDialog?.let { choices ->
-        AlertDialog(onDismissRequest = { chartDialog = null }, title = { Text(stringResource(R.string.sensor_chart_add)) },
-            text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { choices.forEach { type -> TextButton(onClick = { chartDialog = null; onAddChart(type) }, modifier = Modifier.testTag("sensor-chart-choice-${type.name}")) { Text(stringResource(presentationCatalog.gauge(type).title)) } } } },
-            confirmButton = { TextButton(onClick = { chartDialog = null }) { Text(stringResource(android.R.string.cancel)) } })
+        SensorAddDialog(
+            title = stringResource(R.string.sensor_chart_add),
+            choices = choices,
+            label = { stringResource(presentationCatalog.gauge(it).title) },
+            onAdd = onAddChart,
+            onDismiss = { chartDialog = null },
+            optionTestTag = { "sensor-chart-choice-${it.name}" },
+        )
     }
     indicatorDialog?.let { choices ->
-        AlertDialog(onDismissRequest = { indicatorDialog = null }, title = { Text(stringResource(R.string.select_indicator_to_add)) },
-            text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { choices.forEach { type -> TextButton(onClick = { indicatorDialog = null; onAddIndicator(type) }) { Text(stringResource(presentationCatalog.indicatorTitle(type))) } } } },
-            confirmButton = { TextButton(onClick = { indicatorDialog = null }) { Text(stringResource(android.R.string.cancel)) } })
+        SensorAddDialog(
+            title = stringResource(R.string.select_indicator_to_add),
+            choices = choices,
+            label = { stringResource(presentationCatalog.indicatorTitle(it)) },
+            onAdd = onAddIndicator,
+            onDismiss = { indicatorDialog = null },
+        )
     }
+}
+
+@Composable
+private fun SensorAddButton(testTag: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.size(48.dp).testTag(testTag).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.size(40.dp),
+            shape = FloatingActionButtonDefaults.smallShape,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shadowElevation = 6.dp,
+        ) {
+            Box(contentAlignment = Alignment.Center) { icon() }
+        }
+    }
+}
+
+@Composable
+private fun <T> SensorAddDialog(
+    title: String,
+    choices: List<T>,
+    label: @Composable (T) -> String,
+    onAdd: (T) -> Unit,
+    onDismiss: () -> Unit,
+    optionTestTag: (T) -> String? = { null },
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                choices.forEach { choice ->
+                    TextButton(
+                        onClick = { onDismiss(); onAdd(choice) },
+                        modifier = optionTestTag(choice)?.let { Modifier.testTag(it) } ?: Modifier,
+                    ) {
+                        Text(label(choice), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -495,3 +569,4 @@ private fun IndicatorCard(item: IndicatorItem, presentationCatalog: SensorPresen
 
 private val CARD_CELL_GUTTER = 8.dp
 private val CARD_CONTENT_INSET = 16.dp
+private const val ADD_MENU = "add"
