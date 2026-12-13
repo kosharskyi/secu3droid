@@ -65,4 +65,20 @@ class InjctrParPacketTimingTest {
         assertArrayEquals(timingBytes, packet.pack().sliceArray(19..26))
         assertArrayEquals(intArrayOf(0xCA, 0xFE), packet.pack().takeLast(2).toIntArray())
     }
+
+    @Test fun pulseWidthRateLimitsAreSignedAndSurviveAnUnrelatedEdit() {
+        val cases = listOf(0x8000 to 0x7FFF, 0xFFFF to 0x0000, 0x7FFF to 0x8000, 0x0000 to 0xFFFF)
+        for ((decrease, increase) in cases) {
+            val payload = IntArray(51)
+            val rateBytes = intArrayOf(decrease ushr 8, decrease and 0xFF, increase ushr 8, increase and 0xFF)
+            rateBytes.copyInto(payload, destinationOffset = 47)
+            val packet = InjctrParPacket().parse(frame(payload)) as InjctrParPacket
+
+            assertEquals(decrease.toShort() * 0.0032, packet.injPwDecSpeed.toDouble(), 0.00001)
+            assertEquals(increase.toShort() * 0.0032, packet.injPwIncSpeed.toDouble(), 0.00001)
+
+            packet.flags = 0x80
+            assertArrayEquals(rateBytes, packet.pack().sliceArray(48..51))
+        }
+    }
 }

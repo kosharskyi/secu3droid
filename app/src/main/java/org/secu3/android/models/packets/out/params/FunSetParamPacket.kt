@@ -58,7 +58,7 @@ data class FunSetParamPacket(
 
     var ckpsEngineCyl: Int = 0, //used for calculations on SECU-3 Manager side
     var injCylDisp: Float = 0f,    //used for calculations on SECU-3 Manager side
-    var mafload_const: Float = 0f, //calculated in manager before send
+    var mafload_const: Double = 0.0,
     var tps_raw: Float = 0f,        //for TPS learning
 
     var gpsCurveOffset: Float = 0f,     // Gas Pressure Sensor
@@ -127,7 +127,7 @@ data class FunSetParamPacket(
         data += 0 // stub for cyl_num
 
         data += injCylDisp.times(16384.0f).roundToInt().write2Bytes()
-        data += mafload_const.toInt().write4Bytes()
+        data += mafload_const.toLong().toInt().write4Bytes()
 
         data += curveOffsetEncoding(gpsCurveOffset).protocolRoundToInt().write2Bytes()
         data += pressureGradientEncoding(gpsCurveGradient).protocolRoundToInt().write2Bytes()
@@ -182,7 +182,7 @@ data class FunSetParamPacket(
 
         ckpsEngineCyl = data.get1Byte()
         injCylDisp = data.get2Bytes().toFloat().div(16384.0f)
-        mafload_const = data.get4Bytes().toFloat()
+        mafload_const = data.get4Bytes().toUInt().toDouble()
         tps_raw = data.get2BytesSigned().toFloat() * ADC_DISCRETE
 
         gpsCurveOffset = data.get2Bytes().toShort().toFloat() * ADC_DISCRETE

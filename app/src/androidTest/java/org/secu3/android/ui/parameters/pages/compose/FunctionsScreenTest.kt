@@ -261,7 +261,7 @@ class FunctionsScreenTest {
         loadSource = 0, mapselPetrol = 0, mapselGas = 0, barocorrType = 0,
         useLoadGrid = false, ve2MapFunc = 0, gasVUni = 0,
         functionNames = listOf("Selected function", "Second function"),
-        engineCylinderCount = 4, engineDisplacementPerCylinder = .5f, mafLoadConstant = 0f,
+        engineCylinderCount = 4, engineDisplacementPerCylinder = .5f, mafLoadConstant = 0.0,
     )
 
     private val selectorTags = listOf(
