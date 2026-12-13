@@ -19,3 +19,7 @@ The TPS ADC learning word after the MAF constant is a signed 16-bit voltage coun
 ## GAS_V_UNI raw code 6 remains distinct from disabled
 
 The receive contract preserves raw selector codes, including unknown value `6`; only a deliberate UI choice maps the displayed `no` option to wire code `15`. Do not normalize raw `6` in `pack()`, because editing another field must preserve it.
+
+## The MAF load constant retains all 32 unsigned bits
+
+Keep the incoming word exact through the packet and the Functions edit snapshot. A signed conversion makes high-bit words negative, and a Float can round away low bits on an unrelated edit. When encoding, truncate the newly calculated value toward zero before serializing the low 32 bits.

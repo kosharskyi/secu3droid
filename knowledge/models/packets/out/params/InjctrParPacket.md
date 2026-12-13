@@ -6,6 +6,10 @@ The supported ECU platform is ATmega1284. Its minimum-pulse discrete is fixed at
 
 Main and cranking timing for both banks decode as signed 16-bit words divided by 16. Preserve these fractional values in the packet when another field changes; the UI rounds only for its whole-degree editor, and writes use the protocol's half-away-from-zero rounding rule.
 
+## Pulse-width rate limits use signed timer counts
+
+Both rate-limit words are signed 16-bit counts of 3.2 microseconds per stroke. Maximum pulse-width words use the same timer discrete and are unsigned.
+
 ## Injector pulses-per-liter stays a physical Float
 
 `fffConst` is an unsigned 16-bit fixed-point physical value (`word * 60000 / 65536`). Keep the decoded Float so unrelated parameter writes can reproduce its original word. `SensorsPacket` has a separate fixed app-side conversion constant; it is not this ECU parameter.

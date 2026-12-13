@@ -476,7 +476,7 @@ class ParameterPageSessionCacheTest {
             )
             val command = usb.writes.last().map { it.toInt() and 0xFF }.toIntArray()
             val expected = FunSetParamPacket(
-                loadSrcCfg = 4, ckpsEngineCyl = 4, injCylDisp = .75f, mafload_const = 430954.25f,
+                loadSrcCfg = 4, ckpsEngineCyl = 4, injCylDisp = .75f, mafload_const = 430954.25,
             ).pack()
             assertArrayEquals(expected, command.copyOfRange(1, 1 + expected.size))
         } finally {
@@ -750,7 +750,7 @@ class ParameterPageSessionCacheTest {
             assertTrue(vm.updateFunctionsMafEngineDisplacement(3f))
             usb.awaitWriteCount(++expectedWrites)
             val expectedMaf = FunSetParamPacket(loadSrcCfg = 4, fnGasoline = 1, fnGas = 0, ckpsEngineCyl = 4,
-                injCylDisp = .75f, mafload_const = 430954.25f, loadLower = 20f, loadUpper = 120f,
+                injCylDisp = .75f, mafload_const = 430954.25, loadLower = 20f, loadUpper = 120f,
                 mapCurveOffset = -5f, mapCurveGradient = -150f, tpsCurveOffset = -5f,
                 tpsCurveGradient = -100f, map2CurveOffset = -5f, map2CurveGradient = -150f,
                 gpsCurveOffset = -5f, gpsCurveGradient = -150f, fpsCurveOffset = -5f,

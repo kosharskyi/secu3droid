@@ -102,7 +102,7 @@ data class FunctionsValues(
     val functionNames: List<String>,
     val engineCylinderCount: Int,
     val engineDisplacementPerCylinder: Float,
-    val mafLoadConstant: Float,
+    val mafLoadConstant: Double,
 ) {
     val engineDisplacement get() = engineDisplacementPerCylinder * engineCylinderCount
 
@@ -400,7 +400,7 @@ class FunctionsControl internal constructor(
         ) return false
         return edit(change = {
             it.injCylDisp = value / it.ckpsEngineCyl
-            it.mafload_const = calculateMafLoadConstant(it.injCylDisp, it.ckpsEngineCyl)
+            it.mafload_const = calculateMafLoadConstant(it.injCylDisp, it.ckpsEngineCyl).toDouble()
         })
     }
 

@@ -245,13 +245,32 @@ class FunctionsControlTest {
     }
 
     @Test
+    fun unsignedMafConstantSurvivesUnrelatedEditWithAllBitsIntact() {
+        for (raw in listOf(0x0100_0001L, 0x8000_0001L, 0xFFFF_FFFFL)) {
+            val bytes = IntArray(4) { (raw ushr (24 - 8 * it)).toInt() and 0xFF }
+            val reply = receiveFixture(FunSetParamPacket())
+            bytes.copyInto(reply, destinationOffset = 29)
+            val packet = FunSetParamPacket().parse(reply) as FunSetParamPacket
+            assertEquals(raw.toDouble(), packet.mafload_const, 0.0)
+
+            val frames = mutableListOf<IntArray>()
+            val control = FunctionsControl({ null }) { frames += it.pack(); true }
+            control.receive(parameters(packet))
+
+            assertTrue(control.editMapCurveOffset(1f))
+            assertArrayEquals(bytes, frames.single().sliceArray(28..31))
+        }
+    }
+
+    @Test
     fun mafRefusalRollsBackBothDependentFields() {
         val control = FunctionsControl({ FirmwareInfoPacket(options = 0) }) { false }
-        val packet = FunSetParamPacket(loadSrcCfg = 4, ckpsEngineCyl = 4, injCylDisp = .5f, mafload_const = 123f)
+        val packet = FunSetParamPacket(loadSrcCfg = 4, ckpsEngineCyl = 4, injCylDisp = .5f, mafload_const = 2147483649.0)
         control.receive(parameters(packet))
         assertFalse(control.updateMafEngineDisplacement(3f))
         assertEquals(.5f, packet.injCylDisp, 0f)
-        assertEquals(123f, packet.mafload_const, 0f)
+        assertEquals(2147483649.0, packet.mafload_const, 0.0)
+        assertArrayEquals(intArrayOf(0x80, 0, 0, 1), packet.pack().sliceArray(28..31))
         assertEquals(2f, requireNotNull(control.engineDisplacementForMafEditor()), 0f)
     }
 
@@ -278,7 +297,7 @@ class FunctionsControlTest {
 
         assertTrue(control.updateMafEngineDisplacement(3f))
         assertEquals(.75f, packet.injCylDisp, 0f)
-        assertEquals(430954.25f, packet.mafload_const, .01f)
+        assertEquals(430954.25, packet.mafload_const, 0.0)
         assertArrayEquals(intArrayOf(0x30, 0x00), frames.single().sliceArray(26..27))
         assertArrayEquals(intArrayOf(0x00, 0x06, 0x93, 0x6A), frames.single().sliceArray(28..31))
 
@@ -304,7 +323,7 @@ class FunctionsControlTest {
         val packet = FunSetParamPacket(loadSrcCfg = 4, ckpsEngineCyl = 4, injCylDisp = .5f)
         control.receive(parameters(packet))
         assertTrue(control.updateMafEngineDisplacement(2f))
-        assertEquals(646431.375f, packet.mafload_const, .01f)
+        assertEquals(646431.375, packet.mafload_const, 0.0)
         assertArrayEquals(intArrayOf(0x00, 0x09, 0xDD, 0x1F), packet.pack().sliceArray(28..31))
     }
 
