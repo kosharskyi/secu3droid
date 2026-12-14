@@ -8,14 +8,23 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.app.DownloadManager
 import android.location.LocationManager
 import android.hardware.usb.UsbConfiguration
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Binder
 import android.os.Build
 import android.os.Parcel
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runEmptyComposeUiTest
+import androidx.core.location.LocationManagerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -64,7 +73,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
+import org.secu3.android.R
 import org.secu3.android.models.RawPacket
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.input.SensorsPacket
@@ -77,6 +88,7 @@ import org.secu3.android.utils.prefs.IsolatedUserPrefs
 import org.secu3.android.utils.prefs.AppPrefs
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.MainActivityViewModel
+import org.secu3.android.ui.START_ROUTE
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.ui.start.StartScreenViewModel
 import org.secu3.android.ui.home.HomeViewModel
@@ -1512,6 +1524,112 @@ class UsbSessionIntegrationTest {
         }
     }
 
+    @SdkSuppress(minSdkVersion = 35)
+    @Test fun storageOnlyKeepsUsbUnselectedOnStart() {
+        val fixture = Fixture()
+        val storage = usbDevice("/dev/bus/usb/001/061", 0x46f4, 0x0001, interfaceClass = UsbConstants.USB_CLASS_MASS_STORAGE)
+        try {
+            val vm = fixture.startViewModel(Result.success(listOf(storage)))
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                vm.onStartRouteActive(true)
+                vm.onStartActivityForegrounded(true)
+
+                assertNull(vm.synchronizeUsbAttachments())
+                assertNull(vm.selectedUsbDevice())
+                assertFalse(vm.uiState.value.usbDeviceDetected)
+
+                vm.newUsbDeviceAttached(storage)
+                assertNull(vm.requestUsbConnection(storage))
+                assertNull(vm.selectedUsbDevice())
+                assertFalse(vm.uiState.value.usbDeviceDetected)
+                assertNull(fixture.pendingPermission(vm))
+                assertFalse(fixture.manager.isConnectionRunning)
+            }
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 35)
+    @Test fun storageAttachmentDoesNotReplaceSupportedSerialAdapterOnStart() {
+        val fixture = Fixture()
+        val storage = usbDevice("/dev/bus/usb/001/061", 0x46f4, 0x0001, interfaceClass = UsbConstants.USB_CLASS_MASS_STORAGE)
+        val adapter = usbDevice("/dev/bus/usb/001/062", 0x10c4, 0xea60, interfaceClass = UsbConstants.USB_CLASS_VENDOR_SPEC)
+        try {
+            val vm = fixture.startViewModel(Result.success(listOf(storage, adapter)))
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                vm.onStartRouteActive(true)
+                vm.onStartActivityForegrounded(true)
+
+                val request = requireNotNull(vm.synchronizeUsbAttachments())
+                assertSame(adapter, request.device)
+                assertSame(adapter, vm.selectedUsbDevice())
+                assertTrue(vm.uiState.value.usbDeviceDetected)
+
+                vm.newUsbDeviceAttached(storage)
+                assertNull(vm.requestUsbConnection(storage))
+                assertSame(adapter, vm.selectedUsbDevice())
+                assertSame(request, fixture.pendingPermission(vm))
+
+                vm.snapshot = Result.success(listOf(storage))
+                assertNull(vm.synchronizeUsbAttachments())
+                assertNull(vm.selectedUsbDevice())
+                assertFalse(vm.uiState.value.usbDeviceDetected)
+                assertNull(fixture.pendingPermission(vm))
+            }
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @SdkSuppress(minSdkVersion = 35)
+    @Test fun connectOpensBluetoothPickerWithUsbStorageAttached() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val automation = instrumentation.uiAutomation
+        for (permission in listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)) {
+            if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                automation.grantRuntimePermission(context.packageName, permission)
+            }
+        }
+        val bluetoothManager = context.getSystemService(BluetoothManager::class.java)
+        assumeTrue(bluetoothManager?.adapter?.isEnabled == true)
+        val locationManager = context.getSystemService(LocationManager::class.java)
+        assumeTrue(locationManager != null && LocationManagerCompat.isLocationEnabled(locationManager))
+
+        val fixture = Fixture()
+        val storage = usbDevice("/dev/bus/usb/001/061", 0x46f4, 0x0001, UsbConstants.USB_CLASS_MASS_STORAGE)
+        try {
+            val vm = fixture.startViewModel(Result.success(listOf(storage)))
+            assumeTrue(vm.bluetoothSetup.supportsSystemPicker)
+
+            runEmptyComposeUiTest {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    onNodeWithTag("start-connect-button").assertExists()
+                    scenario.onActivity { activity ->
+                        val start = requireNotNull(activity.rootNavigationController).getBackStackEntry(START_ROUTE)
+                        val store = start.viewModelStore
+                        // Reuse the route's ViewModel slot with the fixture's USB snapshot.
+                        val key = store.keys().single { store[it] is StartScreenViewModel }
+                        store.put(key, vm)
+                    }
+                    scenario.recreate()
+
+                    waitUntil(timeoutMillis = 5_000) { vm.isStartRouteActive }
+                    onNodeWithText(context.getString(R.string.usb_device_detected)).assertDoesNotExist()
+                    onNodeWithTag("start-connect-button").performClick()
+                    waitUntil(timeoutMillis = 10_000) {
+                        automation.rootInActiveWindow?.packageName?.toString() == "com.android.companiondevicemanager"
+                    }
+                    assertNull(fixture.pendingPermission(vm))
+                }
+            }
+        } finally {
+            fixture.close()
+        }
+    }
+
     @Test fun startOwnsOneUsbPermissionRequestAndDeniedPromptHistoryUntilDetach() {
         val fixture = Fixture()
         val device = usbDevice("/dev/bus/usb/001/061", 0x0403, 0x6001)
@@ -2000,21 +2118,47 @@ class UsbSessionIntegrationTest {
         }
     }
 
+    private fun usbConfiguration(interfaceClass: Int): UsbConfiguration {
+        val parcel = Parcel.obtain()
+        return try {
+            parcel.writeInt(1)
+            parcel.writeString(null)
+            parcel.writeInt(0)
+            parcel.writeInt(0)
+            parcel.writeInt(1)
+            parcel.writeString(UsbInterface::class.java.name)
+            parcel.writeInt(0)
+            parcel.writeInt(0)
+            parcel.writeString(null)
+            parcel.writeInt(interfaceClass)
+            parcel.writeInt(0)
+            parcel.writeInt(0)
+            parcel.writeInt(0)
+            parcel.setDataPosition(0)
+            UsbConfiguration.CREATOR.createFromParcel(parcel)
+        } finally {
+            parcel.recycle()
+        }
+    }
+
     /** Parcel layout verified against AOSP API 35 and the local API 36 source; callers require API 35+. */
-    private fun usbDevice(name: String, vendorId: Int, productId: Int): UsbDevice {
+    private fun usbDevice(
+        name: String, vendorId: Int, productId: Int, deviceClass: Int = 0, interfaceClass: Int? = null,
+    ): UsbDevice {
         val parcel = Parcel.obtain()
         return try {
             parcel.writeString(name)
             parcel.writeInt(vendorId)
             parcel.writeInt(productId)
-            parcel.writeInt(0)
+            parcel.writeInt(deviceClass)
             parcel.writeInt(0)
             parcel.writeInt(0)
             parcel.writeString(null)
             parcel.writeString(null)
             parcel.writeString("1.0")
             parcel.writeStrongBinder(Binder())
-            parcel.writeParcelableArray(emptyArray<UsbConfiguration>(), 0)
+            val configurations = interfaceClass?.let { arrayOf(usbConfiguration(it)) } ?: emptyArray()
+            parcel.writeParcelableArray(configurations, 0)
             repeat(5) { parcel.writeInt(0) }
             parcel.setDataPosition(0)
             UsbDevice.CREATOR.createFromParcel(parcel)

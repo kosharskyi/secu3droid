@@ -43,3 +43,7 @@ The shared status collector handles both Bluetooth and USB Home transitions. Sta
 ## A companion picker result can precede foreground resume
 
 Retain the selected device until Start is active and unlocked again. Check bonding before saving the device or handing the selection to the connection manager. The system picker and the fallback discovery sheet have separate lifecycle owners.
+
+## Storage-only USB devices must leave Connect available for Bluetooth
+
+The selected attachment controls both the USB hint and the Connect button. Exclude storage-only devices from selection and direct attach requests, while retaining the full snapshot for detach reconciliation. A class-zero device can be a CP2102 with a vendor-specific interface or a flash drive with a mass-storage interface. Composite serial adapters can expose storage alongside their serial interface.

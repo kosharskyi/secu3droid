@@ -23,6 +23,7 @@ import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.connection.BluetoothPermissionPolicy
 import org.secu3.android.connection.ConnectionTimeout
+import org.secu3.android.utils.isMassStorageOnly
 import org.secu3.android.connection.UsbAwaitingEcu
 import org.secu3.android.connection.UsbReconnecting
 import org.secu3.android.connection.UsbReconnectingAwaitingEcu
@@ -127,6 +128,7 @@ internal open class StartScreenViewModel @Inject constructor(
         val devices = attachedUsbDevicesSnapshot().getOrNull() ?: return null
         reconcileUsbAttachments(devices)
         val attached = devices.firstOrNull { sameUsbAttachment(it, device) } ?: return null
+        if (attached.isMassStorageOnly()) return null
         return requestUsbConnectionForAttached(attached)
     }
 
@@ -149,12 +151,13 @@ internal open class StartScreenViewModel @Inject constructor(
         if (!isStartRouteActive) return null
         val devices = attachedUsbDevicesSnapshot().getOrNull() ?: return null
         reconcileUsbAttachments(devices)
-        if (devices.isEmpty()) {
+        val candidates = devices.filterNot { it.isMassStorageOnly() }
+        if (candidates.isEmpty()) {
             newUsbDeviceDetached()
             return null
         }
-        val connectable = devices.firstOrNull(connectionManager::supportsUsbDevice)
-        val selected = connectable ?: devices.first()
+        val connectable = candidates.firstOrNull(connectionManager::supportsUsbDevice)
+        val selected = connectable ?: candidates.first()
         newUsbDeviceAttached(selected)
         return connectable?.let(::requestUsbConnectionForAttached)
     }
@@ -360,7 +363,7 @@ internal open class StartScreenViewModel @Inject constructor(
         refreshConnecting()
     }
     fun newUsbDeviceAttached(device: UsbDevice) {
-        if (!isStartRouteActive) return
+        if (!isStartRouteActive || device.isMassStorageOnly()) return
         usbDevice = device
         _uiState.value = _uiState.value.copy(usbDeviceDetected = true)
         refreshConnecting()

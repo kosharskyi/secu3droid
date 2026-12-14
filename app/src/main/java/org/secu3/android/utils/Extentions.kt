@@ -25,6 +25,8 @@
 package org.secu3.android.utils
 
 import android.content.Context
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbDevice
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.ImageView
@@ -34,6 +36,13 @@ import java.io.File
 import java.text.DecimalFormat
 import kotlin.math.roundToInt
 
+
+fun UsbDevice.isMassStorageOnly(): Boolean {
+    if (deviceClass == UsbConstants.USB_CLASS_MASS_STORAGE) return true
+    return interfaceCount > 0 && (0 until interfaceCount).all {
+        getInterface(it).interfaceClass == UsbConstants.USB_CLASS_MASS_STORAGE
+    }
+}
 
 fun View.gone() {
     this.visibility = View.GONE
