@@ -4,6 +4,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.secu3.android.utils.prefs.UserPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.secu3.android.connection.Connected
@@ -17,6 +20,66 @@ import org.secu3.android.connection.UsbReconnectingAwaitingEcu
 import org.secu3.android.ui.start.StartScreenViewModel
 
 class ActivityNavigationResumeTest {
+    @Test fun dashboardModeAcceptsUsbAndStaysOpenAcrossLossAndRecovery() {
+        lateinit var prefs: UserPrefs
+        withActivity { scenario -> scenario.onActivity { prefs = it.userPrefs } }
+        val original = runBlocking { prefs.settings.first().isDashboardModeEnabled }
+        try {
+            runBlocking { prefs.setDashboardModeEnabled(true) }
+            withActivity { scenario ->
+                scenario.onActivity { activity ->
+                    assertRoute(activity, DASHBOARD_ROUTE)
+                    val entry = requireNotNull(activity.rootNavigationController?.currentBackStackEntry)
+                    val vm = ViewModelProvider(
+                        entry.viewModelStore, activity.defaultViewModelProviderFactory, entry.defaultViewModelCreationExtras,
+                    )[StartScreenViewModel::class.java]
+                    assertEquals(true, vm.isStartRouteActive)
+                }
+                for (state in listOf(Connected, Disconnected, UsbReconnectingAwaitingEcu, Connected)) {
+                    scenario.onActivity { publish(it, state) }
+                    idle()
+                    scenario.onActivity { assertRoute(it, DASHBOARD_ROUTE) }
+                }
+                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                idle()
+                scenario.onActivity { assertRoute(it, HOME_ROUTE) }
+            }
+        } finally {
+            runBlocking { prefs.setDashboardModeEnabled(original) }
+        }
+    }
+
+    @Test fun enablingDashboardInSettingsOpensItOnSuccessfulConnectionFromStart() = withActivity { scenario ->
+        lateinit var prefs: UserPrefs
+        scenario.onActivity {
+            prefs = it.userPrefs
+            it.openSettings()
+        }
+        val original = runBlocking { prefs.settings.first().isDashboardModeEnabled }
+        try {
+            runBlocking { prefs.setDashboardModeEnabled(true) }
+            idle()
+            scenario.onActivity {
+                assertRoute(it, SETTINGS_ROUTE)
+                it.onBackPressedDispatcher.onBackPressed()
+            }
+            idle()
+            scenario.onActivity { publish(it, Connecting) }
+            idle()
+            scenario.onActivity {
+                assertRoute(it, START_ROUTE)
+                publish(it, Connected)
+            }
+            idle()
+            scenario.onActivity {
+                assertRoute(it, DASHBOARD_ROUTE)
+                assertEquals(null, it.rootNavigationController?.previousBackStackEntry)
+            }
+        } finally {
+            runBlocking { prefs.setDashboardModeEnabled(original) }
+        }
+    }
+
     @Test fun queuedNavigationDrainsWhenActivityReturnsToResumed() = withActivity { scenario ->
         scenario.moveToState(Lifecycle.State.STARTED)
         scenario.onActivity { activity ->

@@ -37,7 +37,7 @@
     <string name="pref_bluetooth_device_title">Choose Bluetooth Device</string>
     <string name="pref_bluetooth_device_summary">"Current device: %s"</string>
     <string name="pref_connection_retries_title">Bluetooth connection retries</string>
-    <string name="pref_connection_retries_summary">Bluetooth attempts before returning to Start: %s</string>
+    <string name="pref_connection_retries_summary">Bluetooth attempts for manual connections: %s</string>
     <string name="pref_write_log_title">Show log controls</string>
     <string name="pref_write_log_summary">Show start, stop and mark buttons on the Sensors screen</string>
     <string name="pref_always_write_log_title">Automatically record when connecting to the ECU</string>
@@ -691,7 +691,12 @@
     <string name="fuel_density_unit">g/cm³</string>
     <string name="parameter_settings_restore_defaults">Restore Defaults</string>
     <string name="retry">Retry</string>
-    <string name="connect_on_power">Connect to the saved ECU when charging starts</string>
+    <string name="settings_group_auto_launch">Auto-launch and connection</string>
+    <string name="pref_auto_connect_title">Auto-connect</string>
+    <string name="pref_auto_connect_summary">Use USB first. Otherwise, keep trying the saved Bluetooth adapter until connected.</string>
+    <string name="auto_connect_bluetooth_unavailable">Turn on Bluetooth and tap Connect on the start screen.</string>
+    <string name="pref_dashboard_mode_title">Dashboard mode</string>
+    <string name="pref_dashboard_mode_summary">Open the dashboard at startup, enable auto-connect and keep the dashboard visible when offline.</string>
     <string name="bluetooth_auto_launch">Open Secu3droid and connect when the ECU is detected</string>
     <string name="bluetooth_auto_launch_summary">Requires a previously selected adapter that connects automatically or advertises over Bluetooth LE.</string>
     <string name="bluetooth_setup_failed">Bluetooth setup could not finish. Turn on Bluetooth and Location, and select your ECU on the start screen.</string>

@@ -36,6 +36,7 @@ import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.input.SensorsPacket
 import org.secu3.android.utils.logger.SecuLogger
 import org.secu3.android.utils.Task
+import org.secu3.android.utils.isMassStorageOnly
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.utils.analytics.UsageAnalytics
 import javax.inject.Inject
@@ -54,6 +55,8 @@ class Secu3ConnectionManager @Inject constructor(
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     @Volatile private var currentConnection: Connection<*>? = null
     private var automaticBluetoothStart = false
+    @Volatile var automaticConnectionCancelled = false
+        private set
     private var appVisible = false
     private val backgroundWorkEnabled = MutableStateFlow<Boolean?>(null)
     private var automaticLoggingEnabled: Boolean? = null
@@ -84,11 +87,17 @@ class Secu3ConnectionManager @Inject constructor(
 
     fun supportsUsbDevice(device: UsbDevice): Boolean = usbConnection.supportsSerialConnection(device)
 
+    @Synchronized fun canStartUsbConnection(): Boolean =
+        currentConnection == null || (automaticBluetoothStart && btConnection.currentConnectionState != Connected)
+
     @Synchronized fun startUsbConnection(device: UsbDevice) {
         reconcileUsbAttachments(usbConnection.attachedDevicesSnapshot())
         drainCurrentConnectionOutcome()
-        if (currentConnection != null) return
-        if (!usbConnection.startConnection(device)) return
+        if (automaticBluetoothStart) {
+            if (usbConnection.eligibleDevice(device) == null || !canStartUsbConnection()) return
+            stopConnection()
+        }
+        if (currentConnection != null || !usbConnection.startConnection(device)) return
         usageAnalytics.logConnectionAttempt("usb")
         usageAnalytics.connectionRunStarted("usb")
         connectionSuccessReported = false
@@ -118,6 +127,11 @@ class Secu3ConnectionManager @Inject constructor(
         val start = synchronized(this@Secu3ConnectionManager) {
             drainCurrentConnectionOutcome()
             if (currentConnection != null) return@coroutineScope
+            if (expectedAddress != null) {
+                if (automaticConnectionCancelled) return@coroutineScope
+                val devices = usbConnection.attachedDevicesSnapshot().getOrNull() ?: return@coroutineScope
+                if (devices.any { !it.isMassStorageOnly() && supportsUsbDevice(it) }) return@coroutineScope
+            }
             callerContext.ensureActive()
             usageAnalytics.logConnectionAttempt("bluetooth")
             usageAnalytics.connectionRunStarted("bluetooth")
@@ -138,6 +152,15 @@ class Secu3ConnectionManager @Inject constructor(
         publishConnectionState(Connecting)
         reconcileConnectionService()
         drainPendingEvents(connection)
+    }
+
+    @Synchronized fun onAppLaunch() {
+        automaticConnectionCancelled = false
+    }
+
+    @Synchronized fun cancelConnection() {
+        automaticConnectionCancelled = true
+        stopConnection()
     }
 
     @Synchronized fun stopConnection() {

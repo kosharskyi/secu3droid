@@ -133,7 +133,7 @@ internal open class StartScreenViewModel @Inject constructor(
     }
 
     private fun requestUsbConnectionForAttached(attached: UsbDevice): UsbPermissionRequest? {
-        if (!isStartRouteActive || !connectionManager.supportsUsbDevice(attached) || connectionManager.isConnectionRunning) return null
+        if (!isStartRouteActive || !connectionManager.supportsUsbDevice(attached) || !connectionManager.canStartUsbConnection()) return null
         if (pendingUsbPermission != null) return null
         if (promptedUsbAttachment?.let { !sameUsbAttachment(it, attached) } == true) promptedUsbAttachment = null
         if (hasUsbPermission(attached)) {
@@ -159,6 +159,7 @@ internal open class StartScreenViewModel @Inject constructor(
         val connectable = candidates.firstOrNull(connectionManager::supportsUsbDevice)
         val selected = connectable ?: candidates.first()
         newUsbDeviceAttached(selected)
+        if (connectionManager.automaticConnectionCancelled) return null
         return connectable?.let(::requestUsbConnectionForAttached)
     }
 
@@ -170,7 +171,7 @@ internal open class StartScreenViewModel @Inject constructor(
         val devices = attachedUsbDevicesSnapshot().getOrNull() ?: return
         reconcileUsbAttachments(devices)
         val attached = devices.firstOrNull { sameUsbAttachment(it, request.device) } ?: return
-        if (!hasUsbPermission(attached) || connectionManager.isConnectionRunning) return
+        if (!hasUsbPermission(attached) || !connectionManager.canStartUsbConnection()) return
         connectionManager.startUsbConnection(attached)
     }
 
@@ -359,7 +360,7 @@ internal open class StartScreenViewModel @Inject constructor(
         bluetoothBondGate.cancel()
         pendingBluetoothBondDevice = null
         discoveryActive = false
-        connectionManager.stopConnection()
+        connectionManager.cancelConnection()
         refreshConnecting()
     }
     fun newUsbDeviceAttached(device: UsbDevice) {

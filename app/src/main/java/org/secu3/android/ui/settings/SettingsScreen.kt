@@ -58,7 +58,8 @@ data class SettingsUiState(
     val autoLaunchEnabled: Boolean = false,
     val bluetoothPresenceSupported: Boolean = false,
     val bluetoothAutoLaunch: Boolean = false,
-    val connectOnPower: Boolean = false,
+    val autoConnect: Boolean = false,
+    val dashboardMode: Boolean = false,
 )
 
 @Composable
@@ -166,21 +167,29 @@ internal fun SettingsContent(
                     checked = state.keepScreenOn,
                     testTag = "settings-toggle-${R.string.pref_keep_screen_key}",
                 ) { onToggle(R.string.pref_keep_screen_key, it) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            SettingsSection(title = stringResource(R.string.settings_group_auto_launch)) {
                 SettingsToggleRow(
                     title = stringResource(R.string.pref_auto_launch_title),
                     summary = stringResource(R.string.pref_auto_launch_summary),
                     checked = state.autoLaunchEnabled,
                     testTag = "settings-toggle-${R.string.pref_auto_launch_key}",
                 ) { onToggle(R.string.pref_auto_launch_key, it) }
-                if (state.autoLaunchEnabled) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingsToggleRow(
-                        title = stringResource(R.string.connect_on_power),
-                        checked = state.connectOnPower,
-                        testTag = "connect-on-power",
-                    ) { onToggle(R.string.connect_on_power, it) }
-                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsToggleRow(
+                    title = stringResource(R.string.pref_auto_connect_title),
+                    summary = stringResource(R.string.pref_auto_connect_summary),
+                    checked = state.autoConnect,
+                    enabled = !state.dashboardMode,
+                    testTag = "settings-toggle-${R.string.pref_auto_connect_key}",
+                ) { onToggle(R.string.pref_auto_connect_key, it) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsToggleRow(
+                    title = stringResource(R.string.pref_dashboard_mode_title),
+                    summary = stringResource(R.string.pref_dashboard_mode_summary),
+                    checked = state.dashboardMode,
+                    testTag = "settings-toggle-${R.string.pref_dashboard_mode_key}",
+                ) { onToggle(R.string.pref_dashboard_mode_key, it) }
                 if (state.bluetoothPresenceSupported || state.bluetoothAutoLaunch) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsToggleRow(

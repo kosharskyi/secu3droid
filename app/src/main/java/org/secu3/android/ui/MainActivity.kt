@@ -37,6 +37,7 @@ import androidx.navigation.NavHostController
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import org.secu3.android.autolaunch.AutoLaunchController
+import org.secu3.android.connection.Connected
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.utils.analytics.UsageAnalytics
@@ -52,11 +53,11 @@ class MainActivity : ComponentActivity() {
     internal val rootNavigationController: NavHostController? get() = rootNavController
     private var pendingAutomaticToken: String? = null
     private var automaticStartJob: Job? = null
-    private var pendingUsbIntentDevice: UsbDevice? = null
-    private var startUsbIntentHandler: ((UsbDevice?) -> Unit)? = null
-    private var startRouteActivityHandler: ((Boolean) -> Unit)? = null
+    private var usbAttachmentHandler: (() -> Unit)? = null
+    private var startRouteActivityHandler: (() -> Unit)? = null
     private var startRouteForegroundHandler: ((Boolean) -> Unit)? = null
     private var activeComposeRoute: String? = null
+    private var dashboardMode = false
     private lateinit var usbReceiver: BroadcastReceiver
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +67,6 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 processPendingNavigation()
-                deliverPendingUsbIntent()
                 resumeAutomaticConnection()
             }
         })
@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
             userPrefs.observeSettings {
                 uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
             }.collect { settings ->
+                dashboardMode = settings.isDashboardModeEnabled
                 if (!isDashboardActive()) {
                     if (settings.isKeepScreenAliveActive) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -104,7 +105,7 @@ class MainActivity : ComponentActivity() {
         }
         pendingAutomaticToken = savedInstanceState?.getString(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
             ?: intent.getStringExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
-        if (savedInstanceState == null) handleUsbIntent(intent)
+        if (savedInstanceState == null) viewModel.connectionManager.onAppLaunch()
         setContent { RootNavigation(this) }
         lifecycleScope.launch {
             viewModel.pendingNavigation.collect { processPendingNavigation() }
@@ -121,6 +122,10 @@ class MainActivity : ComponentActivity() {
     fun openLogs() = navigateTo(LOGS_ROUTE)
     fun openFirmware() = navigateTo(FIRMWARE_ROUTE)
     fun openDashboard() = navigateTo(DASHBOARD_ROUTE)
+    internal fun leaveStartupDashboard() {
+        if (viewModel.connectionManager.currentConnectionState == Connected) openHome()
+        else openStart()
+    }
     fun openSensors() = navigateTo(SENSORS_ROUTE)
     internal suspend fun onBackgroundWorkPreferenceChanged(enabled: Boolean) {
         viewModel.connectionManager.onBackgroundWorkPreferenceChanged(enabled)
@@ -143,7 +148,6 @@ class MainActivity : ComponentActivity() {
     internal fun attachRootNavController(controller: NavHostController) {
         rootNavController = controller
         processPendingNavigation()
-        deliverPendingUsbIntent()
     }
 
     internal fun onRootDestinationChanged(destination: NavDestination?) {
@@ -154,14 +158,13 @@ class MainActivity : ComponentActivity() {
             viewModel.connectionManager.onAppBackgrounded()
         }
         val foregroundAndUnlocked = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked()
-        startRouteActivityHandler?.invoke(rootNavController?.currentDestination?.route == START_ROUTE)
+        startRouteActivityHandler?.invoke()
         startRouteForegroundHandler?.invoke(foregroundAndUnlocked)
         viewModel.setConnectionNavigationActive(foregroundAndUnlocked)
         if (foregroundAndUnlocked) {
             reconcileUsbAttachments()
         }
         processPendingNavigation()
-        deliverPendingUsbIntent()
     }
 
     internal fun detachRootNavController(controller: NavHostController) {
@@ -182,26 +185,28 @@ class MainActivity : ComponentActivity() {
             START_ROUTE -> if (!controller.popBackStack(START_ROUTE, inclusive = false)) {
                 controller.navigate(START_ROUTE) { popUpTo(controller.graph.id) { inclusive = true }; launchSingleTop = true }
             }
-            HOME_ROUTE -> controller.navigate(HOME_ROUTE) {
-                popUpTo(controller.graph.id) { inclusive = true }
-                launchSingleTop = true
+            HOME_ROUTE -> {
+                val target = if (request.automaticHomeOnlyFromStart && dashboardMode) DASHBOARD_ROUTE else HOME_ROUTE
+                controller.navigate(target) {
+                    popUpTo(controller.graph.id) { inclusive = true }
+                    launchSingleTop = true
+                }
             }
             else -> if (route != DIAGNOSTICS_GRAPH_ROUTE || !isInsideDiagnosticsGraph(destination)) {
                 controller.navigate(route) { launchSingleTop = true }
             }
         }
-        startRouteActivityHandler?.invoke(controller.currentDestination?.route == START_ROUTE)
+        startRouteActivityHandler?.invoke()
         startRouteForegroundHandler?.invoke(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked())
     }
 
-    internal fun setStartUsbIntentHandler(handler: ((UsbDevice?) -> Unit)?) {
-        startUsbIntentHandler = handler
-        deliverPendingUsbIntent()
+    internal fun setUsbAttachmentHandler(handler: (() -> Unit)?) {
+        usbAttachmentHandler = handler
     }
 
-    internal fun setStartRouteActivityHandler(handler: ((Boolean) -> Unit)?) {
+    internal fun setStartRouteActivityHandler(handler: (() -> Unit)?) {
         startRouteActivityHandler = handler
-        handler?.invoke(rootNavController?.currentDestination?.route == START_ROUTE)
+        handler?.invoke()
     }
 
     internal fun setStartRouteForegroundHandler(handler: ((Boolean) -> Unit)?) {
@@ -209,20 +214,19 @@ class MainActivity : ComponentActivity() {
         handler?.invoke(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked())
     }
 
-    private fun deliverPendingUsbIntent() {
-        if (rootNavController?.currentDestination?.route != START_ROUTE ||
-            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !isDeviceUnlocked()
-        ) return
-        val device = pendingUsbIntentDevice ?: return
-        val handler = startUsbIntentHandler ?: return
-        pendingUsbIntentDevice = null
-        handler(device)
-    }
-
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleUsbIntent(intent)
+        if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked()) {
+                usbAttachmentHandler?.invoke()
+            }
+        } else if (intent.action == Intent.ACTION_MAIN || intent.action == AutoLaunchController.ACTION_OPEN_APP) {
+            viewModel.connectionManager.onAppLaunch()
+            if (dashboardMode && rootNavController?.currentDestination?.route in listOf(START_ROUTE, HOME_ROUTE)) {
+                openDashboard()
+            }
+        }
         intent.getStringExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST)?.let { pendingAutomaticToken = it }
         resumeAutomaticConnection()
     }
@@ -248,25 +252,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun handleUsbIntent(intent: Intent) {
-        if (intent.action == ACTION_USB_DEVICE_ATTACHED) {
-            val device = IntentCompat.getParcelableExtra(intent, android.hardware.usb.UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-            if (device != null && (rootNavController == null || rootNavController?.currentDestination?.route == START_ROUTE)) {
-                if (startUsbIntentHandler != null && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked()) {
-                    startUsbIntentHandler?.invoke(device)
-                } else pendingUsbIntentDevice = device
-            } else pendingUsbIntentDevice = null
-        }
-    }
-
     private fun registerUsbLifecycle() {
         usbReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
-                if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) viewModel.connectionManager.onUsbDeviceDetached(device.deviceId)
+                if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
+                    viewModel.connectionManager.onUsbDeviceDetached(device.deviceId)
+                }
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked()) {
+                    usbAttachmentHandler?.invoke()
+                }
             }
         }
-        ContextCompat.registerReceiver(this, usbReceiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED), ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(this, usbReceiver, IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }, ContextCompat.RECEIVER_EXPORTED)
     }
 
     private fun reconcileUsbAttachments() = viewModel.connectionManager.reconcileUsbAttachments()
@@ -276,9 +277,6 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private companion object {
-        const val ACTION_USB_DEVICE_ATTACHED = "android.hardware.usb.action.USB_DEVICE_ATTACHED"
-    }
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { autoLaunch.onAppResumed() }
@@ -293,7 +291,7 @@ class MainActivity : ComponentActivity() {
         }
         viewModel.connectionManager.onAppForegrounded()
         viewModel.setConnectionNavigationActive(true)
-        startRouteActivityHandler?.invoke(rootNavController?.currentDestination?.route == START_ROUTE)
+        startRouteActivityHandler?.invoke()
         startRouteForegroundHandler?.invoke(true)
         reconcileUsbAttachments()
         processPendingNavigation()
@@ -309,11 +307,10 @@ class MainActivity : ComponentActivity() {
         } else if (hasFocus && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             viewModel.connectionManager.onAppForegrounded()
             viewModel.setConnectionNavigationActive(true)
-            startRouteActivityHandler?.invoke(rootNavController?.currentDestination?.route == START_ROUTE)
+            startRouteActivityHandler?.invoke()
             startRouteForegroundHandler?.invoke(true)
             reconcileUsbAttachments()
             processPendingNavigation()
-            deliverPendingUsbIntent()
             resumeAutomaticConnection()
         }
     }

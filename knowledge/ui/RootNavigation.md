@@ -2,9 +2,9 @@
 
 `RootNavigation` resolves System/Light/Dark and passes that value to both `SecuComposeTheme` and `MainActivity.applyAppearance`. XML night resources alone cannot reflect a user's forced appearance preference.
 
-## USB initiation belongs to Start while detach reconciliation remains global
+## Only Start and Dashboard in dashboard mode initiate foreground connections
 
-Start observes USB attach events and issues connection commands through its ViewModel. Entering or resuming Start scans the current device list, so a cable attached on another route is discovered on return without retaining out-of-route attach events. Activity observes detach broadcasts on every route and reconciles the USB snapshot on resume/destination changes without admitting a replacement. `UsbConnection` owns authoritative snapshots, support checks, permission de-duplication and unlimited open/handshake retries. Snapshot query failure returns `null` without being treated as an empty list. Synchronization returns a permission request when Android must show a prompt. USB reports `Connected` only after firmware confirmation; Bluetooth reports it after socket establishment. Both use the same Home navigation path.
+Each eligible entry owns its USB prompt history and synchronizes the current device list on resume. MainActivity handles physical detach globally before notifying the entry, so automatic Bluetooth fallback sees the released USB slot. Attach intents and broadcasts trigger the same snapshot check. A failed query preserves the previous attachment. USB confirms the ECU through firmware, while Bluetooth reports Connected when the socket opens.
 
 USB publishes `UsbAwaitingEcu` after an initial handshake timeout and `UsbReconnectingAwaitingEcu` after established connectivity loses liveness or its recovery handshake times out. Both show the ignition prompt; generic `UsbReconnecting` keeps the normal attachment hint. Map all three to connecting in shared indicators. Initial handshake timeout does not trigger navigation. An established loss first emits `Disconnected`, then a USB recovery status; that recovery status also returns to Start if the Activity resumes after missing the intermediate disconnect. A later cable detach emits a fresh `Disconnected` even after the earlier ECU loss was already handled.
 
@@ -22,19 +22,19 @@ The Settings route asks for notification permission only after the user enables 
 
 ## Android's attach chooser can grant USB access after the explicit permission result
 
-The system may ask to open an already visible app independently of its `requestPermission` dialog. A denied permission result releases the one pending prompt slot but retains that attachment's prompt history. Recheck platform permission on a new attach intent and on resume; once access is granted, the manager retries open and firmware handshake without an attachment-level attempt limit. The permission request token and payload are owned together by `UsbConnection`, while detach or resume reconciliation invalidates missing attachments.
+The system may ask to open an already visible app independently of its permission dialog. A denied result releases the pending prompt slot but retains the attachment's prompt history. A subsequent system grant can be used on resume or a fresh attach event. Only the current entry can accept its prompt token.
 
-## Start owns eligibility for new connection commands
+## Manual Bluetooth preparation belongs to Start
 
-The Activity reports destination and foreground changes separately to Start's ViewModel, which gates UI preparation and explicit new connection commands. The connection manager has no screen/admission state and executes commands from any caller. Leave the existing connection job to its connection manager when Start is removed; leaving the route cancels Start's unfinished pairing, permission and Bluetooth-preparation continuations. A temporary Activity background/lock makes new UI commands ineligible but preserves pending pairing, permission and location-settings continuations while Start remains the current route; results received before resume are deferred, and the pending bond is reconciled on return. Late callbacks after navigating elsewhere are ignored, and returning to Start scans USB again.
+Activity reports destination and foreground changes separately. Leaving Start cancels unfinished pairing, permission and Bluetooth preparation. Temporary backgrounding preserves pairing, permission and location-settings continuations for resume. Automatic connections use the saved bonded device directly and never open the picker.
 
 ## Connection navigation uses current state and route-aware automatic requests
 
-`MainActivityViewModel` observes status changes for its lifetime but only evaluates navigation while the Activity is resumed and unlocked. After pause it reacts to the manager's latest state, so an intermediate background disconnect followed by recovery does not replay stale routes. Automatic Connected-to-Home navigation is accepted only on Start, while explicit user navigation remains unrestricted. BT `Reconnecting` leaves the current destination intact; `UsbReconnecting` and `UsbReconnectingAwaitingEcu` request Start using the status alone. StartRoute must not independently navigate on Connected.
+`MainActivityViewModel` observes status changes for its lifetime but only evaluates navigation while the Activity is resumed and unlocked. After pause it reacts to the manager's latest state, so an intermediate background disconnect followed by recovery does not replay stale routes. Only Start accepts automatic Connected navigation. Resolve its target with the current dashboard mode, since the preference can change after the navigation graph was created. Opening Dashboard as the new root lets Back reach Home without returning to a connected Start. BT `Reconnecting` leaves the current destination intact; `UsbReconnecting` and `UsbReconnectingAwaitingEcu` request Start using the status alone. StartRoute must not independently navigate on Connected.
 
 ## Drain Activity navigation queues on the Lifecycle ON_RESUME event
 
-Android calls `onPostResume()` before `ActivityPostResumed` moves AndroidX Lifecycle to `RESUMED` on API 29+. Queued navigation and USB-intent delivery are gated on that state, so drain them from a lifecycle `ON_RESUME` observer; draining in `onResume()` or `onPostResume()` can leave permission-result work pending until another navigation callback occurs.
+Android calls `onPostResume()` before `ActivityPostResumed` moves AndroidX Lifecycle to `RESUMED` on API 29+. Queued navigation and automatic launch requests are gated on that state, so drain them from a lifecycle `ON_RESUME` observer; draining in `onResume()` or `onPostResume()` can leave permission-result work pending until another navigation callback occurs.
 
 ## Activity UI messages use destination-scoped queue entries
 
@@ -43,6 +43,10 @@ Android calls `onPostResume()` before `ActivityPostResumed` moves AndroidX Lifec
 ## Settings must load before themed navigation starts
 
 RootNavigation waits for the first successful UserPrefs snapshot before choosing the app appearance or creating the navigation host. An initial storage failure shows an error while UserPrefs retries automatically; failures after startup keep the current appearance and routes visible with the same error until a read succeeds. Do not add a manual recovery action or seed the app theme from a duplicate preference default.
+
+## Choose the initial route once per saved navigation stack
+
+Wait for the first settings snapshot and save the start destination independently of later edits. Rebuilding the graph when dashboard mode changes would eject the user from Settings. A dashboard at the root of the stack needs explicit Back handling to reach Home when connected or Start otherwise. Dashboards opened from Home retain ordinary back-stack navigation.
 
 ## All dashboard routes share the same landscape window policy
 

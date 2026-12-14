@@ -915,6 +915,78 @@ class UsbSessionIntegrationTest {
         }
     }
 
+    @SdkSuppress(minSdkVersion = 35)
+    @Test fun automaticBluetoothIgnoresManualLimitUntilCancelledAndYieldsToUsb() = runBlocking {
+        val fixture = Fixture()
+        val address = "02:00:00:00:00:01"
+        try {
+            fixture.setConnectionRetriesPreference(1)
+            fixture.setBluetoothAddressPreference(address)
+            fixture.prefs.setAutoConnectEnabled(true)
+            fixture.manager.startBtConnection(address)
+            fixture.await(10_000) { fixture.states.any { it is ConnectionAttempt && it.currentAttempt == 2 } }
+            assertFalse(fixture.states.contains(ConnectionTimeout))
+            fixture.manager.cancelConnection()
+            fixture.manager.startBtConnection(address)
+            assertEquals("NONE", fixture.currentTransport())
+            fixture.manager.onAppLaunch()
+            fixture.manager.startBtConnection(address)
+            fixture.await { fixture.manager.currentConnectionState is ConnectionFailed }
+            fixture.startUsbConnection(usbDevice("/test/usb/auto", 0x10c4, 0xea60))
+            assertEquals("USB", fixture.currentTransport())
+            assertFalse(fixture.isBluetoothRunning())
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test fun disablingAutoConnectEndsPendingRetries() = runBlocking {
+        val fixture = Fixture()
+        val address = "02:00:00:00:00:01"
+        try {
+            fixture.setBluetoothAddressPreference(address)
+            fixture.prefs.setAutoConnectEnabled(true)
+            fixture.manager.startBtConnection(address)
+            fixture.await { fixture.manager.currentConnectionState is ConnectionFailed }
+            fixture.prefs.setAutoConnectEnabled(false)
+            fixture.await(5_000) { fixture.currentTransport() == "NONE" }
+            assertEquals(Disconnected, fixture.manager.currentConnectionState)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 35)
+    @Test fun cancelledAutomaticUsbWaitsForManualConnectOrNextLaunch() {
+        val fixture = Fixture()
+        val device = usbDevice("/dev/bus/usb/001/079", 0x10c4, 0xea60)
+        try {
+            val vm = fixture.startViewModel(Result.success(listOf(device)))
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                vm.onStartRouteActive(true)
+                vm.onStartActivityForegrounded(true)
+                val request = requireNotNull(vm.synchronizeUsbAttachments())
+                vm.cancelConnection()
+                vm.permissionGranted = true
+                fixture.usb.testDevice = device
+                vm.completeUsbPermissionRequest(device, request.token, permissionGranted = true)
+                vm.snapshot = Result.success(emptyList())
+                vm.synchronizeUsbAttachments()
+                vm.snapshot = Result.success(listOf(device))
+                vm.synchronizeUsbAttachments()
+                assertEquals("NONE", fixture.currentTransport())
+                vm.requestUsbConnection(device)
+                assertEquals("USB", fixture.currentTransport())
+                vm.cancelConnection()
+                fixture.manager.onAppLaunch()
+                vm.synchronizeUsbAttachments()
+                assertEquals("USB", fixture.currentTransport())
+            }
+        } finally {
+            fixture.close()
+        }
+    }
+
     @Test fun bluetoothRetryExhaustionStopsServiceAndPublishesFinalTimeout() = runBlocking {
         val fixture = Fixture()
         val originalRetries = fixture.connectionRetriesPreference()

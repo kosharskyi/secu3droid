@@ -12,7 +12,7 @@
     <string name="pref_bluetooth_device_title">Вибір пристрою Bluetooth</string>
     <string name="pref_bluetooth_device_summary">Поточний пристрій: %s</string>
     <string name="pref_connection_retries_title">Спроби Bluetooth-з’єднання</string>
-    <string name="pref_connection_retries_summary">Кількість спроб Bluetooth до повернення на Start: %s</string>
+    <string name="pref_connection_retries_summary">Спроб Bluetooth-з’єднання вручну: %s</string>
     <string name="pref_write_log_title">Показувати кнопки запису логу</string>
     <string name="pref_write_log_summary">Показувати кнопки запуску, зупинки та позначок на екрані сенсорів</string>
     <string name="pref_always_write_log_title">Записувати лог автоматично при під’єднанні до ЕБУ</string>
@@ -499,7 +499,12 @@
     <string name="fuel_density_unit">г/см³</string>
     <string name="parameter_settings_restore_defaults">Відновити типові значення</string>
     <string name="retry">Повторити</string>
-    <string name="connect_on_power">Підключатися до збереженого ЕБУ при підключенні зарядки</string>
+    <string name="settings_group_auto_launch">Автозапуск і підключення</string>
+    <string name="pref_auto_connect_title">Автопідключення</string>
+    <string name="pref_auto_connect_summary">Спочатку використовувати USB. Якщо кабелю немає, повторювати спроби підключення до збереженого Bluetooth-адаптера.</string>
+    <string name="auto_connect_bluetooth_unavailable">Увімкніть Bluetooth і натисніть «Підключитися» на стартовому екрані.</string>
+    <string name="pref_dashboard_mode_title">Режим приладової панелі</string>
+    <string name="pref_dashboard_mode_summary">Відкривати панель під час запуску, автоматично підключатися й залишати панель на екрані без зв’язку.</string>
     <string name="bluetooth_auto_launch">Відкривати Secu3droid і підключатися при виявленні ЕБУ</string>
     <string name="bluetooth_auto_launch_summary">Потрібен попередньо вибраний адаптер, який сам встановлює Bluetooth-з’єднання або передає BLE-оголошення.</string>
     <string name="bluetooth_setup_failed">Не вдалося налаштувати Bluetooth. Увімкніть Bluetooth і геолокацію та виберіть ЕБУ на стартовому екрані.</string>

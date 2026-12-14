@@ -22,14 +22,36 @@ class UserPrefsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun onlyAnActiveChargerOptInMigratesAndDashboardModePreservesManualChoice() = runBlocking {
+        val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
+        try {
+            val prefs = fixture.prefs
+            val launch = booleanPreferencesKey(context.getString(R.string.pref_auto_launch_key))
+            fixture.dataStore.edit { it[booleanPreferencesKey("connect_on_power")] = true }
+            assertFalse(prefs.settings.first().isAutoConnectEnabled)
+            fixture.dataStore.edit { it[launch] = true }
+            assertTrue(prefs.settings.first().isAutoConnectEnabled)
+            prefs.setAutoLaunchEnabled(false)
+            assertTrue(prefs.settings.first().isAutoConnectEnabled)
+            prefs.setAutoConnectEnabled(false)
+            prefs.setDashboardModeEnabled(true)
+            assertTrue(prefs.settings.first().isAutoConnectEnabled)
+            prefs.setDashboardModeEnabled(false)
+            assertFalse(prefs.settings.first().isAutoConnectEnabled)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
     fun defaultsAndExplicitValuesAreReadFromOneSettingsSnapshot() = runBlocking {
         val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
         try {
             val prefs = fixture.prefs
             val initial = prefs.settings.first()
-            assertFalse(initial.isConnectOnPowerEnabled)
+            assertFalse(initial.isAutoConnectEnabled)
             assertFalse(initial.isBluetoothAutoLaunchEnabled)
-            prefs.setConnectOnPowerEnabled(true)
+            prefs.setAutoConnectEnabled(true)
             assertFalse(prefs.settings.first().isBluetoothAutoLaunchEnabled)
             prefs.setBluetoothAutoLaunchEnabled(true)
             assertFalse(initial.showLogControls)
@@ -48,7 +70,7 @@ class UserPrefsTest {
             prefs.setUsageAnalyticsEnabled(true)
             prefs.setCsvDelimiter("|")
             val updated = prefs.settings.first()
-            assertTrue(updated.isConnectOnPowerEnabled)
+            assertTrue(updated.isAutoConnectEnabled)
             assertTrue(updated.isBluetoothAutoLaunchEnabled)
             assertTrue(updated.showLogControls)
             assertTrue(updated.isAlwaysWriteLogEnabled)

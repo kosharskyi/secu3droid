@@ -28,6 +28,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTextContains
@@ -86,24 +87,35 @@ class SettingsPreferencePersistenceTest {
         }
     }
 
-    @Test fun chargerConnectionIsAnIndependentOptIn() {
+    @Test fun dashboardImpliesAutoConnectIndependentlyOfAutoLaunch() {
         val prefs = compose.activity.userPrefs
         val original = runBlocking { prefs.settings.first() }
+        val autoConnect = compose.onNodeWithTag("settings-toggle-${R.string.pref_auto_connect_key}")
+        val dashboard = compose.onNodeWithTag("settings-toggle-${R.string.pref_dashboard_mode_key}")
         try {
             runBlocking {
-                prefs.setAutoLaunchEnabled(true)
-                prefs.setConnectOnPowerEnabled(false)
+                prefs.setAutoLaunchEnabled(false)
+                prefs.setAutoConnectEnabled(false)
             }
             compose.onNodeWithContentDescription("Settings icon").performClick()
-            compose.onNodeWithTag("connect-on-power").performScrollTo().assertIsOff().performClick()
-            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isConnectOnPowerEnabled } }
+            autoConnect.performScrollTo().assertIsOff()
+            dashboard.performScrollTo().assertIsOff().performClick()
+            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isDashboardModeEnabled } }
             compose.activityRule.scenario.recreate()
-            compose.onNodeWithTag("connect-on-power").performScrollTo().assertIsOn()
+            autoConnect.performScrollTo().assertIsOn().assertIsNotEnabled()
+            dashboard.performScrollTo().assertIsOn().performClick()
+            compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().isAutoConnectEnabled } }
+            autoConnect.performScrollTo().assertIsOff().performClick()
+            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isAutoConnectEnabled } }
+            compose.activityRule.scenario.recreate()
+            autoConnect.performScrollTo().assertIsOn()
+            assertEquals(false, runBlocking { prefs.settings.first().isAutoLaunchEnabled })
             assertEquals(original.isBluetoothAutoLaunchEnabled, runBlocking { prefs.settings.first().isBluetoothAutoLaunchEnabled })
         } finally {
             runBlocking {
+                prefs.setDashboardModeEnabled(original.isDashboardModeEnabled)
                 prefs.setAutoLaunchEnabled(original.isAutoLaunchEnabled)
-                prefs.setConnectOnPowerEnabled(original.isConnectOnPowerEnabled)
+                prefs.setAutoConnectEnabled(original.isAutoConnectEnabled)
             }
         }
     }

@@ -11,6 +11,7 @@ package org.secu3.android.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -27,6 +28,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.dialog
 import org.secu3.android.ui.start.StartRoute
+import org.secu3.android.ui.start.ConnectionEntryEffect
 import org.secu3.android.ui.home.HomeRoute
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -121,6 +123,9 @@ internal fun RootNavigation(activity: MainActivity) {
         }
         return
     }
+    val startDestination = rememberSaveable {
+        if (settings!!.isDashboardModeEnabled) DASHBOARD_ROUTE else START_ROUTE
+    }
     val appearance = settings!!.appearanceMode
     val systemDark = isSystemInDarkTheme()
     val dark = when (appearance) {
@@ -175,7 +180,7 @@ internal fun RootNavigation(activity: MainActivity) {
       Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
-            startDestination = START_ROUTE,
+            startDestination = startDestination,
             modifier = Modifier.fillMaxSize(),
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
@@ -262,6 +267,10 @@ internal fun RootNavigation(activity: MainActivity) {
                 FirmwareRoute(entry, activity, onDismiss = { navController.popBackStack() })
             }
             composable(DASHBOARD_ROUTE) { entry ->
+                if (settings!!.isDashboardModeEnabled) ConnectionEntryEffect(entry, activity)
+                BackHandler(enabled = navController.previousBackStackEntry == null) {
+                    activity.leaveStartupDashboard()
+                }
                 val darkTheme by entry.savedStateHandle
                     .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)
                     .collectAsStateWithLifecycle()

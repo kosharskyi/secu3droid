@@ -64,7 +64,9 @@ class UserPrefs @Inject constructor(
     private val keepScreenKey = booleanPreferencesKey(context.getString(R.string.pref_keep_screen_key))
     private val wakeLockKey = booleanPreferencesKey(context.getString(R.string.pref_wakelock_key))
     private val bluetoothAutoLaunchKey = booleanPreferencesKey("bluetooth_auto_launch")
-    private val connectOnPowerKey = booleanPreferencesKey("connect_on_power")
+    private val legacyConnectOnPowerKey = booleanPreferencesKey("connect_on_power")
+    private val autoConnectKey = booleanPreferencesKey(context.getString(R.string.pref_auto_connect_key))
+    private val dashboardModeKey = booleanPreferencesKey(context.getString(R.string.pref_dashboard_mode_key))
     private val autoLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_auto_launch_key))
     private val usageAnalyticsEnabledKey = booleanPreferencesKey(USAGE_ANALYTICS_ENABLED_KEY)
     private val notificationPermissionRequestedKey = booleanPreferencesKey(context.getString(R.string.connection_notifications_permission_requested_key))
@@ -111,7 +113,8 @@ class UserPrefs @Inject constructor(
         isKeepScreenAliveActive = preferences[keepScreenKey] ?: false,
         isWakeLockEnabled = preferences[wakeLockKey] ?: false,
         isBluetoothAutoLaunchEnabled = preferences[bluetoothAutoLaunchKey] ?: false,
-        isConnectOnPowerEnabled = preferences[connectOnPowerKey] ?: false,
+        autoConnect = readAutoConnect(preferences),
+        isDashboardModeEnabled = preferences[dashboardModeKey] ?: false,
         isAutoLaunchEnabled = preferences[autoLaunchKey] ?: false,
         isUsageAnalyticsEnabled = preferences[usageAnalyticsEnabledKey] ?: false,
         hasRequestedConnectionNotificationPermission = preferences[notificationPermissionRequestedKey] ?: false,
@@ -135,6 +138,9 @@ class UserPrefs @Inject constructor(
         autoReadSavedErrors = preferences[autoReadSavedErrorsKey] ?: true,
     )
 
+    private fun readAutoConnect(preferences: Preferences): Boolean =
+        preferences[autoConnectKey] ?: (preferences[autoLaunchKey] == true && preferences[legacyConnectOnPowerKey] == true)
+
     private fun readAppearanceMode(preferences: Preferences): AppearanceMode {
         if (preferences.contains(appearanceKey)) return AppearanceMode.fromPreference(preferences[appearanceKey])
         return when (preferences[legacyAppearanceKey]) {
@@ -152,8 +158,15 @@ class UserPrefs @Inject constructor(
     suspend fun setKeepScreenAliveActive(value: Boolean) = update { this[keepScreenKey] = value }
     suspend fun setWakeLockEnabled(value: Boolean) = update { this[wakeLockKey] = value }
     suspend fun setBluetoothAutoLaunchEnabled(value: Boolean) = update { this[bluetoothAutoLaunchKey] = value }
-    suspend fun setConnectOnPowerEnabled(value: Boolean) = update { this[connectOnPowerKey] = value }
-    suspend fun setAutoLaunchEnabled(value: Boolean) = update { this[autoLaunchKey] = value }
+    suspend fun setAutoConnectEnabled(value: Boolean) = update { this[autoConnectKey] = value }
+    suspend fun setDashboardModeEnabled(value: Boolean) = update { this[dashboardModeKey] = value }
+    suspend fun setAutoLaunchEnabled(value: Boolean) = update {
+        if (contains(legacyConnectOnPowerKey)) {
+            this[autoConnectKey] = readAutoConnect(this)
+            remove(legacyConnectOnPowerKey)
+        }
+        this[autoLaunchKey] = value
+    }
     suspend fun setUsageAnalyticsEnabled(value: Boolean) = update { this[usageAnalyticsEnabledKey] = value }
     suspend fun setConnectionNotificationPermissionRequested(value: Boolean) = update { this[notificationPermissionRequestedKey] = value }
     suspend fun setAppearanceMode(value: AppearanceMode) = update { this[appearanceKey] = value.preferenceValue }
@@ -218,7 +231,8 @@ class UserPrefs @Inject constructor(
         val isKeepScreenAliveActive: Boolean,
         val isWakeLockEnabled: Boolean,
         val isBluetoothAutoLaunchEnabled: Boolean,
-        val isConnectOnPowerEnabled: Boolean,
+        private val autoConnect: Boolean,
+        val isDashboardModeEnabled: Boolean,
         val isAutoLaunchEnabled: Boolean,
         val isUsageAnalyticsEnabled: Boolean,
         val hasRequestedConnectionNotificationPermission: Boolean,
@@ -236,6 +250,7 @@ class UserPrefs @Inject constructor(
         val dashboardGaugeStyle: DashboardGaugeStyle,
         val autoReadSavedErrors: Boolean,
     ) {
+        val isAutoConnectEnabled: Boolean get() = autoConnect || isDashboardModeEnabled
         val connectionRetries: Int get() = connectionRetriesText.toIntOrNull()?.takeIf { it > 0 } ?: 5
         val logExportDestination: LogExportDestination
             get() = logExportDirectoryUri?.let(LogExportDestination::CustomTree) ?: LogExportDestination.DefaultDownloads

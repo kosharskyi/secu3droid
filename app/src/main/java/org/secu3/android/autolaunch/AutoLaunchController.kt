@@ -59,6 +59,15 @@ class AutoLaunchController @Inject constructor(
         }
     }
 
+    internal suspend fun connectOnStart(onBluetoothUnavailable: () -> Unit) = autoConnection.withLock {
+        if (connections.isConnectionRunning || connections.automaticConnectionCancelled) return@withLock
+        val settings = userPrefs.settings.first()
+        if (!settings.isAutoConnectEnabled) return@withLock
+        val address = BluetoothDeviceAddress.normalize(settings.bluetoothDeviceAddress) ?: return@withLock
+        if (canConnect()) connections.startBtConnection(address)
+        else onBluetoothUnavailable()
+    }
+
     internal suspend fun onBootCompleted() {
         if (!isEnabled()) return
         startMonitoring()
@@ -68,7 +77,7 @@ class AutoLaunchController @Inject constructor(
     internal suspend fun onPowerConnected() = autoConnection.withLock {
         val settings = userPrefs.settings.first()
         if (settings.isAutoLaunchEnabled && hasLaunchPermission()) {
-            if (settings.isConnectOnPowerEnabled) launchForDevice(settings, fromPower = true)
+            if (settings.isAutoConnectEnabled) launchForDevice(settings, fromPower = true)
             else openApp()
         }
     }
@@ -100,7 +109,7 @@ class AutoLaunchController @Inject constructor(
     internal suspend fun onAutomaticLaunchResumed(token: String) = autoConnection.withLock {
         val request = pending?.takeIf { it.token == token } ?: return@withLock
         val settings = userPrefs.settings.first()
-        val enabled = if (request.fromPower) settings.isAutoLaunchEnabled && settings.isConnectOnPowerEnabled && hasLaunchPermission()
+        val enabled = if (request.fromPower) settings.isAutoLaunchEnabled && settings.isAutoConnectEnabled && hasLaunchPermission()
             else settings.isBluetoothAutoLaunchEnabled
         if (enabled && BluetoothDeviceAddress.matches(request.address, settings.bluetoothDeviceAddress) && canConnect()) {
             connections.startBtConnection(request.address)
@@ -129,7 +138,9 @@ class AutoLaunchController @Inject constructor(
 
     private fun openApp(token: String? = null) {
         try {
-            val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val intent = Intent(context, MainActivity::class.java)
+                .setAction(ACTION_OPEN_APP)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (token != null) intent.putExtra(EXTRA_CONNECTION_REQUEST, token)
             context.startActivity(intent)
         } catch (failure: SecurityException) {
@@ -138,6 +149,7 @@ class AutoLaunchController @Inject constructor(
     }
 
     internal companion object {
+        const val ACTION_OPEN_APP = "org.secu3.android.OPEN_APP"
         const val EXTRA_CONNECTION_REQUEST = "org.secu3.android.AUTO_CONNECTION_REQUEST"
         const val TAG = "AutoLaunchController"
     }

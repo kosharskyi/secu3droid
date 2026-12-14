@@ -58,7 +58,8 @@ class SettingsViewModel @Inject constructor(
     fun setBooleanPreference(keyResource: Int, value: Boolean) {
         persist(write = {
             when (keyResource) {
-                R.string.connect_on_power -> userPrefs.setConnectOnPowerEnabled(value)
+                R.string.pref_auto_connect_key -> userPrefs.setAutoConnectEnabled(value)
+                R.string.pref_dashboard_mode_key -> userPrefs.setDashboardModeEnabled(value)
                 R.string.pref_keep_screen_key -> userPrefs.setKeepScreenAliveActive(value)
                 R.string.pref_usage_analytics_key -> usageAnalytics.setUserConsent(value)
             }
@@ -141,7 +142,8 @@ class SettingsViewModel @Inject constructor(
             autoLaunchEnabled = settings.isAutoLaunchEnabled,
             bluetoothPresenceSupported = bluetoothSetup.supportsPresence,
             bluetoothAutoLaunch = settings.isBluetoothAutoLaunchEnabled,
-            connectOnPower = settings.isConnectOnPowerEnabled,
+            autoConnect = settings.isAutoConnectEnabled,
+            dashboardMode = settings.isDashboardModeEnabled,
         )
 
     private fun persist(write: suspend () -> Unit, onSuccess: () -> Unit = {}) {

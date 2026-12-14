@@ -20,9 +20,9 @@ Returning from pause resumes discovery only while the Bluetooth picker remains v
 
 Bluetooth permission requirements are owned by `BluetoothPermissionPolicy`. Connection requests and discovery resume intentionally use different legacy permission sets, and the API 31 Xiaomi/POCO connection exception must not be applied to discovery.
 
-## Start owns eligibility for new commands but not active session lifetime
+## Connection entry lifetime and transport lifetime are independent
 
-Only an active Start route in a foreground, unlocked Activity initiates new USB or Bluetooth work. Leaving Start cancels its unfinished pairing, permission and Bluetooth-preparation callbacks, without stopping a connection already established by the manager; callbacks recheck route activity after suspending preference/address validation. Temporary backgrounding cancels active preparation and pending USB permission while preserving Bluetooth pairing, permission and location-settings continuations for foreground resume. Start scans the USB device list on entry/resume, so it does not need to retain attach broadcasts received on feature routes. The Activity still handles detach globally and reconciles missed detach/replacement without starting a device. `UsbConnection` owns unlimited open/firmware retries and performs the final current permission checks before opening; USB retries do not use the Bluetooth retry preference.
+Start and the dashboard in dashboard mode each use their own entry-scoped ViewModel for USB. The picker and pairing continuations are registered only on Start. Cancel suppresses automatic USB admission on every subsequent snapshot, including reattachment, while explicit Connect can still use the selected device. A permission result from the canceled request cannot resume it.
 
 ## USB prompt history belongs to the current physical attachment
 

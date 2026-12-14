@@ -32,6 +32,37 @@ import kotlinx.coroutines.runBlocking
 
 class DashboardOrientationTest {
     @Test
+    fun startupDashboardStaysVisibleOfflineAndBackReturnsToStart() {
+        lateinit var prefs: UserPrefs
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            awaitNavigationReady(scenario)
+            scenario.onActivity { prefs = it.userPrefs }
+        }
+        val original = runBlocking { prefs.settings.first().isDashboardModeEnabled }
+        try {
+            runBlocking { prefs.setDashboardModeEnabled(true) }
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                awaitDashboardUiState(scenario)
+                assertDashboardActive(scenario)
+                scenario.recreate()
+                awaitDashboardUiState(scenario)
+                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                awaitNavigationReady(scenario)
+                scenario.onActivity {
+                    assertEquals(org.secu3.android.ui.START_ROUTE, it.rootNavigationController?.currentDestination?.route)
+                }
+                scenario.recreate()
+                awaitNavigationReady(scenario)
+                scenario.onActivity {
+                    assertEquals(org.secu3.android.ui.START_ROUTE, it.rootNavigationController?.currentDestination?.route)
+                }
+            }
+        } finally {
+            runBlocking { prefs.setDashboardModeEnabled(original) }
+        }
+    }
+
+    @Test
     fun settingsAndEditorKeepDashboardImmersiveUntilLeavingTheFlow() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitNavigationReady(scenario)

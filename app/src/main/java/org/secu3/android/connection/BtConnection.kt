@@ -61,7 +61,7 @@ class BtConnection @Inject constructor(
                     return@launchConnection
                 }
                 prepared.complete(Unit)
-                runConnection(job, address)
+                runConnection(job, address, automatic = expectedAddress != null)
             } catch (failure: IOException) {
                 currentCoroutineContext().ensureActive()
                 finishAttempt(job, ConnectionFailed(failure), ConnectionEvent.End.STOPPED)
@@ -76,18 +76,27 @@ class BtConnection @Inject constructor(
         }
     }
 
-    private suspend fun runConnection(job: Job, address: String) {
+    private suspend fun runConnection(job: Job, address: String, automatic: Boolean) {
         var attempts = 0
         var established = false
         while (isCurrent(job)) {
-            val limit = try { prefs.settings.first().connectionRetries } catch (failure: IOException) {
+            val settings = try {
+                prefs.settings.first()
+            } catch (failure: IOException) {
                 currentCoroutineContext().ensureActive()
                 if (!isCurrent(job)) return
                 publishState(job, ConnectionFailed(failure))
                 delay(RETRY_DELAY_MS)
                 continue
             }
-            if (attempts >= limit) {
+            if (automatic) {
+                if (!BluetoothDeviceAddress.matches(address, settings.bluetoothDeviceAddress) ||
+                    (!settings.isAutoConnectEnabled && !settings.isBluetoothAutoLaunchEnabled)
+                ) {
+                    finishAttempt(job, Disconnected, ConnectionEvent.End.STOPPED)
+                    return
+                }
+            } else if (attempts >= settings.connectionRetries) {
                 publishState(job, Disconnected)
                 finishAttempt(job, ConnectionTimeout, ConnectionEvent.End.STOPPED)
                 return

@@ -42,6 +42,10 @@ Older installs may still contain the `columns_count` SharedPreferences key. No c
 
 Keep the persisted key `wakelock` and its false default. It now controls both transports: changing it while connected does not disconnect the ECU; when disabled, a true app background transition ends the session, and when enabled the foreground connection service keeps it alive. The connection-notification permission request-history flag records only whether Android's runtime prompt was already shown; permission grant state itself is always queried from Android.
 
+## Dashboard mode temporarily forces automatic connection
+
+The independent auto-connect choice survives dashboard mode. An absent `auto_connect` key inherits `connect_on_power` only when auto-launch was also enabled. Capture that fallback before changing auto-launch so a dormant charger setting cannot silently activate later.
+
 ## Usage analytics consent defaults to disabled
 
 `usage_analytics_enabled` is a DataStore setting with a false in-memory default. The Analytics API is initialized only after a successful enabled snapshot; read failures close any collection already initialized in the current process.

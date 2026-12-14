@@ -71,10 +71,12 @@ open class UsbConnection @Inject constructor(
         true
     }
 
+    internal fun eligibleDevice(device: UsbDevice): UsbDevice? = attachedDevice(device)?.takeIf {
+        !isRunning && supportsSerialConnection(it) && hasUsbPermission(it)
+    }
+
     internal fun startConnection(device: UsbDevice): Boolean = synchronized(connectionLock) {
-        val attached = attachedDevice(device) ?: return false
-        if (!supportsSerialConnection(attached) || !hasUsbPermission(attached)) return false
-        if (isRunning) return false
+        val attached = eligibleDevice(device) ?: return false
         launchConnection { job -> runConnection(job, attached) }
         activeDevice = attached
         true

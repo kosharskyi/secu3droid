@@ -36,4 +36,4 @@ Read the current permission after returning from Android settings. First-time op
 
 ## Existing Bluetooth selections may need an association
 
-A working Classic bond can predate companion setup. Enabling ECU detection offers a system association filtered to the saved device before observation starts. The charger option does not require an association.
+A working Classic bond can predate companion setup. Enabling ECU detection offers a system association filtered to the saved device before observation starts. Direct auto-connect needs only a previously bonded, saved adapter. Dashboard mode displays the effective automatic choice and disables editing it until the mode is turned off.

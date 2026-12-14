@@ -1,5 +1,6 @@
 package org.secu3.android.ui.start
 
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,7 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import org.secu3.android.ui.compose.rememberBluetoothAssociationLauncher
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,11 +30,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.START_ROUTE
 import org.secu3.android.ui.compose.SecuComposeTheme
+import org.secu3.android.ui.compose.rememberBluetoothAssociationLauncher
 import org.secu3.android.R
 import org.secu3.android.ui.messages.UiMessageDuration
 import kotlinx.coroutines.launch
@@ -87,29 +90,12 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
         }
     }
     SideEffect { continueBluetooth.value = checkBluetoothConfiguration }
-    val requestUsbPermission: (UsbPermissionRequest) -> Unit = { request ->
-        val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-        val permissionIntent = Intent("org.secu3.android.USB_PERMISSION")
-            .setPackage(context.packageName)
-            .setData(Uri.parse("secu3droid://usb-permission/${request.token}"))
-            .putExtra("usb_permission_token", request.token)
-        try {
-            usbManager.requestPermission(request.device, PendingIntent.getBroadcast(context, request.token.hashCode(), permissionIntent, flags))
-        } catch (_: SecurityException) {
-            vm.cancelUsbPermissionRequest(request.token)
-        }
-    }
-    val requestUsbPermissionOrConnect: (UsbDevice?) -> Unit = { device ->
-        if (device != null) vm.requestUsbConnection(device)?.let(requestUsbPermission)
+    val requestUsbPermissionOrConnect = ConnectionEntryEffect(entry, activity, vm) {
+        pendingBluetoothContinuation.value = false
     }
     val resumeStartRoute: () -> Unit = {
         activity.applyKeepScreenOnPreference()
         val visibleStart = startRouteIsCurrent()
-        vm.onStartRouteActive(visibleStart)
-        if (visibleStart) {
-            vm.synchronizeUsbAttachments()?.let(requestUsbPermission)
-        }
         if (visibleStart && vm.isStartRouteActive && pendingBluetoothContinuation.value) {
             pendingBluetoothContinuation.value = false
             coroutineScope.launch { continueBluetooth.value?.invoke() }
@@ -124,18 +110,6 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
     }
 
     DisposableEffect(lifecycle, context, vm) {
-        val usbReceiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: Intent) {
-                val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-                when (intent.action) {
-                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> device?.let {
-                        vm.newUsbDeviceAttached(it)
-                        requestUsbPermissionOrConnect(it)
-                    }
-                    UsbManager.ACTION_USB_DEVICE_DETACHED -> vm.newUsbDeviceDetached(device)
-                }
-            }
-        }
         val btReceiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
@@ -145,46 +119,20 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
                 }
             }
         }
-        val usbPermissionReceiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: Intent) {
-                if (intent.action != "org.secu3.android.USB_PERMISSION") return
-                val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
-                vm.completeUsbPermissionRequest(
-                    device,
-                    intent.getStringExtra("usb_permission_token") ?: return,
-                    intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false),
-                )
-            }
-        }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 resumeStartRoute()
             }
             if (event == Lifecycle.Event.ON_PAUSE) vm.cancelBtDiscovery()
         }
-        activity.setStartRouteActivityHandler { active ->
-            vm.onStartRouteActive(active)
-            if (!active) pendingBluetoothContinuation.value = false
-        }
-        activity.setStartRouteForegroundHandler(vm::onStartActivityForegrounded)
-        ContextCompat.registerReceiver(context, usbReceiver, IntentFilter().apply {
-            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
-            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
-        }, ContextCompat.RECEIVER_EXPORTED)
         ContextCompat.registerReceiver(context, btReceiver, IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_FOUND); addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
         }, ContextCompat.RECEIVER_EXPORTED)
-        ContextCompat.registerReceiver(context, usbPermissionReceiver, IntentFilter("org.secu3.android.USB_PERMISSION"), ContextCompat.RECEIVER_NOT_EXPORTED)
         lifecycle.addObserver(observer)
-        activity.setStartUsbIntentHandler(requestUsbPermissionOrConnect)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) resumeStartRoute()
         onDispose {
-            if (!activity.isChangingConfigurations) vm.onStartRouteActive(false)
-            activity.setStartRouteForegroundHandler(null)
-            activity.setStartRouteActivityHandler(null)
-            activity.setStartUsbIntentHandler(null)
             lifecycle.removeObserver(observer)
-            runCatching { context.unregisterReceiver(usbReceiver) }; runCatching { context.unregisterReceiver(btReceiver) }; runCatching { context.unregisterReceiver(usbPermissionReceiver) }
+            runCatching { context.unregisterReceiver(btReceiver) }
         }
     }
     SecuComposeTheme {
@@ -213,4 +161,96 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
             ),
         )
     }
+}
+
+@Composable
+internal fun ConnectionEntryEffect(
+    entry: NavBackStackEntry,
+    activity: MainActivity,
+    vm: StartScreenViewModel = viewModel(
+        viewModelStoreOwner = entry,
+        factory = activity.defaultViewModelProviderFactory,
+        extras = entry.defaultViewModelCreationExtras,
+    ),
+    onLeave: () -> Unit = {},
+): (UsbDevice?) -> Unit {
+    val context = LocalContext.current
+    val lifecycle = entry.lifecycle
+    val scope = rememberCoroutineScope()
+    val connectAutomatically: suspend () -> Unit = {
+        if (vm.isStartRouteActive && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            try {
+                activity.autoLaunch.connectOnStart {
+                    if (vm.selectedUsbDevice() == null) {
+                        activity.uiMessageQueue.publish(R.string.auto_connect_bluetooth_unavailable, UiMessageDuration.LONG)
+                    }
+                }
+            } catch (_: IOException) {
+                activity.uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
+            }
+        }
+    }
+    val requestUsbPermission: (UsbPermissionRequest) -> Unit = { request ->
+        val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        val permissionIntent = Intent("org.secu3.android.USB_PERMISSION")
+            .setPackage(context.packageName)
+            .setData(Uri.parse("secu3droid://usb-permission/${request.token}"))
+            .putExtra("usb_permission_token", request.token)
+        try {
+            usbManager.requestPermission(request.device, PendingIntent.getBroadcast(context, request.token.hashCode(), permissionIntent, flags))
+        } catch (_: SecurityException) {
+            vm.cancelUsbPermissionRequest(request.token)
+        }
+    }
+    val synchronizeUsb: () -> Unit = {
+        vm.synchronizeUsbAttachments()?.let(requestUsbPermission)
+    }
+    DisposableEffect(entry, activity, vm) {
+        val bluetoothReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) == BluetoothAdapter.STATE_ON) {
+                    scope.launch { connectAutomatically() }
+                }
+            }
+        }
+        val usbPermissionReceiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                if (intent.action != "org.secu3.android.USB_PERMISSION") return
+                val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
+                vm.completeUsbPermissionRequest(
+                    device,
+                    intent.getStringExtra("usb_permission_token") ?: return,
+                    intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false),
+                )
+            }
+        }
+        activity.setStartRouteActivityHandler {
+            val current = activity.rootNavigationController?.currentBackStackEntry === entry
+            vm.onStartRouteActive(current)
+            if (!current) onLeave()
+        }
+        activity.setStartRouteForegroundHandler(vm::onStartActivityForegrounded)
+        ContextCompat.registerReceiver(context, bluetoothReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(context, usbPermissionReceiver, IntentFilter("org.secu3.android.USB_PERMISSION"), ContextCompat.RECEIVER_NOT_EXPORTED)
+        activity.setUsbAttachmentHandler {
+            synchronizeUsb()
+            scope.launch { connectAutomatically() }
+        }
+        onDispose {
+            if (!activity.isChangingConfigurations) vm.onStartRouteActive(false)
+            activity.setStartRouteForegroundHandler(null)
+            activity.setStartRouteActivityHandler(null)
+            activity.setUsbAttachmentHandler(null)
+            runCatching { context.unregisterReceiver(bluetoothReceiver) }
+            runCatching { context.unregisterReceiver(usbPermissionReceiver) }
+        }
+    }
+    LaunchedEffect(entry, activity, vm) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            synchronizeUsb()
+            connectAutomatically()
+        }
+    }
+    return { device -> if (device != null) vm.requestUsbConnection(device)?.let(requestUsbPermission) }
 }

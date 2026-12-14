@@ -100,12 +100,13 @@ internal fun SettingsToggleRow(
     summary: String? = null,
     checked: Boolean,
     testTag: String,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(role = Role.Checkbox) { onCheckedChange(!checked) }
+            .clickable(enabled = enabled, role = Role.Checkbox) { onCheckedChange(!checked) }
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -116,6 +117,7 @@ internal fun SettingsToggleRow(
         }
         Checkbox(
             checked = checked,
+            enabled = enabled,
             onCheckedChange = onCheckedChange,
             modifier = Modifier.testTag(testTag),
         )
