@@ -99,7 +99,9 @@ class DashboardEditorViewModel @Inject constructor(
     fun add(kind: DashboardKind) = edit { layout, selection -> layout.add(kind, selection.singleOrNull()) }
     fun addReadout() = edit { layout, _ -> layout.addReadout() }
 
-    fun change(element: DashboardElement) = edit { layout, selection -> layout.change(element) to selection }
+    fun change(element: DashboardElement) = edit(recordUndo = transformStart == null) { layout, selection ->
+        layout.change(element) to selection
+    }
 
     fun beginTransform() {
         if (!state.value.saving) transformStart = state.value

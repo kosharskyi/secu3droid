@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.absoluteOffset
@@ -117,6 +118,7 @@ internal fun DashboardCanvas(
     onEditElement: ((String) -> Unit)? = null,
     protectControls: Boolean = false,
     showBounds: Boolean = false,
+    selectionOverlay: (@Composable BoxScope.(DashboardBounds?) -> Unit)? = null,
 ) {
     val currentSelection by rememberUpdatedState(selection)
     val select by rememberUpdatedState(onSelect)
@@ -332,6 +334,7 @@ internal fun DashboardCanvas(
                 }
             }
         }
+        selectionOverlay?.invoke(this, layers.selected(selection)?.let(layers::absolute))
     }
 }
 
@@ -726,7 +729,7 @@ private fun shortDashboardCaption(gauge: GaugeType?, full: String): String {
 }
 
 @Composable
-private fun DashboardDial(
+internal fun DashboardDial(
     element: DashboardElement,
     scale: GaugeScale,
     renderer: GaugeDialRenderer,

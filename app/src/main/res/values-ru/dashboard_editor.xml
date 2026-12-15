@@ -89,4 +89,17 @@
     <string name="dashboard_editor_demo">Демо</string>
     <string name="dashboard_editor_modified">Есть изменения</string>
     <string name="dashboard_editor_return">В редактор</string>
+    <string name="dashboard_editor_data">Данные</string>
+    <string name="dashboard_editor_look">Вид</string>
+    <string name="dashboard_editor_geometry">Позиция</string>
+    <string name="dashboard_editor_switch_side">Переместить свойства на другую сторону</string>
+    <string name="dashboard_editor_decrease">Уменьшить %1$s</string>
+    <string name="dashboard_editor_increase">Увеличить %1$s</string>
+    <string name="dashboard_editor_range">Введите значение от %1$.1f до %2$.1f</string>
+    <string name="dashboard_editor_hex_error">Введите 6 или 8 шестнадцатеричных цифр</string>
+    <string name="dashboard_editor_opacity">Непрозрачность</string>
+    <string name="dashboard_editor_red">Красный</string>
+    <string name="dashboard_editor_green">Зелёный</string>
+    <string name="dashboard_editor_blue">Синий</string>
+    <string name="dashboard_editor_group_name">Группа</string>
 </resources>

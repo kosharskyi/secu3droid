@@ -31,6 +31,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -151,6 +156,7 @@ class DashboardGaugeNavigationTest {
         composeRule.onNodeWithTag("dashboard-editor-bounds").assertDoesNotExist()
         addGraph()
         composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        composeRule.onNodeWithTag("dashboard-properties-actions").performClick()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.delete)).performScrollTo().performClick()
         composeRule.onNodeWithTag("dashboard-edit-element").assertDoesNotExist()
         action("undo").performClick()
@@ -208,6 +214,84 @@ class DashboardGaugeNavigationTest {
         action("redo").performClick()
         composeRule.onNodeWithTag("dashboard-edit-element").assertIsDisplayed()
         action("redo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun propertiesFollowSelectionAndKeepCanvasSize() {
+        openDialProperties()
+        val canvas = composeRule.onNodeWithTag("dashboard-canvas")
+        val frame = canvas.fetchSemanticsNode().boundsInRoot
+        val panel = composeRule.onNodeWithTag("dashboard-properties")
+        assertTrue(panel.fetchSemanticsNode().boundsInRoot.center.x > frame.center.x)
+        composeRule.onNodeWithTag("dashboard-properties-tab-1").performClick()
+        composeRule.onNodeWithTag("dashboard-style-Classic").performScrollTo().performClick().assertIsSelected()
+        composeRule.onNodeWithTag("dashboard-properties-side").performClick()
+        assertTrue(panel.fetchSemanticsNode().boundsInRoot.center.x < frame.center.x)
+        canvas.performTouchInput { click(Offset(width * .75f, height * .5f)) }
+        composeRule.onNodeWithTag("dashboard-style-FilledArc").assertIsSelected()
+        composeRule.onNodeWithTag("dashboard-properties-side").performClick()
+        canvas.performTouchInput { click(Offset(width * .25f, height * .5f)) }
+        composeRule.onNodeWithTag("dashboard-style-Classic").assertIsSelected()
+        assertEquals(frame, canvas.fetchSemanticsNode().boundsInRoot)
+        composeRule.activity.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        panel.assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-edit-element").assertIsDisplayed()
+    }
+
+    @Test
+    fun sliderDragIsOneUndoAndInvalidWidthLeavesBoundsIntact() {
+        openDialProperties()
+        composeRule.onNodeWithTag("dashboard-properties-tab-2").performClick()
+        val dial = composeRule.onNodeWithTag("dashboard-element-left")
+        val original = dial.fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithTag("dashboard-slider-width").performScrollTo().performTouchInput {
+            swipe(Offset(width * .45f, height * .5f), Offset(width * .65f, height * .5f))
+        }
+        val resized = dial.fetchSemanticsNode().boundsInRoot
+        assertTrue(resized.width > original.width)
+        composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+        action("undo").performClick()
+        assertEquals(original, dial.fetchSemanticsNode().boundsInRoot)
+        action("redo").performClick()
+        assertEquals(resized, dial.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        composeRule.onNodeWithTag("dashboard-field-width").performScrollTo().performTextReplacement("101")
+        val error = composeRule.activity.getString(R.string.dashboard_editor_range, 1.5f, 100f)
+        composeRule.onNodeWithText(error).assertExists()
+        assertEquals(resized, dial.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag("dashboard-field-width").performTextReplacement("40,5")
+        composeRule.onNodeWithTag("dashboard-field-width").performImeAction()
+        assertTrue(dial.fetchSemanticsNode().boundsInRoot.width < original.width)
+        composeRule.onNodeWithTag("dashboard-plus-width").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-field-width").assertTextContains("%.1f".format(40.6f))
+    }
+
+    @Test
+    fun paletteValidatesHexAndRestoresAutomaticColor() {
+        openDialProperties()
+        composeRule.onNodeWithTag("dashboard-properties-tab-1").performClick()
+        composeRule.onNodeWithTag("dashboard-color-foreground").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-swatch-foreground-#EF5350").performScrollTo().performClick()
+        val hex = composeRule.onNodeWithTag("dashboard-hex-foreground")
+        hex.performScrollTo().assertTextContains("FFEF5350").performTextReplacement("wrong")
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_hex_error)).assertExists()
+        hex.performTextReplacement("#80AA33FF")
+        hex.performImeAction()
+        composeRule.onNodeWithText("#80AA33FF").assertExists()
+        composeRule.onNodeWithTag("dashboard-auto-foreground").performScrollTo().performClick()
+        hex.assertTextContains("")
+    }
+
+    private fun openDialProperties() {
+        composeRule.waitUntil(10_000L) { composeRule.activity.rootNavigationController?.currentDestination != null }
+        openDashboard()
+        composeRule.onNodeWithTag("dashboard-controls").performClick()
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+        composeRule.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
+        waitForRoute(DASHBOARD_EDITOR_ROUTE)
+        composeRule.onNodeWithTag("dashboard-canvas").performTouchInput { click(Offset(width * .25f, height * .5f)) }
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        composeRule.onNodeWithTag("dashboard-properties").assertIsDisplayed()
     }
 
     private fun action(name: String): SemanticsNodeInteraction {

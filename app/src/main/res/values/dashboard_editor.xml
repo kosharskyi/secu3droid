@@ -89,4 +89,17 @@
     <string name="dashboard_editor_demo">Demo</string>
     <string name="dashboard_editor_modified">Modified</string>
     <string name="dashboard_editor_return">Back to editor</string>
+    <string name="dashboard_editor_data">Data</string>
+    <string name="dashboard_editor_look">Style</string>
+    <string name="dashboard_editor_geometry">Position</string>
+    <string name="dashboard_editor_switch_side">Move properties to the other side</string>
+    <string name="dashboard_editor_decrease">Decrease %1$s</string>
+    <string name="dashboard_editor_increase">Increase %1$s</string>
+    <string name="dashboard_editor_range">Enter a value between %1$.1f and %2$.1f</string>
+    <string name="dashboard_editor_hex_error">Enter 6 or 8 hexadecimal digits</string>
+    <string name="dashboard_editor_opacity">Opacity</string>
+    <string name="dashboard_editor_red">Red</string>
+    <string name="dashboard_editor_green">Green</string>
+    <string name="dashboard_editor_blue">Blue</string>
+    <string name="dashboard_editor_group_name">Group</string>
 </resources>

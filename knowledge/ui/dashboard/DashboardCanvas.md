@@ -14,6 +14,14 @@ Match corresponding edges and centers of visible siblings in the same parent fra
 
 Place the live gear and the collapsed editor control 12 dp from the top-right corner, adding display cutout insets. A top gesture inset can be deeper in immersive mode, so using it as padding would move the control down. Its 40 dp surface has a 48 dp touch target. Only this footprint is reserved during a drag. The expanded toolbar overlays the same full-window canvas and can be collapsed to reach elements underneath it. Leave room above the expanded row for Android's centered window handle, which can persist even in a short landscape window.
 
+## Position the inspector from the projected selection only when the selection changes
+
+Use the same absolute bounds as the selection outline. A child's saved X coordinate is relative to its group and can be unrelated to its position after packing. Keep the chosen side while dragging across the center. Render the inspector beside the gesture target in the same full-window box so touches on the panel cannot move an underlying layer. Apply keyboard insets only to the inspector and keep the focused field in the same scroll container when hiding its header.
+
+## Slider drags share the canvas undo transaction
+
+Start the transform on the first slider change and end it on release or disposal. The intermediate values still pass through `change`. Recording those values separately would fill the bounded undo history during a single drag. Leaving a tab during a drag must also close the transaction so later changes get their own undo entries.
+
 ## Preview data and read-only interaction are independent
 
 Both editing and full-screen preview supply a simulated condition. Passing a null condition switches the canvas to telemetry. Disable both selection and element editing callbacks and turn off the grid for read-only preview. Keep the selection in the draft, including layers hidden by a change of condition. Undo and redo restore just the layout and selection, preserving the current viewing options.
