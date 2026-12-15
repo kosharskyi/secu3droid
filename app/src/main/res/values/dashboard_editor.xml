@@ -130,4 +130,23 @@
     <string name="dashboard_layers_expand">Expand group</string>
     <string name="dashboard_layers_collapse">Collapse group</string>
     <string name="dashboard_layers_drag">Drag to reorder</string>
+
+    <string name="dashboard_arrange">Arrange</string>
+    <string name="dashboard_arrange_side">Move tools to the other side</string>
+    <string name="dashboard_arrange_canvas">Align to canvas</string>
+    <string name="dashboard_arrange_group">Align to group</string>
+    <string name="dashboard_arrange_selection">Align to selection</string>
+    <string name="dashboard_arrange_size">Match largest dimensions</string>
+    <string name="dashboard_arrange_spacing">Equal gaps</string>
+    <string name="dashboard_arrange_left">Left</string>
+    <string name="dashboard_arrange_center_x">Center X</string>
+    <string name="dashboard_arrange_right">Right</string>
+    <string name="dashboard_arrange_top">Top</string>
+    <string name="dashboard_arrange_center_y">Center Y</string>
+    <string name="dashboard_arrange_bottom">Bottom</string>
+    <string name="dashboard_arrange_both">Size</string>
+    <string name="dashboard_arrange_space_x">Horizontal</string>
+    <string name="dashboard_arrange_space_y">Vertical</string>
+    <string name="dashboard_arrange_preview">Preview</string>
+    <string name="dashboard_transform_info">X %1$.1f%%   Y %2$.1f%%    ·    %3$.1f%% × %4$.1f%%</string>
 </resources>

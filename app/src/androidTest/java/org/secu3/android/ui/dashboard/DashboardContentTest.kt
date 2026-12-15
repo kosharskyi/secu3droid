@@ -197,8 +197,8 @@ class DashboardContentTest {
         }
         assertPosition(.337f, .373f)
         lines.assertIsDisplayed()
-        canvas.performTouchInput { moveTo(Offset(width * .51f, height * .53f)) }
-        assertPosition(.45f, .45f)
+        canvas.performTouchInput { moveTo(Offset(width * .57f, height * .57f)) }
+        assertPosition(.50f, .50f)
         lines.assertDoesNotExist()
         canvas.performTouchInput {
             moveTo(Offset(width * .410f, height * .446f))
@@ -216,6 +216,55 @@ class DashboardContentTest {
         }
         assertPosition(.35f, .40f)
         lines.assertDoesNotExist()
+    }
+
+    @Test
+    fun frameGuidesAndResizeShowMeasurementsAndKeepOppositeEdgesFixed() {
+        val b = DashboardBounds(.12f, .14f, .2f, .2f)
+        val moving = DashboardElement("moving", DashboardKind.Text, b)
+        val sibling = moving.copy(id = "other", bounds = DashboardBounds(.733f, .71f, .2f, .2f))
+        var layout by mutableStateOf(DashboardLayout(listOf(moving, sibling)))
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(
+                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    selection = setOf(moving.id), onSelect = {}, guides = true, snap = true,
+                    onTransform = { _, bounds -> layout = layout.change(moving.copy(bounds = bounds)) },
+                )
+            }
+        }
+        val canvas = compose.onNodeWithTag("dashboard-canvas")
+        val lines = compose.onNodeWithTag("dashboard-alignment-guides")
+        val info = compose.onNodeWithTag("dashboard-transform-info")
+        canvas.performTouchInput {
+            down(Offset(width * .32f, height * .34f))
+            moveTo(Offset(width * .735f, height * .502f))
+        }
+        lines.assertIsDisplayed()
+        info.assertIsDisplayed()
+        compose.runOnIdle {
+            val resized = layout.elements.first().bounds
+            assertEquals(b.x, resized.x, .0001f)
+            assertEquals(b.y, resized.y, .0001f)
+            assertEquals(.733f, resized.x + resized.width, .0001f)
+            assertEquals(.5f, resized.y + resized.height, .0001f)
+        }
+        canvas.performTouchInput { up() }
+        lines.assertDoesNotExist()
+        info.assertDoesNotExist()
+        compose.runOnIdle { layout = DashboardLayout(listOf(moving)) }
+        canvas.performTouchInput {
+            down(Offset(width * .22f, height * .24f))
+            moveTo(Offset(width * .502f, height * .102f))
+        }
+        lines.assertIsDisplayed()
+        compose.runOnIdle {
+            val aligned = layout.elements.first().bounds
+            assertEquals(.4f, aligned.x, .0001f)
+            assertEquals(0f, aligned.y, .0001f)
+        }
+        canvas.performTouchInput { up() }
+        info.assertDoesNotExist()
     }
 
     @Test

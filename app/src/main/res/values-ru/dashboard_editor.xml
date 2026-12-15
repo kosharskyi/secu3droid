@@ -130,4 +130,22 @@
     <string name="dashboard_layers_expand">Развернуть группу</string>
     <string name="dashboard_layers_collapse">Свернуть группу</string>
     <string name="dashboard_layers_drag">Перетащите, чтобы изменить порядок</string>
+
+    <string name="dashboard_arrange">Компоновка</string>
+    <string name="dashboard_arrange_side">Перенести инструменты на другую сторону</string>
+    <string name="dashboard_arrange_canvas">Выровнять по холсту</string>
+    <string name="dashboard_arrange_group">Выровнять по группе</string>
+    <string name="dashboard_arrange_selection">Выровнять по выделению</string>
+    <string name="dashboard_arrange_size">По наибольшим размерам</string>
+    <string name="dashboard_arrange_spacing">Равные интервалы</string>
+    <string name="dashboard_arrange_left">Слева</string>
+    <string name="dashboard_arrange_center_x">Центр по X</string>
+    <string name="dashboard_arrange_right">Справа</string>
+    <string name="dashboard_arrange_top">Сверху</string>
+    <string name="dashboard_arrange_center_y">Центр по Y</string>
+    <string name="dashboard_arrange_bottom">Снизу</string>
+    <string name="dashboard_arrange_both">Размер</string>
+    <string name="dashboard_arrange_space_x">По горизонтали</string>
+    <string name="dashboard_arrange_space_y">По вертикали</string>
+    <string name="dashboard_arrange_preview">Просмотр</string>
 </resources>

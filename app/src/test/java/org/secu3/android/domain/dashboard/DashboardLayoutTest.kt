@@ -11,6 +11,77 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardLayoutTest {
     @Test
+    fun singleAlignmentUsesFreeParentContentAndDoesNotResizeSmallLayers() {
+        val group = DashboardElement("g", DashboardKind.Group, DashboardBounds(.1f, .2f, .7f, .6f), padding = 12f)
+        val b = DashboardBounds(.2f, .3f, .01f, .1f)
+        val child = DashboardElement("c", DashboardKind.Text, b, parentId = group.id)
+        val layout = DashboardLayout(listOf(group, child))
+        val cases = mapOf(
+            DashboardArrangement.Left to b.copy(x = 0f), DashboardArrangement.CenterX to b.copy(x = .495f),
+            DashboardArrangement.Right to b.copy(x = .99f), DashboardArrangement.Top to b.copy(y = 0f),
+            DashboardArrangement.CenterY to b.copy(y = .45f), DashboardArrangement.Bottom to b.copy(y = .9f),
+        )
+        for ((action, expected) in cases) {
+            val result = layout.arrange(setOf(child.id), action)
+            assertEquals(group, result.elements.first())
+            assertBounds(expected, result.elements.last().bounds)
+            assertEquals(result, result.arrange(setOf(child.id), action))
+        }
+        val moved = layout.arrange(setOf(group.id), DashboardArrangement.Left)
+        assertEquals(0f, moved.elements.first().bounds.x)
+        assertEquals(child, moved.elements.last())
+    }
+
+    @Test
+    fun alignmentUsesSelectionEnvelopeAndSizingClampsCentersInsideParent() {
+        val a = DashboardElement("a", DashboardKind.Text, DashboardBounds(.01f, .1f, .2f, .35f))
+        val b = a.copy(id = "b", bounds = DashboardBounds(.5f, .8f, .4f, .1f))
+        val original = DashboardLayout(listOf(a, b))
+        val ids = setOf("b", "a")
+        val centered = original.arrange(ids, DashboardArrangement.CenterX).arrange(ids, DashboardArrangement.CenterY)
+        assertBounds(a.bounds.copy(x = .355f, y = .325f), centered.elements.first().bounds)
+        assertBounds(b.bounds.copy(x = .255f, y = .45f), centered.elements.last().bounds)
+        val edges = original.arrange(ids, DashboardArrangement.Right).arrange(ids, DashboardArrangement.Bottom)
+        assertBounds(a.bounds.copy(x = .7f, y = .55f), edges.elements.first().bounds)
+        assertEquals(b, edges.elements.last())
+        val width = original.arrange(ids, DashboardArrangement.MatchWidth)
+        assertBounds(a.bounds.copy(x = 0f, width = .4f), width.elements.first().bounds)
+        assertEquals(b, width.elements.last())
+        val size = width.arrange(ids, DashboardArrangement.MatchHeight)
+        assertBounds(b.bounds.copy(y = .65f, height = .35f), size.elements.last().bounds)
+        assertEquals(size, original.arrange(ids, DashboardArrangement.MatchSize))
+    }
+
+    @Test
+    fun distributingUnequalLayersKeepsEndsAndDocumentOrderOnBothAxes() {
+        val a = DashboardElement("a", DashboardKind.Text, DashboardBounds(.1f, .1f, .2f, .1f))
+        val b = a.copy(id = "b", bounds = DashboardBounds(.2f, .16f, .1f, .3f))
+        val c = a.copy(id = "c", bounds = DashboardBounds(.7f, .8f, .15f, .2f))
+        val original = DashboardLayout(listOf(c, a, b))
+        val ids = setOf("a", "b", "c")
+        val result = original.arrange(ids, DashboardArrangement.SpaceX).arrange(ids, DashboardArrangement.SpaceY)
+        assertEquals(listOf(c, a), result.elements.take(2))
+        assertBounds(b.bounds.copy(x = .45f, y = .35f), result.elements.last().bounds)
+        assertEquals(result, result.arrange(ids, DashboardArrangement.SpaceX))
+        assertEquals(original, original.arrange(setOf("a", "b"), DashboardArrangement.SpaceX))
+        val crowded = original.change(b.copy(bounds = b.bounds.copy(width = .6f)))
+        assertEquals(crowded, crowded.arrange(ids, DashboardArrangement.SpaceX))
+    }
+
+    @Test
+    fun arrangementRejectsPackedChildrenMixedFramesAndMissingLayers() {
+        val layout = DashboardLayout.factory()
+        for (ids in listOf(emptySet(), setOf("oil"), setOf("left", "missing"), setOf("fuel", "fuel-label"),
+            setOf("fuel-label", "voltage-label"), setOf("connection", "oil"))) {
+            assertFalse(layout.canArrange(ids))
+            for (action in DashboardArrangement.entries) assertEquals(layout, layout.arrange(ids, action))
+        }
+        assertTrue(layout.canArrange(setOf("warnings", "left")))
+        assertTrue(layout.canArrange(setOf("fuel-value", "fuel-unit")))
+        assertEquals(layout, layout.arrange(setOf("fuel", "voltage", "coolant"), DashboardArrangement.SpaceX))
+    }
+
+    @Test
     fun movingLayerUsesOnlySiblingSlotsAndPreservesGroupGeometry() {
         val original = DashboardLayout.factory()
         val moved = original.moveLayer("fuel", "warnings")

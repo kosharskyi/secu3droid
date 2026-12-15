@@ -360,6 +360,7 @@ class DashboardGaugeNavigationTest {
         composeRule.onNodeWithTag("dashboard-layer-connection").assertIsDisplayed().assertIsSelected()
         composeRule.onNodeWithTag("dashboard-layer-hidden-check-engine", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard-layer-check-engine").performClick()
+        composeRule.onNodeWithTag("dashboard-layers-arrange").assertIsNotEnabled()
         composeRule.onNodeWithTag("dashboard-layer-edit-check-engine").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("dashboard-properties").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard-properties-close").performClick()
@@ -430,6 +431,79 @@ class DashboardGaugeNavigationTest {
         composeRule.onNodeWithTag("dashboard-edit-element").assertDoesNotExist()
         composeRule.onNodeWithTag("dashboard-element-left").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard-element-right").assertIsDisplayed()
+    }
+
+    @Test
+    fun singleArrangementPreviewsFromPropertiesAndCanBeCancelled() {
+        openDialProperties()
+        val left = composeRule.onNodeWithTag("dashboard-element-left")
+        val original = left.fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithTag("dashboard-properties-tab-2").performClick()
+        composeRule.onNodeWithTag("dashboard-properties-arrange").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-arrange-apply").assertIsNotEnabled()
+        composeRule.onNodeWithTag("dashboard-arrange-Right").performScrollTo().assertIsDisplayed().performClick()
+        val canvas = composeRule.onNodeWithTag("dashboard-canvas")
+        assertEquals(canvas.fetchSemanticsNode().boundsInRoot.right, left.fetchSemanticsNode().boundsInRoot.right, 1f)
+        composeRule.onNodeWithTag("dashboard-arrange-CenterX").performScrollTo().performClick()
+        assertEquals(canvas.fetchSemanticsNode().boundsInRoot.center.x, left.fetchSemanticsNode().boundsInRoot.center.x, 1f)
+        canvas.performTouchInput { swipe(Offset(width * .4f, height * .5f), Offset(width * .2f, height * .5f)) }
+        assertEquals(canvas.fetchSemanticsNode().boundsInRoot.center.x, left.fetchSemanticsNode().boundsInRoot.center.x, 1f)
+        composeRule.onNodeWithTag("dashboard-arrange-close").performClick()
+        assertEquals(original, left.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+        action("undo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun arrangementShowsBothGapToolsForThreeCardsAndKeepsSelectionOnSideChange() {
+        openEditor()
+        action("layers").performClick()
+        composeRule.onNodeWithTag("dashboard-layers-select").performClick()
+        for (id in listOf("coolant", "voltage", "fuel")) {
+            composeRule.onNodeWithTag("dashboard-layer-$id").performScrollTo().performClick()
+        }
+        composeRule.onNodeWithTag("dashboard-layers-arrange").performClick()
+        for (axis in listOf("X", "Y")) {
+            composeRule.onNodeWithTag("dashboard-arrange-Space$axis").performScrollTo().assertIsDisplayed().assertIsNotEnabled()
+        }
+        val panel = composeRule.onNodeWithTag("dashboard-arrange")
+        val before = panel.fetchSemanticsNode().boundsInRoot.center.x
+        val right = composeRule.onNodeWithTag("dashboard-arrange-Right")
+        right.performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-arrange-side").performClick()
+        assertTrue(panel.fetchSemanticsNode().boundsInRoot.center.x < before)
+        right.assertIsSelected()
+        composeRule.onNodeWithTag("dashboard-arrange-close").performClick()
+        composeRule.onNodeWithTag("dashboard-layer-voltage").assertIsSelected()
+    }
+
+    @Test
+    fun multiArrangementAppliesOnlyTheLastPreviewAsOneUndo() {
+        openEditor()
+        val left = composeRule.onNodeWithTag("dashboard-element-left")
+        val right = composeRule.onNodeWithTag("dashboard-element-right")
+        val original = left.fetchSemanticsNode().boundsInRoot to right.fetchSemanticsNode().boundsInRoot
+        action("layers").performClick()
+        composeRule.onNodeWithTag("dashboard-layer-left").performScrollTo().performTouchInput { longClick() }
+        composeRule.onNodeWithTag("dashboard-layer-right").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-layers-arrange").performClick()
+        composeRule.onNodeWithTag("dashboard-arrange-MatchWidth").assertIsNotEnabled()
+        composeRule.onNodeWithTag("dashboard-arrange-Left").performScrollTo().performClick()
+        assertEquals(original.first, right.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag("dashboard-arrange-CenterX").performClick()
+        val aligned = left.fetchSemanticsNode().boundsInRoot
+        assertEquals(aligned, right.fetchSemanticsNode().boundsInRoot)
+        assertTrue(aligned.left > original.first.left)
+        composeRule.onNodeWithTag("dashboard-arrange-apply").performClick()
+        composeRule.onNodeWithTag("dashboard-layer-left").assertIsSelected()
+        composeRule.onNodeWithTag("dashboard-layer-right").assertIsSelected()
+        composeRule.onNodeWithTag("dashboard-layers-close").performClick()
+        action("undo").performClick()
+        assertEquals(original, left.fetchSemanticsNode().boundsInRoot to right.fetchSemanticsNode().boundsInRoot)
+        action("undo").assertIsNotEnabled()
+        action("redo").performClick()
+        assertEquals(aligned, left.fetchSemanticsNode().boundsInRoot)
+        assertEquals(aligned, right.fetchSemanticsNode().boundsInRoot)
     }
 
     private fun openEditor() {

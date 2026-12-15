@@ -49,6 +49,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
+import org.secu3.android.domain.dashboard.DashboardArrangement
 import org.secu3.android.domain.dashboard.DashboardBounds
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
@@ -78,6 +79,7 @@ internal fun DashboardEditorScreen(
     onTransform: (String, DashboardBounds) -> Unit,
     onTransformEnd: () -> Unit,
     onGroup: () -> Unit,
+    onArrange: (DashboardArrangement) -> Unit,
     onUngroup: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
@@ -100,6 +102,12 @@ internal fun DashboardEditorScreen(
     var selecting by rememberSaveable { mutableStateOf(false) }
     val layerPanelState = rememberSaveableStateHolder()
     var showProperties by rememberSaveable { mutableStateOf(false) }
+    var showArrange by rememberSaveable { mutableStateOf(false) }
+    var pending by rememberSaveable { mutableStateOf<DashboardArrangement?>(null) }
+    fun closeArrange() {
+        pending = null
+        showArrange = false
+    }
     var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     val selected = state.layout?.elements?.singleOrNull { it.id in state.selection }
@@ -137,6 +145,7 @@ internal fun DashboardEditorScreen(
     BackHandler(enabled = !busy) {
         when {
             showAddDialog || showLeaveDialog || showResetDialog -> Unit
+            showArrange -> closeArrange()
             editing -> showProperties = false
             multi -> clearSelection()
             showLayers -> closeLayers()
@@ -149,8 +158,14 @@ internal fun DashboardEditorScreen(
         val layout = state.layout
         when {
             layout != null -> {
+                val arranging = showArrange && state.selection.isNotEmpty() && (editing || showLayers)
+                val choices = remember(arranging, layout, state.selection) {
+                    if (arranging) DashboardArrangement.entries.associateWith { layout.arrange(state.selection, it) }
+                        .filterValues { it != layout }
+                    else emptyMap()
+                }
                 DashboardCanvas(
-                    layout = layout,
+                    layout = choices[pending] ?: layout,
                     presentationCatalog = presentationCatalog,
                     gaugeDialRenderer = gaugeDialRenderer,
                     modifier = Modifier.fillMaxSize(),
@@ -160,7 +175,7 @@ internal fun DashboardEditorScreen(
                     snap = state.snap && !previewing,
                     guides = state.guides,
                     showBounds = showBounds,
-                    onSelect = if (previewing || busy) null else { id ->
+                    onSelect = if (previewing || busy || arranging) null else { id ->
                         if (editing) focus.clearFocus()
                         if (id == null) {
                             showProperties = false
@@ -173,9 +188,20 @@ internal fun DashboardEditorScreen(
                     },
                     protectControls = true,
                     onTransformStart = onTransformStart,
-                    onTransform = if (multi) null else onTransform,
+                    onTransform = if (multi || arranging) null else onTransform,
                     onTransformEnd = onTransformEnd,
-                    selectionOverlay = if (showProperties && selected != null) { bounds ->
+                    selectionOverlay = if (arranging) { bounds ->
+                        DashboardArrangePanel(
+                            bounds = bounds,
+                            count = state.selection.size,
+                            inGroup = selected?.parentId != null,
+                            available = choices.keys,
+                            pending = pending,
+                            onPreview = { pending = it },
+                            onApply = { pending?.let(onArrange); closeArrange() },
+                            onClose = ::closeArrange,
+                        )
+                    } else if (showProperties && selected != null) { bounds ->
                         DashboardProperties(
                             element = selected,
                             bounds = bounds,
@@ -188,6 +214,7 @@ internal fun DashboardEditorScreen(
                             importing = state.importing,
                             onChange = onChange,
                             onSliding = { if (it) onTransformStart() else onTransformEnd() },
+                            onArrange = { focus.clearFocus(); showArrange = true },
                             onClose = { showProperties = false },
                             onUngroup = { showProperties = false; onUngroup() },
                             onDuplicate = onDuplicate,
@@ -213,6 +240,7 @@ internal fun DashboardEditorScreen(
                                     showProperties = true
                                 },
                                 onMove = onMoveLayer,
+                                onArrange = { showArrange = true },
                                 onGroup = { selecting = false; onGroup() },
                                 onUngroup = onUngroup,
                                 onDuplicate = onDuplicate,

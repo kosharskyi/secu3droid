@@ -93,6 +93,7 @@ internal fun BoxScope.DashboardProperties(
     importing: Boolean,
     onChange: (DashboardElement) -> Unit,
     onSliding: (Boolean) -> Unit,
+    onArrange: () -> Unit,
     onClose: () -> Unit,
     onUngroup: () -> Unit,
     onDuplicate: () -> Unit,
@@ -155,7 +156,7 @@ internal fun BoxScope.DashboardProperties(
                         when (tab) {
                             0 -> DataProperties(element, catalog, importing, onChange, onImportIcon, onSliding)
                             1 -> AppearanceProperties(element, catalog, renderer, timingMode, onChange, onSliding)
-                            2 -> PositionProperties(element, packed, onChange, onSliding)
+                            2 -> PositionProperties(element, packed, onArrange, onChange, onSliding)
                         }
                     }
                 }
@@ -453,9 +454,15 @@ private fun StylePicker(
 private fun PositionProperties(
     element: DashboardElement,
     packed: Boolean,
+    onArrange: () -> Unit,
     onChange: (DashboardElement) -> Unit,
     onSliding: (Boolean) -> Unit,
 ) {
+    if (!packed) {
+        OutlinedButton(onClick = onArrange, modifier = Modifier.fillMaxWidth().testTag("dashboard-properties-arrange")) {
+            Text(stringResource(if (element.parentId == null) R.string.dashboard_arrange_canvas else R.string.dashboard_arrange_group))
+        }
+    }
     if (element.kind == DashboardKind.Group) {
         BooleanField(stringResource(R.string.dashboard_editor_pack_visible), element.packVisibleChildren == true,
             Modifier.testTag("dashboard-editor-pack-visible")) { onChange(element.copy(packVisibleChildren = it)) }

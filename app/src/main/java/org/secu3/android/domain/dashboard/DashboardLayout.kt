@@ -5,6 +5,7 @@ import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.round
 
 @Keep
@@ -43,6 +44,9 @@ data class DashboardBounds(val x: Float, val y: Float, val width: Float, val hei
 @Keep enum class DashboardIcon { CheckEngine, Fan, Fuel, Oil, Lock }
 @Keep enum class DashboardAlignment { Start, Center, End }
 enum class DashboardCondition { Active, Inactive, Unavailable }
+enum class DashboardArrangement {
+    Left, CenterX, Right, Top, CenterY, Bottom, MatchWidth, MatchHeight, MatchSize, SpaceX, SpaceY,
+}
 
 @Keep
 data class DashboardAppearance(val visible: Boolean = true, val color: Long? = null)
@@ -199,6 +203,84 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
         })
     }
 
+    private fun arrangeableParts(selected: Set<String>): List<DashboardElement> {
+        val parts = elements.filter { it.id in selected }
+        if (parts.isEmpty() || parts.size != selected.size) return emptyList()
+        val parent = parts.first().parentId
+        if (parts.any { it.parentId != parent }) return emptyList()
+        if (parent != null && elements.none { it.id == parent && it.packVisibleChildren != true }) return emptyList()
+        return parts
+    }
+
+    fun canArrange(selected: Set<String>) = arrangeableParts(selected).isNotEmpty()
+
+    fun arrange(selected: Set<String>, action: DashboardArrangement): DashboardLayout {
+        val parts = arrangeableParts(selected)
+        if (parts.isEmpty()) return this
+        val single = parts.size == 1
+        val left = if (single) 0f else parts.minOf { it.bounds.x }
+        val top = if (single) 0f else parts.minOf { it.bounds.y }
+        val right = if (single) 1f else parts.maxOf { it.bounds.x + it.bounds.width }
+        val bottom = if (single) 1f else parts.maxOf { it.bounds.y + it.bounds.height }
+
+        fun update(transform: (DashboardBounds) -> DashboardBounds) = copy(elements = elements.map { element ->
+            if (element.id !in selected) return@map element
+            val b = element.bounds
+            val updated = transform(b)
+            val x = updated.x.coerceIn(0f, (1f - updated.width).coerceAtLeast(0f))
+            val y = updated.y.coerceIn(0f, (1f - updated.height).coerceAtLeast(0f))
+            element.copy(bounds = updated.copy(
+                x = if (abs(x - b.x) < POSITION_EPSILON) b.x else x,
+                y = if (abs(y - b.y) < POSITION_EPSILON) b.y else y,
+            ))
+        })
+
+        return when (action) {
+            DashboardArrangement.Left -> update { it.copy(x = left) }
+            DashboardArrangement.CenterX -> update { it.copy(x = (left + right - it.width) / 2) }
+            DashboardArrangement.Right -> update { it.copy(x = right - it.width) }
+            DashboardArrangement.Top -> update { it.copy(y = top) }
+            DashboardArrangement.CenterY -> update { it.copy(y = (top + bottom - it.height) / 2) }
+            DashboardArrangement.Bottom -> update { it.copy(y = bottom - it.height) }
+            DashboardArrangement.MatchWidth, DashboardArrangement.MatchHeight, DashboardArrangement.MatchSize -> {
+                val widest = parts.maxOf { it.bounds.width }
+                val tallest = parts.maxOf { it.bounds.height }
+                update { b ->
+                    val w = if (action == DashboardArrangement.MatchHeight) b.width else widest
+                    val h = if (action == DashboardArrangement.MatchWidth) b.height else tallest
+                    b.copy(x = b.x + (b.width - w) / 2, y = b.y + (b.height - h) / 2, width = w, height = h)
+                }
+            }
+            DashboardArrangement.SpaceX -> distribute(parts, horizontal = true)
+            DashboardArrangement.SpaceY -> distribute(parts, horizontal = false)
+        }
+    }
+
+    private fun distribute(parts: List<DashboardElement>, horizontal: Boolean): DashboardLayout {
+        if (parts.size < 3) return this
+        fun start(b: DashboardBounds) = if (horizontal) b.x else b.y
+        fun size(b: DashboardBounds) = if (horizontal) b.width else b.height
+        val sorted = parts.sortedBy { start(it.bounds) }
+        val first = sorted.first().bounds
+        val last = sorted.last().bounds
+        val middle = sorted.subList(1, sorted.lastIndex)
+        val free = start(last) - start(first) - size(first) - middle.sumOf { size(it.bounds).toDouble() }
+        if (free < -POSITION_EPSILON) return this
+        val gap = free.coerceAtLeast(0.0) / sorted.lastIndex
+        var next = start(first) + size(first) + gap
+        val positions = middle.associate { element ->
+            val position = next.toFloat()
+            next += size(element.bounds) + gap
+            element.id to position
+        }
+        return copy(elements = elements.map { element ->
+            val position = positions[element.id] ?: return@map element
+            val b = element.bounds
+            if (abs(position - start(b)) < POSITION_EPSILON) element
+            else element.copy(bounds = if (horizontal) b.copy(x = position) else b.copy(y = position))
+        })
+    }
+
     fun group(selected: Set<String>): Pair<DashboardLayout, Set<String>> {
         val parts = elements.filter { it.id in selected }
         if (parts.size < 2 || parts.any { it.parentId != null || it.kind == DashboardKind.Group }) return this to selected
@@ -296,6 +378,7 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
         const val ASPECT_RATIO = 16f / 9f
         const val REFERENCE_WIDTH = 640f
         const val GRID_STEPS = 20
+        private const val POSITION_EPSILON = .000001f
 
         fun factory(
             left: GaugeType = GaugeType.RPM,

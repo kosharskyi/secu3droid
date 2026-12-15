@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.secu3.android.domain.dashboard.DashboardArrangement
 import org.secu3.android.domain.dashboard.DashboardBounds
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
@@ -130,6 +131,7 @@ class DashboardEditorViewModel @Inject constructor(
     }
 
     fun group() = edit { layout, selection -> layout.group(selection) }
+    fun arrange(action: DashboardArrangement) = edit { layout, selection -> layout.arrange(selection, action) to selection }
     fun ungroup() = edit { layout, selection -> layout.ungroup(selection, state.value.preview) }
     fun duplicate() = edit { layout, selection -> layout.duplicate(selection) }
     fun delete() = edit { layout, selection -> layout.delete(selection) to emptySet() }

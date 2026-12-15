@@ -8,7 +8,11 @@ Keep the opposite edge in place even when it is off the grid. Apply snapping in 
 
 ## Alignment guides use the unsnapped drag position
 
-Match corresponding edges and centers of visible siblings in the same parent frame. Measure proximity in display units so a small group's guide feels like a top-level guide. A match takes priority over the grid on its axis. Drop the guide as soon as the pointer leaves the tolerance, even if the grid still rounds to the same position.
+Match corresponding edges and centers of visible siblings and the local parent frame. During resize only the dragged edges can match a guide. Measure proximity in display units so a small group's guide feels like a top-level guide. A match takes priority over the grid on its axis. Drop the guide as soon as the pointer leaves the tolerance, even if the grid still rounds to the same position.
+
+## Arrangement previews retain outlines with gestures disabled
+
+The editor renders the candidate layout with an overlay and no selection callback. Use the original draft for every candidate so switching tools cannot accumulate edits. Android Back and panel dismissal must discard the candidate without changing history.
 
 ## The controls use the same screen corner on both routes
 

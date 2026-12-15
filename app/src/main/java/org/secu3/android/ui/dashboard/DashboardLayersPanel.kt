@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.filled.AlignHorizontalCenter
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Checklist
@@ -103,6 +104,7 @@ internal fun BoxScope.DashboardLayersPanel(
     onClose: () -> Unit,
     onEdit: (String) -> Unit,
     onMove: (String, String) -> Unit,
+    onArrange: () -> Unit,
     onGroup: () -> Unit,
     onUngroup: () -> Unit,
     onDuplicate: () -> Unit,
@@ -138,11 +140,20 @@ internal fun BoxScope.DashboardLayersPanel(
             Column {
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (multi) stringResource(R.string.dashboard_layers_selected, selection.size)
+                        if (multi && compact && selected.isNotEmpty()) selection.size.toString()
+                        else if (multi) stringResource(R.string.dashboard_layers_selected, selection.size)
                         else stringResource(R.string.dashboard_editor_layers),
                         Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
+                    if (selected.isNotEmpty()) {
+                        IconButton(
+                            onClick = onArrange, enabled = layout.canArrange(selection),
+                            modifier = Modifier.testTag("dashboard-layers-arrange"),
+                        ) {
+                            Icon(Icons.Filled.AlignHorizontalCenter, stringResource(R.string.dashboard_arrange))
+                        }
+                    }
                     IconButton(
                         onClick = if (multi) onClear else onStartMulti, enabled = rows.isNotEmpty(),
                         modifier = Modifier.testTag("dashboard-layers-select"),

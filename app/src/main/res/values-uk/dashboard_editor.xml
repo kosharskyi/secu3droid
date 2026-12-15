@@ -130,4 +130,22 @@
     <string name="dashboard_layers_expand">Розгорнути групу</string>
     <string name="dashboard_layers_collapse">Згорнути групу</string>
     <string name="dashboard_layers_drag">Перетягніть, щоб змінити порядок</string>
+
+    <string name="dashboard_arrange">Компонування</string>
+    <string name="dashboard_arrange_side">Перенести інструменти на інший бік</string>
+    <string name="dashboard_arrange_canvas">Вирівняти за полотном</string>
+    <string name="dashboard_arrange_group">Вирівняти за групою</string>
+    <string name="dashboard_arrange_selection">Вирівняти за виділенням</string>
+    <string name="dashboard_arrange_size">За найбільшими розмірами</string>
+    <string name="dashboard_arrange_spacing">Рівні проміжки</string>
+    <string name="dashboard_arrange_left">Ліворуч</string>
+    <string name="dashboard_arrange_center_x">Центр по X</string>
+    <string name="dashboard_arrange_right">Праворуч</string>
+    <string name="dashboard_arrange_top">Вгорі</string>
+    <string name="dashboard_arrange_center_y">Центр по Y</string>
+    <string name="dashboard_arrange_bottom">Внизу</string>
+    <string name="dashboard_arrange_both">Розмір</string>
+    <string name="dashboard_arrange_space_x">По горизонталі</string>
+    <string name="dashboard_arrange_space_y">По вертикалі</string>
+    <string name="dashboard_arrange_preview">Перегляд</string>
 </resources>

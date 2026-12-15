@@ -57,6 +57,7 @@ internal fun DashboardEditorRoute(
             onTransform = viewModel::transform,
             onTransformEnd = viewModel::endTransform,
             onGroup = viewModel::group,
+            onArrange = viewModel::arrange,
             onUngroup = viewModel::ungroup,
             onDuplicate = viewModel::duplicate,
             onDelete = viewModel::delete,
