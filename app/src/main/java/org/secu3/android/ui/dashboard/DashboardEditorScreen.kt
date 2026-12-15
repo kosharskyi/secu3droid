@@ -68,6 +68,8 @@ import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.models.InjectionTimingMode
+import org.secu3.android.models.sensors.GaugeType
+import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 
@@ -83,8 +85,8 @@ internal fun DashboardEditorScreen(
     onReload: () -> Unit,
     onRecover: () -> Unit,
     onSelect: (String?, Boolean) -> Unit,
-    onAdd: (DashboardKind) -> Unit,
-    onAddReadout: () -> Unit,
+    onAdd: (DashboardKind, GaugeType?, IndicatorType?, DashboardSignal?) -> Unit,
+    onAddReadout: (GaugeType) -> Unit,
     onChange: (DashboardElement) -> Unit,
     onTransformStart: () -> Unit,
     onTransform: (String, DashboardBounds) -> Unit,
@@ -251,10 +253,18 @@ internal fun DashboardEditorScreen(
     }
 
     if (showAddDialog) {
-        AddElementDialog(
+        DashboardElementCatalog(
+            catalog = presentationCatalog,
             onDismiss = { showAddDialog = false },
-            onAdd = { kind -> showAddDialog = false; onAdd(kind) },
-            onAddReadout = { showAddDialog = false; onAddReadout() },
+            onAdd = { kind, gauge, indicator, signal ->
+                showAddDialog = false
+                onAdd(kind, gauge, indicator, signal)
+                if (kind == DashboardKind.Text) {
+                    propertyTab = 0
+                    showProperties = true
+                }
+            },
+            onAddReadout = { showAddDialog = false; onAddReadout(it) },
         )
     }
     if (showLayersDialog && state.layout != null) {
@@ -329,28 +339,6 @@ private fun ErrorRecovery(
         Text(stringResource(R.string.dashboard_editor_load_error))
         Button(onClick = onReload) { Text(stringResource(R.string.dashboard_editor_retry)) }
         if (invalidLayout) TextButton(onClick = onRecover) { Text(stringResource(R.string.dashboard_editor_factory)) }
-    }
-}
-
-@Composable
-private fun AddElementDialog(
-    onDismiss: () -> Unit,
-    onAdd: (DashboardKind) -> Unit,
-    onAddReadout: () -> Unit,
-) {
-    EditorDialog(stringResource(R.string.dashboard_editor_add), onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            DashboardKind.entries.filter { it != DashboardKind.Group }.forEach { kind ->
-                OutlinedButton(
-                    onClick = { onAdd(kind) },
-                    modifier = Modifier.fillMaxWidth().testTag("dashboard-add-${kind.name}"),
-                ) { Text(kindLabel(kind)) }
-            }
-            OutlinedButton(
-                onClick = onAddReadout,
-                modifier = Modifier.fillMaxWidth().testTag("dashboard-add-readout"),
-            ) { Text(stringResource(R.string.dashboard_editor_add_readout)) }
-        }
     }
 }
 
@@ -560,7 +548,7 @@ internal fun elementLabel(element: DashboardElement, catalog: SensorPresentation
     }
 
 @Composable
-private fun kindLabel(kind: DashboardKind): String = stringResource(when (kind) {
+internal fun kindLabel(kind: DashboardKind): String = stringResource(when (kind) {
     DashboardKind.Dial -> R.string.dashboard_editor_add_dial
     DashboardKind.Bar -> R.string.dashboard_editor_add_bar
     DashboardKind.Graph -> R.string.dashboard_editor_add_graph

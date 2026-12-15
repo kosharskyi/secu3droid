@@ -73,11 +73,8 @@ import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardIcon
 import org.secu3.android.domain.dashboard.DashboardKind
-import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.InjectionTimingMode
-import org.secu3.android.models.sensors.GaugeType
-import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.GaugeScale
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
@@ -231,8 +228,7 @@ private fun DataProperties(
     if (element.kind in setOf(DashboardKind.Dial, DashboardKind.Bar, DashboardKind.Graph,
             DashboardKind.Value, DashboardKind.Caption, DashboardKind.Unit)
     ) {
-        Choice(stringResource(R.string.dashboard_editor_sensor), GaugeType.entries, element.gauge,
-            { stringResource(catalog.gauge(it).title) }) { onChange(element.copy(gauge = it)) }
+        DashboardSourceField(catalog, gauges = true, element, onChange)
     }
     if (element.kind == DashboardKind.Icon) {
         Choice(stringResource(R.string.dashboard_editor_icon), DashboardIcon.entries,
@@ -245,15 +241,7 @@ private fun DataProperties(
         }
     }
     HorizontalDivider()
-    Choice(stringResource(R.string.dashboard_editor_signal), IndicatorType.entries, element.indicator,
-        { stringResource(catalog.indicatorTitle(it)) },
-        onClear = { onChange(element.copy(indicator = null)) }) {
-        onChange(element.copy(indicator = it, systemSignal = null))
-    }
-    Choice(stringResource(R.string.dashboard_editor_system_signal), DashboardSignal.entries, element.systemSignal,
-        { dashboardSignalLabel(it) }, onClear = { onChange(element.copy(systemSignal = null)) }) {
-        onChange(element.copy(systemSignal = it, indicator = null))
-    }
+    DashboardSourceField(catalog, gauges = false, element, onChange)
     if (element.indicator != null || element.systemSignal != null) {
         DashboardCondition.entries.forEach { condition ->
             val appearance = element.appearance(condition)
@@ -282,7 +270,6 @@ private fun <T : Any> Choice(
     selected: T?,
     optionLabel: @Composable (T) -> String,
     emptyLabel: String = stringResource(R.string.dashboard_editor_none),
-    onClear: (() -> Unit)? = null,
     onSelected: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -299,10 +286,6 @@ private fun <T : Any> Choice(
             }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            if (onClear != null) DropdownMenuItem(
-                text = { Text(stringResource(R.string.dashboard_editor_none)) },
-                onClick = { onClear(); expanded = false },
-            )
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(optionLabel(option)) },

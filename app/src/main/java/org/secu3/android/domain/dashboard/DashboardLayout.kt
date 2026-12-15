@@ -135,19 +135,20 @@ data class DashboardElement(
             kind = kind,
             bounds = bounds,
             parentId = parentId,
-            gauge = when (kind) {
-                DashboardKind.Dial, DashboardKind.Bar, DashboardKind.Graph, DashboardKind.Value,
-                DashboardKind.Caption, DashboardKind.Unit -> GaugeType.RPM
-                else -> null
-            },
-            indicator = IndicatorType.CHECK_ENGINE.takeIf { kind == DashboardKind.Indicator || kind == DashboardKind.Icon },
         )
     }
 }
 
 @Keep
 data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
-    fun add(kind: DashboardKind, selectedId: String?): Pair<DashboardLayout, Set<String>> {
+    fun add(
+        kind: DashboardKind,
+        selectedId: String?,
+        gauge: GaugeType? = null,
+        indicator: IndicatorType? = null,
+        systemSignal: DashboardSignal? = null,
+    ): Pair<DashboardLayout, Set<String>> {
+        require(indicator == null || systemSignal == null)
         val parent = elements.firstOrNull { it.id == selectedId }?.let {
             if (it.kind == DashboardKind.Group) it.id else it.parentId
         }
@@ -157,19 +158,27 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
             DashboardKind.Icon, DashboardKind.Indicator -> DashboardBounds(.43f, .40f, .14f, .20f)
             else -> DashboardBounds(.3f, .40f, .4f, .20f)
         }
-        val element = DashboardElement.create(kind, bounds, parent.takeUnless { kind == DashboardKind.Group })
+        val element = DashboardElement.create(kind, bounds, parent.takeUnless { kind == DashboardKind.Group }).copy(
+            gauge = when (kind) {
+                DashboardKind.Dial, DashboardKind.Bar, DashboardKind.Graph, DashboardKind.Value,
+                DashboardKind.Caption, DashboardKind.Unit -> gauge ?: GaugeType.RPM
+                else -> null
+            },
+            indicator = indicator,
+            systemSignal = systemSignal,
+        )
         return copy(elements = elements + element) to setOf(element.id)
     }
 
-    fun addReadout(): Pair<DashboardLayout, Set<String>> {
+    fun addReadout(gauge: GaugeType): Pair<DashboardLayout, Set<String>> {
         val group = DashboardElement.create(DashboardKind.Group, DashboardBounds(.27f, .39f, .46f, .22f))
             .copy(background = 0x226687a0, corner = 8f)
         val caption = DashboardElement.create(DashboardKind.Caption, DashboardBounds(.03f, .04f, .94f, .36f), group.id)
-            .copy(fontSize = 16f)
+            .copy(gauge = gauge, fontSize = 16f)
         val value = DashboardElement.create(DashboardKind.Value, DashboardBounds(.06f, .40f, .65f, .55f), group.id)
-            .copy(fontSize = 30f)
+            .copy(gauge = gauge, fontSize = 30f)
         val unit = DashboardElement.create(DashboardKind.Unit, DashboardBounds(.71f, .40f, .25f, .55f), group.id)
-            .copy(fontSize = 16f)
+            .copy(gauge = gauge, fontSize = 16f)
         return copy(elements = elements + listOf(group, caption, value, unit)) to setOf(group.id)
     }
 

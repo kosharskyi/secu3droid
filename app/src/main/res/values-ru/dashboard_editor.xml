@@ -16,7 +16,7 @@
     <string name="dashboard_editor_add_text">Текст</string>
     <string name="dashboard_editor_add_indicator">Индикатор</string>
     <string name="dashboard_editor_add_icon">Значок</string>
-    <string name="dashboard_editor_add_readout">Значение + единица</string>
+    <string name="dashboard_editor_add_readout">Карточка показания</string>
     <string name="dashboard_editor_undo">Отменить</string>
     <string name="dashboard_editor_snap_on">Сетка включена</string>
     <string name="dashboard_editor_snap_off">Сетка выключена</string>
@@ -102,4 +102,22 @@
     <string name="dashboard_editor_green">Зелёный</string>
     <string name="dashboard_editor_blue">Синий</string>
     <string name="dashboard_editor_group_name">Группа</string>
+    <string name="dashboard_catalog_instruments">Приборы</string>
+    <string name="dashboard_catalog_readings">Показания</string>
+    <string name="dashboard_catalog_indication">Индикация</string>
+    <string name="dashboard_catalog_decoration">Оформление</string>
+    <string name="dashboard_catalog_templates">Готовые компоненты</string>
+    <string name="dashboard_catalog_condition">Источник состояния</string>
+    <string name="dashboard_catalog_engine">Двигатель</string>
+    <string name="dashboard_catalog_intake">Впуск и дроссель</string>
+    <string name="dashboard_catalog_thermal">Температура и охлаждение</string>
+    <string name="dashboard_catalog_fuel">Топливо и впрыск</string>
+    <string name="dashboard_catalog_mixture">Топливная смесь</string>
+    <string name="dashboard_catalog_trip">Поездка и расход топлива</string>
+    <string name="dashboard_catalog_other">Другие датчики</string>
+    <string name="dashboard_catalog_warnings">Системные предупреждения</string>
+    <string name="dashboard_catalog_indicators">Индикаторы</string>
+    <string name="dashboard_catalog_search">Название или сокращение</string>
+    <string name="dashboard_catalog_clear">Очистить поиск</string>
+    <string name="dashboard_catalog_empty">Ничего не найдено. Попробуйте другое название или сокращение.</string>
 </resources>

@@ -11,6 +11,35 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardLayoutTest {
     @Test
+    fun addingWithSourcePreservesGroupAndSelectsOnlyTheNewLayer() {
+        val start = DashboardLayout.factory()
+        val (updated, selected) = start.add(DashboardKind.Bar, "fuel-value", gauge = GaugeType.MAP)
+        val bar = updated.elements.last()
+        assertEquals("fuel", bar.parentId)
+        assertEquals(GaugeType.MAP, bar.gauge)
+        assertEquals(setOf(bar.id), selected)
+        assertEquals(start.elements, updated.elements.dropLast(1))
+        val (indicators, _) = updated.add(DashboardKind.Indicator, "warnings", systemSignal = DashboardSignal.Overheat)
+        val warning = indicators.elements.last()
+        assertEquals("warnings", warning.parentId)
+        assertEquals(DashboardSignal.Overheat, warning.systemSignal)
+        assertEquals(null, warning.indicator)
+        val (icons, _) = indicators.add(DashboardKind.Icon, null, indicator = IndicatorType.COOLING_FAN)
+        assertEquals(IndicatorType.COOLING_FAN, icons.elements.last().indicator)
+        assertEquals(null, icons.elements.last().systemSignal)
+    }
+
+    @Test
+    fun readoutBindsAllThreeChildrenToTheChosenGauge() {
+        val (layout, selected) = DashboardLayout().addReadout(GaugeType.TEMPERATURE)
+        val group = layout.elements.single { it.kind == DashboardKind.Group }
+        assertEquals(setOf(group.id), selected)
+        val parts = layout.elements.filter { it.parentId == group.id }
+        assertEquals(listOf(DashboardKind.Caption, DashboardKind.Value, DashboardKind.Unit), parts.map { it.kind })
+        assertTrue(parts.all { it.gauge == GaugeType.TEMPERATURE })
+    }
+
+    @Test
     fun factoryMigratesBothBindingsAndStyle() {
         val layout = DashboardLayout.factory(GaugeType.VOLTAGE, GaugeType.WBO_AFR, DashboardGaugeStyle.Classic)
         val dials = layout.elements.filter { it.kind == DashboardKind.Dial }

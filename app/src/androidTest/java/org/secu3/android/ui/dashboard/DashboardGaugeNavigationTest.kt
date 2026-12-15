@@ -282,6 +282,70 @@ class DashboardGaugeNavigationTest {
         hex.assertTextContains("")
     }
 
+    @Test
+    fun cancelingCatalogKeepsSelectionAndReadoutIsOneUndoStep() {
+        openDialProperties()
+        composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+        action("add").performClick()
+        composeRule.onNodeWithTag("dashboard-add-Dial").performScrollTo().performClick()
+        val grid = composeRule.onNodeWithTag("dashboard-element-grid")
+        if (composeRule.onAllNodesWithTag("dashboard-catalog-back").fetchSemanticsNodes().isNotEmpty()) {
+            grid.assertDoesNotExist()
+            composeRule.onNodeWithTag("dashboard-catalog-back").performClick()
+        } else {
+            grid.assertIsDisplayed()
+            composeRule.onNodeWithTag("dashboard-source-pane").assertIsDisplayed()
+        }
+        composeRule.onNodeWithTag("dashboard-catalog-close").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_modified)).assertDoesNotExist()
+
+        action("add").performClick()
+        composeRule.onNodeWithTag("dashboard-add-readout").performScrollTo().performClick()
+        val search = composeRule.onNodeWithTag("dashboard-source-search")
+        search.performTextReplacement("zzz404")
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_catalog_empty)).assertExists()
+        composeRule.onNodeWithTag("dashboard-source-clear").performClick()
+        search.performTextReplacement("eCt")
+        search.performImeAction()
+        composeRule.onNodeWithTag("dashboard-source-TEMPERATURE").performClick()
+        val modified = composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_modified))
+        modified.assertExists()
+        action("undo").performClick()
+        modified.assertDoesNotExist()
+        action("redo").performClick()
+        modified.assertExists()
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        composeRule.onNodeWithTag("dashboard-source-gauge").assertDoesNotExist()
+    }
+
+    @Test
+    fun dataTabSearchesLocalizedTitlesAndReplacesOrClearsConditions() {
+        openDialProperties()
+        val gauge = composeRule.onNodeWithTag("dashboard-source-gauge")
+        gauge.performClick()
+        val search = composeRule.onNodeWithTag("dashboard-source-search")
+        val title = composeRule.activity.getString(R.string.sensors_frag_coolant_temperature_label)
+        search.performTextReplacement(title.lowercase())
+        search.performImeAction()
+        composeRule.onNodeWithTag("dashboard-source-TEMPERATURE").performClick()
+        gauge.assertTextContains(title)
+        val condition = composeRule.onNodeWithTag("dashboard-source-condition")
+        condition.performScrollTo().performClick()
+        search.performTextReplacement("check engine")
+        search.performImeAction()
+        composeRule.onNodeWithTag("dashboard-source-CHECK_ENGINE").performClick()
+        condition.performScrollTo().performClick()
+        search.performTextReplacement("overheat")
+        search.performImeAction()
+        composeRule.onNodeWithTag("dashboard-source-Overheat").performClick()
+        condition.assertTextContains(composeRule.activity.getString(R.string.dashboard_warning_overheat))
+        condition.performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-source-none").performClick()
+        condition.assertTextContains(composeRule.activity.getString(R.string.dashboard_editor_none))
+        gauge.assertTextContains(title)
+    }
+
     private fun openDialProperties() {
         composeRule.waitUntil(10_000L) { composeRule.activity.rootNavigationController?.currentDestination != null }
         openDashboard()
@@ -314,6 +378,7 @@ class DashboardGaugeNavigationTest {
     private fun addGraph() {
         action("add").performClick()
         composeRule.onNodeWithTag("dashboard-add-Graph").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-source-RPM").performClick()
         composeRule.onNodeWithTag("dashboard-edit-element").assertIsDisplayed()
     }
 

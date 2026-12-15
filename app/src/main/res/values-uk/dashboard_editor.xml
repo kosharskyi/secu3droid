@@ -16,7 +16,7 @@
     <string name="dashboard_editor_add_text">Текст</string>
     <string name="dashboard_editor_add_indicator">Індикатор</string>
     <string name="dashboard_editor_add_icon">Іконка</string>
-    <string name="dashboard_editor_add_readout">Значення + одиниця</string>
+    <string name="dashboard_editor_add_readout">Картка показника</string>
     <string name="dashboard_editor_undo">Скасувати</string>
     <string name="dashboard_editor_snap_on">Сітка увімкнена</string>
     <string name="dashboard_editor_snap_off">Сітка вимкнена</string>
@@ -102,4 +102,22 @@
     <string name="dashboard_editor_green">Зелений</string>
     <string name="dashboard_editor_blue">Синій</string>
     <string name="dashboard_editor_group_name">Група</string>
+    <string name="dashboard_catalog_instruments">Прилади</string>
+    <string name="dashboard_catalog_readings">Показники</string>
+    <string name="dashboard_catalog_indication">Індикація</string>
+    <string name="dashboard_catalog_decoration">Оформлення</string>
+    <string name="dashboard_catalog_templates">Готові компоненти</string>
+    <string name="dashboard_catalog_condition">Джерело стану</string>
+    <string name="dashboard_catalog_engine">Двигун</string>
+    <string name="dashboard_catalog_intake">Впуск і дросель</string>
+    <string name="dashboard_catalog_thermal">Температури й охолодження</string>
+    <string name="dashboard_catalog_fuel">Пальне та впорскування</string>
+    <string name="dashboard_catalog_mixture">Паливна суміш</string>
+    <string name="dashboard_catalog_trip">Поїздка й витрата пального</string>
+    <string name="dashboard_catalog_other">Інші датчики</string>
+    <string name="dashboard_catalog_warnings">Системні попередження</string>
+    <string name="dashboard_catalog_indicators">Індикатори</string>
+    <string name="dashboard_catalog_search">Назва або скорочення</string>
+    <string name="dashboard_catalog_clear">Очистити пошук</string>
+    <string name="dashboard_catalog_empty">Нічого не знайдено. Спробуйте іншу назву або скорочення.</string>
 </resources>

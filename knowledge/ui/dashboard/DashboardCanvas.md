@@ -22,6 +22,18 @@ Use the same absolute bounds as the selection outline. A child's saved X coordin
 
 Start the transform on the first slider change and end it on release or disposal. The intermediate values still pass through `change`. Recording those values separately would fill the bounded undo history during a single drag. Leaving a tab during a drag must also close the transaction so later changes get their own undo entries.
 
+## Keep source selection outside the layout until the user picks a result
+
+Adding a placeholder and then changing its source would leave a placeholder after Undo. The catalog's group tile creates a complete readout through `addReadout`. The Layers command groups an existing selection and must stay separate.
+
+## Search by the displayed sensor's abbreviation
+
+The historical `IAC_VALVE` enum reads the throttle position and `CHOKE_POSITION` supplies the idle air control reading. Match TPS and IAC to the displayed sensors. Renaming those enum constants would break saved layouts.
+
+## The catalog dialog has its own window
+
+The dashboard's immersive settings apply to the activity window. Apply the same hidden-bar behavior to the dialog, or the bars can leave less height than the search field needs above a landscape keyboard. Keep the field in place when hiding the dialog header so that input focus survives the inset change.
+
 ## Preview data and read-only interaction are independent
 
 Both editing and full-screen preview supply a simulated condition. Passing a null condition switches the canvas to telemetry. Disable both selection and element editing callbacks and turn off the grid for read-only preview. Keep the selection in the draft, including layers hidden by a change of condition. Undo and redo restore just the layout and selection, preserving the current viewing options.

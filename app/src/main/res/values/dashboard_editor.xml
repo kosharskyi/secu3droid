@@ -16,7 +16,7 @@
     <string name="dashboard_editor_add_text">Text</string>
     <string name="dashboard_editor_add_indicator">Indicator</string>
     <string name="dashboard_editor_add_icon">Icon</string>
-    <string name="dashboard_editor_add_readout">Value + unit</string>
+    <string name="dashboard_editor_add_readout">Readout card</string>
     <string name="dashboard_editor_undo">Undo</string>
     <string name="dashboard_editor_snap_on">Grid on</string>
     <string name="dashboard_editor_snap_off">Grid off</string>
@@ -102,4 +102,22 @@
     <string name="dashboard_editor_green">Green</string>
     <string name="dashboard_editor_blue">Blue</string>
     <string name="dashboard_editor_group_name">Group</string>
+    <string name="dashboard_catalog_instruments">Instruments</string>
+    <string name="dashboard_catalog_readings">Readings</string>
+    <string name="dashboard_catalog_indication">Status</string>
+    <string name="dashboard_catalog_decoration">Decoration</string>
+    <string name="dashboard_catalog_templates">Ready-made components</string>
+    <string name="dashboard_catalog_condition">Status source</string>
+    <string name="dashboard_catalog_engine">Engine</string>
+    <string name="dashboard_catalog_intake">Intake and throttle</string>
+    <string name="dashboard_catalog_thermal">Temperatures and cooling</string>
+    <string name="dashboard_catalog_fuel">Fuel and injection</string>
+    <string name="dashboard_catalog_mixture">Air–fuel mixture</string>
+    <string name="dashboard_catalog_trip">Trip and consumption</string>
+    <string name="dashboard_catalog_other">Other sensors</string>
+    <string name="dashboard_catalog_warnings">System warnings</string>
+    <string name="dashboard_catalog_indicators">Indicators</string>
+    <string name="dashboard_catalog_search">Name or abbreviation</string>
+    <string name="dashboard_catalog_clear">Clear search</string>
+    <string name="dashboard_catalog_empty">No matches. Try another name or abbreviation.</string>
 </resources>
