@@ -82,4 +82,11 @@
     <string name="dashboard_editor_show_dial_title">Показувати назву шкали</string>
     <string name="dashboard_editor_short_caption">Короткий підпис</string>
     <string name="dashboard_editor_theme_surface">Фон із теми</string>
+    <string name="dashboard_editor_redo">Повторити</string>
+    <string name="dashboard_editor_collapse">Згорнути панель інструментів</string>
+    <string name="dashboard_editor_expand">Розгорнути панель інструментів</string>
+    <string name="dashboard_editor_bounds">Показати всі межі</string>
+    <string name="dashboard_editor_demo">Демо</string>
+    <string name="dashboard_editor_modified">Є зміни</string>
+    <string name="dashboard_editor_return">До редактора</string>
 </resources>

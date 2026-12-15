@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.MainActivity
 
 internal const val DASHBOARD_DESIGN_ID_ARGUMENT = "designId"
@@ -19,6 +20,8 @@ internal const val DASHBOARD_DESIGN_ID_ARGUMENT = "designId"
 internal fun DashboardEditorRoute(
     entry: NavBackStackEntry,
     activity: MainActivity,
+    darkTheme: Boolean?,
+    timingMode: InjectionTimingMode,
     onNavigateUp: () -> Unit,
 ) {
     val viewModel: DashboardEditorViewModel = viewModel(
@@ -36,35 +39,39 @@ internal fun DashboardEditorRoute(
     LaunchedEffect(state.saved, entry) {
         if (state.saved) onNavigateUp()
     }
-    DashboardEditorScreen(
-        state = state,
-        presentationCatalog = viewModel.presentationCatalog,
-        gaugeDialRenderer = viewModel.gaugeDialRenderer,
-        onNavigateUp = onNavigateUp,
-        onSave = viewModel::save,
-        onReload = viewModel::load,
-        onRecover = viewModel::recover,
-        onSelect = viewModel::select,
-        onAdd = viewModel::add,
-        onAddReadout = viewModel::addReadout,
-        onChange = viewModel::change,
-        onTransformStart = viewModel::beginTransform,
-        onTransform = viewModel::transform,
-        onTransformEnd = viewModel::endTransform,
-        onGroup = viewModel::group,
-        onUngroup = viewModel::ungroup,
-        onDuplicate = viewModel::duplicate,
-        onDelete = viewModel::delete,
-        onLayer = viewModel::layer,
-        onUndo = viewModel::undo,
-        onToggleSnap = viewModel::toggleSnap,
-        onToggleGuides = viewModel::toggleGuides,
-        onPreview = viewModel::preview,
-        onNew = viewModel::newLayout,
-        onReset = viewModel::reset,
-        onImportIcon = {
-            pendingIconElement = state.selection.singleOrNull()
-            if (pendingIconElement != null) iconPicker.launch(arrayOf("image/png"))
-        },
-    )
+    DashboardTheme(darkTheme) {
+        DashboardEditorScreen(
+            state = state,
+            timingMode = timingMode,
+            presentationCatalog = viewModel.presentationCatalog,
+            gaugeDialRenderer = viewModel.gaugeDialRenderer,
+            onNavigateUp = onNavigateUp,
+            onSave = viewModel::save,
+            onReload = viewModel::load,
+            onRecover = viewModel::recover,
+            onSelect = viewModel::select,
+            onAdd = viewModel::add,
+            onAddReadout = viewModel::addReadout,
+            onChange = viewModel::change,
+            onTransformStart = viewModel::beginTransform,
+            onTransform = viewModel::transform,
+            onTransformEnd = viewModel::endTransform,
+            onGroup = viewModel::group,
+            onUngroup = viewModel::ungroup,
+            onDuplicate = viewModel::duplicate,
+            onDelete = viewModel::delete,
+            onLayer = viewModel::layer,
+            onUndo = viewModel::undo,
+            onRedo = viewModel::redo,
+            onToggleSnap = viewModel::toggleSnap,
+            onToggleGuides = viewModel::toggleGuides,
+            onPreview = viewModel::preview,
+            onNew = viewModel::newLayout,
+            onReset = viewModel::reset,
+            onImportIcon = {
+                pendingIconElement = state.selection.singleOrNull()
+                if (pendingIconElement != null) iconPicker.launch(arrayOf("image/png"))
+            },
+        )
+    }
 }

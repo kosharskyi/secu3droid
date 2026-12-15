@@ -82,4 +82,11 @@
     <string name="dashboard_editor_show_dial_title">Show dial title</string>
     <string name="dashboard_editor_short_caption">Short caption</string>
     <string name="dashboard_editor_theme_surface">Use theme background</string>
+    <string name="dashboard_editor_redo">Redo</string>
+    <string name="dashboard_editor_collapse">Collapse toolbar</string>
+    <string name="dashboard_editor_expand">Expand toolbar</string>
+    <string name="dashboard_editor_bounds">Show all bounds</string>
+    <string name="dashboard_editor_demo">Demo</string>
+    <string name="dashboard_editor_modified">Modified</string>
+    <string name="dashboard_editor_return">Back to editor</string>
 </resources>

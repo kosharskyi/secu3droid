@@ -25,7 +25,17 @@
 
 package org.secu3.android.ui.dashboard
 
+import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -84,7 +94,12 @@ class DashboardGaugeNavigationTest {
 
         composeRule.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
         waitForRoute(DASHBOARD_EDITOR_ROUTE)
+        composeRule.onNodeWithTag("dashboard-editor-toolbar").assertIsDisplayed()
+        assertEquals(liveCanvasBounds, composeRule.onNodeWithTag("dashboard-canvas").fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag("dashboard-editor-collapse").performClick()
         assertEquals(liveGearBounds, controls.fetchSemanticsNode().boundsInRoot)
+        controls.performClick()
+        composeRule.onNodeWithTag("dashboard-editor-toolbar").assertIsDisplayed()
         assertEquals(liveCanvasBounds, composeRule.onNodeWithTag("dashboard-canvas").fetchSemanticsNode().boundsInRoot)
         assertEquals(
             composeRule.onNodeWithTag("dashboard-editor-screen").fetchSemanticsNode().boundsInRoot,
@@ -121,26 +136,87 @@ class DashboardGaugeNavigationTest {
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
         composeRule.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
         waitForRoute(DASHBOARD_EDITOR_ROUTE)
-        composeRule.onNodeWithTag("dashboard-controls").performClick()
         composeRule.onNodeWithTag("dashboard-editor-more").assertIsDisplayed().performClick()
         val snapOff = composeRule.activity.getString(R.string.dashboard_editor_snap_off)
         val guidesOn = composeRule.activity.getString(R.string.dashboard_editor_guides_on)
         val guidesOff = composeRule.activity.getString(R.string.dashboard_editor_guides_off)
-        composeRule.onNodeWithText(snapOff).assertIsDisplayed()
-        composeRule.onNodeWithText(guidesOn).assertIsDisplayed()
+        composeRule.onNodeWithText(snapOff).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(guidesOn).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard-editor-guides").performClick()
         composeRule.onNodeWithText(guidesOff).assertIsDisplayed()
-        composeRule.onNodeWithText(snapOff).assertIsDisplayed()
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.close)).performClick()
+        composeRule.onNodeWithText(snapOff).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-editor-bounds").performScrollTo().assertIsOff().performClick()
+        composeRule.onNodeWithTag("dashboard-editor-bounds").assertIsOn()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        composeRule.onNodeWithTag("dashboard-editor-bounds").assertDoesNotExist()
         addGraph()
         composeRule.onNodeWithTag("dashboard-edit-element").performClick()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.delete)).performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").assertDoesNotExist()
+        action("undo").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").assertIsDisplayed()
+        action("redo").performClick()
         composeRule.onNodeWithTag("dashboard-edit-element").assertDoesNotExist()
         addGraph()
         composeRule.activity.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_unsaved_title)).assertIsDisplayed()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_discard)).performClick()
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+    }
+
+    @Test
+    fun previewIsReadOnlyAndHistoryRestoresDragAndSelection() {
+        composeRule.waitUntil(10_000L) { composeRule.activity.rootNavigationController?.currentDestination != null }
+        openDashboard()
+        composeRule.onNodeWithTag("dashboard-controls").performClick()
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+        composeRule.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
+        waitForRoute(DASHBOARD_EDITOR_ROUTE)
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_default_design)).assertIsDisplayed()
+        val canvas = composeRule.onNodeWithTag("dashboard-canvas")
+        val left = composeRule.onNodeWithTag("dashboard-element-left")
+        val original = left.fetchSemanticsNode().boundsInRoot
+        val frame = canvas.fetchSemanticsNode().boundsInRoot
+        fun drag() = canvas.performTouchInput {
+            swipe(Offset(width * .25f, height * .5f), Offset(width * .35f, height * .5f))
+        }
+        drag()
+        val moved = left.fetchSemanticsNode().boundsInRoot
+        assertTrue(moved.left > original.left)
+        action("undo").performClick()
+        assertEquals(original, left.fetchSemanticsNode().boundsInRoot)
+        action("redo").performClick()
+        assertEquals(moved, left.fetchSemanticsNode().boundsInRoot)
+        action("preview").performClick()
+        composeRule.onNodeWithTag("dashboard-editor-toolbar").assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-edit-element").assertDoesNotExist()
+        assertEquals(frame, canvas.fetchSemanticsNode().boundsInRoot)
+        drag()
+        assertEquals(moved, left.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag("dashboard-preview-controls").performClick()
+        composeRule.onNodeWithTag("dashboard-preview-Unavailable").performScrollTo().performClick()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_status_no_data)).assertExists()
+        composeRule.activity.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithTag("dashboard-edit-element").assertIsDisplayed()
+        assertEquals(moved, left.fetchSemanticsNode().boundsInRoot)
+        action("undo").performClick()
+        assertEquals(original, left.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_modified)).assertDoesNotExist()
+        addGraph()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_modified)).assertIsDisplayed()
+        action("undo").performClick()
+        action("redo").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").assertIsDisplayed()
+        action("redo").assertIsNotEnabled()
+    }
+
+    private fun action(name: String): SemanticsNodeInteraction {
+        val tag = "dashboard-editor-$name"
+        if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithTag("dashboard-editor-more").performClick()
+            return composeRule.onNodeWithTag(tag).performScrollTo()
+        }
+        return composeRule.onNodeWithTag(tag)
     }
 
     private fun openDashboard() {
@@ -152,8 +228,7 @@ class DashboardGaugeNavigationTest {
     }
 
     private fun addGraph() {
-        composeRule.onNodeWithTag("dashboard-controls").performClick()
-        composeRule.onNodeWithTag("dashboard-editor-add").performClick()
+        action("add").performClick()
         composeRule.onNodeWithTag("dashboard-add-Graph").performScrollTo().performClick()
         composeRule.onNodeWithTag("dashboard-edit-element").assertIsDisplayed()
     }

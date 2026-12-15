@@ -303,8 +303,16 @@ internal fun RootNavigation(activity: MainActivity) {
                 route = DASHBOARD_EDITOR_ROUTE,
                 arguments = listOf(navArgument(DASHBOARD_DESIGN_ID_ARGUMENT) { type = NavType.StringType }),
             ) { entry ->
+                val dashboardState = remember(entry) {
+                    navController.getBackStackEntry(DASHBOARD_ROUTE).savedStateHandle
+                }
+                val darkTheme by dashboardState
+                    .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)
+                    .collectAsStateWithLifecycle()
                 DashboardEditorRoute(
                     entry = entry,
+                    darkTheme = darkTheme,
+                    timingMode = settings!!.injectionTimingMode,
                     activity = activity,
                     onNavigateUp = { navController.popBackStack() },
                 )

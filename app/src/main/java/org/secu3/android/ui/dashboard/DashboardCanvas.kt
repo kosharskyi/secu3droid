@@ -116,6 +116,7 @@ internal fun DashboardCanvas(
     guides: Boolean = false,
     onEditElement: ((String) -> Unit)? = null,
     protectControls: Boolean = false,
+    showBounds: Boolean = false,
 ) {
     val currentSelection by rememberUpdatedState(selection)
     val select by rememberUpdatedState(onSelect)
@@ -256,6 +257,7 @@ internal fun DashboardCanvas(
                     val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
                     for (element in layout.elements) {
                         val chosen = element.id in selection
+                        if (!chosen && !showBounds && element.id !in hidden) continue
                         val bound = layers.absolute(element) ?: continue
                         val origin = Offset(bound.x * size.width, bound.y * size.height)
                         val extent = Size(bound.width * size.width, bound.height * size.height)
@@ -265,7 +267,15 @@ internal fun DashboardCanvas(
                             pathEffect = if (chosen) null else dash,
                         ))
                         if (chosen && selection.size == 1 && !layers.isPackedChild(element)) {
-                            drawCircle(color, radius = 5.dp.toPx(), center = origin + Offset(extent.width, extent.height))
+                            val radius = minOf(5.dp.toPx(), extent.minDimension / 4f)
+                            fun handle(center: Offset) {
+                                drawCircle(colors.surface, radius + 1.dp.toPx(), center)
+                                drawCircle(color, radius, center)
+                            }
+                            handle(origin)
+                            handle(origin + Offset(extent.width, 0f))
+                            handle(origin + Offset(0f, extent.height))
+                            handle(origin + Offset(extent.width, extent.height))
                         }
                     }
                 }

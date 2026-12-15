@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.secu3.android.domain.dashboard.DashboardBounds
@@ -22,6 +23,7 @@ import javax.inject.Inject
 
 data class DashboardEditorState(
     val layout: DashboardLayout? = null,
+    val designName: String? = null,
     val selection: Set<String> = emptySet(),
     val dirty: Boolean = false,
     val saving: Boolean = false,
@@ -32,9 +34,10 @@ data class DashboardEditorState(
     val importFailed: Boolean = false,
     val importing: Boolean = false,
     val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
     val snap: Boolean = false,
     val guides: Boolean = true,
-    val preview: DashboardCondition = DashboardCondition.Active,
+    val preview: DashboardCondition = DashboardCondition.Inactive,
 )
 
 @HiltViewModel
@@ -50,6 +53,7 @@ class DashboardEditorViewModel @Inject constructor(
 
     private var baseline: DashboardLayout? = null
     private val undoHistory = ArrayDeque<DashboardEditorState>()
+    private val redoHistory = ArrayDeque<DashboardEditorState>()
     private var transformStart: DashboardEditorState? = null
 
     init {
@@ -61,6 +65,8 @@ class DashboardEditorViewModel @Inject constructor(
         mutableState.update { it.copy(loadFailed = false, invalidLayout = false) }
         viewModelScope.launch {
             try {
+                val design = repository.designCatalog.first().designs.firstOrNull { it.id == designId }
+                mutableState.update { it.copy(designName = design?.name) }
                 val layout = repository.loadForEditing(designId)
                 baseline = layout
                 mutableState.update { it.copy(layout = layout) }
@@ -112,7 +118,7 @@ class DashboardEditorViewModel @Inject constructor(
         transformStart = null
         if (snapshot.layout != state.value.layout) {
             rememberUndo(snapshot)
-            mutableState.update { it.copy(canUndo = true) }
+            mutableState.update { it.copy(canUndo = true, canRedo = false) }
         }
     }
 
@@ -128,13 +134,19 @@ class DashboardEditorViewModel @Inject constructor(
     fun toggleGuides() = mutableState.update { it.copy(guides = !it.guides) }
     fun preview(condition: DashboardCondition) = mutableState.update { it.copy(preview = condition) }
 
-    fun undo() {
-        if (state.value.saving) return
-        val previous = undoHistory.removeLastOrNull() ?: return
-        mutableState.update {
-            it.copy(layout = previous.layout, selection = previous.selection, dirty = previous.layout != baseline,
-                canUndo = undoHistory.isNotEmpty(), saveFailed = false, importFailed = false)
-        }
+    fun undo() = restore(undoHistory, redoHistory)
+    fun redo() = restore(redoHistory, undoHistory)
+
+    private fun restore(from: ArrayDeque<DashboardEditorState>, to: ArrayDeque<DashboardEditorState>) {
+        val current = state.value
+        if (current.saving || current.importing || transformStart != null) return
+        val snapshot = from.removeLastOrNull() ?: return
+        to.addLast(current)
+        mutableState.value = current.copy(
+            layout = snapshot.layout, selection = snapshot.selection, dirty = snapshot.layout != baseline,
+            canUndo = undoHistory.isNotEmpty(), canRedo = redoHistory.isNotEmpty(),
+            saveFailed = false, importFailed = false,
+        )
     }
 
     fun save() {
@@ -185,11 +197,12 @@ class DashboardEditorViewModel @Inject constructor(
         if (recordUndo) rememberUndo(current)
         mutableState.value = current.copy(
             layout = updated, selection = selection, dirty = updated != baseline,
-            canUndo = undoHistory.isNotEmpty(), saveFailed = false,
+            canUndo = undoHistory.isNotEmpty(), canRedo = redoHistory.isNotEmpty(), saveFailed = false,
         )
     }
 
     private fun rememberUndo(state: DashboardEditorState) {
+        redoHistory.clear()
         if (undoHistory.size == 30) undoHistory.removeFirst()
         undoHistory.addLast(state)
     }

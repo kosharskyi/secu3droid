@@ -6,8 +6,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,10 +19,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -29,6 +30,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -44,12 +47,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -66,17 +76,15 @@ import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
-import org.secu3.android.ui.compose.SecuComposeTheme
+import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.foundation.layout.ColumnScope
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DashboardEditorScreen(
     state: DashboardEditorState,
+    timingMode: InjectionTimingMode,
     presentationCatalog: SensorPresentationCatalog,
     gaugeDialRenderer: GaugeDialRenderer,
     onNavigateUp: () -> Unit,
@@ -96,6 +104,7 @@ internal fun DashboardEditorScreen(
     onDelete: () -> Unit,
     onLayer: (Boolean) -> Unit,
     onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onToggleSnap: () -> Unit,
     onToggleGuides: () -> Unit,
     onPreview: (DashboardCondition) -> Unit,
@@ -103,10 +112,11 @@ internal fun DashboardEditorScreen(
     onReset: () -> Unit,
     onImportIcon: () -> Unit,
 ) {
-    var controlsExpanded by rememberSaveable { mutableStateOf(false) }
+    var collapsed by rememberSaveable { mutableStateOf(false) }
+    var previewing by rememberSaveable { mutableStateOf(false) }
+    var showBounds by rememberSaveable { mutableStateOf(false) }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showLayersDialog by rememberSaveable { mutableStateOf(false) }
-    var showMoreDialog by rememberSaveable { mutableStateOf(false) }
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
     var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
@@ -123,7 +133,6 @@ internal fun DashboardEditorScreen(
         if (errorMessage != null) snackbar.showSnackbar(errorMessage)
     }
     val leave = {
-        controlsExpanded = false
         when {
             busy -> Unit
             state.dirty -> showLeaveDialog = true
@@ -134,28 +143,30 @@ internal fun DashboardEditorScreen(
     BackHandler(enabled = busy) {}
     BackHandler(enabled = !busy) {
         when {
-            showAddDialog || showLayersDialog || showMoreDialog || editing ||
+            showAddDialog || showLayersDialog || editing ||
                 showLeaveDialog || showResetDialog -> Unit
-            controlsExpanded -> controlsExpanded = false
+            previewing -> previewing = false
             else -> leave()
         }
     }
 
-    SecuComposeTheme {
-        Box(Modifier.fillMaxSize().testTag("dashboard-editor-screen")) {
-            val layout = state.layout
-            when {
-                layout != null -> DashboardCanvas(
+    Box(Modifier.fillMaxSize().testTag("dashboard-editor-screen")) {
+        val layout = state.layout
+        when {
+            layout != null -> {
+                DashboardCanvas(
                     layout = layout,
                     presentationCatalog = presentationCatalog,
                     gaugeDialRenderer = gaugeDialRenderer,
                     modifier = Modifier.fillMaxSize(),
+                    timingMode = timingMode,
                     preview = state.preview,
                     selection = state.selection,
-                    snap = state.snap,
+                    snap = state.snap && !previewing,
                     guides = state.guides,
-                    onSelect = { onSelect(it, false) },
-                    onEditElement = { id ->
+                    showBounds = showBounds,
+                    onSelect = if (previewing || busy) null else { id -> onSelect(id, false) },
+                    onEditElement = if (previewing || busy) null else { id ->
                         onSelect(id, false)
                         showEditDialog = true
                     },
@@ -164,51 +175,59 @@ internal fun DashboardEditorScreen(
                     onTransform = onTransform,
                     onTransformEnd = onTransformEnd,
                 )
-                state.loadFailed -> ErrorRecovery(
-                    modifier = Modifier.align(Alignment.Center),
-                    onReload = onReload,
-                    onRecover = { showResetDialog = true },
-                    invalidLayout = state.invalidLayout,
-                )
-                else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                when {
+                    previewing -> PreviewControls(state.preview, onPreview, onEdit = { previewing = false })
+                    collapsed -> DashboardControls(
+                        onClick = { collapsed = false },
+                        label = R.string.dashboard_editor_expand,
+                        icon = Icons.Filled.ExpandMore,
+                    )
+                    else -> DashboardEditorToolbar(
+                        state = state,
+                        onExit = leave,
+                        onUndo = onUndo,
+                        onRedo = onRedo,
+                        onAdd = { showAddDialog = true },
+                        onLayers = { showLayersDialog = true },
+                        onPreview = { previewing = true },
+                        onSave = onSave,
+                        onCollapse = { collapsed = true },
+                    ) { dismiss ->
+                        CanvasOption(
+                            stringResource(R.string.dashboard_editor_bounds), "bounds", showBounds,
+                        ) { showBounds = !showBounds }
+                        CanvasOption(
+                            stringResource(if (state.snap) R.string.dashboard_editor_snap_on else R.string.dashboard_editor_snap_off),
+                            "snap", state.snap, onToggleSnap,
+                        )
+                        CanvasOption(
+                            stringResource(if (state.guides) R.string.dashboard_editor_guides_on else R.string.dashboard_editor_guides_off),
+                            "guides", state.guides, onToggleGuides,
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.dashboard_editor_empty)) },
+                            onClick = { dismiss(); onNew() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.dashboard_editor_factory)) },
+                            onClick = { dismiss(); showResetDialog = true },
+                        )
+                    }
+                }
             }
-
-            DashboardControls(
-                expanded = controlsExpanded && layout != null,
-                onClick = { if (!busy) controlsExpanded = !controlsExpanded },
-                actions = {
-                    DashboardControlAction(
-                        icon = Icons.Filled.Add,
-                        label = stringResource(R.string.dashboard_editor_add),
-                        onClick = { controlsExpanded = false; showAddDialog = true },
-                        modifier = Modifier.testTag("dashboard-editor-add"),
-                    )
-                    DashboardControlAction(
-                        icon = Icons.Filled.Layers,
-                        label = stringResource(R.string.dashboard_editor_layers),
-                        onClick = { controlsExpanded = false; showLayersDialog = true },
-                        modifier = Modifier.testTag("dashboard-editor-layers"),
-                    )
-                    DashboardControlAction(
-                        icon = Icons.Filled.Save,
-                        label = stringResource(if (busy) R.string.dashboard_editor_saving else R.string.save),
-                        onClick = onSave,
-                        enabled = layout != null && !busy,
-                        modifier = Modifier.testTag("dashboard-editor-save"),
-                    )
-                    DashboardControlAction(
-                        icon = Icons.Filled.MoreVert,
-                        label = stringResource(R.string.dashboard_editor_more),
-                        onClick = { controlsExpanded = false; showMoreDialog = true },
-                        modifier = Modifier.testTag("dashboard-editor-more"),
-                    )
-                },
+            state.loadFailed -> ErrorRecovery(
+                modifier = Modifier.align(Alignment.Center),
+                onReload = onReload,
+                onRecover = { showResetDialog = true },
+                invalidLayout = state.invalidLayout,
             )
-            SnackbarHost(
-                hostState = snackbar,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-            )
+            else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+        )
     }
 
     if (showAddDialog) {
@@ -254,19 +273,6 @@ internal fun DashboardEditorScreen(
                 onImportIcon = onImportIcon,
             )
         }
-    }
-    if (showMoreDialog) {
-        MoreDialog(
-            state = state,
-            onDismiss = { showMoreDialog = false },
-            onUndo = { showMoreDialog = false; onUndo() },
-            onToggleSnap = onToggleSnap,
-            onToggleGuides = onToggleGuides,
-            onPreview = onPreview,
-            onNew = { showMoreDialog = false; onNew() },
-            onFactory = { showMoreDialog = false; showResetDialog = true },
-            onExit = { showMoreDialog = false; leave() },
-        )
     }
     if (showLeaveDialog) {
         AlertDialog(
@@ -442,51 +448,52 @@ private fun LayersDialog(
 }
 
 @Composable
-private fun MoreDialog(
-    state: DashboardEditorState,
-    onDismiss: () -> Unit,
-    onUndo: () -> Unit,
-    onToggleSnap: () -> Unit,
-    onToggleGuides: () -> Unit,
+private fun CanvasOption(label: String, tag: String, checked: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        leadingIcon = { Checkbox(checked, onCheckedChange = null) },
+        onClick = onClick,
+        modifier = Modifier.testTag("dashboard-editor-$tag").semantics { toggleableState = ToggleableState(checked) },
+    )
+}
+
+@Composable
+private fun BoxScope.PreviewControls(
+    condition: DashboardCondition,
     onPreview: (DashboardCondition) -> Unit,
-    onNew: () -> Unit,
-    onFactory: () -> Unit,
-    onExit: () -> Unit,
+    onEdit: () -> Unit,
 ) {
-    EditorDialog(stringResource(R.string.dashboard_editor_more), onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = onUndo, enabled = state.canUndo, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.dashboard_editor_undo))
+    val position = dashboardControlPosition()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.align(AbsoluteAlignment.TopRight).absolutePadding(top = position.top, right = position.right)) {
+        Surface(
+            onClick = { expanded = true },
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.testTag("dashboard-preview-controls"),
+        ) {
+            Row(
+                Modifier.heightIn(min = 40.dp).padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.dashboard_editor_demo), style = MaterialTheme.typography.labelMedium)
+                Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.dashboard_editor_preview))
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = onToggleSnap, modifier = Modifier.weight(1f).testTag("dashboard-editor-snap")) {
-                    Text(stringResource(if (state.snap) R.string.dashboard_editor_snap_on else R.string.dashboard_editor_snap_off))
-                }
-                OutlinedButton(onClick = onToggleGuides, modifier = Modifier.weight(1f).testTag("dashboard-editor-guides")) {
-                    Text(stringResource(if (state.guides) R.string.dashboard_editor_guides_on else R.string.dashboard_editor_guides_off))
-                }
-            }
-            Text(stringResource(R.string.dashboard_editor_preview), style = MaterialTheme.typography.titleSmall)
-            DashboardCondition.entries.forEach { condition ->
-                OutlinedButton(
-                    onClick = { onPreview(condition) },
-                    modifier = Modifier.fillMaxWidth().testTag("dashboard-preview-${condition.name}"),
-                ) {
-                    Text(
-                        if (state.preview == condition) "• ${conditionLabel(condition)}"
-                        else conditionLabel(condition),
-                    )
-                }
-            }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.dashboard_editor_return)) },
+                leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                onClick = onEdit, modifier = Modifier.testTag("dashboard-preview-edit"),
+            )
             HorizontalDivider()
-            OutlinedButton(onClick = onNew, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.dashboard_editor_empty))
-            }
-            OutlinedButton(onClick = onFactory, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.dashboard_editor_factory))
-            }
-            OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth().testTag("dashboard-editor-exit")) {
-                Text(stringResource(R.string.dashboard_editor_exit))
+            DashboardCondition.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(conditionLabel(option)) },
+                    leadingIcon = { RadioButton(selected = option == condition, onClick = null) },
+                    onClick = { expanded = false; onPreview(option) },
+                    modifier = Modifier.testTag("dashboard-preview-${option.name}").semantics { selected = option == condition },
+                )
             }
         }
     }
@@ -804,11 +811,6 @@ private fun alignmentLabel(alignment: DashboardAlignment): String = stringResour
     DashboardAlignment.Center -> R.string.dashboard_editor_align_center
     DashboardAlignment.End -> R.string.dashboard_editor_align_end
 })
-
-@Composable
-private fun ToolButton(label: String, enabled: Boolean = true, action: () -> Unit) {
-    OutlinedButton(onClick = action, enabled = enabled, modifier = Modifier.heightIn(min = 40.dp)) { Text(label, maxLines = 1) }
-}
 
 @Composable
 private fun elementLabel(element: DashboardElement, catalog: SensorPresentationCatalog): String =

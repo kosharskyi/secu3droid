@@ -12,7 +12,11 @@ Match corresponding edges and centers of visible siblings in the same parent fra
 
 ## The controls use the same screen corner on both routes
 
-Place the gear 12 dp from the top-right corner, adding display cutout insets. A top gesture inset can be deeper in immersive mode, so using it as padding would move the gear down. Its 40 dp surface has a 48 dp touch target. The editor menu expands downward. Transient bars, expanded actions and element dialogs stay above the canvas, so their bounds never change the projection. A drag wholly into the gear’s footprint keeps the last accessible position.
+Place the live gear and the collapsed editor control 12 dp from the top-right corner, adding display cutout insets. A top gesture inset can be deeper in immersive mode, so using it as padding would move the control down. Its 40 dp surface has a 48 dp touch target. Only this footprint is reserved during a drag. The expanded toolbar overlays the same full-window canvas and can be collapsed to reach elements underneath it. Leave room above the expanded row for Android's centered window handle, which can persist even in a short landscape window.
+
+## Preview data and read-only interaction are independent
+
+Both editing and full-screen preview supply a simulated condition. Passing a null condition switches the canvas to telemetry. Disable both selection and element editing callbacks and turn off the grid for read-only preview. Keep the selection in the draft, including layers hidden by a change of condition. Undo and redo restore just the layout and selection, preserving the current viewing options.
 
 ## The visibility preview must keep every layer accessible
 
@@ -24,7 +28,7 @@ The dial keeps its track and ticks but hides any arc or pointer when the input i
 
 ## The Dashboard theme choice is temporary and route-local
 
-The saved layout colors belong to the document. Dashboard Settings writes the optional light/dark override to the live Dashboard entry's saved state, so returning from settings or the editor preserves it. A new Dashboard entry inherits the application theme. Dashboard and its settings layer the warm palette over the resolved light theme locally.
+The saved layout colors belong to the document. Dashboard Settings writes the optional light/dark override to the live Dashboard entry's saved state. The editor must read that same entry even when editing an inactive design. All three destinations layer the warm palette over the resolved light theme locally. A new Dashboard entry inherits the application theme.
 
 ## Keep factory warnings below the Android window handle
 
