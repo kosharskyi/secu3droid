@@ -1,27 +1,19 @@
 package org.secu3.android.ui.dashboard
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -34,25 +26,21 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -65,7 +53,6 @@ import org.secu3.android.domain.dashboard.DashboardBounds
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardKind
-import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.models.sensors.GaugeType
@@ -73,7 +60,6 @@ import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DashboardEditorScreen(
     state: DashboardEditorState,
@@ -96,6 +82,7 @@ internal fun DashboardEditorScreen(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onLayer: (Boolean) -> Unit,
+    onMoveLayer: (String, String) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onToggleSnap: () -> Unit,
@@ -109,13 +96,24 @@ internal fun DashboardEditorScreen(
     var previewing by rememberSaveable { mutableStateOf(false) }
     var showBounds by rememberSaveable { mutableStateOf(false) }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
-    var showLayersDialog by rememberSaveable { mutableStateOf(false) }
+    var showLayers by rememberSaveable { mutableStateOf(false) }
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    val layerPanelState = rememberSaveableStateHolder()
     var showProperties by rememberSaveable { mutableStateOf(false) }
     var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     val selected = state.layout?.elements?.singleOrNull { it.id in state.selection }
     val editing = showProperties && selected != null
+    val multi = showLayers && !editing && (selecting || state.selection.size > 1)
     val focus = LocalFocusManager.current
+    fun clearSelection() {
+        selecting = false
+        onSelect(null, false)
+    }
+    fun closeLayers() {
+        selecting = false
+        showLayers = false
+    }
     var propertyTab by rememberSaveable { mutableStateOf(0) }
     val busy = state.saving || state.importing
     val snackbar = remember { SnackbarHostState() }
@@ -138,9 +136,10 @@ internal fun DashboardEditorScreen(
     BackHandler(enabled = busy) {}
     BackHandler(enabled = !busy) {
         when {
-            showAddDialog || showLayersDialog ||
-                showLeaveDialog || showResetDialog -> Unit
+            showAddDialog || showLeaveDialog || showResetDialog -> Unit
             editing -> showProperties = false
+            multi -> clearSelection()
+            showLayers -> closeLayers()
             previewing -> previewing = false
             else -> leave()
         }
@@ -163,16 +162,18 @@ internal fun DashboardEditorScreen(
                     showBounds = showBounds,
                     onSelect = if (previewing || busy) null else { id ->
                         if (editing) focus.clearFocus()
-                        if (id == null) showProperties = false
-                        onSelect(id, false)
+                        if (id == null) {
+                            showProperties = false
+                            clearSelection()
+                        } else onSelect(id, multi)
                     },
-                    onEditElement = if (previewing || busy || editing) null else { id ->
+                    onEditElement = if (previewing || busy || editing || showLayers) null else { id ->
                         onSelect(id, false)
                         showProperties = true
                     },
                     protectControls = true,
                     onTransformStart = onTransformStart,
-                    onTransform = onTransform,
+                    onTransform = if (multi) null else onTransform,
                     onTransformEnd = onTransformEnd,
                     selectionOverlay = if (showProperties && selected != null) { bounds ->
                         DashboardProperties(
@@ -194,10 +195,34 @@ internal fun DashboardEditorScreen(
                             onLayer = onLayer,
                             onImportIcon = onImportIcon,
                         )
+                    } else if (showLayers) { bounds ->
+                        layerPanelState.SaveableStateProvider("layers") {
+                            DashboardLayersPanel(
+                                layout = layout,
+                                selection = state.selection,
+                                bounds = bounds,
+                                preview = state.preview,
+                                catalog = presentationCatalog,
+                                multi = multi,
+                                onSelect = onSelect,
+                                onStartMulti = { selecting = true },
+                                onClear = ::clearSelection,
+                                onClose = ::closeLayers,
+                                onEdit = { id ->
+                                    onSelect(id, false)
+                                    showProperties = true
+                                },
+                                onMove = onMoveLayer,
+                                onGroup = { selecting = false; onGroup() },
+                                onUngroup = onUngroup,
+                                onDuplicate = onDuplicate,
+                                onDelete = { selecting = false; onDelete() },
+                            )
+                        }
                     } else null,
                 )
                 when {
-                    editing -> Unit
+                    editing || showLayers -> Unit
                     previewing -> PreviewControls(state.preview, onPreview, onEdit = { previewing = false })
                     collapsed -> DashboardControls(
                         onClick = { collapsed = false },
@@ -210,7 +235,7 @@ internal fun DashboardEditorScreen(
                         onUndo = onUndo,
                         onRedo = onRedo,
                         onAdd = { showAddDialog = true },
-                        onLayers = { showLayersDialog = true },
+                        onLayers = { showLayers = true },
                         onPreview = { previewing = true },
                         onSave = onSave,
                         onCollapse = { collapsed = true },
@@ -265,24 +290,6 @@ internal fun DashboardEditorScreen(
                 }
             },
             onAddReadout = { showAddDialog = false; onAddReadout(it) },
-        )
-    }
-    if (showLayersDialog && state.layout != null) {
-        LayersDialog(
-            layout = state.layout,
-            selection = state.selection,
-            preview = state.preview,
-            catalog = presentationCatalog,
-            onDismiss = { showLayersDialog = false },
-            onSelect = { id, multiple -> onSelect(id, multiple) },
-            onEdit = { id ->
-                onSelect(id, false)
-                showLayersDialog = false
-                showProperties = true
-            },
-            onLayer = onLayer,
-            onGroup = { onGroup(); showLayersDialog = false },
-            onUngroup = { onUngroup(); showLayersDialog = false },
         )
     }
     if (showLeaveDialog) {
@@ -343,100 +350,6 @@ private fun ErrorRecovery(
 }
 
 @Composable
-private fun LayersDialog(
-    layout: DashboardLayout,
-    selection: Set<String>,
-    preview: DashboardCondition,
-    catalog: SensorPresentationCatalog,
-    onDismiss: () -> Unit,
-    onSelect: (String?, Boolean) -> Unit,
-    onEdit: (String) -> Unit,
-    onLayer: (Boolean) -> Unit,
-    onGroup: () -> Unit,
-    onUngroup: () -> Unit,
-) {
-    val selected = layout.elements.filter { it.id in selection }
-    EditorDialog(stringResource(R.string.dashboard_editor_layers), onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(
-                    onClick = onGroup,
-                    enabled = selected.size > 1 && selected.all { it.parentId == null && it.kind != DashboardKind.Group },
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(R.string.dashboard_editor_group)) }
-                OutlinedButton(
-                    onClick = onUngroup,
-                    enabled = selected.any { it.kind == DashboardKind.Group },
-                    modifier = Modifier.weight(1f),
-                ) { Text(stringResource(R.string.dashboard_editor_ungroup)) }
-            }
-            val children = layout.elements.groupBy { it.parentId }
-            val selectedPackedChild = selected.singleOrNull()?.takeIf { child ->
-                child.parentId?.let { parentId ->
-                    layout.elements.any { it.id == parentId && it.packVisibleChildren == true }
-                } == true
-            }
-            if (selectedPackedChild != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = { onLayer(false) },
-                        modifier = Modifier.weight(1f).testTag("dashboard-layer-earlier"),
-                    ) { Text(stringResource(R.string.dashboard_editor_earlier)) }
-                    OutlinedButton(
-                        onClick = { onLayer(true) },
-                        modifier = Modifier.weight(1f).testTag("dashboard-layer-later"),
-                    ) { Text(stringResource(R.string.dashboard_editor_later)) }
-                }
-            }
-            Column(
-                Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                children[null].orEmpty().asReversed().flatMap { root ->
-                    val childLayers = children[root.id].orEmpty()
-                    listOf(root) + if (root.packVisibleChildren == true) childLayers else childLayers.asReversed()
-                }.forEach { element ->
-                    val chosen = element.id in selection
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().testTag("dashboard-layer-${element.id}")
-                            .combinedClickable(
-                                onClick = { onSelect(element.id, false) },
-                                onLongClick = { onSelect(element.id, true) },
-                            ),
-                        color = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(
-                                checked = chosen,
-                                onCheckedChange = { onSelect(element.id, true) },
-                            )
-                            Text(
-                                elementLabel(element, catalog),
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                            )
-                            if (!element.isVisible(preview)) {
-                                Text(stringResource(R.string.dashboard_editor_hidden))
-                            }
-                            TextButton(onClick = { onEdit(element.id) }) {
-                                androidx.compose.material3.Icon(
-                                    Icons.Filled.Tune,
-                                    contentDescription = stringResource(R.string.dashboard_editor_edit),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun CanvasOption(label: String, tag: String, checked: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label) },
@@ -483,40 +396,6 @@ private fun BoxScope.PreviewControls(
                     onClick = { expanded = false; onPreview(option) },
                     modifier = Modifier.testTag("dashboard-preview-${option.name}").semantics { selected = option == condition },
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EditorDialog(
-    title: String,
-    onDismiss: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val maxHeight = (height - 40.dp).coerceAtLeast(120.dp)
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = maxHeight)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
-        ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge)
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Column(
-                    Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                ) {
-                    content()
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
-                }
             }
         }
     }

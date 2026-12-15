@@ -61,6 +61,7 @@ internal fun DashboardEditorRoute(
             onDuplicate = viewModel::duplicate,
             onDelete = viewModel::delete,
             onLayer = viewModel::layer,
+            onMoveLayer = viewModel::moveLayer,
             onUndo = viewModel::undo,
             onRedo = viewModel::redo,
             onToggleSnap = viewModel::toggleSnap,

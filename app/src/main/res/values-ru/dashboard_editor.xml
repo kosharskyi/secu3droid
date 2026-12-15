@@ -120,4 +120,14 @@
     <string name="dashboard_catalog_search">Название или сокращение</string>
     <string name="dashboard_catalog_clear">Очистить поиск</string>
     <string name="dashboard_catalog_empty">Ничего не найдено. Попробуйте другое название или сокращение.</string>
+    <string name="dashboard_layers_selected">Выбрано %1$d</string>
+    <string name="dashboard_layers_select">Выбрать несколько слоёв</string>
+    <string name="dashboard_layers_clear">Снять выделение</string>
+    <string name="dashboard_layers_side">Перенести панель слоёв на другую сторону</string>
+    <string name="dashboard_layers_empty">Слоёв пока нет. Добавьте элемент на панель.</string>
+    <string name="dashboard_layers_up">Переместить слой вверх</string>
+    <string name="dashboard_layers_down">Переместить слой вниз</string>
+    <string name="dashboard_layers_expand">Развернуть группу</string>
+    <string name="dashboard_layers_collapse">Свернуть группу</string>
+    <string name="dashboard_layers_drag">Перетащите, чтобы изменить порядок</string>
 </resources>

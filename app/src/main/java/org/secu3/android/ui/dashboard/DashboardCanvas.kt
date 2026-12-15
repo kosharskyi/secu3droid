@@ -179,6 +179,7 @@ internal fun DashboardCanvas(
                             delta = pointer.position - down.position
                         }
                         if (target == null && (delta.getDistance() > viewConfiguration.touchSlop || pinching)) {
+                            if (transform == null) return@awaitEachGesture
                             target = activeLayers.transformTarget(hit)
                             select?.invoke(target.element.id)
                             startTransform?.invoke()
@@ -268,7 +269,7 @@ internal fun DashboardCanvas(
                             width = if (chosen) 2.dp.toPx() else 1.dp.toPx(),
                             pathEffect = if (chosen) null else dash,
                         ))
-                        if (chosen && selection.size == 1 && !layers.isPackedChild(element)) {
+                        if (chosen && selection.size == 1 && onTransform != null && !layers.isPackedChild(element)) {
                             val radius = minOf(5.dp.toPx(), extent.minDimension / 4f)
                             fun handle(center: Offset) {
                                 drawCircle(colors.surface, radius + 1.dp.toPx(), center)
@@ -807,7 +808,7 @@ private fun DashboardDialText(element: DashboardElement, formatted: String, unit
 }
 
 @Composable
-private fun DashboardIconImage(element: DashboardElement, color: Color, alignment: Alignment) {
+internal fun DashboardIconImage(element: DashboardElement, color: Color, alignment: Alignment) {
     val custom = element.customIcon
     val tint = if (element.tintIcon) ColorFilter.tint(color) else null
     val contentDescription = stringResource(when (element.icon) {

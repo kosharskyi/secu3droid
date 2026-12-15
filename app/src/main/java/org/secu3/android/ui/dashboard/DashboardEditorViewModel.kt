@@ -134,6 +134,7 @@ class DashboardEditorViewModel @Inject constructor(
     fun duplicate() = edit { layout, selection -> layout.duplicate(selection) }
     fun delete() = edit { layout, selection -> layout.delete(selection) to emptySet() }
     fun layer(forward: Boolean) = edit { layout, selection -> layout.layer(selection, forward) to selection }
+    fun moveLayer(id: String, targetId: String) = edit { layout, _ -> layout.moveLayer(id, targetId) to setOf(id) }
     fun newLayout() = edit { _, _ -> DashboardLayout() to emptySet() }
     fun reset() = edit { _, _ -> DashboardLayout.factory() to emptySet() }
 

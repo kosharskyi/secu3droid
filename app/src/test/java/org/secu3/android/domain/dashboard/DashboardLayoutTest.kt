@@ -11,6 +11,34 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardLayoutTest {
     @Test
+    fun movingLayerUsesOnlySiblingSlotsAndPreservesGroupGeometry() {
+        val original = DashboardLayout.factory()
+        val moved = original.moveLayer("fuel", "warnings")
+        assertEquals(listOf("left", "right", "fuel", "warnings", "coolant", "voltage"),
+            moved.elements.filter { it.parentId == null }.map { it.id })
+        assertEquals(original.elements.associateBy { it.id }, moved.elements.associateBy { it.id })
+        for ((index, child) in original.elements.withIndex()) {
+            if (child.parentId != null) assertEquals(child, moved.elements[index])
+        }
+        assertEquals(original, moved.moveLayer("fuel", "voltage"))
+        assertEquals(original, original.moveLayer("fuel", "fuel"))
+        assertEquals(original, original.moveLayer("oil", "fuel"))
+        assertEquals(original, original.moveLayer("oil", "coolant-unit"))
+        assertEquals(original, original.moveLayer("left", "missing"))
+        assertEquals(original, original.moveLayer("missing", "left"))
+    }
+
+    @Test
+    fun movingPackedChildReordersHiddenSiblingsWithoutChangingTheirBounds() {
+        val original = DashboardLayout.factory()
+        val moved = original.moveLayer("lock", "check-engine")
+        val siblings = moved.elements.filter { it.parentId == "warnings" }
+        assertEquals(listOf("connection", "lock", "check-engine", "oil"), siblings.take(4).map { it.id })
+        assertEquals(original.elements.associateBy { it.id }, moved.elements.associateBy { it.id })
+        assertEquals(original, moved.moveLayer("lock", "oil"))
+    }
+
+    @Test
     fun addingWithSourcePreservesGroupAndSelectsOnlyTheNewLayer() {
         val start = DashboardLayout.factory()
         val (updated, selected) = start.add(DashboardKind.Bar, "fuel-value", gauge = GaugeType.MAP)

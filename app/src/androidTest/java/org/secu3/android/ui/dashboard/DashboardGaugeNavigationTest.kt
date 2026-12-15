@@ -34,6 +34,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -346,13 +347,102 @@ class DashboardGaugeNavigationTest {
         gauge.assertTextContains(title)
     }
 
-    private fun openDialProperties() {
+    @Test
+    fun layersFollowCanvasSelectionAndKeepHiddenChildrenEditable() {
+        openEditor()
+        val canvas = composeRule.onNodeWithTag("dashboard-canvas")
+        val frame = canvas.fetchSemanticsNode().boundsInRoot
+        action("layers").performClick()
+        val panel = composeRule.onNodeWithTag("dashboard-layers")
+        assertTrue(panel.fetchSemanticsNode().boundsInRoot.center.x > frame.center.x)
+        composeRule.onNodeWithTag("dashboard-layer-connection").assertDoesNotExist()
+        canvas.performTouchInput { click(Offset(width * .1f, height * .11f)) }
+        composeRule.onNodeWithTag("dashboard-layer-connection").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithTag("dashboard-layer-hidden-check-engine", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-layer-check-engine").performClick()
+        composeRule.onNodeWithTag("dashboard-layer-edit-check-engine").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("dashboard-properties").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+        composeRule.onNodeWithTag("dashboard-layer-check-engine").assertIsSelected()
+        composeRule.onNodeWithTag("dashboard-layer-earlier").performClick()
+        composeRule.onNodeWithTag("dashboard-layer-earlier").assertIsNotEnabled()
+        composeRule.onNodeWithTag("dashboard-layer-later").performClick()
+        composeRule.onNodeWithTag("dashboard-layer-expand-warnings").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-layer-connection").assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-layers-side").performClick()
+        assertTrue(panel.fetchSemanticsNode().boundsInRoot.center.x < frame.center.x)
+        assertEquals(frame, canvas.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag("dashboard-layers-close").performClick()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_modified)).assertDoesNotExist()
+    }
+
+    @Test
+    fun layerDragMovesSeveralRowsInOneUndoWithoutMovingCanvasElements() {
+        openEditor()
+        val left = composeRule.onNodeWithTag("dashboard-element-left")
+        val original = left.fetchSemanticsNode().boundsInRoot
+        action("layers").performClick()
+        val fuel = composeRule.onNodeWithTag("dashboard-layer-fuel")
+        val coolant = composeRule.onNodeWithTag("dashboard-layer-coolant")
+        assertTrue(fuel.fetchSemanticsNode().boundsInRoot.top < coolant.fetchSemanticsNode().boundsInRoot.top)
+        composeRule.onNodeWithTag("dashboard-layer-drag-fuel").performTouchInput {
+            swipe(center, center + Offset(0f, height * 2.4f))
+        }
+        fuel.assertIsSelected()
+        assertTrue(fuel.fetchSemanticsNode().boundsInRoot.top > coolant.fetchSemanticsNode().boundsInRoot.top)
+        assertEquals(original, left.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag("dashboard-layers-close").performClick()
+        action("undo").performClick()
+        val modified = composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_modified))
+        modified.assertDoesNotExist()
+        action("redo").performClick()
+        modified.assertExists()
+        action("layers").performClick()
+        fuel.assertIsSelected()
+        assertTrue(fuel.fetchSemanticsNode().boundsInRoot.top > coolant.fetchSemanticsNode().boundsInRoot.top)
+    }
+
+    @Test
+    fun longPressSupportsGroupingUngroupingAndBulkActions() {
+        openEditor()
+        action("layers").performClick()
+        val left = composeRule.onNodeWithTag("dashboard-layer-left")
+        val right = composeRule.onNodeWithTag("dashboard-layer-right")
+        left.performScrollTo().performTouchInput { longClick() }
+        left.assertIsSelected()
+        val group = composeRule.onNodeWithTag("dashboard-layers-group")
+        group.assertIsNotEnabled()
+        right.performScrollTo().performClick()
+        group.performClick()
+        left.assertDoesNotExist()
+        right.assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-layers-select").performClick()
+        composeRule.onNodeWithTag("dashboard-layers-ungroup").performClick()
+        left.assertIsSelected()
+        right.assertIsSelected()
+        composeRule.onNodeWithTag("dashboard-layers-duplicate").performClick()
+        composeRule.onNodeWithTag("dashboard-layers-delete").performClick()
+        left.performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-layers-select").performClick()
+        composeRule.onNodeWithTag("dashboard-layers-select").performClick()
+        group.assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-layers-close").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-element-left").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-element-right").assertIsDisplayed()
+    }
+
+    private fun openEditor() {
         composeRule.waitUntil(10_000L) { composeRule.activity.rootNavigationController?.currentDestination != null }
         openDashboard()
         composeRule.onNodeWithTag("dashboard-controls").performClick()
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
         composeRule.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
         waitForRoute(DASHBOARD_EDITOR_ROUTE)
+    }
+
+    private fun openDialProperties() {
+        openEditor()
         composeRule.onNodeWithTag("dashboard-canvas").performTouchInput { click(Offset(width * .25f, height * .5f)) }
         composeRule.onNodeWithTag("dashboard-edit-element").performClick()
         composeRule.onNodeWithTag("dashboard-properties").assertIsDisplayed()

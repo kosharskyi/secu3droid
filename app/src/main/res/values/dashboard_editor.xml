@@ -120,4 +120,14 @@
     <string name="dashboard_catalog_search">Name or abbreviation</string>
     <string name="dashboard_catalog_clear">Clear search</string>
     <string name="dashboard_catalog_empty">No matches. Try another name or abbreviation.</string>
+    <string name="dashboard_layers_selected">Selected %1$d</string>
+    <string name="dashboard_layers_select">Select multiple layers</string>
+    <string name="dashboard_layers_clear">Clear selection</string>
+    <string name="dashboard_layers_side">Move layers panel to the other side</string>
+    <string name="dashboard_layers_empty">No layers yet. Add an element to the dashboard.</string>
+    <string name="dashboard_layers_up">Move layer up</string>
+    <string name="dashboard_layers_down">Move layer down</string>
+    <string name="dashboard_layers_expand">Expand group</string>
+    <string name="dashboard_layers_collapse">Collapse group</string>
+    <string name="dashboard_layers_drag">Drag to reorder</string>
 </resources>

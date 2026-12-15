@@ -42,6 +42,10 @@ Both editing and full-screen preview supply a simulated condition. Passing a nul
 
 In a group with sequential arrangement, compute the visible child bounds once for drawing and hit testing. A hidden child leaves the sequence and stays editable through Layers. A tap uses the visible child’s projected bounds. A drag starting on a packed child moves the group. Review and change sibling order through Layers. Free-positioned elements retain their outlines in the editor when hidden.
 
+## A selection callback can be active while canvas transforms are disabled
+
+During multiple selection the canvas accepts taps and draws selection outlines. A null transform callback must suppress drag and pinch gestures before they can change the selection or open a history transaction.
+
 ## A missing sensor reading never draws an active gauge
 
 The dial keeps its track and ticks but hides any arc or pointer when the input is missing. A legitimate zero uses the normal readout and drawing path. Use `SensorPresentationCatalog` for units, precision, range sections and the shared injection timing preference.

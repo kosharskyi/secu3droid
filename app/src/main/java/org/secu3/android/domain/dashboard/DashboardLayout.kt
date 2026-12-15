@@ -260,6 +260,23 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
 
     fun delete(selected: Set<String>) = copy(elements = elements.filterNot { it.id in selected || it.parentId in selected })
 
+    fun moveLayer(id: String, targetId: String): DashboardLayout {
+        val source = elements.find { it.id == id } ?: return this
+        val slots = elements.indices.filter { elements[it].parentId == source.parentId }
+        val from = slots.indexOfFirst { elements[it].id == id }
+        val to = slots.indexOfFirst { elements[it].id == targetId }
+        if (to < 0 || from == to) return this
+        val updated = elements.toMutableList()
+        val step = if (to > from) 1 else -1
+        var index = from
+        while (index != to) {
+            updated[slots[index]] = elements[slots[index + step]]
+            index += step
+        }
+        updated[slots[to]] = source
+        return copy(elements = updated)
+    }
+
     fun layer(selected: Set<String>, forward: Boolean): DashboardLayout {
         val updated = elements.toMutableList()
         val indices = if (forward) updated.indices.reversed() else updated.indices

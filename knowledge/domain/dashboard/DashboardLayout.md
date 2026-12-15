@@ -5,3 +5,7 @@ The caption, value and unit resolve their own sensor even when they share a pare
 ## A condition and a numeric gauge can coexist
 
 An element can use a gauge for its value and a separate source for visibility and color. The indicator and system warning are mutually exclusive alternatives for that second source. Clearing the condition must preserve the numeric gauge.
+
+## Sibling layers can occupy nonconsecutive slots
+
+The document interleaves groups, children and other roots in one list. Moving a layer to a sibling's slot shifts only entries with the same parent. Moving a whole group leaves its children's slots and relative bounds intact. A hidden child still occupies its slot in a packed group.
