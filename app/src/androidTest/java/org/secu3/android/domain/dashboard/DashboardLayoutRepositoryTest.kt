@@ -28,6 +28,7 @@ import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
 import org.secu3.android.utils.prefs.UserPrefs
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 
 @RunWith(AndroidJUnit4::class)
@@ -55,6 +56,7 @@ class DashboardLayoutRepositoryTest {
                 val factory = repo.loadForEditing(DEFAULT_DESIGN_ID)
                 assertEquals(GaugeType.VOLTAGE, factory.elements.first().gauge)
                 assertEquals(DashboardGaugeStyle.ThinNeedle, factory.elements.first().gaugeStyle)
+                assertEquals(factory, repo.designGallery.first().single().layout)
 
                 val png = writePng(directory)
                 val unused = repo.importIcon(Uri.fromFile(png))
@@ -67,13 +69,16 @@ class DashboardLayoutRepositoryTest {
                 assertTrue(File(directory, "dashboard-icons/$retained.png").exists())
 
                 repo.createDesign(" Track ")
-                repo.createDesign("Road")
+                repo.createDesign("Road", DashboardDesignSource.Empty)
                 val catalog = repo.designCatalog.first()
                 assertEquals(listOf(null, "Track", "Road"), catalog.designs.map { it.name })
                 assertEquals(DEFAULT_DESIGN_ID, catalog.activeDesignId)
                 assertEquals(expected, repo.activeLayout.first())
                 trackDesign = catalog.designs.single { it.name == "Track" }
                 assertEquals(DashboardLayout.factory(), repo.loadForEditing(trackDesign.id))
+                repo.renameDesign(DEFAULT_DESIGN_ID, " Original ")
+                repo.renameDesign(trackDesign.id, "Circuit")
+                trackDesign = trackDesign.copy(name = "Circuit")
 
                 repo.selectDesign(trackDesign.id)
                 repo.save(trackDesign.id, DashboardLayout())
@@ -89,7 +94,8 @@ class DashboardLayoutRepositoryTest {
                 val catalog = repo.designCatalog.first()
                 assertEquals(trackDesign, catalog.activeDesign)
                 assertEquals(DashboardLayout(), repo.activeLayout.first())
-                assertEquals(DashboardLayout.factory(), repo.loadForEditing(catalog.designs.single { it.name == "Road" }.id))
+                assertEquals(DashboardLayout(), repo.loadForEditing(catalog.designs.single { it.name == "Road" }.id))
+                assertEquals("Original", catalog.designs.single { it.id == DEFAULT_DESIGN_ID }.name)
                 val restored = repo.loadForEditing(DEFAULT_DESIGN_ID)
                 assertEquals(expected, restored)
                 val warnings = restored.elements.single { it.packVisibleChildren == true }
@@ -148,7 +154,12 @@ class DashboardLayoutRepositoryTest {
             val trackLayout = factory.change(factory.elements.single { it.id == "check-engine" }.copy(customIcon = shared))
             val mainLayout = trackLayout.change(factory.elements.single { it.id == "oil" }.copy(customIcon = exclusive))
             repo.save(DEFAULT_DESIGN_ID, mainLayout)
-            repo.save(track.id, trackLayout)
+            repo.createDesign("Copy", DashboardDesignSource.Copy(DEFAULT_DESIGN_ID))
+            val copy = repo.designCatalog.first().designs.last()
+            assertEquals(mainLayout, repo.loadForEditing(copy.id))
+            repo.save(copy.id, trackLayout)
+            assertEquals(mainLayout, repo.loadForEditing(DEFAULT_DESIGN_ID))
+            repo.deleteDesign(track.id)
 
             repo.deleteDesign(road.id)
             assertEquals(DEFAULT_DESIGN_ID, repo.designCatalog.first().activeDesignId)
@@ -156,12 +167,53 @@ class DashboardLayoutRepositoryTest {
             assertNull(fixture.dataStore.data.first()[stringPreferencesKey("dashboard_layout_${road.id}")])
 
             repo.deleteDesign(DEFAULT_DESIGN_ID)
-            assertEquals(DashboardDesignCatalog(listOf(track), track.id), repo.designCatalog.first())
+            assertEquals(DashboardDesignCatalog(listOf(copy), copy.id), repo.designCatalog.first())
             assertEquals(trackLayout, repo.activeLayout.first())
             assertNull(fixture.dataStore.data.first()[stringPreferencesKey("dashboard_layout_v1")])
             val icons = File(directory, DashboardLayoutRepository.ICON_DIRECTORY)
             assertTrue(File(icons, "$shared.png").isFile)
             assertFalse(File(icons, "$exclusive.png").exists())
+        } finally {
+            fixture.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun invalidDesignIsIsolatedAndCannotBeActivatedOrCopied() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val directory = Files.createTempDirectory(app.cacheDir.toPath(), "dashboard-invalid").toFile()
+        val context = object : ContextWrapper(app) {
+            override fun getCacheDir() = directory
+            override fun getFilesDir() = directory
+        }
+        val fixture = IsolatedUserPrefs(context, "dashboard-invalid")
+        try {
+            val repo = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            suspend fun expectFailure(action: suspend () -> Unit) {
+                try {
+                    action()
+                    throw AssertionError("Expected failed dashboard operation")
+                } catch (_: IOException) { }
+            }
+            expectFailure { repo.deleteDesign(DEFAULT_DESIGN_ID) }
+            repo.createDesign("Damaged")
+            val original = repo.designCatalog.first()
+            val id = original.designs.last().id
+            fixture.dataStore.edit { it[stringPreferencesKey("dashboard_layout_$id")] = "{bad data" }
+            val gallery = repo.designGallery.first()
+            assertEquals(DashboardLayout.factory(), gallery.first().layout)
+            assertTrue(gallery.first().active)
+            assertNull(gallery.last().layout)
+            expectFailure { repo.selectDesign(id) }
+            expectFailure { repo.deleteDesign(DEFAULT_DESIGN_ID) }
+            expectFailure { repo.createDesign("Copy", DashboardDesignSource.Copy(id)) }
+            expectFailure { repo.renameDesign("missing", "Test") }
+            assertEquals(original, repo.designCatalog.first())
+            repo.createDesign("Fallback", DashboardDesignSource.Empty)
+            repo.deleteDesign(DEFAULT_DESIGN_ID)
+            assertEquals("Fallback", repo.designCatalog.first().activeDesign.name)
+            assertEquals(DashboardLayout(), repo.activeLayout.first())
         } finally {
             fixture.close()
             directory.deleteRecursively()

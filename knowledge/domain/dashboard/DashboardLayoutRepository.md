@@ -2,9 +2,17 @@
 
 The catalog defaults to the main design when `dashboard_designs_v1` is absent. The main design uses `dashboard_layout_v1`. Until that document exists, derive the two factory dials from `dashboard_left_gauge`, `dashboard_right_gauge` and `dashboard_gauge_style` in the same snapshot. An explicitly saved empty layout takes precedence over those keys. Keep enum names stable across release builds because the documents store the names.
 
-## Deleting the active design selects the first remaining design atomically
+## Renaming the main design must preserve its special ID
 
-Remove the document and update the catalog in the same transaction. The stored catalog remains authoritative when the main design is removed. Dashboard Settings exposes deletion only when another design will remain. Keep the confirmation open until the settings ViewModel observes the new catalog so the previous list cannot offer another deletion.
+Only the default ID may have a missing name, which asks the UI for the localized main label. After a rename it has a normal user-entered name but still uses the original layout key and legacy fallback.
+
+## Deleting the active design selects the first readable remaining design atomically
+
+Remove the document and update the catalog in the same transaction. Skip corrupt replacements, and abort if none can be opened. The stored catalog remains authoritative when the main design is removed. Keep the confirmation open until the settings ViewModel observes the new gallery so the previous list cannot offer another deletion.
+
+## Gallery reads must never prune icons
+
+The settings entry can remain alive under an editor with unsaved PNGs. Read previews from one preferences snapshot without calling `loadForEditing`. A null preview marks an unreadable document. An empty layout is a valid design that can be copied and activated.
 
 ## The editor writes the ID from its route
 

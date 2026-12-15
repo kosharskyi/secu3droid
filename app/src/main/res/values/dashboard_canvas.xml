@@ -11,6 +11,12 @@
     <string name="dashboard_confirm_delete_design">Delete “%1$s”?</string>
     <string name="dashboard_design_name">Design name</string>
     <string name="dashboard_create_design">Create</string>
+    <string name="dashboard_activate_design">Activate</string>
+    <string name="dashboard_design_actions">Actions for %1$s</string>
+    <string name="dashboard_rename_design">Rename</string>
+    <string name="dashboard_design_empty">Blank dashboard</string>
+    <string name="dashboard_design_source">Start from</string>
+    <string name="dashboard_copy_name">Copy of %1$s</string>
     <string name="dashboard_element_actions">Element actions</string>
     <string name="dashboard_caption_coolant">Coolant</string>
     <string name="dashboard_caption_voltage">Voltage</string>

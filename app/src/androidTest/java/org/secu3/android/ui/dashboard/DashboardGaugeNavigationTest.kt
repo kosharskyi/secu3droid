@@ -39,11 +39,11 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -89,14 +89,14 @@ class DashboardGaugeNavigationTest {
         }
         controls.performClick()
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
-        composeRule.onNodeWithText(activity.getString(R.string.dashboard_settings_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-gallery").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard-canvas").assertDoesNotExist()
         val switchToDark = composeRule.activity.getString(R.string.dashboard_theme_switch_to_dark)
         val switchToLight = composeRule.activity.getString(R.string.dashboard_theme_switch_to_light)
-        val initiallyLight = composeRule.onAllNodesWithText(switchToDark).fetchSemanticsNodes().isNotEmpty()
+        val initiallyLight = composeRule.onAllNodesWithContentDescription(switchToDark).fetchSemanticsNodes().isNotEmpty()
         val nextSwitch = if (initiallyLight) switchToLight else switchToDark
-        composeRule.onNodeWithTag("dashboard-theme-toggle-row").performScrollTo().performClick()
-        composeRule.onNodeWithText(nextSwitch).assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-theme-toggle-row").performClick()
+        composeRule.onNodeWithContentDescription(nextSwitch).assertIsDisplayed()
 
         composeRule.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
         waitForRoute(DASHBOARD_EDITOR_ROUTE)
@@ -113,12 +113,12 @@ class DashboardGaugeNavigationTest {
         )
         composeRule.activity.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
-        composeRule.onNodeWithText(nextSwitch).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(nextSwitch).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(activity.getString(R.string.back)).performClick()
         waitForRoute(DASHBOARD_ROUTE)
         controls.performClick()
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
-        composeRule.onNodeWithText(nextSwitch).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(nextSwitch).assertIsDisplayed()
 
         composeRule.activity.runOnUiThread {
             requireNotNull(composeRule.activity.rootNavigationController).popBackStack(HOME_ROUTE, inclusive = false)
@@ -127,7 +127,7 @@ class DashboardGaugeNavigationTest {
         waitForRoute(DASHBOARD_ROUTE)
         controls.performClick()
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
-        composeRule.onNodeWithText(if (initiallyLight) switchToDark else switchToLight).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(if (initiallyLight) switchToDark else switchToLight).assertIsDisplayed()
     }
 
     @Test

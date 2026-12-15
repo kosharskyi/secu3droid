@@ -292,6 +292,7 @@ internal fun RootNavigation(activity: MainActivity) {
                     entry = entry,
                     activity = activity,
                     darkTheme = darkTheme,
+                    timingMode = settings!!.injectionTimingMode,
                     onDarkThemeChange = { dashboardState[DASHBOARD_DARK_THEME_KEY] = it },
                     onOpenEditor = { id ->
                         navController.navigate("$DASHBOARD_EDITOR_PATH/${Uri.encode(id)}") { launchSingleTop = true }

@@ -11,6 +11,12 @@
     <string name="dashboard_confirm_delete_design">Удалить «%1$s»?</string>
     <string name="dashboard_design_name">Название дизайна</string>
     <string name="dashboard_create_design">Создать</string>
+    <string name="dashboard_activate_design">Активировать</string>
+    <string name="dashboard_design_actions">Действия с дизайном «%1$s»</string>
+    <string name="dashboard_rename_design">Переименовать</string>
+    <string name="dashboard_design_empty">Пустая панель</string>
+    <string name="dashboard_design_source">Основа дизайна</string>
+    <string name="dashboard_copy_name">Копия «%1$s»</string>
     <string name="dashboard_element_actions">Действия элемента</string>
     <string name="dashboard_caption_coolant">Охл. жидкость</string>
     <string name="dashboard_caption_voltage">Напряжение</string>

@@ -18,6 +18,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
@@ -45,6 +46,18 @@ data class DashboardDesignCatalog(
     val activeDesign: DashboardDesign get() = designs.first { it.id == activeDesignId }
 }
 
+data class DashboardDesignPreview(
+    val design: DashboardDesign,
+    val layout: DashboardLayout?,
+    val active: Boolean,
+)
+
+sealed interface DashboardDesignSource {
+    data object Factory : DashboardDesignSource
+    data object Empty : DashboardDesignSource
+    data class Copy(val id: String) : DashboardDesignSource
+}
+
 @Singleton
 class DashboardLayoutRepository @Inject constructor(
     @Named(UserPrefs.USER_PREFS_DATASTORE) private val store: DataStore<Preferences>,
@@ -64,20 +77,44 @@ class DashboardLayoutRepository @Inject constructor(
 
     val designCatalog = store.data.map(::readCatalog).distinctUntilChanged()
 
+    val designGallery = store.data.map { preferences ->
+        val catalog = readCatalog(preferences)
+        catalog.designs.map { design ->
+            DashboardDesignPreview(design, readPreview(preferences, design.id), design.id == catalog.activeDesignId)
+        }
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
     val activeLayout = store.data.map { preferences ->
         readLayout(preferences, readCatalog(preferences).activeDesignId)
     }.distinctUntilChanged()
 
     fun isValidDesignName(name: String) = name.isNotBlank()
 
-    suspend fun createDesign(name: String) {
+    suspend fun createDesign(name: String, source: DashboardDesignSource = DashboardDesignSource.Factory) {
         require(isValidDesignName(name))
         val design = DashboardDesign(UUID.randomUUID().toString(), name.trim())
-        val layoutJson = gson.toJson(DashboardLayout.factory())
         store.edit { preferences ->
             val catalog = readCatalog(preferences)
-            preferences[layoutKey(design.id)] = layoutJson
+            val layout = when (source) {
+                DashboardDesignSource.Factory -> DashboardLayout.factory()
+                DashboardDesignSource.Empty -> DashboardLayout()
+                is DashboardDesignSource.Copy -> {
+                    requireDesign(catalog, source.id)
+                    readLayout(preferences, source.id)
+                }
+            }
+            preferences[layoutKey(design.id)] = gson.toJson(layout)
             preferences[catalogKey] = gson.toJson(catalog.copy(designs = catalog.designs + design))
+        }
+    }
+
+    suspend fun renameDesign(id: String, name: String) {
+        require(isValidDesignName(name))
+        store.edit { preferences ->
+            val catalog = readCatalog(preferences)
+            requireDesign(catalog, id)
+            val designs = catalog.designs.map { if (it.id == id) it.copy(name = name.trim()) else it }
+            preferences[catalogKey] = gson.toJson(catalog.copy(designs = designs))
         }
     }
 
@@ -95,8 +132,13 @@ class DashboardLayoutRepository @Inject constructor(
     suspend fun deleteDesign(id: String) = iconStorage.withLock {
         val snapshot = store.edit { preferences ->
             val catalog = readCatalog(preferences)
+            requireDesign(catalog, id)
+            if (catalog.designs.size == 1) throw IOException("Cannot delete the last dashboard design")
             val remaining = catalog.designs.filterNot { it.id == id }
-            val activeId = if (catalog.activeDesignId == id) remaining.first().id else catalog.activeDesignId
+            val activeId = if (catalog.activeDesignId == id) {
+                remaining.firstOrNull { readPreview(preferences, it.id) != null }?.id
+                    ?: throw IOException("No readable replacement dashboard design")
+            } else catalog.activeDesignId
             preferences[catalogKey] = gson.toJson(DashboardDesignCatalog(remaining, activeId))
             preferences.remove(layoutKey(id))
         }
@@ -135,7 +177,8 @@ class DashboardLayoutRepository @Inject constructor(
             gson.fromJson(json, DashboardDesignCatalog::class.java).also { catalog ->
                 val designs = catalog.designs
                 require(designs.all {
-                    it == defaultDesign || (uuid.matches(it.id) && isValidDesignName(requireNotNull(it.name)))
+                    it == defaultDesign || ((it.id == DEFAULT_DESIGN_ID || uuid.matches(it.id)) &&
+                        isValidDesignName(requireNotNull(it.name)))
                 })
                 val ids = designs.map { it.id }.toSet()
                 require(ids.size == designs.size && catalog.activeDesignId in ids)
@@ -143,6 +186,12 @@ class DashboardLayoutRepository @Inject constructor(
         } catch (failure: RuntimeException) {
             throw IOException("Invalid dashboard design catalog", failure)
         }
+    }
+
+    private fun readPreview(preferences: Preferences, id: String): DashboardLayout? = try {
+        readLayout(preferences, id)
+    } catch (_: InvalidDashboardLayout) {
+        null
     }
 
     private fun readLayout(preferences: Preferences, id: String): DashboardLayout {
