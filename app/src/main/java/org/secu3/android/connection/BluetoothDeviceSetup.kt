@@ -14,6 +14,7 @@ import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.Build
 import android.companion.AssociationInfo
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import java.io.IOException
 import kotlinx.coroutines.sync.Mutex
@@ -37,6 +38,7 @@ class BluetoothDeviceSetup @Inject constructor(
     val supportsSystemPicker: Boolean
         get() = context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)
 
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
     val supportsPresence: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && supportsSystemPicker
 
@@ -75,6 +77,7 @@ class BluetoothDeviceSetup @Inject constructor(
 
             try {
                 val callback = object : CompanionDeviceManager.Callback() {
+                    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
                     override fun onAssociationCreated(associationInfo: android.companion.AssociationInfo) {
                         if (continuation.isActive) {
                             val device = deviceFor(associationInfo)

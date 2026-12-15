@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -43,7 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 import kotlin.math.roundToInt
 import org.secu3.android.R
 
@@ -95,7 +95,7 @@ internal fun NumberField(
 ) {
     val label = stringResource(title)
     val focus = LocalFocusManager.current
-    val formatted = "%.1f".format(Locale.getDefault(), value)
+    val formatted = "%.1f".format(LocalLocale.current.platformLocale, value)
     var draft by remember { mutableStateOf<String?>(null) }
     val parsed = draft?.replace(',', '.')?.toFloatOrNull()?.takeIf { it in range }
     val error = draft != null && parsed == null
