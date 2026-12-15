@@ -12,12 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +36,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -118,7 +113,7 @@ internal fun NumberField(
         Text(label, style = MaterialTheme.typography.labelLarge)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { adjust(-step) }, enabled = value > range.start, modifier = Modifier.testTag("dashboard-minus-$tag")) {
-                Icon(Icons.Filled.Remove, stringResource(R.string.dashboard_editor_decrease, label))
+                Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.dashboard_editor_decrease, label))
             }
             OutlinedTextField(
                 value = draft ?: formatted,
@@ -132,11 +127,11 @@ internal fun NumberField(
             )
             if (draft != null) {
                 IconButton(onClick = ::commit, enabled = !error) {
-                    Icon(Icons.Filled.Check, stringResource(android.R.string.ok))
+                    Icon(painterResource(R.drawable.ic_done), stringResource(android.R.string.ok))
                 }
             } else {
                 IconButton(onClick = { adjust(step) }, enabled = value < range.endInclusive, modifier = Modifier.testTag("dashboard-plus-$tag")) {
-                    Icon(Icons.Filled.Add, stringResource(R.string.dashboard_editor_increase, label))
+                    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.dashboard_editor_increase, label))
                 }
             }
         }
@@ -183,7 +178,7 @@ internal fun ColorField(
                 Text(hex?.let { "#$it" } ?: stringResource(R.string.dashboard_editor_auto),
                     style = MaterialTheme.typography.bodyMedium)
             }
-            Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
+            Icon(painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
         }
     }
     if (!expanded) return
@@ -211,7 +206,7 @@ internal fun ColorField(
                             .semantics { contentDescription = name },
                     ) {
                         if (color == swatch) Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Check, null, tint = if (fill.luminance() > .4f) Color.Black else Color.White)
+                            Icon(painterResource(R.drawable.ic_done), null, tint = if (fill.luminance() > .4f) Color.Black else Color.White)
                         }
                     }
                 }
@@ -230,7 +225,7 @@ internal fun ColorField(
         isError = draft != null && !valid,
         trailingIcon = {
             if (draft != null) IconButton(onClick = ::commit, enabled = valid) {
-                Icon(Icons.Filled.Check, stringResource(android.R.string.ok))
+                Icon(painterResource(R.drawable.ic_done), stringResource(android.R.string.ok))
             }
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

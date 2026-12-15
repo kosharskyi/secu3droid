@@ -28,17 +28,11 @@ package org.secu3.android.ui.sensors
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.LooksOne
-import androidx.compose.material.icons.filled.LooksTwo
-import androidx.compose.material.icons.filled.Looks3
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -129,7 +123,7 @@ internal fun SensorsTabsScreen(
                 onNavigateUp = onNavigateUp,
                 showStatus = true,
                 actions = {
-                    IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.title_activity_settings)) }
+                    IconButton(onClick = onSettings) { Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.title_activity_settings)) }
                 },
             )
         },
@@ -138,14 +132,18 @@ internal fun SensorsTabsScreen(
             if (showLoggerControls) Box(Modifier.windowInsetsPadding(additionalFabInsets)) {
                 if (loggerStarted) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalIconButton(onClick = { onMark(1) }, modifier = Modifier.semantics { contentDescription = mark1Description }.testTag("log-mark-1")) { Icon(Icons.Default.LooksOne, null) }
-                        FilledTonalIconButton(onClick = { onMark(2) }, modifier = Modifier.semantics { contentDescription = mark2Description }.testTag("log-mark-2")) { Icon(Icons.Default.LooksTwo, null) }
-                        FilledTonalIconButton(onClick = { onMark(3) }, modifier = Modifier.semantics { contentDescription = mark3Description }.testTag("log-mark-3")) { Icon(Icons.Default.Looks3, null) }
-                        FloatingActionButton(onClick = onStopLog, modifier = Modifier.testTag("log-stop"), containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) { Icon(Icons.Default.Stop, stringResource(R.string.stop)) }
+                        FilledTonalIconButton(onClick = { onMark(1) }, modifier = Modifier.semantics { contentDescription = mark1Description }.testTag("log-mark-1")) { Icon(painterResource(R.drawable.ic_mark_one), null) }
+                        FilledTonalIconButton(onClick = { onMark(2) }, modifier = Modifier.semantics { contentDescription = mark2Description }.testTag("log-mark-2")) { Icon(painterResource(R.drawable.ic_mark_two), null) }
+                        FilledTonalIconButton(onClick = { onMark(3) }, modifier = Modifier.semantics { contentDescription = mark3Description }.testTag("log-mark-3")) { Icon(painterResource(R.drawable.ic_mark_three), null) }
+                        FloatingActionButton(onClick = onStopLog, modifier = Modifier.testTag("log-stop"), containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) { Icon(painterResource(R.drawable.ic_stop), stringResource(R.string.stop)) }
                     }
                 } else {
                     ExtendedFloatingActionButton(onClick = onStartLog, modifier = Modifier.testTag("log-start")) {
-                        Icon(Icons.Default.Add, null)
+                        Icon(
+                            painter = painterResource(R.drawable.ic_record),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.log_start_writing))
                     }

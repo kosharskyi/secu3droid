@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,13 +23,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -128,11 +123,11 @@ internal fun BoxScope.DashboardProperties(
                             style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         IconButton(onClick = { left = !left }, modifier = Modifier.testTag("dashboard-properties-side")) {
-                            Icon(Icons.Filled.SwapHoriz, stringResource(R.string.dashboard_editor_switch_side))
+                            Icon(painterResource(R.drawable.ic_swap_horiz), stringResource(R.string.dashboard_editor_switch_side))
                         }
                         ElementMenu(element, packed, onDuplicate, onDelete, onUngroup, onLayer)
                         IconButton(onClick = onClose, modifier = Modifier.testTag("dashboard-properties-close")) {
-                            Icon(Icons.Filled.Close, stringResource(R.string.close))
+                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close))
                         }
                     }
                     PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
@@ -177,7 +172,7 @@ private fun ElementMenu(
     var open by remember(element.id) { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.testTag("dashboard-properties-actions")) {
-            Icon(Icons.Filled.MoreVert, stringResource(R.string.dashboard_element_actions))
+            Icon(painterResource(R.drawable.ic_more), stringResource(R.string.dashboard_element_actions))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
@@ -201,7 +196,7 @@ private fun ElementMenu(
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
-                trailingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                trailingIcon = { Icon(painterResource(R.drawable.ic_delete), null, tint = MaterialTheme.colorScheme.error) },
                 onClick = { open = false; onDelete() },
             )
         }
@@ -238,6 +233,8 @@ private fun DataProperties(
             onChange(element.copy(icon = it, customIcon = null))
         }
         OutlinedButton(onClick = onImportIcon, enabled = !importing, modifier = Modifier.fillMaxWidth()) {
+            Icon(painterResource(R.drawable.ic_import_image), contentDescription = null)
+            Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.dashboard_editor_import_png))
         }
     }
@@ -283,7 +280,7 @@ private fun <T : Any> Choice(
                     Text(selected?.let { optionLabel(it) } ?: emptyLabel,
                         style = MaterialTheme.typography.bodyLarge)
                 }
-                Icon(Icons.Filled.ArrowDropDown, null)
+                Icon(painterResource(R.drawable.ic_dropdown), null)
             }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -291,7 +288,7 @@ private fun <T : Any> Choice(
                 DropdownMenuItem(
                     text = { Text(optionLabel(option)) },
                     onClick = { onSelected(option); expanded = false },
-                    trailingIcon = { if (selected == option) Icon(Icons.Filled.Check, null) },
+                    trailingIcon = { if (selected == option) Icon(painterResource(R.drawable.ic_done), null) },
                 )
             }
         }

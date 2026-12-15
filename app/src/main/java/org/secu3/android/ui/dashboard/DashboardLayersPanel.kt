@@ -1,5 +1,6 @@
 package org.secu3.android.ui.dashboard
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -22,31 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.filled.AlignHorizontalCenter
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Deselect
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.LinearScale
-import androidx.compose.material.icons.filled.Numbers
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Title
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -74,6 +50,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
@@ -151,21 +128,21 @@ internal fun BoxScope.DashboardLayersPanel(
                             onClick = onArrange, enabled = layout.canArrange(selection),
                             modifier = Modifier.testTag("dashboard-layers-arrange"),
                         ) {
-                            Icon(Icons.Filled.AlignHorizontalCenter, stringResource(R.string.dashboard_arrange))
+                            Icon(painterResource(R.drawable.ic_arrange), stringResource(R.string.dashboard_arrange))
                         }
                     }
                     IconButton(
                         onClick = if (multi) onClear else onStartMulti, enabled = rows.isNotEmpty(),
                         modifier = Modifier.testTag("dashboard-layers-select"),
                     ) {
-                        if (multi) Icon(Icons.Filled.Deselect, stringResource(R.string.dashboard_layers_clear))
-                        else Icon(Icons.Filled.Checklist, stringResource(R.string.dashboard_layers_select))
+                        if (multi) Icon(painterResource(R.drawable.ic_deselect), stringResource(R.string.dashboard_layers_clear))
+                        else Icon(painterResource(R.drawable.ic_checklist), stringResource(R.string.dashboard_layers_select))
                     }
                     IconButton(onClick = { left = !left }, modifier = Modifier.testTag("dashboard-layers-side")) {
-                        Icon(Icons.Filled.SwapHoriz, stringResource(R.string.dashboard_layers_side))
+                        Icon(painterResource(R.drawable.ic_swap_horiz), stringResource(R.string.dashboard_layers_side))
                     }
                     IconButton(onClick = onClose, modifier = Modifier.testTag("dashboard-layers-close")) {
-                        Icon(Icons.Filled.Close, stringResource(R.string.close))
+                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close))
                     }
                 }
                 HorizontalDivider()
@@ -195,15 +172,15 @@ internal fun BoxScope.DashboardLayersPanel(
                             IconButton(
                                 onClick = { onMove(item.id, siblings[index - 1].id) }, enabled = index > 0,
                                 modifier = Modifier.testTag("dashboard-layer-earlier"),
-                            ) { Icon(Icons.Filled.ArrowUpward, stringResource(R.string.dashboard_layers_up)) }
+                            ) { Icon(painterResource(R.drawable.ic_arrow_upward), stringResource(R.string.dashboard_layers_up)) }
                             IconButton(
                                 onClick = { onMove(item.id, siblings[index + 1].id) }, enabled = index < siblings.lastIndex,
                                 modifier = Modifier.testTag("dashboard-layer-later"),
-                            ) { Icon(Icons.Filled.ArrowDownward, stringResource(R.string.dashboard_layers_down)) }
+                            ) { Icon(painterResource(R.drawable.ic_arrow_downward), stringResource(R.string.dashboard_layers_down)) }
                             if (compact) {
                                 IconButton(onClick = { onEdit(item.id) },
                                     modifier = Modifier.testTag("dashboard-layer-edit-${item.id}")) {
-                                    Icon(Icons.Filled.Tune, stringResource(R.string.dashboard_editor_edit))
+                                    Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.dashboard_editor_edit))
                                 }
                             }
                         } else if (selected.any { it.kind == DashboardKind.Group }) {
@@ -219,11 +196,11 @@ internal fun BoxScope.DashboardLayersPanel(
                         }
                         IconButton(onClick = onDuplicate, enabled = selected.isNotEmpty(),
                             modifier = Modifier.testTag("dashboard-layers-duplicate")) {
-                            Icon(Icons.Filled.ContentCopy, stringResource(R.string.dashboard_editor_duplicate))
+                            Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.dashboard_editor_duplicate))
                         }
                         IconButton(onClick = onDelete, enabled = selected.isNotEmpty(),
                             modifier = Modifier.testTag("dashboard-layers-delete")) {
-                            Icon(Icons.Filled.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
+                            Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -334,7 +311,7 @@ private fun LayerList(
                             IconButton(onClick = { onExpand(element.id) },
                                 modifier = Modifier.testTag("dashboard-layer-expand-${element.id}")) {
                                 Icon(
-                                    if (open) Icons.Filled.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    painterResource(if (open) R.drawable.ic_expand_more else R.drawable.ic_chevron_forward),
                                     stringResource(if (open) R.string.dashboard_layers_collapse else R.string.dashboard_layers_expand),
                                 )
                             }
@@ -358,7 +335,7 @@ private fun LayerList(
                                     DashboardIconImage(element, tint, Alignment.Center)
                                 }
                             } else if (!group || parts.isEmpty()) {
-                                Icon(layerIcon(element.kind), null, Modifier.padding(horizontal = 10.dp).size(22.dp), tint = tint)
+                                Icon(painterResource(layerIcon(element.kind)), null, Modifier.padding(horizontal = 10.dp).size(22.dp), tint = tint)
                             }
                             Text(
                                 layerLabel(element, parts, catalog), Modifier.weight(1f), color = tint,
@@ -374,7 +351,7 @@ private fun LayerList(
                                 )
                             }
                             if (!visible) {
-                                Icon(Icons.Filled.VisibilityOff, stringResource(R.string.dashboard_editor_hidden),
+                                Icon(painterResource(R.drawable.ic_visibility_off), stringResource(R.string.dashboard_editor_hidden),
                                     Modifier.padding(horizontal = 4.dp).size(18.dp).testTag("dashboard-layer-hidden-${element.id}"),
                                     tint = colors.outline)
                             }
@@ -382,7 +359,7 @@ private fun LayerList(
                         if (!multi && !compact) {
                             IconButton(onClick = { onEdit(element.id) },
                                 modifier = Modifier.testTag("dashboard-layer-edit-${element.id}")) {
-                                Icon(Icons.Filled.Tune, stringResource(R.string.dashboard_editor_edit), tint = tint)
+                                Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.dashboard_editor_edit), tint = tint)
                             }
                         }
                         if (!multi && siblings.size > 1) {
@@ -407,7 +384,7 @@ private fun LayerList(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Filled.DragHandle, stringResource(R.string.dashboard_layers_drag), tint = colors.outline)
+                                Icon(painterResource(R.drawable.ic_drag_handle), stringResource(R.string.dashboard_layers_drag), tint = colors.outline)
                             }
                         }
                     }
@@ -440,15 +417,16 @@ private fun layerLabel(
 }
 
 @Composable
-private fun layerIcon(kind: DashboardKind) = when (kind) {
-    DashboardKind.Group -> Icons.Filled.Folder
-    DashboardKind.Dial -> Icons.Filled.Speed
-    DashboardKind.Bar -> Icons.Filled.LinearScale
-    DashboardKind.Graph -> Icons.AutoMirrored.Filled.ShowChart
-    DashboardKind.Value -> Icons.Filled.Numbers
-    DashboardKind.Text -> Icons.Filled.TextFields
-    DashboardKind.Caption -> Icons.Filled.Title
-    DashboardKind.Unit -> Icons.Filled.Straighten
-    DashboardKind.Indicator -> Icons.Filled.RadioButtonChecked
-    DashboardKind.Icon -> Icons.Filled.Image
+@DrawableRes
+private fun layerIcon(kind: DashboardKind): Int = when (kind) {
+    DashboardKind.Group -> R.drawable.ic_folder
+    DashboardKind.Dial -> R.drawable.ic_gauge
+    DashboardKind.Bar -> R.drawable.ic_linear_scale
+    DashboardKind.Graph -> R.drawable.ic_chart
+    DashboardKind.Value -> R.drawable.ic_numbers
+    DashboardKind.Text -> R.drawable.ic_text
+    DashboardKind.Caption -> R.drawable.ic_title
+    DashboardKind.Unit -> R.drawable.ic_ruler
+    DashboardKind.Indicator -> R.drawable.ic_indicator
+    DashboardKind.Icon -> R.drawable.ic_image
 }

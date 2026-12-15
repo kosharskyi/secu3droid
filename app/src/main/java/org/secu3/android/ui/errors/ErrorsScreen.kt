@@ -31,9 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.integerArrayResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -124,10 +122,10 @@ internal fun ErrorsContent(
                 onNavigateUp = onBackClick,
                 actions = {
                     IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.errors_settings))
+                        Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.errors_settings))
                     }
                     IconButton(onClick = { showHelp = true }) {
-                        Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.errors_help))
+                        Icon(painterResource(R.drawable.ic_info), contentDescription = stringResource(R.string.errors_help))
                     }
                 },
             )

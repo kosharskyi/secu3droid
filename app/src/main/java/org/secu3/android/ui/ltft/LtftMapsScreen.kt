@@ -29,9 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -57,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -132,7 +130,7 @@ internal fun LtftMapsScreen(
                             },
                             enabled = !writeState.isInProgress,
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.refresh))
+                            Icon(painterResource(R.drawable.ic_refresh), contentDescription = stringResource(R.string.refresh))
                         }
                         LtftMapActions(
                             enabled = !writeState.isInProgress,
@@ -263,7 +261,7 @@ private fun LtftMapActions(
 
     Box {
         IconButton(onClick = { menuExpanded = true }, enabled = enabled) {
-            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.ltft_maps_actions))
+            Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.ltft_maps_actions))
         }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(

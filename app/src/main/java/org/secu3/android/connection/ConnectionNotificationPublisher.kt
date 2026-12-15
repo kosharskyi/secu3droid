@@ -35,7 +35,7 @@ class ConnectionNotificationPublisher @Inject constructor(
             FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_connection)
             .setOngoing(true)
             .setContentTitle(context.getString(R.string.app_name))
             .setContentText(context.getString(R.string.service_working_in_background))

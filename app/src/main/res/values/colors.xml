@@ -118,4 +118,5 @@
     <color name="gauge_desktop_ff8080">#FF8080</color>
     <color name="gauge_desktop_ff8282">#FF8282</color>
     <color name="gauge_desktop_ffff64">#FFFF64</color>
+    <color name="ic_launcher_background">#FF24394D</color>
 </resources>

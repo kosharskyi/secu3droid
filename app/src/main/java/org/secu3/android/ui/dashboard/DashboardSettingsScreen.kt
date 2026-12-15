@@ -39,18 +39,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,6 +67,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -140,11 +129,11 @@ internal fun DashboardSettingsScreen(
                             val label = stringResource(R.string.dashboard_add_design)
                             if (windowWidth < 760.dp) {
                                 IconButton(onClick = add, enabled = !state.saving, modifier = Modifier.testTag("dashboard-add-design")) {
-                                    Icon(Icons.Filled.Add, label)
+                                    Icon(painterResource(R.drawable.ic_add), label)
                                 }
                             } else {
                                 FilledTonalButton(onClick = add, enabled = !state.saving, modifier = Modifier.testTag("dashboard-add-design")) {
-                                    Icon(Icons.Filled.Add, null, Modifier.size(20.dp))
+                                    Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp))
                                     Text(label, Modifier.padding(start = 6.dp))
                                 }
                             }
@@ -154,7 +143,7 @@ internal fun DashboardSettingsScreen(
                             modifier = Modifier.testTag("dashboard-theme-toggle-row"),
                         ) {
                             Icon(
-                                if (dark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                                painterResource(if (dark) R.drawable.ic_light_mode else R.drawable.ic_dark_mode),
                                 stringResource(if (dark) R.string.dashboard_theme_switch_to_light else R.string.dashboard_theme_switch_to_dark),
                             )
                         }
@@ -213,7 +202,7 @@ internal fun DashboardSettingsScreen(
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(
-                                            Icons.Filled.Add, null, tint = colors.onPrimaryContainer,
+                                            painterResource(R.drawable.ic_add), null, tint = colors.onPrimaryContainer,
                                             modifier = Modifier.background(colors.primaryContainer, MaterialTheme.shapes.extraLarge)
                                                 .padding(12.dp).size(26.dp),
                                         )
@@ -256,7 +245,7 @@ private fun DesignThumbnail(
     if (layout == null || layout.elements.isEmpty()) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                if (layout == null) Icons.Filled.WarningAmber else Icons.Filled.GridView,
+                painterResource(if (layout == null) R.drawable.ic_warning else R.drawable.ic_grid),
                 contentDescription = null,
                 tint = if (layout == null) colors.error else colors.onSurfaceVariant,
             )
@@ -318,7 +307,7 @@ private fun DesignCard(
                     Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (item.active || available) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (item.active) Icon(Icons.Filled.CheckCircle, null, Modifier.size(16.dp), tint = colors.primary)
+                            if (item.active) Icon(painterResource(R.drawable.ic_check_circle), null, Modifier.size(16.dp), tint = colors.primary)
                             Text(
                                 stringResource(if (item.active) R.string.dashboard_active_design else R.string.dashboard_activate_design),
                                 style = MaterialTheme.typography.labelMedium, color = colors.primary,
@@ -328,17 +317,17 @@ private fun DesignCard(
                 }
                 FilledTonalIconButton(onClick = onEdit, enabled = enabled,
                     modifier = Modifier.testTag("dashboard-open-editor-${design.id}")) {
-                    Icon(Icons.Filled.Edit, stringResource(R.string.dashboard_edit_design, name))
+                    Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.dashboard_edit_design, name))
                 }
                 Box {
                     IconButton(onClick = { menu = true }, enabled = enabled,
                         modifier = Modifier.testTag("dashboard-design-menu-${design.id}")) {
-                        Icon(Icons.Filled.MoreVert, stringResource(R.string.dashboard_design_actions, name))
+                        Icon(painterResource(R.drawable.ic_more), stringResource(R.string.dashboard_design_actions, name))
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.dashboard_editor_duplicate)) },
-                            leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null) },
                             enabled = available,
                             onClick = {
                                 menu = false
@@ -348,13 +337,13 @@ private fun DesignCard(
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.dashboard_rename_design)) },
-                            leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
                             onClick = { menu = false; onShowDialog(DashboardSettingsDialog.RenameDesign(design)) },
                             modifier = Modifier.testTag("dashboard-rename-design-${design.id}"),
                         )
                         if (canDelete) DropdownMenuItem(
                             text = { Text(stringResource(R.string.delete), color = colors.error) },
-                            leadingIcon = { Icon(Icons.Filled.Delete, null, tint = colors.error) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null, tint = colors.error) },
                             onClick = { menu = false; onShowDialog(DashboardSettingsDialog.DeleteDesign(design)) },
                             modifier = Modifier.testTag("dashboard-delete-design-${design.id}"),
                         )
@@ -456,7 +445,7 @@ private fun DesignSourcePicker(
                 },
                 Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Icon(Icons.Filled.ArrowDropDown, null)
+            Icon(painterResource(R.drawable.ic_dropdown), null)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             @Composable

@@ -15,20 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AlignHorizontalCenter
-import androidx.compose.material.icons.filled.AlignHorizontalLeft
-import androidx.compose.material.icons.filled.AlignHorizontalRight
-import androidx.compose.material.icons.filled.AlignVerticalBottom
-import androidx.compose.material.icons.filled.AlignVerticalCenter
-import androidx.compose.material.icons.filled.AlignVerticalTop
-import androidx.compose.material.icons.filled.AspectRatio
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Height
-import androidx.compose.material.icons.filled.HorizontalDistribute
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.VerticalDistribute
-import androidx.compose.material.icons.filled.WidthNormal
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -51,6 +37,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,10 +77,10 @@ internal fun BoxScope.DashboardArrangePanel(
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     IconButton(onClick = { left = !left }, modifier = Modifier.testTag("dashboard-arrange-side")) {
-                        Icon(Icons.Filled.SwapHoriz, stringResource(R.string.dashboard_arrange_side))
+                        Icon(painterResource(R.drawable.ic_swap_horiz), stringResource(R.string.dashboard_arrange_side))
                     }
                     IconButton(onClick = onClose, modifier = Modifier.testTag("dashboard-arrange-close")) {
-                        Icon(Icons.Filled.Close, stringResource(R.string.close))
+                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close))
                     }
                 }
                 HorizontalDivider()
@@ -170,17 +157,17 @@ private fun ArrangementButton(
 ) {
     val colors = MaterialTheme.colorScheme
     val icon = when (action) {
-        DashboardArrangement.Left -> Icons.Filled.AlignHorizontalLeft
-        DashboardArrangement.CenterX -> Icons.Filled.AlignHorizontalCenter
-        DashboardArrangement.Right -> Icons.Filled.AlignHorizontalRight
-        DashboardArrangement.Top -> Icons.Filled.AlignVerticalTop
-        DashboardArrangement.CenterY -> Icons.Filled.AlignVerticalCenter
-        DashboardArrangement.Bottom -> Icons.Filled.AlignVerticalBottom
-        DashboardArrangement.MatchWidth -> Icons.Filled.WidthNormal
-        DashboardArrangement.MatchHeight -> Icons.Filled.Height
-        DashboardArrangement.MatchSize -> Icons.Filled.AspectRatio
-        DashboardArrangement.SpaceX -> Icons.Filled.HorizontalDistribute
-        DashboardArrangement.SpaceY -> Icons.Filled.VerticalDistribute
+        DashboardArrangement.Left -> R.drawable.ic_align_horizontal_left
+        DashboardArrangement.CenterX -> R.drawable.ic_align_horizontal_center
+        DashboardArrangement.Right -> R.drawable.ic_align_horizontal_right
+        DashboardArrangement.Top -> R.drawable.ic_align_vertical_top
+        DashboardArrangement.CenterY -> R.drawable.ic_align_vertical_center
+        DashboardArrangement.Bottom -> R.drawable.ic_align_vertical_bottom
+        DashboardArrangement.MatchWidth -> R.drawable.ic_width
+        DashboardArrangement.MatchHeight -> R.drawable.ic_height
+        DashboardArrangement.MatchSize -> R.drawable.ic_aspect_ratio
+        DashboardArrangement.SpaceX -> R.drawable.ic_distribute_horizontal
+        DashboardArrangement.SpaceY -> R.drawable.ic_distribute_vertical
     }
     val label = arrangementLabel(action)
     TooltipBox(
@@ -204,7 +191,7 @@ private fun ArrangementButton(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(icon, if (expanded) null else label)
+                Icon(painterResource(icon), if (expanded) null else label)
                 if (expanded) Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
             }
         }

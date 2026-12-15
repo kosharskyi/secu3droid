@@ -37,9 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -106,7 +103,7 @@ fun StartScreenContent(
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                         Icon(
-                            imageVector = Icons.Default.Settings,
+                            painterResource(R.drawable.ic_settings),
                             contentDescription = "Settings icon",
                             modifier = Modifier.size(64.dp).padding(16.dp).clickable(onClick = actions.onSettings),
                             tint = MaterialTheme.colorScheme.onSurface,
@@ -169,7 +166,7 @@ fun StartScreenContent(
                                         headlineContent = {
                                             Row {
                                                 Icon(
-                                                    imageVector = Icons.Default.Bluetooth,
+                                                    painterResource(R.drawable.ic_bluetooth),
                                                     contentDescription = "Bluetooth icon",
                                                     modifier = Modifier.padding(end = 8.dp).align(Alignment.CenterVertically),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,

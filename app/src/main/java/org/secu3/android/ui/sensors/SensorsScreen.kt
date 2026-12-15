@@ -33,11 +33,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -212,14 +207,21 @@ internal fun SensorsScreen(
                                     if (item.state.isChart) {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.sensor_chart_remove)) },
-                                            leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                            leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
                                             modifier = Modifier.testTag("sensor-chart-delete-${item.state.gaugeType.name}"),
                                             onClick = { menuFor = null; onDeleteChart(item.state.gaugeType) },
                                         )
                                     } else {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.switch_view)) },
-                                            leadingIcon = { Icon(Icons.Default.SwapHoriz, null) },
+                                            leadingIcon = {
+                                                val targetView = if (item.state.isNumericView) {
+                                                    R.drawable.ic_gauge
+                                                } else {
+                                                    R.drawable.ic_numbers
+                                                }
+                                                Icon(painterResource(targetView), contentDescription = null)
+                                            },
                                             onClick = {
                                                 menuFor = null
                                                 val updated = item.state.copy(isNumericView = !item.state.isNumericView)
@@ -229,7 +231,7 @@ internal fun SensorsScreen(
                                         )
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.delete)) },
-                                            leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                            leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
                                             onClick = { menuFor = null; onDeleteGauge(item.state.gaugeType) },
                                         )
                                     }
@@ -283,7 +285,7 @@ internal fun SensorsScreen(
                                 ) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.delete)) },
-                                        leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                        leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
                                         onClick = { menuFor = null; onDeleteIndicator(item.state.indicatorType) },
                                     )
                                 }
@@ -299,7 +301,7 @@ internal fun SensorsScreen(
                     Icon(painterResource(R.drawable.ic_indicator), stringResource(R.string.sensors_add_indicator))
                 }
                 SensorAddButton("sensors-add-chart", onClick = { menuFor = null; onAddChartRequest() }) {
-                    Icon(Icons.AutoMirrored.Filled.ShowChart, stringResource(R.string.sensor_chart_add))
+                    Icon(painterResource(R.drawable.ic_chart), stringResource(R.string.sensor_chart_add))
                 }
                 SensorAddButton("sensors-add-gauge", onClick = { menuFor = null; onAddGaugeRequest() }) {
                     Icon(painterResource(R.drawable.ic_gauge), stringResource(R.string.sensors_add_gauge))
@@ -311,7 +313,7 @@ internal fun SensorsScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ) {
-                Icon(Icons.Default.Add, stringResource(R.string.sensors_add))
+                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.sensors_add))
             }
         }
     }

@@ -13,13 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -47,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -118,9 +112,9 @@ private fun PlaybackControls(
     val durationText = DateUtils.formatElapsedTime(duration / 1000)
     val seekLabel = stringResource(R.string.log_player_seek)
     val (icon, label) = when {
-        state.isPlaying -> Icons.Default.Pause to R.string.log_player_pause
-        state.atEnd && state.sampleCount > 1 -> Icons.Default.Replay to R.string.log_player_replay
-        else -> Icons.Default.PlayArrow to R.string.log_player_play
+        state.isPlaying -> R.drawable.ic_pause to R.string.log_player_pause
+        state.atEnd && state.sampleCount > 1 -> R.drawable.ic_replay to R.string.log_player_replay
+        else -> R.drawable.ic_play to R.string.log_player_play
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         if (state.timelineEvents.isNotEmpty()) {
@@ -145,17 +139,17 @@ private fun PlaybackControls(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onStep(-1) }, enabled = state.sample.recordIndex > 0L) {
-                    Icon(Icons.Default.SkipPrevious, stringResource(R.string.log_player_previous_record))
+                    Icon(painterResource(R.drawable.ic_skip_previous), stringResource(R.string.log_player_previous_record))
                 }
                 FilledIconButton(
                     onClick = onTogglePlaying,
                     enabled = state.sampleCount > 1,
                     modifier = Modifier.testTag("log-player-toggle"),
                 ) {
-                    Icon(icon, stringResource(label))
+                    Icon(painterResource(icon), stringResource(label))
                 }
                 IconButton(onClick = { onStep(1) }, enabled = !state.atEnd) {
-                    Icon(Icons.Default.SkipNext, stringResource(R.string.log_player_next_record))
+                    Icon(painterResource(R.drawable.ic_skip_next), stringResource(R.string.log_player_next_record))
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -276,7 +270,7 @@ private fun PauseOptionsMenu(
     var expanded by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Default.MoreVert, stringResource(R.string.log_player_options))
+            Icon(painterResource(R.drawable.ic_more), stringResource(R.string.log_player_options))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(

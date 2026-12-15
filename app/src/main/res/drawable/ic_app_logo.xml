@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/ic_launcher_background"
+        android:pathData="M20 14h68q6 0 6 6v68q0 6-6 6H20q-6 0-6-6V20q0-6 6-6Z" />
+    <path
+        android:fillColor="#FFEAF0F5"
+        android:pathData="M79 34C60 31 39 35 34 43C29 51 41 55 53 60C64 65 51 68 31 69L29 74C48 76 68 72 72 64C75 57 62 53 51 48C42 44 58 40 78 39Z" />
+</vector>

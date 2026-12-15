@@ -1,5 +1,6 @@
 package org.secu3.android.ui.dashboard
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -14,17 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,9 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -92,7 +82,7 @@ internal fun dashboardControlPosition(): DashboardControlPosition {
 internal fun BoxScope.DashboardControls(
     onClick: () -> Unit,
     @StringRes label: Int = R.string.dashboard_controls,
-    icon: ImageVector = Icons.Filled.Settings,
+    @DrawableRes icon: Int = R.drawable.ic_settings,
 ) {
     val position = dashboardControlPosition()
     SmallFloatingActionButton(
@@ -101,7 +91,7 @@ internal fun BoxScope.DashboardControls(
             .absolutePadding(top = position.top, right = position.right)
             .size(position.size).testTag("dashboard-controls"),
     ) {
-        Icon(icon, stringResource(label), Modifier.size(20.dp))
+        Icon(painterResource(icon), stringResource(label), Modifier.size(20.dp))
     }
 }
 
@@ -137,7 +127,7 @@ internal fun BoxScope.DashboardEditorToolbar(
                 Modifier.padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                EditorAction(Icons.AutoMirrored.Filled.ArrowBack, R.string.dashboard_editor_exit, "exit", ready, onExit)
+                EditorAction(R.drawable.ic_arrow_back, R.string.dashboard_editor_exit, "exit", ready, onExit)
                 Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     Text(
                         state.designName ?: stringResource(R.string.dashboard_default_design),
@@ -156,14 +146,14 @@ internal fun BoxScope.DashboardEditorToolbar(
                     )
                 }
                 if (!compact) {
-                    EditorAction(Icons.AutoMirrored.Filled.Undo, R.string.dashboard_editor_undo, "undo", ready && state.canUndo, onUndo)
-                    EditorAction(Icons.AutoMirrored.Filled.Redo, R.string.dashboard_editor_redo, "redo", ready && state.canRedo, onRedo)
+                    EditorAction(R.drawable.ic_undo, R.string.dashboard_editor_undo, "undo", ready && state.canUndo, onUndo)
+                    EditorAction(R.drawable.ic_redo, R.string.dashboard_editor_redo, "redo", ready && state.canRedo, onRedo)
                 }
-                if (!narrow) EditorAction(Icons.Filled.Add, R.string.dashboard_editor_add, "add", ready, onAdd)
-                if (!compact) EditorAction(Icons.Filled.Layers, R.string.dashboard_editor_layers, "layers", ready, onLayers)
-                if (!narrow) EditorAction(Icons.Filled.Visibility, R.string.dashboard_editor_preview, "preview", ready, onPreview)
+                if (!narrow) EditorAction(R.drawable.ic_add, R.string.dashboard_editor_add, "add", ready, onAdd)
+                if (!compact) EditorAction(R.drawable.ic_layers, R.string.dashboard_editor_layers, "layers", ready, onLayers)
+                if (!narrow) EditorAction(R.drawable.ic_visibility, R.string.dashboard_editor_preview, "preview", ready, onPreview)
                 Box {
-                    EditorAction(Icons.Filled.MoreVert, R.string.dashboard_editor_more, "more", ready, { showMore = true })
+                    EditorAction(R.drawable.ic_more, R.string.dashboard_editor_more, "more", ready, { showMore = true })
                     DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
                         @Composable
                         fun Action(@StringRes label: Int, tag: String, enabled: Boolean = true, action: () -> Unit) {
@@ -187,8 +177,8 @@ internal fun BoxScope.DashboardEditorToolbar(
                         moreMenu { showMore = false }
                     }
                 }
-                EditorAction(Icons.Filled.Check, R.string.save, "save", ready, onSave, primary = true)
-                EditorAction(Icons.Filled.ExpandLess, R.string.dashboard_editor_collapse, "collapse", ready, onCollapse)
+                EditorAction(R.drawable.ic_save, R.string.save, "save", ready, onSave, primary = true)
+                EditorAction(R.drawable.ic_expand_less, R.string.dashboard_editor_collapse, "collapse", ready, onCollapse)
             }
         }
     }
@@ -197,7 +187,7 @@ internal fun BoxScope.DashboardEditorToolbar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditorAction(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     @StringRes label: Int,
     tag: String,
     enabled: Boolean,
@@ -212,9 +202,9 @@ private fun EditorAction(
     ) {
         val modifier = Modifier.testTag("dashboard-editor-$tag")
         if (primary) {
-            FilledIconButton(onClick = onClick, enabled = enabled, modifier = modifier) { Icon(icon, description) }
+            FilledIconButton(onClick = onClick, enabled = enabled, modifier = modifier) { Icon(painterResource(icon), description) }
         } else {
-            IconButton(onClick = onClick, enabled = enabled, modifier = modifier) { Icon(icon, description) }
+            IconButton(onClick = onClick, enabled = enabled, modifier = modifier) { Icon(painterResource(icon), description) }
         }
     }
 }

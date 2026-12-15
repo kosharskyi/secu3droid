@@ -61,3 +61,8 @@ The saved layout colors belong to the document. Dashboard Settings writes the op
 ## Keep factory warnings below the Android window handle
 
 Android can show a system window handle above the immersed canvas. The factory preset leaves a top margin for the handle and fits the sequenced indicators to the left of the gear on compact landscape. The margin is part of the factory positions, so the entire canvas remains available for user layouts.
+
+
+## Built-in warning vectors keep their saved layout proportions
+
+Saved icon layers fit the drawable's intrinsic aspect ratio inside the element bounds. Preserve the built-in aspect ratios when revising the paths. Layouts with tint disabled also use the drawable's own colors: the engine, fan, fuel and oil render white, and the lock renders black.

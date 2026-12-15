@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +68,7 @@ internal fun AboutScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.ic_launcher),
+                        painter = painterResource(R.drawable.ic_app_logo),
                         contentDescription = null,
                         modifier = Modifier.size(56.dp),
                     )
@@ -124,7 +122,7 @@ private fun AboutLink(titleRes: Int, onClick: () -> Unit) {
         onClick = onClick,
         value = {
             Icon(
-                Icons.AutoMirrored.Filled.OpenInNew,
+                painterResource(R.drawable.ic_open_in_new),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

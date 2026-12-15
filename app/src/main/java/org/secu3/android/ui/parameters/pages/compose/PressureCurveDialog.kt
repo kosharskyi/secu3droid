@@ -20,9 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -42,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -140,7 +138,7 @@ internal fun PressureCurveDialog(
                             input = input.copy(gradientReciprocal = !input.gradientReciprocal)
                         }) {
                             Icon(
-                                Icons.Default.SwapHoriz,
+                                painterResource(R.drawable.ic_swap_horiz),
                                 contentDescription = stringResource(R.string.pressure_calculator_swap_units),
                             )
                         }
@@ -240,7 +238,7 @@ private fun <T> PressureUnitMenu(
             modifier = modifier.semantics { contentDescription = "$dimension, $label" },
         ) {
             Text(label)
-            Icon(Icons.Default.ExpandMore, contentDescription = null)
+            Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             units.forEach { unit ->

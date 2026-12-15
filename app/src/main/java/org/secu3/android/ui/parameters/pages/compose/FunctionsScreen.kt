@@ -46,8 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
@@ -55,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.semantics.Role
@@ -406,7 +405,7 @@ private fun ChoiceRow(title: String, value: String?, tag: String, enabled: Boole
             textAlign = TextAlign.End,
         )
         Icon(
-            Icons.Default.ExpandMore,
+            painterResource(R.drawable.ic_expand_more),
             contentDescription = null,
             modifier = Modifier.size(18.dp).testTag("$tag-dropdown-indicator"),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,

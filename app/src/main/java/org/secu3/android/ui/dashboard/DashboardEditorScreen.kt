@@ -10,10 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -42,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.selected
@@ -255,7 +252,7 @@ internal fun DashboardEditorScreen(
                     collapsed -> DashboardControls(
                         onClick = { collapsed = false },
                         label = R.string.dashboard_editor_expand,
-                        icon = Icons.Filled.ExpandMore,
+                        icon = R.drawable.ic_expand_more,
                     )
                     else -> DashboardEditorToolbar(
                         state = state,
@@ -407,13 +404,13 @@ private fun BoxScope.PreviewControls(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.dashboard_editor_demo), style = MaterialTheme.typography.labelMedium)
-                Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.dashboard_editor_preview))
+                Icon(painterResource(R.drawable.ic_dropdown), stringResource(R.string.dashboard_editor_preview))
             }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.dashboard_editor_return)) },
-                leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
                 onClick = onEdit, modifier = Modifier.testTag("dashboard-preview-edit"),
             )
             HorizontalDivider()

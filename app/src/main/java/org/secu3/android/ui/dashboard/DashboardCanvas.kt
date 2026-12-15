@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -338,7 +335,7 @@ internal fun DashboardCanvas(
                         onClick = { onEditElement(element.id) },
                         modifier = Modifier.absoluteOffset(x, y).size(button).testTag("dashboard-edit-element"),
                     ) {
-                        Icon(Icons.Filled.Tune, stringResource(R.string.dashboard_element_actions))
+                        Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.dashboard_element_actions))
                     }
                 }
             }
@@ -875,14 +872,14 @@ internal fun DashboardIconImage(element: DashboardElement, color: Color, alignme
         }
         bitmap?.let { Image(it, contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment) }
     } else {
-        val painter = when (element.icon) {
-            DashboardIcon.CheckEngine -> painterResource(R.drawable.indicators_check_engine_landscape)
-            DashboardIcon.Fan -> painterResource(R.drawable.indicators_fan_landscape)
-            DashboardIcon.Fuel -> painterResource(R.drawable.indicators_gasoline_landscape)
-            DashboardIcon.Oil -> painterResource(R.drawable.dashboard_oil_warning)
-            DashboardIcon.Lock -> androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Lock)
+        val icon = when (element.icon) {
+            DashboardIcon.CheckEngine -> R.drawable.ic_check_engine
+            DashboardIcon.Fan -> R.drawable.ic_fan
+            DashboardIcon.Fuel -> R.drawable.ic_fuel
+            DashboardIcon.Oil -> R.drawable.ic_oil
+            DashboardIcon.Lock -> R.drawable.ic_immobilizer
         }
-        Image(painter, contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment)
+        Image(painterResource(icon), contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment)
     }
 }
 

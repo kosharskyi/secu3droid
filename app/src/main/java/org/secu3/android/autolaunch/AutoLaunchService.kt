@@ -110,7 +110,7 @@ class AutoLaunchService : Service() {
             )
         }
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_auto_launch)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(getString(R.string.auto_launch_notification))
             .setPriority(NotificationCompat.PRIORITY_LOW)

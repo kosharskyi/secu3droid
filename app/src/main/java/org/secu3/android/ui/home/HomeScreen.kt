@@ -149,10 +149,10 @@ fun HomeScreen(
         HomeMenuItem(R.string.menu_dashboard, R.drawable.ic_dashboard, "dashboard", actions.onDashboard),
         HomeMenuItem(R.string.sensors, R.drawable.ic_sensors, "sensors", actions.onSensors),
         HomeMenuItem(R.string.menu_param, R.drawable.ic_wrench, "parameters", actions.onParameters),
-        HomeMenuItem(R.string.title_activity_errors, R.drawable.indicators_check_engine_landscape, "errors", actions.onErrors),
-        HomeMenuItem(R.string.title_activity_diagnostics, R.drawable.ic_diagnostic, "diagnostics", actions.onDiagnosticsRequested),
+        HomeMenuItem(R.string.title_activity_errors, R.drawable.ic_check_engine, "errors", actions.onErrors),
+        HomeMenuItem(R.string.title_activity_diagnostics, R.drawable.ic_diagnostics, "diagnostics", actions.onDiagnosticsRequested),
         HomeMenuItem(R.string.menu_secu_logs, R.drawable.ic_log_file, "logs", actions.onLogs),
-        HomeMenuItem(R.string.title_activity_settings, R.drawable.ic_settings_24, "settings", actions.onSettings),
+        HomeMenuItem(R.string.title_activity_settings, R.drawable.ic_settings, "settings", actions.onSettings),
     )
     SecuComposeTheme {
         Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("home-full-root")) {
@@ -163,7 +163,7 @@ fun HomeScreen(
                     modifier = Modifier.testTag("home-exit-button"),
                     onClick = { if (state.connectionRunning) actions.onExitRequested() else actions.onExitImmediately() },
                 ) {
-                    Icon(painterResource(R.drawable.ic_logout_24), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(painterResource(R.drawable.ic_logout), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                     Text(stringResource(R.string.exit), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 8.dp))
                 } else {
                     Box(Modifier.weight(1f))

@@ -40,8 +40,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -235,14 +234,14 @@ private fun EditableValueRow(title: String, helpText: String, helpTag: String, v
                 Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = valueColor)
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(24.dp), tint = editTint)
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(24.dp), tint = editTint)
                 }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text(value, style = MaterialTheme.typography.bodyLarge, color = valueColor)
-                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(24.dp), tint = editTint)
+                Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(24.dp), tint = editTint)
             }
         }
     }

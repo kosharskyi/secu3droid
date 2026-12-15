@@ -24,8 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -79,7 +77,7 @@ internal fun SecuLogsScreen(
                 showStatus = false,
                 actions = {
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.log_settings_title))
+                        Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.log_settings_title))
                     }
                 },
             )
@@ -240,7 +238,7 @@ private fun ActionButtons(
             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_delete_outline_24),
+                painter = painterResource(R.drawable.ic_delete),
                 contentDescription = stringResource(R.string.delete_log_file),
                 tint = MaterialTheme.colorScheme.error,
             )
@@ -250,7 +248,7 @@ private fun ActionButtons(
             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_share_24),
+                painter = painterResource(R.drawable.ic_share),
                 contentDescription = stringResource(R.string.share_log_file),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -24,11 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -155,12 +150,12 @@ private fun CatalogWindow(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.testTag("dashboard-catalog-back")) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                                Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
                             }
                             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             IconButton(onClick = onDismiss, modifier = Modifier.testTag("dashboard-catalog-close")) {
-                                Icon(Icons.Filled.Close, stringResource(R.string.close))
+                                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close))
                             }
                         }
                         HorizontalDivider()
@@ -255,7 +250,7 @@ private fun ElementSample(kind: DashboardKind) {
                 drawCircle(accent.copy(alpha = .2f))
                 drawCircle(accent, size.width * .32f)
             }
-            DashboardKind.Icon -> Icon(painterResource(R.drawable.indicators_check_engine_landscape),
+            DashboardKind.Icon -> Icon(painterResource(R.drawable.ic_check_engine),
                 null, modifier = Modifier.size(36.dp), tint = accent)
             else -> Text(
                 when (kind) {
@@ -297,7 +292,7 @@ internal fun DashboardSourceField(
                 Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(binding ?: stringResource(R.string.dashboard_editor_none), style = MaterialTheme.typography.bodyLarge)
             }
-            Icon(Icons.Filled.Search, null)
+            Icon(painterResource(R.drawable.ic_search), null)
         }
     }
     if (open) {
@@ -387,11 +382,11 @@ private fun SourcePicker(
         OutlinedTextField(
             value = query, onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("dashboard-source-search"),
-            leadingIcon = { Icon(Icons.Filled.Search, null) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
             placeholder = { Text(stringResource(R.string.dashboard_catalog_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailingIcon = {
                 if (query.isNotEmpty()) IconButton(onClick = { query = "" }, modifier = Modifier.testTag("dashboard-source-clear")) {
-                    Icon(Icons.Filled.Close, stringResource(R.string.dashboard_catalog_clear))
+                    Icon(painterResource(R.drawable.ic_close), stringResource(R.string.dashboard_catalog_clear))
                 }
             },
             singleLine = true, shape = MaterialTheme.shapes.large,
@@ -426,7 +421,7 @@ private fun SourcePicker(
                                 Text(option.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                 if (option.unit.isNotBlank()) Text(option.unit, style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (chosen) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
+                                if (chosen) Icon(painterResource(R.drawable.ic_done), null, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }

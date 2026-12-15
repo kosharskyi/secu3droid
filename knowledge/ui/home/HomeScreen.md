@@ -10,7 +10,7 @@ Tablet tiles keep the full localized label and grow with the current font scale;
 
 ## Menu icons and labels share an appearance-specific foreground
 
-The menu's monochrome XML and raster assets include both black and white source pixels, so tint them from the card foreground. Use `onSurface` in light appearance and the softer `onSurfaceVariant` in dark appearance for both icons and labels; keep the card fill on `surface` in both modes.
+The check-engine vector is also a dashboard lamp, where its untinted version is white. Tint every menu vector from the card foreground. Use `onSurface` in light appearance and the softer `onSurfaceVariant` in dark appearance for both icons and labels; keep the card fill on `surface` in both modes.
 
 ## Release notes stay in the body while release choices use the standard footer
 

@@ -165,7 +165,7 @@ private fun FirmwareHeader(onDismiss: () -> Unit) {
             modifier = Modifier.size(40.dp),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_close_24),
+                painter = painterResource(R.drawable.ic_close),
                 contentDescription = stringResource(R.string.close),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),

@@ -29,8 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.secu3.android.R
 
 /** Scrolls one parameter page while keeping scroll state local to that page instance. */
 @Composable
@@ -152,7 +152,7 @@ fun ParameterSelectionRow(
                 softWrap = true,
             )
             Icon(
-                Icons.Default.ExpandMore,
+                painterResource(R.drawable.ic_expand_more),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp).testTag("$testTag-dropdown-indicator"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,

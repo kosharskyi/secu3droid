@@ -20,8 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -251,10 +249,10 @@ private fun ParametersToolbar(connectionState: org.secu3.android.connection.Conn
         showStatus = true,
         actions = {
             IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("parameters-settings")) {
-                Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.parameter_settings_title))
+                Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.parameter_settings_title))
             }
             IconButton(onClick = onSave, enabled = connectionState == Connected) {
-                Icon(painterResource(R.drawable.ic_save_24), contentDescription = stringResource(R.string.save))
+                Icon(painterResource(R.drawable.ic_save), contentDescription = stringResource(R.string.save))
             }
         },
     )
