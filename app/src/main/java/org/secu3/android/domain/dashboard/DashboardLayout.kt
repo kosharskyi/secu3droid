@@ -392,18 +392,10 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
             right: GaugeType = GaugeType.VEHICLE_SPEED,
             style: DashboardGaugeStyle = DashboardGaugeStyle.Default,
         ): DashboardLayout {
-            val amber = 0xffffb347
-            val red = 0xffed6660
-            val hidden = DashboardAppearance(visible = false)
             val sideMargin = .035f
             val cardGap = .014f
             val readouts = listOf("coolant" to GaugeType.TEMPERATURE, "voltage" to GaugeType.VOLTAGE, "fuel" to GaugeType.FUEL_LEVEL)
             val cardWidth = (1f - 2 * sideMargin - (readouts.size - 1) * cardGap) / readouts.size
-            val warnings = DashboardElement(
-                "warnings", DashboardKind.Group, DashboardBounds(.035f, .071f, .85f, .153f),
-                packVisibleChildren = true,
-            )
-
             fun dial(id: String, x: Float, gauge: GaugeType) = DashboardElement(
                 id, DashboardKind.Dial, DashboardBounds(x, .225f, .447f, .593f),
                 gauge = gauge, gaugeStyle = style, fontSize = 47f, unitFontSize = 15f, showDialTitle = false,
@@ -440,6 +432,23 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
                 return cardLayers
             }
 
+            return DashboardLayout(
+                listOf(
+                    dial("left", .043f, left),
+                    dial("right", .510f, right),
+                ) + warningLayers() + readouts.flatMapIndexed { index, (id, gauge) -> readout(id, index, gauge) },
+            )
+        }
+
+        internal fun warningLayers(): List<DashboardElement> {
+            val amber = 0xffffb347
+            val red = 0xffed6660
+            val hidden = DashboardAppearance(visible = false)
+            val warnings = DashboardElement(
+                "warnings", DashboardKind.Group, DashboardBounds(.035f, .071f, .85f, .153f),
+                packVisibleChildren = true,
+            )
+
             fun lamp(
                 id: String,
                 index: Int,
@@ -471,23 +480,19 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
                 unavailable = if (signal == DashboardSignal.Connection) DashboardAppearance() else hidden,
             )
 
-            return DashboardLayout(
-                listOf(
-                    dial("left", .043f, left),
-                    dial("right", .510f, right),
-                    warnings,
-                    status("connection", DashboardBounds(.035f, .071f, .135f, .075f), signal = DashboardSignal.Connection),
-                    lamp("check-engine", 0, DashboardIcon.CheckEngine, amber, IndicatorType.CHECK_ENGINE),
-                    lamp("oil", 1, DashboardIcon.Oil, red, signal = DashboardSignal.OilPressure),
-                    lamp("lock", 2, DashboardIcon.Lock, red, IndicatorType.SYSTEM_LOCKED),
-                    status("overheat", warningBounds(.390f, .071f, 0, .116f), signal = DashboardSignal.Overheat),
-                    status("hot-coolant", warningBounds(.390f, .071f, 1, .116f), signal = DashboardSignal.HotCoolant),
-                    status("critical-voltage", warningBounds(.390f, .071f, 2, .116f), signal = DashboardSignal.CriticalVoltage),
-                    status("low-voltage", warningBounds(.390f, .071f, 3, .116f), signal = DashboardSignal.LowVoltage),
-                    status("critical-oil", warningBounds(.035f, .149f, 0, .133f), signal = DashboardSignal.CriticalOilTemperature),
-                    status("hot-oil", warningBounds(.035f, .149f, 1, .133f), signal = DashboardSignal.HotOil),
-                    status("gas-valve", warningBounds(.035f, .149f, 2, .133f), IndicatorType.GAS_VALVE),
-                ) + readouts.flatMapIndexed { index, (id, gauge) -> readout(id, index, gauge) },
+            return listOf(
+                warnings,
+                status("connection", DashboardBounds(.035f, .071f, .135f, .075f), signal = DashboardSignal.Connection),
+                lamp("check-engine", 0, DashboardIcon.CheckEngine, amber, IndicatorType.CHECK_ENGINE),
+                lamp("oil", 1, DashboardIcon.Oil, red, signal = DashboardSignal.OilPressure),
+                lamp("lock", 2, DashboardIcon.Lock, red, IndicatorType.SYSTEM_LOCKED),
+                status("overheat", warningBounds(.390f, .071f, 0, .116f), signal = DashboardSignal.Overheat),
+                status("hot-coolant", warningBounds(.390f, .071f, 1, .116f), signal = DashboardSignal.HotCoolant),
+                status("critical-voltage", warningBounds(.390f, .071f, 2, .116f), signal = DashboardSignal.CriticalVoltage),
+                status("low-voltage", warningBounds(.390f, .071f, 3, .116f), signal = DashboardSignal.LowVoltage),
+                status("critical-oil", warningBounds(.035f, .149f, 0, .133f), signal = DashboardSignal.CriticalOilTemperature),
+                status("hot-oil", warningBounds(.035f, .149f, 1, .133f), signal = DashboardSignal.HotOil),
+                status("gas-valve", warningBounds(.035f, .149f, 2, .133f), IndicatorType.GAS_VALVE),
             )
         }
     }

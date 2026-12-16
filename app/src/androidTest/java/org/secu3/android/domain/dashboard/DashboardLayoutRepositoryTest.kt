@@ -120,7 +120,7 @@ class DashboardLayoutRepositoryTest {
                 assertTrue(File(directory, "dashboard-icons/$retained.png").exists())
 
                 repo.createDesign(" Track ")
-                repo.createDesign("Road", DashboardDesignSource.Empty)
+                repo.createDesign("Road", DashboardTemplate.Empty)
                 val catalog = repo.designCatalog.first()
                 assertEquals(listOf(null, "Track", "Road"), catalog.designs.map { it.name })
                 assertEquals(DEFAULT_DESIGN_ID, catalog.activeDesignId)
@@ -179,6 +179,36 @@ class DashboardLayoutRepositoryTest {
                 secondJob.cancelAndJoin()
             }
         } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun templateDesignsReopenAsIndependentEditableLayouts() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val directory = Files.createTempDirectory(app.cacheDir.toPath(), "dashboard-templates").toFile()
+        val context = object : ContextWrapper(app) {
+            override fun getCacheDir() = directory
+            override fun getFilesDir() = directory
+        }
+        val fixture = IsolatedUserPrefs(context, "templates")
+        try {
+            val repo = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            val original = repo.activeLayout.first()
+            for (template in DashboardTemplate.entries) {
+                repo.createDesign(template.name, template)
+                val id = repo.designCatalog.first().designs.last().id
+                val draft = repo.loadForEditing(id)
+                assertEquals(template.layout(), draft)
+                val changed = draft.add(DashboardKind.Text, null).first
+                repo.save(id, changed)
+                assertEquals(changed, repo.loadForEditing(id))
+                assertEquals(draft, template.layout())
+            }
+            assertEquals(DEFAULT_DESIGN_ID, repo.designCatalog.first().activeDesignId)
+            assertEquals(original, repo.activeLayout.first())
+        } finally {
+            fixture.close()
             directory.deleteRecursively()
         }
     }
@@ -262,7 +292,7 @@ class DashboardLayoutRepositoryTest {
             expectFailure { repo.createDesign("Copy", DashboardDesignSource.Copy(id)) }
             expectFailure { repo.renameDesign("missing", "Test") }
             assertEquals(original, repo.designCatalog.first())
-            repo.createDesign("Fallback", DashboardDesignSource.Empty)
+            repo.createDesign("Fallback", DashboardTemplate.Empty)
             repo.deleteDesign(DEFAULT_DESIGN_ID)
             assertEquals("Fallback", repo.designCatalog.first().activeDesign.name)
             assertEquals(DashboardLayout(), repo.activeLayout.first())

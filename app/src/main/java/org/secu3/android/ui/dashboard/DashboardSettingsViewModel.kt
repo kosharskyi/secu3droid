@@ -16,11 +16,12 @@ import org.secu3.android.domain.dashboard.DashboardDesign
 import org.secu3.android.domain.dashboard.DashboardDesignPreview
 import org.secu3.android.domain.dashboard.DashboardDesignSource
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository
+import org.secu3.android.domain.dashboard.DashboardTemplate
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 
 internal sealed interface DashboardSettingsDialog {
-    data class AddDesign(val source: DashboardDesignSource = DashboardDesignSource.Factory) : DashboardSettingsDialog
+    data class AddDesign(val source: DashboardDesignSource = DashboardTemplate.Classic) : DashboardSettingsDialog
     data class RenameDesign(val design: DashboardDesign) : DashboardSettingsDialog
     data class DeleteDesign(val design: DashboardDesign) : DashboardSettingsDialog
 }

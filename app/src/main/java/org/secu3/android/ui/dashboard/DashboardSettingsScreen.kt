@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -49,7 +52,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -84,6 +87,7 @@ import org.secu3.android.domain.dashboard.DashboardDesign
 import org.secu3.android.domain.dashboard.DashboardDesignPreview
 import org.secu3.android.domain.dashboard.DashboardDesignSource
 import org.secu3.android.domain.dashboard.DashboardLayout
+import org.secu3.android.domain.dashboard.DashboardTemplate
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.ui.sensors.GaugeDialRenderer
@@ -223,7 +227,7 @@ internal fun DashboardSettingsScreen(
         when (val dialog = state.dialog) {
             is DashboardSettingsDialog.AddDesign, is DashboardSettingsDialog.RenameDesign -> DesignNameDialog(
                 state, isValidDesignName, onSaveName, onShowDialog,
-            )
+            ) { layout -> DesignThumbnail(layout, presentationCatalog, gaugeDialRenderer, timingMode) }
             is DashboardSettingsDialog.DeleteDesign -> DeleteDesignDialog(
                 design = dialog.design,
                 saving = state.saving,
@@ -362,10 +366,11 @@ private fun DesignNameDialog(
     isValidDesignName: (String) -> Boolean,
     onSave: (String) -> Unit,
     onShowDialog: (DashboardSettingsDialog?) -> Unit,
+    thumbnail: @Composable (DashboardLayout) -> Unit,
 ) {
     val rename = (state.dialog as? DashboardSettingsDialog.RenameDesign)?.design
     val source = (state.dialog as? DashboardSettingsDialog.AddDesign)?.source
-    val gallery = state.gallery.orEmpty()
+    val gallery = remember(state.gallery) { state.gallery.orEmpty().filter { it.layout != null } }
     val original = gallery.find { it.design.id == (source as? DashboardDesignSource.Copy)?.id }
     val initialName = when {
         rename != null -> dashboardDesignName(rename)
@@ -373,50 +378,62 @@ private fun DesignNameDialog(
         else -> ""
     }
     var name by rememberSaveable { mutableStateOf(initialName) }
+    val grid = rememberLazyGridState(if (original == null) 0 else DashboardTemplate.entries.size + 1 + gallery.indexOf(original))
     Dialog(
         onDismissRequest = { onShowDialog(null) },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         BoxWithConstraints(
-            Modifier.imePadding().padding(horizontal = 16.dp, vertical = 4.dp).widthIn(max = 420.dp),
+            Modifier.imePadding().windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 10.dp, vertical = 4.dp).widthIn(max = if (source == null) 420.dp else 1000.dp),
         ) {
             val typing = maxHeight < 150.dp && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val compact = source != null && maxHeight < 400.dp
+            val inline = source != null && maxWidth >= 380.dp
+            val actions: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { onShowDialog(null) }, enabled = !state.saving) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                    Button(
+                        onClick = { onSave(name) },
+                        enabled = !state.saving && isValidDesignName(name) && (rename == null || name.trim() != initialName),
+                        modifier = Modifier.testTag("dashboard-create-design"),
+                    ) { Text(stringResource(if (rename == null) R.string.dashboard_create_design else R.string.save)) }
+                }
+            }
             Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Column(
-                    Modifier.verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = if (typing) 4.dp else 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    Modifier.then(if (source == null) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                        .padding(horizontal = if (compact) 12.dp else 20.dp, vertical = if (typing) 2.dp else if (compact) 8.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
                 ) {
-                    if (!typing) {
+                    if (!typing && !compact) {
                         Text(
                             stringResource(if (rename == null) R.string.dashboard_add_design else R.string.dashboard_rename_design),
                             style = MaterialTheme.typography.titleLarge,
                         )
                     }
-                    OutlinedTextField(
-                        value = name, onValueChange = { name = it },
-                        label = { Text(stringResource(R.string.dashboard_design_name)) },
-                        singleLine = true, enabled = !state.saving,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        modifier = Modifier.fillMaxWidth().testTag("dashboard-design-name"),
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = name, onValueChange = { name = it },
+                            label = { Text(stringResource(R.string.dashboard_design_name)) },
+                            singleLine = true, enabled = !state.saving,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            modifier = Modifier.weight(1f).testTag("dashboard-design-name"),
+                        )
+                        if (inline && !typing) actions()
+                    }
                     if (!typing) {
-                        if (source != null) {
-                            DesignSourcePicker(source, initialName, gallery, state.saving) {
-                                onShowDialog(DashboardSettingsDialog.AddDesign(it))
-                            }
-                        }
                         if (state.saveFailed) DashboardSettingsStorageError()
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = { onShowDialog(null) }, enabled = !state.saving) {
-                                Text(stringResource(android.R.string.cancel))
-                            }
-                            TextButton(
-                                onClick = { onSave(name) },
-                                enabled = !state.saving && isValidDesignName(name) && (rename == null || name.trim() != initialName),
-                                modifier = Modifier.testTag("dashboard-create-design"),
-                            ) { Text(stringResource(if (rename == null) R.string.dashboard_create_design else R.string.save)) }
+                        if (source != null) {
+                            DesignSourcePicker(
+                                source, gallery, grid, state.saving, compact, Modifier.weight(1f),
+                                onSelect = { onShowDialog(DashboardSettingsDialog.AddDesign(it)) },
+                                thumbnail = thumbnail,
+                            )
                         }
+                        if (!inline) Box(Modifier.align(Alignment.End)) { actions() }
                     }
                 }
             }
@@ -427,45 +444,94 @@ private fun DesignNameDialog(
 @Composable
 private fun DesignSourcePicker(
     source: DashboardDesignSource,
-    copyName: String,
     gallery: List<DashboardDesignPreview>,
+    grid: LazyGridState,
     saving: Boolean,
+    compact: Boolean,
+    modifier: Modifier,
     onSelect: (DashboardDesignSource) -> Unit,
+    thumbnail: @Composable (DashboardLayout) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Text(stringResource(R.string.dashboard_design_source), style = MaterialTheme.typography.labelLarge)
-    Box {
-        OutlinedButton(
-            onClick = { expanded = true }, enabled = !saving,
-            modifier = Modifier.fillMaxWidth().testTag("dashboard-design-source"),
-        ) {
-            Text(
-                when (source) {
-                    DashboardDesignSource.Factory -> stringResource(R.string.dashboard_editor_factory)
-                    DashboardDesignSource.Empty -> stringResource(R.string.dashboard_design_empty)
-                    is DashboardDesignSource.Copy -> copyName
-                },
-                Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Icon(painterResource(R.drawable.ic_dropdown), null)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            @Composable
-            fun option(value: DashboardDesignSource, title: String, tag: String) {
-                DropdownMenuItem(
-                    text = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    onClick = { expanded = false; onSelect(value) },
-                    modifier = Modifier.testTag("dashboard-design-source-$tag"),
-                )
+    val gap = if (compact) 8.dp else 14.dp
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(if (compact) 330.dp else 248.dp),
+        state = grid, modifier = modifier.fillMaxWidth().testTag("dashboard-design-source"),
+        verticalArrangement = Arrangement.spacedBy(gap), horizontalArrangement = Arrangement.spacedBy(gap),
+        contentPadding = PaddingValues(vertical = 4.dp),
+    ) {
+        items(DashboardTemplate.entries, key = { it.name }) { template ->
+            val (title, description) = when (template) {
+                DashboardTemplate.Classic -> R.string.template_classic to R.string.template_classic_description
+                DashboardTemplate.Digital -> R.string.template_digital to R.string.template_digital_description
+                DashboardTemplate.Sport -> R.string.template_sport to R.string.template_sport_description
+                DashboardTemplate.Travel -> R.string.template_travel to R.string.template_travel_description
+                DashboardTemplate.Monitoring -> R.string.template_monitoring to R.string.template_monitoring_description
+                DashboardTemplate.Empty -> R.string.dashboard_design_empty to R.string.template_empty_description
             }
-            option(DashboardDesignSource.Factory, stringResource(R.string.dashboard_editor_factory), "factory")
-            option(DashboardDesignSource.Empty, stringResource(R.string.dashboard_design_empty), "empty")
-            for (item in gallery) {
-                if (item.layout == null) continue
-                option(
-                    DashboardDesignSource.Copy(item.design.id),
-                    stringResource(R.string.dashboard_copy_name, dashboardDesignName(item.design)), item.design.id,
-                )
+            val layout = remember(template) { template.layout() }
+            SourceCard(
+                stringResource(title), stringResource(description), template.name, source == template, !saving,
+                compact, onClick = { onSelect(template) },
+            ) {
+                if (template == DashboardTemplate.Empty) Icon(painterResource(R.drawable.ic_grid), null)
+                else thumbnail(layout)
+            }
+        }
+        if (gallery.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(stringResource(R.string.template_copy), style = MaterialTheme.typography.titleMedium)
+            }
+            items(gallery, key = { it.design.id }) { item ->
+                val copy = DashboardDesignSource.Copy(item.design.id)
+                SourceCard(
+                    dashboardDesignName(item.design), null, item.design.id, source == copy, !saving,
+                    compact, onClick = { onSelect(copy) },
+                ) { thumbnail(requireNotNull(item.layout)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceCard(
+    title: String, description: String?, tag: String, selected: Boolean, enabled: Boolean,
+    compact: Boolean, onClick: () -> Unit, preview: @Composable () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = if (selected) colors.secondaryContainer else colors.surface,
+        border = if (selected) BorderStroke(2.dp, colors.primary) else BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        val selectable = Modifier.testTag("dashboard-design-source-$tag")
+            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+        val image: @Composable (Modifier) -> Unit = { modifier ->
+            Box(
+                modifier.aspectRatio(if (compact) 2.15f else DashboardLayout.ASPECT_RATIO)
+                    .background(colors.surfaceContainerLowest).clearAndSetSemantics { },
+                contentAlignment = Alignment.Center,
+            ) { preview() }
+        }
+        val details: @Composable () -> Unit = {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = if (compact) 5.dp else 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                        maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
+                    if (selected) Icon(painterResource(R.drawable.ic_check_circle), null, Modifier.size(20.dp), tint = colors.primary)
+                }
+                if (description != null) Text(description, style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant)
+            }
+        }
+        if (compact) {
+            Row(selectable, verticalAlignment = Alignment.CenterVertically) {
+                image(Modifier.fillMaxWidth(.45f))
+                details()
+            }
+        } else {
+            Column(selectable) {
+                image(Modifier.fillMaxWidth())
+                details()
             }
         }
     }

@@ -17,3 +17,7 @@ The editor compares the result with the draft to enable commands and record hist
 ## The gauge name alone does not identify a dashboard source
 
 The saved gauge stays a packet gauge name for compatibility. A missing `trip` flag is false in older Gson documents. Only distance, consumed litres and consumption per 100 km can opt into the trip calculation. Preserve the flag on all three readout children, clear it when selecting a raw gauge and compare the full source when grouping labels or keying graphs.
+
+## Templates share only the starting layout
+
+Keep the warning group, packing rules and visibility conditions common to every nonempty template. Reserve the same top band for them even when an inactive preview shows only the connection status. The travel layout binds both trip and ECU variants of the same gauges, including on their caption and unit children.

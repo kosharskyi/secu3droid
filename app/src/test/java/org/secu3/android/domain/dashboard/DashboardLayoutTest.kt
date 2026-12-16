@@ -11,6 +11,47 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardLayoutTest {
     @Test
+    fun templatesKeepAllWarningsAndHaveNonOverlappingEditableLayers() {
+        assertEquals(DashboardLayout.factory(), DashboardTemplate.Classic.layout())
+        assertEquals(DashboardLayout(), DashboardTemplate.Empty.layout())
+        for (template in DashboardTemplate.entries.filterNot { it == DashboardTemplate.Empty }) {
+            val elements = template.layout().elements
+            assertTrue(elements.containsAll(DashboardLayout.warningLayers()))
+            assertEquals(elements.size, elements.distinctBy { it.id }.size)
+            for (item in elements) {
+                assertTrue("$template / ${item.id}", item.bounds.isValid())
+                if (item.parentId != null) assertTrue(elements.any { it.id == item.parentId && it.kind == DashboardKind.Group })
+            }
+            for (siblings in elements.groupBy { it.parentId }.values) {
+                siblings.forEachIndexed { index, item ->
+                    val a = item.bounds
+                    for (other in siblings.drop(index + 1)) {
+                        val b = other.bounds
+                        assertTrue("$template / ${item.id} overlaps ${other.id}",
+                            a.x + a.width <= b.x + .0001f || b.x + b.width <= a.x + .0001f ||
+                                a.y + a.height <= b.y + .0001f || b.y + b.height <= a.y + .0001f)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun travelSeparatesTripValuesFromTotalDistanceAndInstantConsumption() {
+        val travel = DashboardTemplate.Travel.layout()
+        val values = travel.elements.filter { it.kind == DashboardKind.Value }.mapNotNull { it.source }.toSet()
+        assertEquals(setOf(
+            DashboardSource(GaugeType.VEHICLE_SPEED), DashboardSource(GaugeType.DISTANCE),
+            DashboardSource(GaugeType.FUEL_CONSUMPTION), DashboardSource(GaugeType.DISTANCE, trip = true),
+            DashboardSource(GaugeType.FUEL_CONSUMPTION, trip = true), DashboardSource(GaugeType.CONSUMED_FUEL, trip = true),
+        ), values)
+        for (group in travel.elements.filter { it.kind == DashboardKind.Group && it.packVisibleChildren != true }) {
+            val parts = travel.elements.filter { it.parentId == group.id }
+            assertEquals(1, parts.map { it.source }.distinct().size)
+        }
+    }
+
+    @Test
     fun tripSourceIsPreservedForAllInstrumentKindsAndReadoutChildren() {
         val kinds = listOf(DashboardKind.Value, DashboardKind.Dial, DashboardKind.Bar,
             DashboardKind.Graph, DashboardKind.Caption, DashboardKind.Unit)

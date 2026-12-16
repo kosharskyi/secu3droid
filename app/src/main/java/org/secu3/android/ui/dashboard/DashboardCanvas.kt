@@ -81,6 +81,7 @@ import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository
 import org.secu3.android.domain.dashboard.DashboardSignal
+import org.secu3.android.domain.dashboard.DashboardSource
 import org.secu3.android.domain.dashboard.DashboardTelemetry
 import org.secu3.android.domain.sensors.SensorChartSession
 import org.secu3.android.models.DashboardGaugeStyle
@@ -618,7 +619,15 @@ private fun DashboardLayer(
                 }
                 val value = gauge?.let {
                     if (preview != null && preview != DashboardCondition.Unavailable) {
-                        presentation!!.minValue + (presentation.maxValue - presentation.minValue) * .42f
+                        when (gauge) {
+                            GaugeType.DISTANCE -> if (source.trip) 125f else 38472f
+                            GaugeType.CONSUMED_FUEL -> if (source.trip) 9.25f else 2847f
+                            GaugeType.FUEL_CONSUMPTION -> if (source.trip) 7.4f else 6.2f
+                            GaugeType.VOLTAGE -> 14.1f
+                            GaugeType.TEMPERATURE -> 89f
+                            GaugeType.OTS -> 96f
+                            else -> presentation!!.minValue + (presentation.maxValue - presentation.minValue) * .42f
+                        }
                     } else {
                         telemetry.value(source)
                     }
@@ -703,7 +712,7 @@ private fun DashboardLayer(
                         val text = when (kind) {
                             DashboardKind.Value -> formatted
                             DashboardKind.Caption -> element.text.ifBlank {
-                                if (element.shortCaption == true) shortDashboardCaption(gauge, label) else label
+                                if (element.shortCaption == true) shortDashboardCaption(source, label) else label
                             }
                             DashboardKind.Unit -> element.text.ifBlank { unit }
                             else -> element.text
@@ -761,8 +770,15 @@ private fun dashboardIndicatorColor(
 }
 
 @Composable
-private fun shortDashboardCaption(gauge: GaugeType?, full: String): String {
-    val resId = when (gauge) {
+private fun shortDashboardCaption(source: DashboardSource?, full: String): String {
+    val resId = when (source?.gauge) {
+        GaugeType.OTS -> R.string.dashboard_caption_oil_temp
+        GaugeType.IAT -> R.string.dashboard_caption_iat
+        GaugeType.INJ_PW -> R.string.dashboard_caption_injection
+        GaugeType.CURRENT_ANGLE -> R.string.dashboard_caption_angle
+        GaugeType.WBO_AFR -> R.string.units_afr
+        GaugeType.FUEL_CONSUMPTION -> if (source.trip) R.string.dashboard_caption_average else R.string.dashboard_caption_instant
+        GaugeType.DISTANCE -> if (source.trip) R.string.trip_distance else R.string.dashboard_caption_odometer
         GaugeType.TEMPERATURE -> R.string.dashboard_caption_coolant
         GaugeType.VOLTAGE -> R.string.dashboard_caption_voltage
         GaugeType.SYNTHETIC_LOAD -> R.string.dashboard_caption_load

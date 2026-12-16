@@ -53,8 +53,6 @@ data class DashboardDesignPreview(
 )
 
 sealed interface DashboardDesignSource {
-    data object Factory : DashboardDesignSource
-    data object Empty : DashboardDesignSource
     data class Copy(val id: String) : DashboardDesignSource
 }
 
@@ -90,14 +88,13 @@ class DashboardLayoutRepository @Inject constructor(
 
     fun isValidDesignName(name: String) = name.isNotBlank()
 
-    suspend fun createDesign(name: String, source: DashboardDesignSource = DashboardDesignSource.Factory) {
+    suspend fun createDesign(name: String, source: DashboardDesignSource = DashboardTemplate.Classic) {
         require(isValidDesignName(name))
         val design = DashboardDesign(UUID.randomUUID().toString(), name.trim())
         store.edit { preferences ->
             val catalog = readCatalog(preferences)
             val layout = when (source) {
-                DashboardDesignSource.Factory -> DashboardLayout.factory()
-                DashboardDesignSource.Empty -> DashboardLayout()
+                is DashboardTemplate -> source.layout()
                 is DashboardDesignSource.Copy -> {
                     requireDesign(catalog, source.id)
                     readLayout(preferences, source.id)

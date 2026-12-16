@@ -24,6 +24,7 @@ import org.secu3.android.domain.dashboard.DashboardDesign
 import org.secu3.android.domain.dashboard.DashboardDesignPreview
 import org.secu3.android.domain.dashboard.DashboardDesignSource
 import org.secu3.android.domain.dashboard.DashboardLayout
+import org.secu3.android.domain.dashboard.DashboardTemplate
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository.Companion.DEFAULT_DESIGN_ID
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.sensors.GaugeDialRenderer
@@ -40,13 +41,13 @@ class DashboardSettingsScreenTest {
     private var selectedId: String? = null
     private val submittedNames = mutableListOf<String>()
 
-    private fun show(vararg items: DashboardDesignPreview) {
+    private fun show(vararg items: DashboardDesignPreview, dark: Boolean = false) {
         state.value = DashboardSettingsState(gallery = items.toList())
         val catalog = SensorPresentationCatalog()
         val renderer = GaugeDialRenderer()
         compose.setContent {
             DashboardSettingsScreen(
-                state = state.value, darkTheme = false, timingMode = InjectionTimingMode.Default,
+                state = state.value, darkTheme = dark, timingMode = InjectionTimingMode.Default,
                 presentationCatalog = catalog, gaugeDialRenderer = renderer,
                 onDarkThemeChange = {},
                 onShowDialog = { state.value = state.value.copy(dialog = it) },
@@ -110,20 +111,34 @@ class DashboardSettingsScreenTest {
         create.assertIsNotEnabled()
         val field = compose.onNodeWithTag("dashboard-design-name")
         enterName("City")
-        for (source in listOf("empty", DEFAULT_DESIGN_ID, "factory")) {
-            compose.onNodeWithTag("dashboard-design-source").performScrollTo().performClick()
-            compose.onNodeWithTag("dashboard-design-source-$source").performScrollTo().performClick()
+        val options = compose.onNodeWithTag("dashboard-design-source")
+        for (expected in DashboardTemplate.entries + DashboardDesignSource.Copy(DEFAULT_DESIGN_ID)) {
+            val tag = if (expected is DashboardTemplate) expected.name else DEFAULT_DESIGN_ID
+            options.performScrollToKey(tag)
+            compose.onNodeWithTag("dashboard-design-source-$tag").performClick().assertIsSelected()
             field.assertTextContains("City")
-            val expected = when (source) {
-                "factory" -> DashboardDesignSource.Factory
-                "empty" -> DashboardDesignSource.Empty
-                else -> DashboardDesignSource.Copy(DEFAULT_DESIGN_ID)
-            }
             compose.runOnIdle { assertEquals(DashboardSettingsDialog.AddDesign(expected), state.value.dialog) }
         }
         create.performClick()
         create.assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(listOf("City", "City"), submittedNames) }
+    }
+
+    @Test
+    fun darkGallerySelectsTravelAndDoesNotCopyUnreadableDesigns() {
+        show(main, track.copy(layout = null), dark = true)
+        compose.onNodeWithTag("dashboard-add-design").performClick()
+        val grid = compose.onNodeWithTag("dashboard-design-source")
+        grid.performScrollToKey("Travel")
+        compose.onNodeWithTag("dashboard-design-source-Travel").performClick().assertIsSelected()
+        grid.performScrollToKey(DEFAULT_DESIGN_ID)
+        compose.onNodeWithTag("dashboard-design-source-track").assertDoesNotExist()
+        compose.onNodeWithTag("dashboard-design-source-$DEFAULT_DESIGN_ID").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+        compose.runOnIdle {
+            assertNull(state.value.dialog)
+            assertNull(selectedId)
+        }
     }
 
     @Test

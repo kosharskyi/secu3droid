@@ -33,3 +33,7 @@ A missing `showDialTitle` shows the title. Missing `themeSurface` and `shortCapt
 ## A packed group stores the order and original bounds of its children
 
 A missing `packVisibleChildren` keeps a group in free positioning. Packed groups use sibling order and child dimensions, preserving the stored positions so switching packing off recovers the original free layout. Runtime projections use the current state and stay out of storage. When extra rows exceed the available height, the projection scales their heights and typography together to keep them inside the group. When ungrouping, visible children take their positions from the current preview and hidden children use their stored positions.
+
+## Template selection ends at creation
+
+The template used for the preview supplies a complete layout in the existing design creation transaction. Persist only the ordinary editable document. A future template revision must leave previously created designs untouched. Creating one also leaves the current design active.
