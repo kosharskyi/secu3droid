@@ -5,7 +5,6 @@ import android.widget.Toast
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,13 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -106,10 +102,8 @@ internal fun TripSettingsAction(viewModel: DashboardViewModel) {
     if (!open) return
     val trip by viewModel.trip.collectAsStateWithLifecycle(TripState(), minActiveState = Lifecycle.State.RESUMED)
     var confirm by rememberSaveable { mutableStateOf(false) }
-    var factor by rememberSaveable(trip.correction) { mutableStateOf(trip.correction.toString()) }
     var key by rememberSaveable(trip.resetKey) { mutableStateOf(trip.resetKey) }
     var listening by remember { mutableStateOf(false) }
-    val valid = viewModel.validCorrection(factor)
     if (confirm) {
         TripResetDialog(trip, viewModel::resetTrip) { confirm = false }
         return
@@ -120,10 +114,9 @@ internal fun TripSettingsAction(viewModel: DashboardViewModel) {
     ) {
         val focus = remember { FocusRequester() }
         LaunchedEffect(listening) { if (listening) focus.requestFocus() }
-        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
-            modifier = Modifier.imePadding().systemBarsPadding().padding(4.dp).widthIn(max = 480.dp).fillMaxWidth()
+            modifier = Modifier.systemBarsPadding().padding(4.dp).widthIn(max = 480.dp).fillMaxWidth()
                 .onPreviewKeyEvent {
                     val event = it.nativeKeyEvent
                     val code = event.keyCode
@@ -138,7 +131,7 @@ internal fun TripSettingsAction(viewModel: DashboardViewModel) {
                     true
                 }.focusRequester(focus).focusable(),
         ) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = if (typing) 0.dp else 12.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.trip_title), style = MaterialTheme.typography.headlineSmall)
@@ -163,13 +156,6 @@ internal fun TripSettingsAction(viewModel: DashboardViewModel) {
                         Text(stringResource(R.string.trip_reset))
                     }
                     HorizontalDivider()
-                    OutlinedTextField(
-                        value = factor, onValueChange = { factor = it }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth(), isError = !valid,
-                        label = { Text(stringResource(R.string.trip_factor)) },
-                        supportingText = { Text(stringResource(R.string.trip_hint)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    )
                     TextButton(onClick = { listening = !listening }) {
                         Text(stringResource(if (listening) R.string.trip_listen else R.string.trip_assign))
                     }
@@ -181,10 +167,10 @@ internal fun TripSettingsAction(viewModel: DashboardViewModel) {
                     }
                     Text(stringResource(R.string.trip_hold), style = MaterialTheme.typography.bodySmall)
                 }
-                if (!typing) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
-                    Button(enabled = valid && !trip.storageError && !listening, onClick = {
-                        viewModel.configureTrip(factor, key)
+                    Button(enabled = !trip.storageError && !listening, onClick = {
+                        viewModel.setTripResetKey(key)
                         open = false
                     }) { Text(stringResource(R.string.save)) }
                 }

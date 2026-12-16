@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -51,14 +52,15 @@ class DashboardLayoutRepositoryTest {
             assertTrue(start.needsReset)
             computer.reset(start)
             assertNull(read(120f, 31f).average)
-            computer.configure("1,1", 24)
+            computer.setResetKey(24)
+            fixture.dataStore.edit { it[floatPreferencesKey("trip_fuel_correction")] = 1.1f }
             fixture.close()
             fixture = IsolatedUserPrefs(context, name)
             computer = TripComputer(fixture.dataStore)
             val resumed = read(170f, 34f)
             assertEquals(50f, resumed.distance)
-            assertEquals(4.4f, resumed.fuel)
-            assertEquals(8.8f, resumed.average!!, .001f)
+            assertEquals(4f, resumed.fuel)
+            assertEquals(8f, resumed.average)
             assertEquals(24, resumed.resetKey)
             val offline = computer.observe(flowOf(null), flowOf(Connected), flowOf(null)).first().trip
             assertNull(offline.distance)
@@ -70,9 +72,7 @@ class DashboardLayoutRepositoryTest {
             assertTrue(runCatching { computer.reset(offline) }.exceptionOrNull() is IOException)
             assertTrue(read(119f, 34f).needsReset)
             assertNull(read(170f, 29f).fuel)
-            assertNull(computer.parseCorrection("NaN"))
-            assertNull(computer.parseCorrection("2.1"))
-            computer.configure("1", null)
+            computer.setResetKey(null)
             computer.reset(read(98000f, 9800f))
             val wrapped = read(1000f, 100f)
             assertEquals(3000f, wrapped.distance)

@@ -35,8 +35,6 @@
     <string name="trip_done">Счётчик поездки сброшен</string>
     <string name="trip_waiting">Ожидание свежих данных ЭБУ</string>
     <string name="trip_start">Сбросьте счётчик, чтобы задать точку отсчёта.</string>
-    <string name="trip_factor">Коэффициент коррекции топлива</string>
-    <string name="trip_hint">Фактические литры ÷ литры по ЭБУ · 0,5–2,0</string>
     <string name="trip_assign">Назначить кнопку сброса</string>
     <string name="trip_listen">Нажмите кнопку громкости или внешнюю кнопку</string>
     <string name="trip_clear">Отменить назначение</string>

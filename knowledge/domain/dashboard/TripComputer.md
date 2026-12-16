@@ -1,6 +1,6 @@
 ## Reset snapshots belong to the app, across all designs and connections
 
-The two raw totals share a single UserPrefs edit. Never store the adjusted litres as a baseline. A new factor applies retroactively to the whole difference. There is no ECU identifier in the snapshot, so a driver switching cars needs a fresh reset. The initial reset is explicit, and an unavailable fuel counter at that time leaves fuel and average unavailable until another reset.
+The two raw totals share a single UserPrefs edit. Both trip litres and average consumption use the raw ECU difference. Existing snapshots remain valid even if an earlier build stored a fuel correction preference. There is no ECU identifier in the snapshot, so a driver switching cars needs a fresh reset. The initial reset is explicit, and an unavailable fuel counter at that time leaves fuel and average unavailable until another reset.
 
 ## A backwards jump is ambiguous
 
@@ -12,4 +12,4 @@ Expire the trip before combining with firmware, preferences and warnings. Change
 
 ## Accumulated and instantaneous fuel use different calibration paths
 
-Firmware injector.c encodes accumulated litres at 1024 ticks/L, matching SensorsPacket and Secu3Man. The ECU uses its own pulses-per-litre constant for the total. The Android instantaneous flow calculation uses the app setting. A matching instantaneous reading alone cannot establish a correction for the ECU total.
+Firmware injector.c encodes accumulated litres at 1024 ticks/L, matching SensorsPacket and Secu3Man. The ECU uses its own pulses-per-litre constant for the total. The Android instantaneous flow calculation uses the app setting.

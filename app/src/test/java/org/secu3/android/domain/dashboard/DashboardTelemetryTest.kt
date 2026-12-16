@@ -32,7 +32,7 @@ class DashboardTelemetryTest {
         val distance = DashboardSource(GaugeType.DISTANCE, trip = true)
         val start = SensorsPacket(distance = 500f, cons_fuel = 30f)
         val end = SensorsPacket(distance = 550f, cons_fuel = 34f)
-        val trip = TripState(startKm = 500f, startLitres = 30f, correction = 1.25f).at(end, null)
+        val trip = TripState(startKm = 500f, startLitres = 30f).at(end, null)
         val live = DashboardTelemetry(end, Connected, trip = trip)
         val snapshot = SensorChartSnapshot(Connected, listOf(
             SensorChartPacketSample(0, start), SensorChartPacketSample(50, end),
@@ -40,9 +40,9 @@ class DashboardTelemetryTest {
         val sources = setOf(raw, used, average, distance)
         val chart = live.chartReadings(snapshot, sources)
         assertEquals(34f, live.value(raw))
-        assertEquals(5f, live.value(used))
+        assertEquals(4f, live.value(used))
         assertEquals(50f, live.value(distance))
-        assertEquals(10f, live.value(average))
+        assertEquals(8f, live.value(average))
         assertTrue(chart.getValue(average).first().value.isNaN())
         for (source in sources) assertEquals(live.value(source), chart.getValue(source).last().value)
         val stale = live.copy(trip = trip.at(null, null))

@@ -61,11 +61,9 @@ class DashboardViewModel @Inject constructor(
     private val messages = Channel<Int>(Channel.BUFFERED)
     internal val tripMessages = messages.receiveAsFlow()
 
-    fun validCorrection(value: String) = tripComputer.parseCorrection(value) != null
-
     fun resetTrip() = writeTrip(R.string.trip_done) { tripComputer.reset(samples.value.trip) }
 
-    fun configureTrip(correction: String, key: Int?) = writeTrip(R.string.trip_saved) { tripComputer.configure(correction, key) }
+    fun setTripResetKey(key: Int?) = writeTrip(R.string.trip_saved) { tripComputer.setResetKey(key) }
 
     private fun writeTrip(success: Int, action: suspend () -> Unit) {
         viewModelScope.launch {

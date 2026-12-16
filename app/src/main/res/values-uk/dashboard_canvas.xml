@@ -35,8 +35,6 @@
     <string name="trip_done">Лічильник поїздки скинуто</string>
     <string name="trip_waiting">Очікування свіжих даних ЕБУ</string>
     <string name="trip_start">Скиньте лічильник, щоб встановити точку відліку.</string>
-    <string name="trip_factor">Коефіцієнт корекції пального</string>
-    <string name="trip_hint">Фактичні літри ÷ літри за ЕБУ · 0,5–2,0</string>
     <string name="trip_assign">Призначити кнопку скидання</string>
     <string name="trip_listen">Натисніть кнопку гучності або зовнішню кнопку</string>
     <string name="trip_clear">Скасувати призначення</string>

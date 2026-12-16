@@ -27,7 +27,6 @@ import javax.inject.Singleton
 internal data class TripState(
     val startKm: Float? = null,
     val startLitres: Float? = null,
-    val correction: Float = 1f,
     val resetKey: Int? = null,
     val storageError: Boolean = false,
     val odometer: Float? = null,
@@ -38,7 +37,7 @@ internal data class TripState(
     val needsReset = startKm == null || (odometer != null && km == null) ||
         (fuelCounter != null && startLitres != null && litres == null)
     val distance = km.takeUnless { needsReset }
-    val fuel = litres?.times(correction)?.takeUnless { needsReset }
+    val fuel = litres.takeUnless { needsReset }
     val average = if (distance != null && distance > 0f && fuel != null) fuel * 100f / distance else null
 
     fun value(type: GaugeType): Float? = when (type) {
@@ -74,11 +73,10 @@ class TripComputer @Inject constructor(
 ) {
     private val distanceKey = floatPreferencesKey("trip_start_km")
     private val fuelKey = floatPreferencesKey("trip_start_litres")
-    private val correctionKey = floatPreferencesKey("trip_fuel_correction")
     private val buttonKey = intPreferencesKey("trip_reset_button")
 
     private val settings = store.data.map<Preferences, TripState?> {
-        TripState(it[distanceKey], it[fuelKey], it[correctionKey] ?: 1f, it[buttonKey])
+        TripState(it[distanceKey], it[fuelKey], it[buttonKey])
     }.distinctUntilChanged().retryWhen { failure, _ ->
         if (failure !is IOException) return@retryWhen false
         emit(null)
@@ -114,12 +112,8 @@ class TripComputer @Inject constructor(
         }
     }
 
-    fun parseCorrection(text: String) = text.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in .5f..2f }
-
-    suspend fun configure(correction: String, button: Int?) {
-        val factor = requireNotNull(parseCorrection(correction))
+    suspend fun setResetKey(button: Int?) {
         store.edit {
-            it[correctionKey] = factor
             if (button != null) it[buttonKey] = button else it.remove(buttonKey)
         }
     }

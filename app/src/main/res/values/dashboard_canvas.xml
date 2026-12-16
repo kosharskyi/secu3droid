@@ -35,8 +35,6 @@
     <string name="trip_done">Trip reset</string>
     <string name="trip_waiting">Waiting for current ECU readings</string>
     <string name="trip_start">Reset the trip meter to set a starting point.</string>
-    <string name="trip_factor">Fuel correction factor</string>
-    <string name="trip_hint">Actual litres ÷ ECU litres · 0.5–2.0</string>
     <string name="trip_assign">Assign a reset button</string>
     <string name="trip_listen">Press a volume or external button</string>
     <string name="trip_clear">Unassign</string>
