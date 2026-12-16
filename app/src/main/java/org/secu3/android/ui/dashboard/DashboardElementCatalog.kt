@@ -121,7 +121,7 @@ internal fun DashboardElementCatalog(
 }
 
 @Composable
-private fun CatalogWindow(
+internal fun CatalogWindow(
     title: String,
     wide: Boolean,
     onDismiss: () -> Unit,

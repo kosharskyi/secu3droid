@@ -11,6 +11,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import org.secu3.android.domain.dashboard.TripState
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -361,6 +368,45 @@ class DashboardContentTest {
     }
 
     @Test
+    fun limitEditorRejectsInvertedBoundsAndAppliesDecimalCommaOnce() {
+        val reading = DashboardLayout.factory().elements.single { it.id == "coolant-value" }
+        val changes = mutableListOf<DashboardElement>()
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardLimitField(reading, SensorPresentationCatalog().gauge(GaugeType.TEMPERATURE),
+                    DashboardLayout.factory().elements.single { it.id == "coolant-icon" }) {
+                    changes.add(it)
+                }
+            }
+        }
+        compose.onNodeWithTag("dashboard-limits").performClick()
+        val high = compose.onNodeWithTag("dashboard-limit-High")
+        high.performScrollTo().performTextReplacement("110")
+        compose.onNodeWithTag("dashboard-limits-apply").assertIsNotEnabled()
+        high.performTextReplacement("97,5")
+        compose.onNodeWithTag("dashboard-limits-apply").performClick()
+        compose.runOnIdle { assertEquals(97.5f, changes.single().limits?.rules?.first()?.threshold) }
+    }
+
+    @Test
+    fun coolantAlertClearsOnDisconnectAndDoesNotAffectFuel() {
+        val packet = SensorsPacket(temperature = 105f, ftls = 0f)
+        var telemetry by mutableStateOf(DashboardTelemetry(packet, Connected))
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(DashboardLayout.factory(), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    Modifier.fillMaxSize(), telemetry = telemetry)
+            }
+        }
+        val alert = SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
+        val coolant = compose.onNodeWithTag("dashboard-element-coolant-value")
+        coolant.assert(alert)
+        compose.onNodeWithTag("dashboard-element-fuel-value").assert(!alert)
+        compose.runOnIdle { telemetry = DashboardTelemetry() }
+        coolant.assert(!alert)
+    }
+
+    @Test
     fun factoryRendersFuelAndGasModeWithoutDiagnosticSignals() {
         var telemetry by mutableStateOf(DashboardTelemetry(SensorsPacket(ftls = 17.5f), Connected))
         compose.setContent {
@@ -371,6 +417,8 @@ class DashboardContentTest {
                 )
             }
         }
+        compose.onNodeWithTag("dashboard-element-coolant-icon").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-element-voltage-icon").assertIsDisplayed()
         compose.onNodeWithTag("dashboard-element-fuel-icon").assertIsDisplayed()
         compose.onNode(hasAnyAncestor(hasTestTag("dashboard-element-fuel-value")) and hasText("17.5"), useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("dashboard-element-gas-valve").assertDoesNotExist()

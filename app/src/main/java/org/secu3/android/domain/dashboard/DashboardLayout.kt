@@ -44,7 +44,10 @@ data class DashboardBounds(val x: Float, val y: Float, val width: Float, val hei
 data class DashboardSource(val gauge: GaugeType, val trip: Boolean = false)
 
 @Keep enum class DashboardSignal { OilPressure, Connection, HotCoolant, Overheat, LowVoltage, CriticalVoltage, HotOil, CriticalOilTemperature, Knock }
-@Keep enum class DashboardIcon { CheckEngine, Fan, Fuel, Oil, Lock }
+@Keep enum class DashboardIcon {
+    CheckEngine, Fan, Fuel, Oil, Lock, Coolant, Voltage, OilTemperature, AirTemperature, Pressure,
+    Rpm, Speed, Distance, Trip, Consumption, ConsumedFuel, Gas, Throttle, Injector, Ignition, Knock, Connection, FuelLevel, OilPressure,
+}
 @Keep enum class DashboardAlignment { Start, Center, End }
 enum class DashboardCondition { Active, Inactive, Unavailable }
 enum class DashboardArrangement {
@@ -84,8 +87,14 @@ data class DashboardElement(
     val shortCaption: Boolean? = null,
     val packVisibleChildren: Boolean? = null,
     val trip: Boolean = false,
+    val limits: DashboardLimits? = null,
 ) {
     val source: DashboardSource? get() = gauge?.let { DashboardSource(it, trip) }
+
+    val numeric: Boolean get() = kind == DashboardKind.Value || kind == DashboardKind.Dial ||
+        kind == DashboardKind.Bar || kind == DashboardKind.Graph
+
+    val canHighlightIcon: Boolean get() = kind == DashboardKind.Icon && tintIcon && indicator == null && systemSignal == null
 
     fun contentBounds(): DashboardBounds {
         val horizontal = (padding / DashboardLayout.REFERENCE_WIDTH).coerceAtMost(bounds.width * .48f)
@@ -206,6 +215,7 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
                 corner = element.corner.takeIf(Float::isFinite)?.coerceIn(0f, 100f) ?: it.corner,
                 padding = element.padding.takeIf(Float::isFinite)?.coerceIn(0f, 100f) ?: it.padding,
                 text = element.text.take(300),
+                limits = if (element.numeric && element.source == it.source) element.limits else null,
             ) else it
         })
     }
@@ -398,45 +408,41 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
             val cardWidth = (1f - 2 * sideMargin - (readouts.size - 1) * cardGap) / readouts.size
             fun dial(id: String, x: Float, gauge: GaugeType) = DashboardElement(
                 id, DashboardKind.Dial, DashboardBounds(x, .225f, .447f, .593f),
-                gauge = gauge, gaugeStyle = style, fontSize = 47f, unitFontSize = 15f, showDialTitle = false,
+                gauge = gauge, gaugeStyle = style, limits = DashboardLimits.defaults(gauge),
+                fontSize = 47f, unitFontSize = 15f, showDialTitle = false,
             )
-
-            fun readout(id: String, index: Int, gauge: GaugeType): List<DashboardElement> {
-                val card = DashboardElement(
-                    id, DashboardKind.Group, DashboardBounds(sideMargin + index * (cardWidth + cardGap), .83f, cardWidth, .135f),
-                    corner = 13f, themeSurface = true,
-                )
-                val hasFuelIcon = gauge == GaugeType.FUEL_LEVEL
-                val captionX = if (hasFuelIcon) .28f else .10f
-                val cardLayers = mutableListOf(
-                    card,
-                    DashboardElement(
-                        "$id-label", DashboardKind.Caption, DashboardBounds(captionX, .08f, .90f - captionX, .35f),
-                        parentId = id, gauge = gauge, fontSize = 14f, alignment = DashboardAlignment.Start, shortCaption = true,
-                    ),
-                    DashboardElement(
-                        "$id-value", DashboardKind.Value, DashboardBounds(.10f, .43f, .64f, .51f),
-                        parentId = id, gauge = gauge, fontSize = 22f, alignment = DashboardAlignment.Start,
-                    ),
-                    DashboardElement(
-                        "$id-unit", DashboardKind.Unit, DashboardBounds(.74f, .53f, .17f, .41f),
-                        parentId = id, gauge = gauge, fontSize = 13f, alignment = DashboardAlignment.End,
-                    ),
-                )
-                if (hasFuelIcon) {
-                    cardLayers += DashboardElement(
-                        "fuel-icon", DashboardKind.Icon, DashboardBounds(.10f, .12f, .14f, .25f),
-                        parentId = id, icon = DashboardIcon.Fuel,
-                    )
-                }
-                return cardLayers
-            }
 
             return DashboardLayout(
                 listOf(
                     dial("left", .043f, left),
                     dial("right", .510f, right),
-                ) + warningLayers() + readouts.flatMapIndexed { index, (id, gauge) -> readout(id, index, gauge) },
+                ) + warningLayers() + readouts.flatMapIndexed { index, (id, gauge) ->
+                    iconCard(id, gauge, DashboardBounds(sideMargin + index * (cardWidth + cardGap), .83f, cardWidth, .135f))
+                },
+            )
+        }
+
+        internal fun iconCard(id: String, gauge: GaugeType, bounds: DashboardBounds): List<DashboardElement> {
+            val icon = when (gauge) {
+                GaugeType.TEMPERATURE -> DashboardIcon.Coolant
+                GaugeType.VOLTAGE -> DashboardIcon.Voltage
+                GaugeType.FUEL_LEVEL -> DashboardIcon.FuelLevel
+                GaugeType.OTS -> DashboardIcon.OilTemperature
+                GaugeType.IAT -> DashboardIcon.AirTemperature
+                GaugeType.OIL_PRESSURE -> DashboardIcon.OilPressure
+                else -> error("Missing dashboard icon for $gauge")
+            }
+            val narrow = bounds.width < .25f
+            val unitStart = if (gauge == GaugeType.OIL_PRESSURE) .65f else .76f
+            return listOf(
+                DashboardElement(id, DashboardKind.Group, bounds, corner = 13f, themeSurface = true),
+                DashboardElement("$id-icon", DashboardKind.Icon, DashboardBounds(.055f, .16f, .19f, .68f),
+                    parentId = id, icon = icon),
+                DashboardElement("$id-value", DashboardKind.Value, DashboardBounds(.255f, .06f, unitStart - .265f, .88f),
+                    parentId = id, gauge = gauge, fontSize = if (narrow) 20f else 27f,
+                    limits = DashboardLimits.defaults(gauge)),
+                DashboardElement("$id-unit", DashboardKind.Unit, DashboardBounds(unitStart, .06f, .96f - unitStart, .88f),
+                    parentId = id, gauge = gauge, fontSize = if (narrow) 12f else 15f),
             )
         }
 

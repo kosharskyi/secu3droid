@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -202,6 +203,10 @@ internal fun DashboardEditorScreen(
                         DashboardProperties(
                             element = selected,
                             bounds = bounds,
+                            cardIcon = selected.parentId?.let { parent ->
+                                val siblings = layout.elements.filter { it.parentId == parent }
+                                if (siblings.count { it.numeric } == 1) siblings.firstOrNull { it.canHighlightIcon } else null
+                            },
                             packed = layout.elements.any { it.id == selected.parentId && it.packVisibleChildren == true },
                             tab = propertyTab,
                             onTab = { propertyTab = it },
@@ -279,10 +284,12 @@ internal fun DashboardEditorScreen(
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.dashboard_editor_empty)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_empty), null, Modifier.size(24.dp)) },
                             onClick = { dismiss(); onNew() },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.dashboard_editor_factory)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_reset), null, Modifier.size(24.dp)) },
                             onClick = { dismiss(); showResetDialog = true },
                         )
                     }
@@ -447,6 +454,7 @@ internal fun elementLabel(element: DashboardElement, catalog: SensorPresentation
             source != null -> stringResource(catalog.gauge(source).title)
             element.indicator != null -> stringResource(catalog.indicatorTitle(element.indicator))
             element.systemSignal != null -> dashboardSignalLabel(element.systemSignal)
+            element.kind == DashboardKind.Icon && element.customIcon == null -> stringResource(dashboardIconResources(element.icon).second)
             else -> null
         }
         if (binding == null) kindLabel(element.kind) else "${kindLabel(element.kind)} · $binding"

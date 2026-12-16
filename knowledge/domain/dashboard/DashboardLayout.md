@@ -21,3 +21,7 @@ The saved gauge stays a packet gauge name for compatibility. A missing `trip` fl
 ## Templates share only the starting layout
 
 Keep the warning group, packing rules and visibility conditions common to every nonempty template. Reserve the same top band for them even when an inactive preview shows only the connection status. The travel layout binds both trip and ECU variants of the same gauges, including on their caption and unit children.
+
+## Missing limits mean the numeric layer has no highlighting
+
+Apply gauge defaults only when building a new template or explicitly restoring limits. A missing JSON field also represents an old document or a deliberate opt-out. Replacing a source clears the thresholds, including a change between trip and ECU data for the same gauge. Undo restores the original layer with its thresholds.

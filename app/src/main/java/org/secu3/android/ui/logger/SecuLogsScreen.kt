@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import org.secu3.android.R
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.utils.sizeStr
@@ -257,6 +259,8 @@ private fun ActionButtons(
             onClick = onDownloadClick,
             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
         ) {
+            Icon(painterResource(R.drawable.ic_download), null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
             Text(text = stringResource(R.string.save))
         }
     }

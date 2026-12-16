@@ -97,7 +97,7 @@ internal fun TripSettingsAction(viewModel: DashboardViewModel) {
     TripMessages(viewModel)
     var open by rememberSaveable { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = Modifier.testTag("dashboard-trip")) {
-        Icon(painterResource(R.drawable.ic_gauge), stringResource(R.string.trip_title))
+        Icon(painterResource(R.drawable.ic_trip), stringResource(R.string.trip_title))
     }
     if (!open) return
     val trip by viewModel.trip.collectAsStateWithLifecycle(TripState(), minActiveState = Lifecycle.State.RESUMED)
@@ -153,6 +153,8 @@ internal fun TripSettingsAction(viewModel: DashboardViewModel) {
                     }
                     if (hint != null) Text(stringResource(hint), style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = { confirm = true }, enabled = trip.odometer != null) {
+                        Icon(painterResource(R.drawable.ic_reset), null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.trip_reset))
                     }
                     HorizontalDivider()

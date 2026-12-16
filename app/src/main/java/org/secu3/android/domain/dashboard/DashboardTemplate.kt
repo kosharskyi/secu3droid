@@ -57,19 +57,36 @@ enum class DashboardTemplate : DashboardDesignSource {
 
     private fun card(gauge: GaugeType, bounds: DashboardBounds, trip: Boolean = false): List<DashboardElement> {
         val id = if (trip) "trip-${gauge.name}" else gauge.name
+        when (gauge) {
+            GaugeType.TEMPERATURE, GaugeType.VOLTAGE, GaugeType.FUEL_LEVEL, GaugeType.OTS,
+            GaugeType.IAT, GaugeType.OIL_PRESSURE -> return DashboardLayout.iconCard(id, gauge, bounds)
+            else -> Unit
+        }
+        val icon = when (gauge) {
+            GaugeType.DISTANCE -> if (trip) DashboardIcon.Trip else DashboardIcon.Distance
+            GaugeType.FUEL_CONSUMPTION -> DashboardIcon.Consumption
+            GaugeType.CONSUMED_FUEL -> DashboardIcon.ConsumedFuel
+            else -> null
+        }
         val tall = bounds.height > .30f
         val wide = bounds.width > .40f
-        val unitX = if (gauge == GaugeType.OIL_PRESSURE) .57f else .69f
-        return listOf(
+        val showUnit = gauge != GaugeType.WBO_AFR
+        val unitX = if (showUnit) .69f else .96f
+        val captionX = if (icon == null) .055f else .21f
+        return listOfNotNull(
             DashboardElement(id, DashboardKind.Group, bounds, corner = 12f, themeSurface = true),
-            DashboardElement("$id-label", DashboardKind.Caption, DashboardBounds(.055f, .06f, .89f, .30f),
+            DashboardElement("$id-label", DashboardKind.Caption, DashboardBounds(captionX, .06f, .945f - captionX, .30f),
                 parentId = id, gauge = gauge, trip = trip, shortCaption = true, fontSize = 13f),
             DashboardElement("$id-value", DashboardKind.Value,
-                if (tall) DashboardBounds(.04f, .36f, .92f, .40f) else DashboardBounds(.04f, .38f, unitX - .04f, .55f),
+                if (tall) DashboardBounds(.04f, .36f, .92f, if (showUnit) .40f else .55f) else DashboardBounds(.04f, .38f, unitX - .04f, .55f),
                 parentId = id, gauge = gauge, trip = trip, fontSize = if (tall) 31f else if (wide) 24f else 20f),
-            DashboardElement("$id-unit", DashboardKind.Unit,
+            if (!showUnit) null else DashboardElement("$id-unit", DashboardKind.Unit,
                 if (tall) DashboardBounds(.04f, .76f, .92f, .20f) else DashboardBounds(unitX, .38f, .96f - unitX, .55f),
                 parentId = id, gauge = gauge, trip = trip, fontSize = if (tall) 15f else 12f),
+            icon?.let {
+                DashboardElement("$id-icon", DashboardKind.Icon, DashboardBounds(.04f, .06f, .15f, .30f),
+                    parentId = id, icon = it)
+            },
         )
     }
 }

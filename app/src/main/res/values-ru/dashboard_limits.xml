@@ -1,0 +1,20 @@
+<resources>
+    <string name="dashboard_icon_gas">Газовый баллон</string>
+    <string name="dashboard_icon_injector">Форсунка</string>
+    <string name="dashboard_icon_ignition">Свеча зажигания</string>
+    <string name="dashboard_icon_ecu">ЭБУ</string>
+    <string name="dashboard_limits">Пороги подсветки</string>
+    <string name="dashboard_limits_hint">Пустое поле отключает соответствующий порог. Системные предупреждения остаются активными.</string>
+    <string name="dashboard_limits_low">Низкое значение</string>
+    <string name="dashboard_limits_high">Высокое значение</string>
+    <string name="dashboard_limits_critical_low">Критически низкое</string>
+    <string name="dashboard_limits_critical_high">Критически высокое</string>
+    <string name="dashboard_limits_order">Введите числа по возрастанию сверху вниз.</string>
+    <string name="dashboard_limits_target">Выберите, что подсвечивать.</string>
+    <string name="dashboard_limits_value">Число</string>
+    <string name="dashboard_limits_sample">Пробное значение</string>
+    <string name="dashboard_limits_normal">В пределах нормы</string>
+    <string name="dashboard_limits_off">Отключить все пороги</string>
+    <string name="dashboard_limits_background">Фон</string>
+    <string name="dashboard_icon_fuel_outline">Уровень топлива (контур)</string>
+</resources>

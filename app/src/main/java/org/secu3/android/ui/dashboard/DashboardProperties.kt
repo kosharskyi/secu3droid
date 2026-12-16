@@ -79,6 +79,7 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 internal fun BoxScope.DashboardProperties(
     element: DashboardElement,
     bounds: DashboardBounds?,
+    cardIcon: DashboardElement?,
     packed: Boolean,
     tab: Int,
     onTab: (Int) -> Unit,
@@ -149,7 +150,7 @@ internal fun BoxScope.DashboardProperties(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         when (tab) {
-                            0 -> DataProperties(element, catalog, importing, onChange, onImportIcon, onSliding)
+                            0 -> DataProperties(element, catalog, cardIcon, importing, onChange, onImportIcon, onSliding)
                             1 -> AppearanceProperties(element, catalog, renderer, timingMode, onChange, onSliding)
                             2 -> PositionProperties(element, packed, onArrange, onChange, onSliding)
                         }
@@ -177,26 +178,30 @@ private fun ElementMenu(
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.dashboard_editor_duplicate)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null, Modifier.size(24.dp)) },
                 onClick = { open = false; onDuplicate() },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(if (packed) R.string.dashboard_editor_earlier else R.string.dashboard_editor_lower)) },
+                leadingIcon = { Icon(painterResource(if (packed) R.drawable.ic_arrow_upward else R.drawable.ic_arrow_downward), null, Modifier.size(24.dp)) },
                 onClick = { open = false; onLayer(false) },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(if (packed) R.string.dashboard_editor_later else R.string.dashboard_editor_raise)) },
+                leadingIcon = { Icon(painterResource(if (packed) R.drawable.ic_arrow_downward else R.drawable.ic_arrow_upward), null, Modifier.size(24.dp)) },
                 onClick = { open = false; onLayer(true) },
             )
             if (element.kind == DashboardKind.Group) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.dashboard_editor_ungroup)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_ungroup), null, Modifier.size(24.dp)) },
                     onClick = { open = false; onUngroup() },
                 )
             }
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
-                trailingIcon = { Icon(painterResource(R.drawable.ic_delete), null, tint = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null, tint = MaterialTheme.colorScheme.error) },
                 onClick = { open = false; onDelete() },
             )
         }
@@ -207,6 +212,7 @@ private fun ElementMenu(
 private fun DataProperties(
     element: DashboardElement,
     catalog: SensorPresentationCatalog,
+    cardIcon: DashboardElement?,
     importing: Boolean,
     onChange: (DashboardElement) -> Unit,
     onImportIcon: () -> Unit,
@@ -225,10 +231,14 @@ private fun DataProperties(
             DashboardKind.Value, DashboardKind.Caption, DashboardKind.Unit)
     ) {
         DashboardSourceField(catalog, gauges = true, element, onChange)
+        if (element.numeric) element.source?.let { source ->
+            DashboardLimitField(element, catalog.gauge(source), cardIcon, onChange)
+        }
     }
     if (element.kind == DashboardKind.Icon) {
         Choice(stringResource(R.string.dashboard_editor_icon), DashboardIcon.entries,
-            element.icon.takeIf { element.customIcon == null }, { dashboardIconLabel(it) },
+            element.icon.takeIf { element.customIcon == null }, { stringResource(dashboardIconResources(it).second) },
+            optionIcon = { Icon(painterResource(dashboardIconResources(it).first), null, Modifier.size(24.dp)) },
             emptyLabel = stringResource(R.string.dashboard_custom_icon)) {
             onChange(element.copy(icon = it, customIcon = null))
         }
@@ -267,6 +277,7 @@ private fun <T : Any> Choice(
     options: List<T>,
     selected: T?,
     optionLabel: @Composable (T) -> String,
+    optionIcon: (@Composable (T) -> Unit)? = null,
     emptyLabel: String = stringResource(R.string.dashboard_editor_none),
     onSelected: (T) -> Unit,
 ) {
@@ -275,6 +286,10 @@ private fun <T : Any> Choice(
         Surface(onClick = { expanded = true }, shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (selected != null && optionIcon != null) {
+                    optionIcon(selected)
+                    Spacer(Modifier.width(8.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(selected?.let { optionLabel(it) } ?: emptyLabel,
@@ -287,6 +302,7 @@ private fun <T : Any> Choice(
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(optionLabel(option)) },
+                    leadingIcon = optionIcon?.let { draw -> { draw(option) } },
                     onClick = { onSelected(option); expanded = false },
                     trailingIcon = { if (selected == option) Icon(painterResource(R.drawable.ic_done), null) },
                 )
@@ -296,7 +312,7 @@ private fun <T : Any> Choice(
 }
 
 @Composable
-private fun BooleanField(label: String, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+internal fun BooleanField(label: String, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -305,15 +321,6 @@ private fun BooleanField(label: String, checked: Boolean, modifier: Modifier = M
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
-
-@Composable
-private fun dashboardIconLabel(icon: DashboardIcon): String = stringResource(when (icon) {
-    DashboardIcon.CheckEngine -> R.string.dashboard_warning_check_engine
-    DashboardIcon.Fan -> R.string.dashboard_indicator_fan
-    DashboardIcon.Fuel -> R.string.sensors_frag_fuel_level_label
-    DashboardIcon.Oil -> R.string.dashboard_warning_oil_pressure
-    DashboardIcon.Lock -> R.string.dashboard_warning_immobilizer
-})
 
 @Composable
 private fun gaugeStyleLabel(style: DashboardGaugeStyle): String = stringResource(when (style) {
@@ -457,6 +464,8 @@ private fun PositionProperties(
 ) {
     if (!packed) {
         OutlinedButton(onClick = onArrange, modifier = Modifier.fillMaxWidth().testTag("dashboard-properties-arrange")) {
+            Icon(painterResource(R.drawable.ic_arrange), null)
+            Spacer(Modifier.width(8.dp))
             Text(stringResource(if (element.parentId == null) R.string.dashboard_arrange_canvas else R.string.dashboard_arrange_group))
         }
     }

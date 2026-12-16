@@ -70,3 +70,7 @@ Saved icon layers fit the drawable's intrinsic aspect ratio inside the element b
 ## Reset key dispatch belongs to the resumed dashboard window
 
 An assigned key can replace normal volume controls. Keep interception scoped to the focused live dashboard, including a matching down and up on the same device. The settings dialog captures its own key events while listening. Android or the head unit may consume steering wheel events before they reach either window.
+
+## A numeric layer can tint its card only when the group has one reading
+
+Sibling icons have no source binding. Exclude conditional icons and images with tint disabled from the numeric highlight. If grouping changes leave an icon-only rule without a suitable icon, show the alert on the number instead. Keep the original Fuel and Oil assets for saved documents. New cards use the separate FuelLevel and OilPressure outlines.

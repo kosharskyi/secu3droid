@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -57,6 +58,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -555,6 +557,35 @@ private class DashboardLayers(layout: DashboardLayout, private val hidden: Set<S
 }
 
 @Composable
+private fun dashboardReading(
+    element: DashboardElement,
+    catalog: SensorPresentationCatalog,
+    telemetry: DashboardTelemetry,
+    timingMode: InjectionTimingMode,
+    preview: DashboardCondition?,
+): Float? {
+    val source = element.source ?: return null
+    val gauge = source.gauge
+    val raw = if (preview == null) {
+        telemetry.value(source)
+    } else if (preview == DashboardCondition.Unavailable) {
+        null
+    } else {
+        val presentation = catalog.gauge(source)
+        when (gauge) {
+            GaugeType.DISTANCE -> if (source.trip) 125f else 38472f
+            GaugeType.CONSUMED_FUEL -> if (source.trip) 9.25f else 2847f
+            GaugeType.FUEL_CONSUMPTION -> if (source.trip) 7.4f else 6.2f
+            GaugeType.VOLTAGE -> 14.1f
+            GaugeType.TEMPERATURE -> 89f
+            GaugeType.OTS -> 96f
+            else -> presentation.minValue + (presentation.maxValue - presentation.minValue) * .42f
+        }
+    }
+    return raw?.let { catalog.displayValue(gauge, it, timingMode) }?.takeIf(Float::isFinite)
+}
+
+@Composable
 private fun DashboardLayer(
     element: DashboardElement,
     children: List<DashboardElement>,
@@ -567,6 +598,9 @@ private fun DashboardLayer(
     timingMode: InjectionTimingMode,
     preview: DashboardCondition?,
     inherited: Color?,
+    iconAlert: Color? = null,
+    cardBackground: Boolean = false,
+    hasIcon: Boolean = false,
 ) {
     val hasCondition = element.systemSignal != null || element.indicator != null
     val condition = preview ?: telemetry.condition(element)
@@ -574,7 +608,15 @@ private fun DashboardLayer(
     if (!element.isVisible(condition)) return
 
     val override = rule.color?.takeIf { hasCondition }?.let(::Color)
-    val foreground = override ?: element.foreground?.let(::Color) ?: inherited
+    val card = children.singleOrNull { it.numeric }?.takeIf { it.limits != null && it.isVisible(preview ?: telemetry.condition(it)) }
+    val target = card ?: element
+    val value = if (target.numeric) dashboardReading(target, catalog, telemetry, timingMode, preview) else null
+    val limits = target.limits
+    val match = limits?.match(value)
+    val alert = match?.let { dashboardLimitColor(it.band, it.color) }
+    val severity = if (element.numeric && match != null) limitLabel(match.band) else null
+    val highlight = alert?.takeIf { limits.highlightValue || (!hasIcon && !limits.highlightBackground) }
+    val foreground = override ?: iconAlert ?: element.foreground?.let(::Color) ?: inherited
     val color = foreground ?: MaterialTheme.colorScheme.onSurface
     val bound = element.bounds
     val w = parentWidth * bound.width
@@ -587,12 +629,16 @@ private fun DashboardLayer(
     val align = BiasAlignment.Horizontal(alignmentBias)
     val itemAlignment = BiasAlignment(alignmentBias, 0f)
     val shape = RoundedCornerShape((element.corner * fontScale).dp)
-    val background = element.background?.let(::Color) ?: if (element.themeSurface == true) {
+    val surface = element.background?.let(::Color) ?: if (element.themeSurface == true) {
         MaterialTheme.colorScheme.surfaceContainer
     } else Color.Transparent
+    val background = if (alert != null && limits.highlightBackground && !cardBackground) {
+        alert.copy(alpha = alert.alpha * .24f).compositeOver(surface)
+    } else surface
     Box(
         Modifier.absoluteOffset(parentWidth * bound.x, parentHeight * bound.y).size(w, h)
-            .clip(shape).background(background).testTag("dashboard-element-${element.id}"),
+            .clip(shape).background(background).testTag("dashboard-element-${element.id}")
+            .then(if (severity != null) Modifier.semantics { stateDescription = severity } else Modifier),
         contentAlignment = itemAlignment,
     ) {
         val content = element.contentBounds()
@@ -601,10 +647,15 @@ private fun DashboardLayer(
         Box(Modifier.fillMaxSize().padding(horizontal = insetX, vertical = insetY),
             contentAlignment = if (element.kind == DashboardKind.Group) AbsoluteAlignment.TopLeft else itemAlignment) {
             if (element.kind == DashboardKind.Group) {
+                val tintIcon = alert?.takeIf { limits.highlightIcon }
+                val hasCardIcon = card != null && children.any { it.canHighlightIcon }
                 for (child in children) key(child.id) {
                     DashboardLayer(
                         child, emptyList(), parentWidth * content.width, parentHeight * content.height, fontScale, catalog,
-                        renderer, telemetry, timingMode, preview, override ?: foreground,
+                        renderer, telemetry, timingMode, preview, foreground,
+                        iconAlert = tintIcon?.takeIf { child.canHighlightIcon },
+                        cardBackground = child == card && child.background == null && child.themeSurface != true,
+                        hasIcon = hasCardIcon && child == card,
                     )
                 }
             } else {
@@ -617,28 +668,13 @@ private fun DashboardLayer(
                         (kind == DashboardKind.Dial || kind == DashboardKind.Bar || kind == DashboardKind.Graph)
                     ) GaugeScale(gauge, presentation, timingMode) else null
                 }
-                val value = gauge?.let {
-                    if (preview != null && preview != DashboardCondition.Unavailable) {
-                        when (gauge) {
-                            GaugeType.DISTANCE -> if (source.trip) 125f else 38472f
-                            GaugeType.CONSUMED_FUEL -> if (source.trip) 9.25f else 2847f
-                            GaugeType.FUEL_CONSUMPTION -> if (source.trip) 7.4f else 6.2f
-                            GaugeType.VOLTAGE -> 14.1f
-                            GaugeType.TEMPERATURE -> 89f
-                            GaugeType.OTS -> 96f
-                            else -> presentation!!.minValue + (presentation.maxValue - presentation.minValue) * .42f
-                        }
-                    } else {
-                        telemetry.value(source)
-                    }
-                }?.let { catalog.displayValue(gauge, it, timingMode) }
-                val formatted = if (value != null) catalog.formatValue(gauge, value) else "—"
+                val formatted = if (value != null && gauge != null) catalog.formatValue(gauge, value) else "—"
                 val label = presentation?.let { stringResource(it.title) }.orEmpty()
                 val unit = presentation?.let { stringResource(it.units) }.orEmpty()
                 val fontSize = (element.fontSize * fontScale).sp
                 when (kind) {
                     DashboardKind.Dial -> if (scale != null) DashboardDial(
-                        element, scale, renderer, foreground, value, formatted, label, unit, fontScale, align,
+                        element, scale, renderer, foreground, value, formatted, label, unit, fontScale, align, override ?: highlight,
                     )
                     DashboardKind.Bar, DashboardKind.Graph -> {
                         val trace = source?.let { telemetry.history[it] }.orEmpty()
@@ -684,7 +720,7 @@ private fun DashboardLayer(
                                     }
                                 }
                             }
-                            Text("$formatted $unit".trim(), color = color, fontSize = fontSize, lineHeight = fontSize,
+                            Text("$formatted $unit".trim(), color = override ?: highlight ?: color, fontSize = fontSize, lineHeight = fontSize,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -720,7 +756,11 @@ private fun DashboardLayer(
                         val styledCaption = kind == DashboardKind.Caption && element.shortCaption == true
                         Text(
                             text,
-                            color = if (styledCaption) foreground ?: MaterialTheme.colorScheme.onSurfaceVariant else color,
+                            modifier = if (kind == DashboardKind.Value) Modifier.semantics {
+                                contentDescription = "$label $formatted $unit".trim()
+                            } else Modifier,
+                            color = if (styledCaption) foreground ?: MaterialTheme.colorScheme.onSurfaceVariant
+                                else override ?: highlight ?: color,
                             fontSize = fontSize, lineHeight = fontSize,
                             maxLines = if (kind == DashboardKind.Text) Int.MAX_VALUE else 1,
                             overflow = TextOverflow.Ellipsis,
@@ -801,6 +841,7 @@ internal fun DashboardDial(
     units: String,
     fontScale: Float,
     textAlignment: Alignment.Horizontal,
+    highlight: Color? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -816,6 +857,7 @@ internal fun DashboardDial(
     val active = foreground ?: scale.sectionFor(value)?.let { Color(resources.getColor(it.color, context.theme)) } ?: colors.primary
     val track = if (colors.background.luminance() > .5f) lerp(colors.outline, colors.background, .18f) else colors.surfaceVariant
     val modern = element.gaugeStyle == DashboardGaugeStyle.PreciseArc || element.gaugeStyle == DashboardGaugeStyle.ThinNeedle
+    val readoutColor = highlight ?: foreground ?: colors.onSurface
     val below = element.gaugeStyle == DashboardGaugeStyle.Classic || element.gaugeStyle == DashboardGaugeStyle.ThinNeedle
     Column(
         Modifier.fillMaxSize().semantics { contentDescription = title },
@@ -834,7 +876,6 @@ internal fun DashboardDial(
             val measure = remember(scale, diameter, density, modern) {
                 if (modern) renderer.measureNewGaugeDial(scale, diameter, density) else null
             }
-            val readoutColor = foreground ?: colors.onSurface
             val dialHeight = measure?.height ?: diameter
             Canvas(Modifier.size(if (modern) diameter + 28.dp else diameter, dialHeight)) {
                 with(renderer) {
@@ -851,7 +892,7 @@ internal fun DashboardDial(
                 }
             }
         }
-        if (below) DashboardDialText(element, formatted, units, fontScale, foreground ?: colors.onSurface)
+        if (below) DashboardDialText(element, formatted, units, fontScale, readoutColor)
     }
 }
 
@@ -868,16 +909,45 @@ private fun DashboardDialText(element: DashboardElement, formatted: String, unit
 }
 
 @Composable
+internal fun dashboardIconResources(icon: DashboardIcon) = when (icon) {
+    DashboardIcon.CheckEngine -> R.drawable.ic_check_engine to R.string.dashboard_warning_check_engine
+    DashboardIcon.Fan -> R.drawable.ic_fan to R.string.dashboard_indicator_fan
+    DashboardIcon.Fuel -> R.drawable.ic_fuel to R.string.sensors_frag_fuel_level_label
+    DashboardIcon.Oil -> R.drawable.ic_oil to R.string.dashboard_warning_oil_pressure
+    DashboardIcon.FuelLevel -> R.drawable.ic_fuel_outline to R.string.dashboard_icon_fuel_outline
+    DashboardIcon.OilPressure -> R.drawable.ic_oil_outline to R.string.sensors_frag_oil_pressure_label
+    DashboardIcon.Lock -> R.drawable.ic_immobilizer to R.string.dashboard_warning_immobilizer
+    DashboardIcon.Coolant -> R.drawable.ic_coolant to R.string.sensors_frag_coolant_temperature_label
+    DashboardIcon.Voltage -> R.drawable.ic_battery to R.string.sensors_frag_voltage_label
+    DashboardIcon.OilTemperature -> R.drawable.ic_oil_temp to R.string.sensors_frag_oil_temperature_sensor_label
+    DashboardIcon.AirTemperature -> R.drawable.ic_air_temp to R.string.sensors_frag_intake_air_temp_label
+    DashboardIcon.Pressure -> R.drawable.ic_pressure to R.string.sensors_frag_absolute_pressure_label
+    DashboardIcon.Rpm -> R.drawable.ic_rpm to R.string.sensors_frag_rpm_label
+    DashboardIcon.Speed -> R.drawable.ic_gauge to R.string.sensors_frag_vehicle_speed_label
+    DashboardIcon.Distance -> R.drawable.ic_road to R.string.dashboard_odometer
+    DashboardIcon.Trip -> R.drawable.ic_trip to R.string.trip_distance
+    DashboardIcon.Consumption -> R.drawable.ic_consumption to R.string.sensors_frag_fuel_consumption_label
+    DashboardIcon.ConsumedFuel -> R.drawable.ic_canister to R.string.sensors_frag_consumed_fuel_label
+    DashboardIcon.Gas -> R.drawable.ic_lpg to R.string.dashboard_icon_gas
+    DashboardIcon.Throttle -> R.drawable.ic_throttle to R.string.sensors_frag_throttle_gate_label
+    DashboardIcon.Injector -> R.drawable.ic_injector to R.string.dashboard_icon_injector
+    DashboardIcon.Ignition -> R.drawable.ic_ignition to R.string.dashboard_icon_ignition
+    DashboardIcon.Knock -> R.drawable.ic_knock to R.string.dashboard_warning_knock
+    DashboardIcon.Connection -> R.drawable.ic_ecu to R.string.dashboard_icon_ecu
+}
+
+@Composable
 internal fun DashboardIconImage(element: DashboardElement, color: Color, alignment: Alignment) {
     val custom = element.customIcon
     val tint = if (element.tintIcon) ColorFilter.tint(color) else null
-    val contentDescription = stringResource(when (element.icon) {
-        DashboardIcon.CheckEngine -> R.string.dashboard_warning_check_engine
-        DashboardIcon.Fan -> R.string.dashboard_indicator_fan
-        DashboardIcon.Fuel -> R.string.sensors_frag_fuel_level_label
-        DashboardIcon.Oil -> R.string.dashboard_warning_oil_pressure
-        DashboardIcon.Lock -> R.string.dashboard_warning_immobilizer
-    }).let { element.text.ifBlank { if (custom != null) stringResource(R.string.dashboard_custom_icon) else it } }
+    val (icon, label) = dashboardIconResources(element.icon)
+    val contentDescription = element.text.ifBlank {
+        stringResource(when {
+            custom != null -> R.string.dashboard_custom_icon
+            element.icon == DashboardIcon.FuelLevel -> R.string.sensors_frag_fuel_level_label
+            else -> label
+        })
+    }
     val modifier = Modifier.fillMaxSize()
     if (custom != null) {
         val directory = LocalContext.current.filesDir
@@ -889,13 +959,6 @@ internal fun DashboardIconImage(element: DashboardElement, color: Color, alignme
         }
         bitmap?.let { Image(it, contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment) }
     } else {
-        val icon = when (element.icon) {
-            DashboardIcon.CheckEngine -> R.drawable.ic_check_engine
-            DashboardIcon.Fan -> R.drawable.ic_fan
-            DashboardIcon.Fuel -> R.drawable.ic_fuel
-            DashboardIcon.Oil -> R.drawable.ic_oil
-            DashboardIcon.Lock -> R.drawable.ic_immobilizer
-        }
         Image(painterResource(icon), contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment)
     }
 }

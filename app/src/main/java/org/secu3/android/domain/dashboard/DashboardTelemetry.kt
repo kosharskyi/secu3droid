@@ -23,17 +23,20 @@ internal data class DashboardTelemetry(
     fun value(source: DashboardSource): Float? =
         if (source.trip) trip.value(source.gauge).takeIf { connection == Connected } else value(source.gauge)
 
+    private fun inBand(gauge: GaugeType, band: DashboardBand): Boolean? =
+        value(gauge)?.let { DashboardLimits.defaults(gauge)?.match(it)?.band == band }
+
     fun condition(element: DashboardElement): DashboardCondition {
         val data = packet?.takeIf { connection == Connected }
         val active: Boolean? = when (element.systemSignal) {
             DashboardSignal.Connection -> connection?.let { if (it == Connected) data?.let { true } else false }
             DashboardSignal.OilPressure -> data?.takeUnless { firmware?.isSecu3T == true }?.let { warnings.lowOilPressure }
-            DashboardSignal.HotCoolant -> value(GaugeType.TEMPERATURE)?.let { it in 100f..<105f }
-            DashboardSignal.Overheat -> value(GaugeType.TEMPERATURE)?.let { it >= 105f }
-            DashboardSignal.LowVoltage -> value(GaugeType.VOLTAGE)?.let { it in 11.8f..<12.3f }
-            DashboardSignal.CriticalVoltage -> value(GaugeType.VOLTAGE)?.let { it < 11.8f }
-            DashboardSignal.HotOil -> value(GaugeType.OTS)?.let { it in 115f..<130f }
-            DashboardSignal.CriticalOilTemperature -> value(GaugeType.OTS)?.let { it >= 130f }
+            DashboardSignal.HotCoolant -> inBand(GaugeType.TEMPERATURE, DashboardBand.High)
+            DashboardSignal.Overheat -> inBand(GaugeType.TEMPERATURE, DashboardBand.CriticalHigh)
+            DashboardSignal.LowVoltage -> inBand(GaugeType.VOLTAGE, DashboardBand.Low)
+            DashboardSignal.CriticalVoltage -> inBand(GaugeType.VOLTAGE, DashboardBand.CriticalLow)
+            DashboardSignal.HotOil -> inBand(GaugeType.OTS, DashboardBand.High)
+            DashboardSignal.CriticalOilTemperature -> inBand(GaugeType.OTS, DashboardBand.CriticalHigh)
             DashboardSignal.Knock -> value(GaugeType.KNOCK_RETARD)?.let { it > 0f }
             null -> element.indicator?.let { type -> data?.let { indicator(type, it) } }
         }

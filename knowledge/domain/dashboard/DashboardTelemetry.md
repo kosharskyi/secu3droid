@@ -9,3 +9,7 @@ A warning binding uses `DashboardWarningSession` for the ECU error pulse and its
 ## Trip graphs follow the reset baseline without altering ECU history
 
 The chart snapshot and the sampled dashboard packet can advance at different times. Compare cumulative deltas against the last chart point. A buffered point with more distance or fuel than that endpoint can predate a reset across a counter wrap. Break the trip trace there while retaining the raw trace. Average consumption does not have this monotonic property.
+
+## Dashboard highlights and warning lamps have different owners
+
+The built-in coolant, oil temperature and voltage warnings use the fixed bands even when a numeric layer has custom limits or no limits. Lower thresholds are exclusive and upper thresholds are inclusive to preserve the lamp transitions at the exact boundary. Compare displayed units before rounding, and keep unavailable readings distinct from zero.

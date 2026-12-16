@@ -473,7 +473,7 @@ private fun DesignSourcePicker(
                 stringResource(title), stringResource(description), template.name, source == template, !saving,
                 compact, onClick = { onSelect(template) },
             ) {
-                if (template == DashboardTemplate.Empty) Icon(painterResource(R.drawable.ic_grid), null)
+                if (template == DashboardTemplate.Empty) Icon(painterResource(R.drawable.ic_empty), null)
                 else thumbnail(layout)
             }
         }

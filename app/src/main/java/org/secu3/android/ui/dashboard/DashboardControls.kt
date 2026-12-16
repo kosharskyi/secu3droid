@@ -156,22 +156,23 @@ internal fun BoxScope.DashboardEditorToolbar(
                     EditorAction(R.drawable.ic_more, R.string.dashboard_editor_more, "more", ready, { showMore = true })
                     DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
                         @Composable
-                        fun Action(@StringRes label: Int, tag: String, enabled: Boolean = true, action: () -> Unit) {
+                        fun Action(@DrawableRes icon: Int, @StringRes label: Int, tag: String, enabled: Boolean = true, action: () -> Unit) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(label)) },
+                                leadingIcon = { Icon(painterResource(icon), null) },
                                 onClick = { showMore = false; action() },
                                 enabled = enabled,
                                 modifier = Modifier.testTag("dashboard-editor-$tag"),
                             )
                         }
                         if (compact) {
-                            Action(R.string.dashboard_editor_undo, "undo", state.canUndo, onUndo)
-                            Action(R.string.dashboard_editor_redo, "redo", state.canRedo, onRedo)
+                            Action(R.drawable.ic_undo, R.string.dashboard_editor_undo, "undo", state.canUndo, onUndo)
+                            Action(R.drawable.ic_redo, R.string.dashboard_editor_redo, "redo", state.canRedo, onRedo)
                             if (narrow) {
-                                Action(R.string.dashboard_editor_add, "add", action = onAdd)
-                                Action(R.string.dashboard_editor_preview, "preview", action = onPreview)
+                                Action(R.drawable.ic_add, R.string.dashboard_editor_add, "add", action = onAdd)
+                                Action(R.drawable.ic_visibility, R.string.dashboard_editor_preview, "preview", action = onPreview)
                             }
-                            Action(R.string.dashboard_editor_layers, "layers", action = onLayers)
+                            Action(R.drawable.ic_layers, R.string.dashboard_editor_layers, "layers", action = onLayers)
                             HorizontalDivider()
                         }
                         moreMenu { showMore = false }

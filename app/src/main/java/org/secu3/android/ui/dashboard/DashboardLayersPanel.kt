@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -185,6 +186,8 @@ internal fun BoxScope.DashboardLayersPanel(
                             }
                         } else if (selected.any { it.kind == DashboardKind.Group }) {
                             TextButton(onClick = onUngroup, modifier = Modifier.weight(1f).testTag("dashboard-layers-ungroup")) {
+                                Icon(painterResource(R.drawable.ic_ungroup), null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
                                 Text(stringResource(R.string.dashboard_editor_ungroup))
                             }
                         } else {
@@ -192,7 +195,11 @@ internal fun BoxScope.DashboardLayersPanel(
                                 onClick = onGroup,
                                 enabled = selected.size > 1 && selected.all { it.parentId == null },
                                 modifier = Modifier.weight(1f).testTag("dashboard-layers-group"),
-                            ) { Text(stringResource(R.string.dashboard_editor_group)) }
+                            ) {
+                                Icon(painterResource(R.drawable.ic_group), null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.dashboard_editor_group))
+                            }
                         }
                         IconButton(onClick = onDuplicate, enabled = selected.isNotEmpty(),
                             modifier = Modifier.testTag("dashboard-layers-duplicate")) {

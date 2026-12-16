@@ -154,6 +154,7 @@ internal fun ColorField(
     tag: String,
     onSliding: (Boolean) -> Unit,
     defaultColor: Color = MaterialTheme.colorScheme.onSurface,
+    showDefault: Boolean = false,
     onChange: (Long?) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -170,7 +171,7 @@ internal fun ColorField(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Surface(
-                Modifier.size(30.dp), shape = CircleShape, color = color?.let(::Color) ?: Color.Transparent,
+                Modifier.size(30.dp), shape = CircleShape, color = color?.let(::Color) ?: if (showDefault) defaultColor else Color.Transparent,
                 border = BorderStroke(1.dp, colors.outline),
             ) {}
             Column(Modifier.weight(1f)) {

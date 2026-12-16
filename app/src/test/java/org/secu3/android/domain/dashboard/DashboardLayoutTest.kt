@@ -47,7 +47,7 @@ class DashboardLayoutTest {
         ), values)
         for (group in travel.elements.filter { it.kind == DashboardKind.Group && it.packVisibleChildren != true }) {
             val parts = travel.elements.filter { it.parentId == group.id }
-            assertEquals(1, parts.map { it.source }.distinct().size)
+            assertEquals(1, parts.filterNot { it.kind == DashboardKind.Icon }.map { it.source }.distinct().size)
         }
     }
 
@@ -127,8 +127,8 @@ class DashboardLayoutTest {
     @Test
     fun arrangementRejectsPackedChildrenMixedFramesAndMissingLayers() {
         val layout = DashboardLayout.factory()
-        for (ids in listOf(emptySet(), setOf("oil"), setOf("left", "missing"), setOf("fuel", "fuel-label"),
-            setOf("fuel-label", "voltage-label"), setOf("connection", "oil"))) {
+        for (ids in listOf(emptySet(), setOf("oil"), setOf("left", "missing"), setOf("fuel", "fuel-icon"),
+            setOf("fuel-icon", "voltage-icon"), setOf("connection", "oil"))) {
             assertFalse(layout.canArrange(ids))
             for (action in DashboardArrangement.entries) assertEquals(layout, layout.arrange(ids, action))
         }
@@ -195,6 +195,44 @@ class DashboardLayoutTest {
     }
 
     @Test
+    fun limitsMatchOnlyAvailableReadingsAndPreferCriticalBands() {
+        val limits = DashboardLimits(listOf(
+            DashboardLimit(DashboardBand.CriticalLow, -10f),
+            DashboardLimit(DashboardBand.Low, 1f),
+            DashboardLimit(DashboardBand.High, 80f),
+            DashboardLimit(DashboardBand.CriticalHigh, 95f, 0xffee3322),
+        ))
+        assertTrue(limits.isValid())
+        assertEquals(DashboardBand.CriticalLow, limits.match(-11f)?.band)
+        assertEquals(DashboardBand.Low, limits.match(-10f)?.band)
+        assertEquals(DashboardBand.Low, limits.match(0f)?.band)
+        assertEquals(DashboardBand.High, limits.match(80f)?.band)
+        assertEquals(0xffee3322, limits.match(95f)?.color)
+        for (reading in listOf(1f, null, Float.NaN, Float.POSITIVE_INFINITY)) assertEquals(null, limits.match(reading))
+        assertFalse(limits.copy(rules = limits.rules.reversed()).isValid())
+        assertFalse(limits.copy(rules = limits.rules + limits.rules.last()).isValid())
+        assertFalse(limits.copy(highlightValue = false, highlightIcon = false).isValid())
+        assertFalse(DashboardLimits(listOf(DashboardLimit(DashboardBand.Low, Float.NaN))).isValid())
+        assertEquals(null, DashboardLimits.voltage.match(12.3f))
+        assertEquals(DashboardBand.Low, DashboardLimits.voltage.match(11.8f)?.band)
+        assertEquals(DashboardBand.CriticalHigh, DashboardLimits.coolant.match(105f)?.band)
+        assertEquals(DashboardBand.High, DashboardLimits.oil.match(115f)?.band)
+    }
+
+    @Test
+    fun limitsBelongToOneReadingAndClearWhenItsSourceChanges() {
+        val original = DashboardLayout.factory()
+        val reading = original.elements.single { it.id == "coolant-value" }
+        assertEquals(DashboardLimits.coolant, reading.limits)
+        val changed = original.change(reading.copy(gauge = GaugeType.DISTANCE))
+        assertEquals(null, changed.elements.single { it.id == reading.id }.limits)
+        val trip = changed.change(reading.copy(gauge = GaugeType.DISTANCE, trip = true))
+        assertEquals(null, trip.elements.single { it.id == reading.id }.limits)
+        assertEquals(listOf(DashboardIcon.Coolant, DashboardIcon.Voltage, DashboardIcon.FuelLevel),
+            original.elements.filter { it.canHighlightIcon }.map { it.icon })
+    }
+
+    @Test
     fun factoryMigratesBothBindingsAndStyle() {
         val layout = DashboardLayout.factory(GaugeType.VOLTAGE, GaugeType.WBO_AFR, DashboardGaugeStyle.Classic)
         val dials = layout.elements.filter { it.kind == DashboardKind.Dial }
@@ -221,7 +259,7 @@ class DashboardLayoutTest {
             listOf(GaugeType.TEMPERATURE, GaugeType.VOLTAGE, GaugeType.FUEL_LEVEL),
             cards.map { card -> elements.single { it.parentId == card.id && it.kind == DashboardKind.Value }.gauge },
         )
-        val fuelIcon = elements.single { it.kind == DashboardKind.Icon && it.icon == DashboardIcon.Fuel }
+        val fuelIcon = elements.single { it.kind == DashboardKind.Icon && it.icon == DashboardIcon.FuelLevel }
         assertEquals("fuel", fuelIcon.parentId)
         assertTrue(elements.all { it.bounds.isValid() })
     }

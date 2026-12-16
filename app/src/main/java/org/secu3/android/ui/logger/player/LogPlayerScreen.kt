@@ -275,11 +275,13 @@ private fun PauseOptionsMenu(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.log_player_pause_at_mark)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_flag), null, Modifier.size(24.dp)) },
                 trailingIcon = { Checkbox(checked = state.pauseOnMarks, onCheckedChange = null) },
                 onClick = { onPauseOnMarks(!state.pauseOnMarks) },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.log_player_pause_at_check_engine)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_check_engine), null, Modifier.size(24.dp)) },
                 trailingIcon = { Checkbox(checked = state.pauseOnCheckEngine, onCheckedChange = null) },
                 onClick = { onPauseOnCheckEngine(!state.pauseOnCheckEngine) },
             )

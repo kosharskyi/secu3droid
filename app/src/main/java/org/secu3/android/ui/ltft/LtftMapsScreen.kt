@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -266,6 +267,7 @@ private fun LtftMapActions(
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.ltft_maps_copy_selection)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null, Modifier.size(24.dp)) },
                 enabled = onCopy != null,
                 onClick = {
                     menuExpanded = false
@@ -274,6 +276,7 @@ private fun LtftMapActions(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.ltft_maps_export_csv)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_export), null, Modifier.size(24.dp)) },
                 onClick = {
                     menuExpanded = false
                     showCsvOptions = true
@@ -281,6 +284,7 @@ private fun LtftMapActions(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.ltft_ve_apply)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_apply_map), null, Modifier.size(24.dp)) },
                 enabled = onApplyToVe != null,
                 onClick = {
                     menuExpanded = false
@@ -289,6 +293,7 @@ private fun LtftMapActions(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.ltft_maps_save_action)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_save), null, Modifier.size(24.dp)) },
                 onClick = {
                     menuExpanded = false
                     onSave()
@@ -296,6 +301,7 @@ private fun LtftMapActions(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.ltft_maps_reset_action)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_reset), null, Modifier.size(24.dp)) },
                 onClick = {
                     menuExpanded = false
                     confirmReset = true
