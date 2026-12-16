@@ -23,4 +23,24 @@
     <string name="dashboard_caption_load">Навантаження</string>
     <string name="dashboard_caption_tps">TPS</string>
     <string name="dashboard_caption_fuel">Пальне</string>
+    <string name="dashboard_odometer">Загальний пробіг (одометр)</string>
+    <string name="dashboard_total_fuel">Усього витрачено пального</string>
+    <string name="dashboard_hourly_fuel">Погодинна витрата</string>
+    <string name="trip_title">Лічильник поїздки</string>
+    <string name="trip_distance">Добовий пробіг</string>
+    <string name="trip_fuel">Пальне за поїздку</string>
+    <string name="trip_average">Середня витрата за поїздку</string>
+    <string name="trip_reset">Скинути поїздку</string>
+    <string name="trip_confirm">Почати нову поїздку з поточних показників ЕБУ? Дані попередньої поїздки буде скинуто.</string>
+    <string name="trip_done">Лічильник поїздки скинуто</string>
+    <string name="trip_waiting">Очікування свіжих даних ЕБУ</string>
+    <string name="trip_start">Скиньте лічильник, щоб встановити точку відліку.</string>
+    <string name="trip_factor">Коефіцієнт корекції пального</string>
+    <string name="trip_hint">Фактичні літри ÷ літри за ЕБУ · 0,5–2,0</string>
+    <string name="trip_assign">Призначити кнопку скидання</string>
+    <string name="trip_listen">Натисніть кнопку гучності або зовнішню кнопку</string>
+    <string name="trip_clear">Скасувати призначення</string>
+    <string name="trip_hold">На панелі утримуйте кнопку 2 секунди й відпустіть. На цьому екрані вона замінює звичайну дію.</string>
+    <string name="trip_saved">Налаштування поїздки збережено</string>
+    <string name="trip_failed">Не вдалося зберегти поїздку. Перевірте зв’язок і повторіть спробу.</string>
 </resources>

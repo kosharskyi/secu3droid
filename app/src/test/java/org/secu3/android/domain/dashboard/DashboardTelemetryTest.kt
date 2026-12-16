@@ -25,6 +25,52 @@ class DashboardTelemetryTest {
     }
 
     @Test
+    fun graphsKeepTripAndEcuSourcesSeparateAndUseTheSameBaselineAsLiveValues() {
+        val raw = DashboardSource(GaugeType.CONSUMED_FUEL)
+        val used = raw.copy(trip = true)
+        val average = DashboardSource(GaugeType.FUEL_CONSUMPTION, trip = true)
+        val distance = DashboardSource(GaugeType.DISTANCE, trip = true)
+        val start = SensorsPacket(distance = 500f, cons_fuel = 30f)
+        val end = SensorsPacket(distance = 550f, cons_fuel = 34f)
+        val trip = TripState(startKm = 500f, startLitres = 30f, correction = 1.25f).at(end, null)
+        val live = DashboardTelemetry(end, Connected, trip = trip)
+        val snapshot = SensorChartSnapshot(Connected, listOf(
+            SensorChartPacketSample(0, start), SensorChartPacketSample(50, end),
+        ))
+        val sources = setOf(raw, used, average, distance)
+        val chart = live.chartReadings(snapshot, sources)
+        assertEquals(34f, live.value(raw))
+        assertEquals(5f, live.value(used))
+        assertEquals(50f, live.value(distance))
+        assertEquals(10f, live.value(average))
+        assertTrue(chart.getValue(average).first().value.isNaN())
+        for (source in sources) assertEquals(live.value(source), chart.getValue(source).last().value)
+        val stale = live.copy(trip = trip.at(null, null))
+        assertNull(stale.value(used))
+        assertTrue(stale.chartReadings(snapshot, sources).getValue(used).isEmpty())
+    }
+
+    @Test
+    fun resettingAfterCounterWrapExcludesOldSamplesOnlyFromTripGraphs() {
+        val before = SensorsPacket(distance = 99999f, cons_fuel = 9999f)
+        val now = SensorsPacket(distance = 3f, cons_fuel = 2f)
+        val trip = TripState(startKm = 1f, startLitres = 1f).at(now, null)
+        val live = DashboardTelemetry(now, Connected, trip = trip)
+        val snapshot = SensorChartSnapshot(Connected, listOf(
+            SensorChartPacketSample(0, before), SensorChartPacketSample(50, now),
+        ))
+        val raw = DashboardSource(GaugeType.DISTANCE)
+        val distance = raw.copy(trip = true)
+        val fuel = DashboardSource(GaugeType.CONSUMED_FUEL, trip = true)
+        val chart = live.chartReadings(snapshot, setOf(raw, distance, fuel))
+        assertEquals(99999f, chart.getValue(raw).first().value)
+        assertTrue(chart.getValue(distance).first().value.isNaN())
+        assertTrue(chart.getValue(fuel).first().value.isNaN())
+        assertEquals(2f, chart.getValue(distance).last().value)
+        assertEquals(1f, chart.getValue(fuel).last().value)
+    }
+
+    @Test
     fun chartRetainsAnUnavailableSampleBetweenTwoReadings() {
         val points = listOf(
             SensorsPacket(airtempSensor = 0f).apply { isAddI2Enabled = true },
@@ -32,12 +78,12 @@ class DashboardTelemetryTest {
             SensorsPacket(airtempSensor = 3f).apply { isAddI2Enabled = true },
         ).mapIndexed { index, packet -> SensorChartPacketSample(index * 20L, packet) }
         val live = DashboardTelemetry(connection = Connected)
-        val readings = live.chartReadings(SensorChartSnapshot(Connected, points), setOf(GaugeType.IAT))
-            .getValue(GaugeType.IAT)
+        val readings = live.chartReadings(SensorChartSnapshot(Connected, points), setOf(DashboardSource(GaugeType.IAT)))
+            .getValue(DashboardSource(GaugeType.IAT))
         assertEquals(0f, readings[0].value)
         assertTrue(readings[1].value.isNaN())
         assertEquals(3f, readings[2].value)
-        assertTrue(live.copy(connection = Disconnected).chartReadings(SensorChartSnapshot(Connected, points), setOf(GaugeType.IAT)).isEmpty())
+        assertTrue(live.copy(connection = Disconnected).chartReadings(SensorChartSnapshot(Connected, points), setOf(DashboardSource(GaugeType.IAT))).isEmpty())
     }
 
     @Test

@@ -13,3 +13,7 @@ The document interleaves groups, children and other roots in one list. Moving a 
 ## Arrangement must preserve an unchanged document exactly
 
 The editor compares the result with the draft to enable commands and record history. Ignore subpixel floating-point drift when recomputing centers and equal gaps. Avoid applying the interactive minimum size to an alignment, since ungrouping can legitimately produce smaller layers. Only freely positioned siblings share a frame suitable for these operations.
+
+## The gauge name alone does not identify a dashboard source
+
+The saved gauge stays a packet gauge name for compatibility. A missing `trip` flag is false in older Gson documents. Only distance, consumed litres and consumption per 100 km can opt into the trip calculation. Preserve the flag on all three readout children, clear it when selecting a raw gauge and compare the full source when grouping labels or keying graphs.

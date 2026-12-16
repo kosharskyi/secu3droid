@@ -69,6 +69,44 @@ class DashboardGaugeNavigationTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun tripSettingsDisableOfflineResetAndCaptureVolumeKey() {
+        composeRule.waitUntil(10_000L) { composeRule.activity.rootNavigationController?.currentDestination != null }
+        openDashboard()
+        composeRule.onNodeWithTag("dashboard-controls").performClick()
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+        composeRule.onNodeWithTag("dashboard-trip").performClick()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_reset)).assertIsNotEnabled()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_assign)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_VOLUME_UP)
+        composeRule.onNodeWithText("VOLUME_UP").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_assign)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_F8)
+        composeRule.onNodeWithText("F8").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(android.R.string.cancel)).performClick()
+    }
+
+    @Test
+    fun tripKeyRequiresMatchingLongPressAndOnlyResetsOnce() {
+        val handler = TripResetKey()
+        val key = KeyEvent.KEYCODE_VOLUME_DOWN
+        var resets = 0
+        fun send(action: Int, time: Long, repeat: Int = 0, code: Int = key) =
+            handler.handle(KeyEvent(100L, time, action, code, repeat), key) { resets++ }
+        assertTrue(!send(KeyEvent.ACTION_DOWN, 100, code = KeyEvent.KEYCODE_VOLUME_UP))
+        send(KeyEvent.ACTION_DOWN, 100)
+        send(KeyEvent.ACTION_UP, 2099)
+        send(KeyEvent.ACTION_UP, 2200)
+        assertEquals(0, resets)
+        send(KeyEvent.ACTION_DOWN, 100)
+        send(KeyEvent.ACTION_DOWN, 1100, repeat = 1)
+        send(KeyEvent.ACTION_UP, 2100)
+        send(KeyEvent.ACTION_UP, 2200)
+        assertEquals(1, resets)
+    }
+
+    @Test
     fun dashboardThemeOverrideSurvivesEditorRoundTrip() {
         composeRule.waitUntil(10_000L) {
             composeRule.activity.rootNavigationController?.currentDestination != null
@@ -318,6 +356,37 @@ class DashboardGaugeNavigationTest {
         modified.assertExists()
         composeRule.onNodeWithTag("dashboard-edit-element").performClick()
         composeRule.onNodeWithTag("dashboard-source-gauge").assertDoesNotExist()
+    }
+
+    @Test
+    fun dialCanSwitchBetweenTripReadingsAndEcuTotals() {
+        openDialProperties()
+        val field = composeRule.onNodeWithTag("dashboard-source-gauge")
+        for ((code, label) in listOf(
+            "TRIP_DISTANCE" to R.string.trip_distance,
+            "DISTANCE" to R.string.dashboard_odometer,
+            "TRIP_CONSUMED_FUEL" to R.string.trip_fuel,
+            "CONSUMED_FUEL" to R.string.dashboard_total_fuel,
+            "TRIP_FUEL_CONSUMPTION" to R.string.trip_average,
+        )) {
+            field.performScrollTo().performClick()
+            val title = composeRule.activity.getString(label)
+            val search = composeRule.onNodeWithTag("dashboard-source-search")
+            search.performTextReplacement(title)
+            search.performImeAction()
+            composeRule.onNodeWithTag("dashboard-source-$code").performClick()
+            field.assertTextContains(title)
+        }
+        composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+        action("add").performClick()
+        composeRule.onNodeWithTag("dashboard-add-TripReset").assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-add-Graph").performScrollTo().performClick()
+        val search = composeRule.onNodeWithTag("dashboard-source-search")
+        search.performTextReplacement("trip")
+        search.performImeAction()
+        composeRule.onNodeWithTag("dashboard-source-TRIP_DISTANCE").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        field.assertTextContains(composeRule.activity.getString(R.string.trip_distance))
     }
 
     @Test

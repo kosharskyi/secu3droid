@@ -282,14 +282,14 @@ internal fun RootNavigation(activity: MainActivity) {
                 )
             }
             composable(DASHBOARD_SETTINGS_ROUTE) { entry ->
-                val dashboardState = remember(entry) {
-                    navController.getBackStackEntry(DASHBOARD_ROUTE).savedStateHandle
-                }
+                val dashboardEntry = remember(entry) { navController.getBackStackEntry(DASHBOARD_ROUTE) }
+                val dashboardState = dashboardEntry.savedStateHandle
                 val darkTheme by dashboardState
                     .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)
                     .collectAsStateWithLifecycle()
                 DashboardSettingsRoute(
                     entry = entry,
+                    dashboardEntry = dashboardEntry,
                     activity = activity,
                     darkTheme = darkTheme,
                     timingMode = settings!!.injectionTimingMode,

@@ -407,7 +407,7 @@ private fun layerLabel(
     catalog: SensorPresentationCatalog,
 ): String {
     if (parts.isEmpty()) return elementLabel(element, catalog)
-    val gauge = parts.mapNotNull { it.gauge }.distinct().singleOrNull()
+    val gauge = parts.mapNotNull { it.source }.distinct().singleOrNull()
     return when {
         element.text.isNotBlank() -> element.text
         gauge != null -> stringResource(catalog.gauge(gauge).title)

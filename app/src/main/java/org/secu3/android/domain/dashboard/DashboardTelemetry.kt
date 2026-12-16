@@ -15,9 +15,13 @@ internal data class DashboardTelemetry(
     val connection: ConnectionState? = null,
     val warnings: DashboardWarnings = DashboardWarnings(),
     val firmware: FirmwareInfoPacket? = null,
-    val history: Map<GaugeType, List<SensorChartSample>> = emptyMap(),
+    val history: Map<DashboardSource, List<SensorChartSample>> = emptyMap(),
+    val trip: TripState = TripState(),
 ) {
     fun value(type: GaugeType): Float? = packet?.takeIf { connection == Connected }?.let { reading(type, it) }
+
+    fun value(source: DashboardSource): Float? =
+        if (source.trip) trip.value(source.gauge).takeIf { connection == Connected } else value(source.gauge)
 
     fun condition(element: DashboardElement): DashboardCondition {
         val data = packet?.takeIf { connection == Connected }
@@ -40,12 +44,27 @@ internal data class DashboardTelemetry(
         }
     }
 
-    fun chartReadings(snapshot: SensorChartSnapshot, types: Set<GaugeType>): Map<GaugeType, List<SensorChartSample>> =
-        if (connection != Connected || snapshot.connectionState != Connected) emptyMap() else types.associateWith { type ->
-            snapshot.packetHistory.map { sample ->
-                SensorChartSample(sample.elapsedMillis, reading(type, sample.packet) ?: Float.NaN)
+    fun chartReadings(
+        snapshot: SensorChartSnapshot,
+        sources: Set<DashboardSource>,
+    ): Map<DashboardSource, List<SensorChartSample>> {
+        if (connection != Connected || snapshot.connectionState != Connected) return emptyMap()
+        val packets = snapshot.packetHistory
+        val trips = if (trip.odometer != null && !trip.needsReset && sources.any { it.trip }) {
+            packets.map { trip.at(it.packet, firmware) }
+        } else emptyList()
+        return sources.associateWith { source ->
+            if (source.trip) {
+                val end = trips.lastOrNull() ?: return@associateWith emptyList()
+                trips.mapIndexed { index, point ->
+                    val value = point.historyValue(source.gauge, end)
+                    SensorChartSample(packets[index].elapsedMillis, value ?: Float.NaN)
+                }
+            } else packets.map { sample ->
+                SensorChartSample(sample.elapsedMillis, reading(source.gauge, sample.packet) ?: Float.NaN)
             }
         }
+    }
 
     private fun indicator(type: IndicatorType, packet: SensorsPacket): Boolean? {
         if (firmware != null) {

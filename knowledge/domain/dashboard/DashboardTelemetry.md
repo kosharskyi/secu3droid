@@ -5,3 +5,7 @@ The processed `q` packet uses explicit sentinels for some readings and emits zer
 ## Oil pressure uses the warning session even if an analog value is present
 
 A warning binding uses `DashboardWarningSession` for the ECU error pulse and its hold interval. The numeric oil pressure binding reads the separate analog value. Disconnect clears both readings and graph history. Dashboard graphs share one `SensorChartSession`, with unavailable samples breaking the line.
+
+## Trip graphs follow the reset baseline without altering ECU history
+
+The chart snapshot and the sampled dashboard packet can advance at different times. Compare cumulative deltas against the last chart point. A buffered point with more distance or fuel than that endpoint can predate a reset across a counter wrap. Break the trip trace there while retaining the raw trace. Average consumption does not have this monotonic property.

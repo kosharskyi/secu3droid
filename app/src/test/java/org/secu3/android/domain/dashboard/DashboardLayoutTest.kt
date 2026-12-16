@@ -11,6 +11,21 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardLayoutTest {
     @Test
+    fun tripSourceIsPreservedForAllInstrumentKindsAndReadoutChildren() {
+        val kinds = listOf(DashboardKind.Value, DashboardKind.Dial, DashboardKind.Bar,
+            DashboardKind.Graph, DashboardKind.Caption, DashboardKind.Unit)
+        for (gauge in listOf(GaugeType.DISTANCE, GaugeType.CONSUMED_FUEL, GaugeType.FUEL_CONSUMPTION)) {
+            val source = DashboardSource(gauge, trip = true)
+            for (kind in kinds) {
+                val added = DashboardLayout().add(kind, null, source).first.elements.single()
+                assertEquals(source, added.source)
+            }
+            val readout = DashboardLayout().addReadout(source).first
+            assertEquals(listOf(source, source, source), readout.elements.mapNotNull { it.source })
+        }
+    }
+
+    @Test
     fun singleAlignmentUsesFreeParentContentAndDoesNotResizeSmallLayers() {
         val group = DashboardElement("g", DashboardKind.Group, DashboardBounds(.1f, .2f, .7f, .6f), padding = 12f)
         val b = DashboardBounds(.2f, .3f, .01f, .1f)
@@ -112,7 +127,7 @@ class DashboardLayoutTest {
     @Test
     fun addingWithSourcePreservesGroupAndSelectsOnlyTheNewLayer() {
         val start = DashboardLayout.factory()
-        val (updated, selected) = start.add(DashboardKind.Bar, "fuel-value", gauge = GaugeType.MAP)
+        val (updated, selected) = start.add(DashboardKind.Bar, "fuel-value", source = DashboardSource(GaugeType.MAP))
         val bar = updated.elements.last()
         assertEquals("fuel", bar.parentId)
         assertEquals(GaugeType.MAP, bar.gauge)
@@ -130,7 +145,7 @@ class DashboardLayoutTest {
 
     @Test
     fun readoutBindsAllThreeChildrenToTheChosenGauge() {
-        val (layout, selected) = DashboardLayout().addReadout(GaugeType.TEMPERATURE)
+        val (layout, selected) = DashboardLayout().addReadout(DashboardSource(GaugeType.TEMPERATURE))
         val group = layout.elements.single { it.kind == DashboardKind.Group }
         assertEquals(setOf(group.id), selected)
         val parts = layout.elements.filter { it.parentId == group.id }

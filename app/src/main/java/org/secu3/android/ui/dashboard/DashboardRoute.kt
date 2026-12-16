@@ -77,8 +77,12 @@ internal fun DashboardRoute(
         }
     }
     DashboardTheme(darkTheme = darkTheme) {
+        TripMessages(viewModel)
         Surface(color = MaterialTheme.colorScheme.background) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxSize().tripResetKey(telemetry.trip.resetKey, viewModel::resetTrip),
+                contentAlignment = Alignment.Center,
+            ) {
                 when {
                     layout != null -> DashboardCanvas(
                         layout, viewModel.presentationCatalog, viewModel.gaugeDialRenderer,

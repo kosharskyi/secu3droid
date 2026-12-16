@@ -11,6 +11,7 @@ import org.secu3.android.ui.MainActivity
 @Composable
 internal fun DashboardSettingsRoute(
     entry: NavBackStackEntry,
+    dashboardEntry: NavBackStackEntry,
     activity: MainActivity,
     darkTheme: Boolean?,
     timingMode: InjectionTimingMode,
@@ -24,6 +25,11 @@ internal fun DashboardSettingsRoute(
         extras = entry.defaultViewModelCreationExtras,
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val dashboard: DashboardViewModel = viewModel(
+        viewModelStoreOwner = dashboardEntry,
+        factory = activity.defaultViewModelProviderFactory,
+        extras = dashboardEntry.defaultViewModelCreationExtras,
+    )
     DashboardSettingsScreen(
         state = state,
         darkTheme = darkTheme,
@@ -38,5 +44,6 @@ internal fun DashboardSettingsRoute(
         onDeleteDesign = viewModel::deleteDesign,
         onOpenEditor = onOpenEditor,
         onNavigateUp = onNavigateUp,
+        tripAction = { TripSettingsAction(dashboard) },
     )
 }

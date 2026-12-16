@@ -104,6 +104,7 @@ internal fun DashboardSettingsScreen(
     onDeleteDesign: (String) -> Unit,
     onOpenEditor: (String) -> Unit,
     onNavigateUp: () -> Unit,
+    tripAction: @Composable () -> Unit = {},
 ) {
     DashboardTheme(darkTheme = darkTheme) {
         val colors = MaterialTheme.colorScheme
@@ -125,6 +126,7 @@ internal fun DashboardSettingsScreen(
                     ),
                     onNavigateUp = onNavigateUp,
                     actions = {
+                        tripAction()
                         if (gallery != null && !addTile) {
                             val label = stringResource(R.string.dashboard_add_design)
                             if (windowWidth < 760.dp) {

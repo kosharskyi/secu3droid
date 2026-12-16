@@ -27,6 +27,7 @@ package org.secu3.android.ui.sensors.models
 
 import org.secu3.android.R
 import org.secu3.android.models.InjectionTimingMode
+import org.secu3.android.domain.dashboard.DashboardSource
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
 import java.util.Locale
@@ -353,6 +354,23 @@ class SensorPresentationCatalog @Inject constructor() {
     )
 
     fun gauge(type: GaugeType): GaugePresentation = gaugePresentations.getValue(type)
+
+    val tripGauges = mapOf(
+        DashboardSource(GaugeType.DISTANCE, trip = true) to gauge(GaugeType.DISTANCE).copy(title = R.string.trip_distance),
+        DashboardSource(GaugeType.CONSUMED_FUEL, trip = true) to gauge(GaugeType.CONSUMED_FUEL).copy(title = R.string.trip_fuel, maxValue = 100f),
+        DashboardSource(GaugeType.FUEL_CONSUMPTION, trip = true) to gauge(GaugeType.FUEL_CONSUMPTION).copy(title = R.string.trip_average),
+    )
+
+    fun gauge(source: DashboardSource): GaugePresentation {
+        if (source.trip) return tripGauges.getValue(source)
+        val base = gauge(source.gauge)
+        return when (source.gauge) {
+            GaugeType.DISTANCE -> base.copy(title = R.string.dashboard_odometer)
+            GaugeType.CONSUMED_FUEL -> base.copy(title = R.string.dashboard_total_fuel)
+            GaugeType.FUEL_CONSUMPTION_HOURLY -> base.copy(title = R.string.dashboard_hourly_fuel)
+            else -> base
+        }
+    }
 
     fun indicatorTitle(type: IndicatorType): Int = indicatorTitles.getValue(type)
 

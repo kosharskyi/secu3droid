@@ -72,6 +72,7 @@ import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardSignal
+import org.secu3.android.domain.dashboard.DashboardSource
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
@@ -80,8 +81,8 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 internal fun DashboardElementCatalog(
     catalog: SensorPresentationCatalog,
     onDismiss: () -> Unit,
-    onAdd: (DashboardKind, GaugeType?, IndicatorType?, DashboardSignal?) -> Unit,
-    onAddReadout: (GaugeType) -> Unit,
+    onAdd: (DashboardKind, DashboardSource?, IndicatorType?, DashboardSignal?) -> Unit,
+    onAddReadout: (DashboardSource) -> Unit,
 ) {
     val window = LocalWindowInfo.current.containerSize
     val wide = with(LocalDensity.current) { window.width.toDp() >= 760.dp && window.height.toDp() >= 480.dp }
@@ -108,9 +109,9 @@ internal fun DashboardElementCatalog(
                         )
                     }
                     key(gauges) {
-                        SourcePicker(catalog, gauges) { gauge, indicator, signal ->
-                            if (active == DashboardKind.Group) onAddReadout(requireNotNull(gauge))
-                            else onAdd(active, gauge, indicator, signal)
+                        SourcePicker(catalog, gauges) { source, indicator, signal ->
+                            if (active == DashboardKind.Group) onAddReadout(requireNotNull(source))
+                            else onAdd(active, source, indicator, signal)
                         }
                     }
                 }
@@ -277,7 +278,7 @@ internal fun DashboardSourceField(
     var open by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(if (gauges) R.string.dashboard_editor_sensor else R.string.dashboard_catalog_condition)
     val binding = when {
-        gauges -> element.gauge?.let { stringResource(catalog.gauge(it).title) }
+        gauges -> element.source?.let { stringResource(catalog.gauge(it).title) }
         element.indicator != null -> stringResource(catalog.indicatorTitle(element.indicator))
         element.systemSignal != null -> dashboardSignalLabel(element.systemSignal)
         else -> null
@@ -297,9 +298,12 @@ internal fun DashboardSourceField(
     }
     if (open) {
         CatalogWindow(title, wide = false, onDismiss = { open = false }) {
-            SourcePicker(catalog, gauges, element) { gauge, indicator, signal ->
+            SourcePicker(catalog, gauges, element) { source, indicator, signal ->
                 open = false
-                onChange(if (gauges) element.copy(gauge = gauge) else element.copy(indicator = indicator, systemSignal = signal))
+                if (gauges) {
+                    requireNotNull(source)
+                    onChange(element.copy(gauge = source.gauge, trip = source.trip))
+                } else onChange(element.copy(indicator = indicator, systemSignal = signal))
             }
         }
     }
@@ -309,21 +313,21 @@ private data class SourceOption(
     val title: String,
     val category: Int? = null,
     val unit: String = "",
-    val gauge: GaugeType? = null,
+    val source: DashboardSource? = null,
     val indicator: IndicatorType? = null,
     val signal: DashboardSignal? = null,
 ) {
-    val code = gauge?.name ?: indicator?.name ?: signal?.name.orEmpty()
+    val code = source?.let { if (it.trip) "TRIP_${it.gauge.name}" else it.gauge.name } ?: indicator?.name ?: signal?.name.orEmpty()
 
     fun matches(query: String): Boolean {
-        val alias = when (gauge) {
+        val alias = when (source?.gauge) {
             GaugeType.TEMPERATURE -> "CLT ECT"
             GaugeType.CHOKE_POSITION -> "IAC"
             GaugeType.EXHAUST_GAS_TEMP -> "EGT"
             GaugeType.VEHICLE_SPEED -> "VSS"
             else -> ""
         }
-        val technical = if (gauge == GaugeType.IAC_VALVE) "TPS" else code
+        val technical = if (source?.gauge == GaugeType.IAC_VALVE) "TPS" else code
         return title.contains(query, ignoreCase = true) || technical.contains(query.replace(' ', '_'), ignoreCase = true) ||
             alias.contains(query, ignoreCase = true)
     }
@@ -334,15 +338,15 @@ private fun SourcePicker(
     catalog: SensorPresentationCatalog,
     gauges: Boolean,
     current: DashboardElement? = null,
-    onPick: (GaugeType?, IndicatorType?, DashboardSignal?) -> Unit,
+    onPick: (DashboardSource?, IndicatorType?, DashboardSignal?) -> Unit,
 ) {
     val resources = LocalResources.current
     val signals = if (gauges) emptyList() else DashboardSignal.entries.map { it to dashboardSignalLabel(it) }
     val options = remember(resources, catalog, gauges, signals) {
         buildList {
             if (gauges) {
-                for (gauge in GaugeType.entries) {
-                    val group = when (gauge) {
+                for (source in GaugeType.entries.map { DashboardSource(it) } + catalog.tripGauges.keys) {
+                    val group = when (source.gauge) {
                         GaugeType.RPM, GaugeType.CURRENT_ANGLE, GaugeType.SYNTHETIC_LOAD, GaugeType.KNOCK_RETARD,
                         GaugeType.KNOCK_SIGNAL, GaugeType.EST_TORQUE, GaugeType.REQ_TORQUE, GaugeType.OIL_PRESSURE -> R.string.dashboard_catalog_engine
                         GaugeType.MAP, GaugeType.MAP2, GaugeType.MAP_TURBO, GaugeType.DIFF_PRESSURE, GaugeType.MAP_DOT,
@@ -359,9 +363,9 @@ private fun SourcePicker(
                         GaugeType.FUEL_CONSUMPTION_HOURLY, GaugeType.FUEL_CONSUMPTION_HZ -> R.string.dashboard_catalog_trip
                         GaugeType.VOLTAGE, GaugeType.ADD1, GaugeType.ADD2 -> R.string.dashboard_catalog_other
                     }
-                    val presentation = catalog.gauge(gauge)
+                    val presentation = catalog.gauge(source)
                     add(SourceOption(resources.getString(presentation.title).removeSuffix(":"), group,
-                        resources.getString(presentation.units), gauge = gauge))
+                        resources.getString(presentation.units), source = source))
                 }
             } else {
                 add(SourceOption(resources.getString(R.string.dashboard_editor_none)))
@@ -405,10 +409,10 @@ private fun SourcePicker(
                             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     }
                     items(entries, key = { it.code }) { option ->
-                        val chosen = current != null && if (gauges) option.gauge == current.gauge
+                        val chosen = current != null && if (gauges) option.source == current.source
                             else option.indicator == current.indicator && option.signal == current.systemSignal
                         Surface(
-                            onClick = { onPick(option.gauge, option.indicator, option.signal) },
+                            onClick = { onPick(option.source, option.indicator, option.signal) },
                             modifier = Modifier.fillMaxWidth().testTag("dashboard-source-${option.code.ifEmpty { "none" }}")
                                 .semantics { selected = chosen },
                             color = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,

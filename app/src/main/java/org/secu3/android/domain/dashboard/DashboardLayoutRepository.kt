@@ -217,6 +217,8 @@ class DashboardLayoutRepository @Inject constructor(
             require(listOf(element.fontSize, element.labelFontSize, element.unitFontSize).all { it in 4f..200f })
             require(element.corner in 0f..100f && element.padding in 0f..100f)
             require(element.kind in DashboardKind.entries && element.gaugeStyle in DashboardGaugeStyle.entries)
+            require(!element.trip || element.gauge == GaugeType.DISTANCE ||
+                element.gauge == GaugeType.CONSUMED_FUEL || element.gauge == GaugeType.FUEL_CONSUMPTION)
             require(element.icon in DashboardIcon.entries && element.alignment in DashboardAlignment.entries)
             require(element.text.length <= 300)
             require(element.customIcon == null || uuid.matches(element.customIcon))

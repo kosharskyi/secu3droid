@@ -66,3 +66,7 @@ Android can show a system window handle above the immersed canvas. The factory p
 ## Built-in warning vectors keep their saved layout proportions
 
 Saved icon layers fit the drawable's intrinsic aspect ratio inside the element bounds. Preserve the built-in aspect ratios when revising the paths. Layouts with tint disabled also use the drawable's own colors: the engine, fan, fuel and oil render white, and the lock renders black.
+
+## Reset key dispatch belongs to the resumed dashboard window
+
+An assigned key can replace normal volume controls. Keep interception scoped to the focused live dashboard, including a matching down and up on the same device. The settings dialog captures its own key events while listening. Android or the head unit may consume steering wheel events before they reach either window.

@@ -18,7 +18,7 @@ import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository
 import org.secu3.android.domain.dashboard.DashboardSignal
-import org.secu3.android.models.sensors.GaugeType
+import org.secu3.android.domain.dashboard.DashboardSource
 import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
@@ -100,10 +100,10 @@ class DashboardEditorViewModel @Inject constructor(
         }
     }
 
-    fun add(kind: DashboardKind, gauge: GaugeType?, indicator: IndicatorType?, signal: DashboardSignal?) =
-        edit { layout, selection -> layout.add(kind, selection.singleOrNull(), gauge, indicator, signal) }
+    fun add(kind: DashboardKind, source: DashboardSource?, indicator: IndicatorType?, signal: DashboardSignal?) =
+        edit { layout, selection -> layout.add(kind, selection.singleOrNull(), source, indicator, signal) }
 
-    fun addReadout(gauge: GaugeType) = edit { layout, _ -> layout.addReadout(gauge) }
+    fun addReadout(source: DashboardSource) = edit { layout, _ -> layout.addReadout(source) }
 
     fun change(element: DashboardElement) = edit(recordUndo = transformStart == null) { layout, selection ->
         layout.change(element) to selection

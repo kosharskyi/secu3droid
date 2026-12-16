@@ -1,5 +1,8 @@
 package org.secu3.android.ui.dashboard
 
+import android.view.KeyEvent
+import android.view.View
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -7,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import org.secu3.android.domain.dashboard.TripState
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -432,6 +436,44 @@ class DashboardContentTest {
         compose.runOnIdle {
             assertEquals(setOf("warnings"), selection)
             assertTrue(layout.elements.single { it.id == "warnings" }.bounds.x > .035f)
+        }
+    }
+
+    @Test
+    fun focusedDashboardReceivesVolumeHoldThroughAndroidView() {
+        lateinit var root: View
+        var resets = 0
+        val key = KeyEvent.KEYCODE_VOLUME_UP
+        compose.setContent {
+            root = LocalView.current.rootView
+            Box(Modifier.fillMaxSize().tripResetKey(key) { resets++ })
+        }
+        compose.runOnIdle {
+            val now = android.os.SystemClock.uptimeMillis()
+            val down = now - 2200
+            assertTrue(root.dispatchKeyEvent(KeyEvent(down, down, KeyEvent.ACTION_DOWN, key, 0)))
+            assertTrue(root.dispatchKeyEvent(KeyEvent(down, now, KeyEvent.ACTION_UP, key, 0)))
+            assertEquals(1, resets)
+        }
+    }
+
+    @Test
+    fun tripAndTotalReadingsCanShareTheCanvas() {
+        val packet = SensorsPacket(distance = 1050f, cons_fuel = 94f, speed = 30f).apply { inj_ffd = 5f }
+        val trip = TripState(startKm = 1000f, startLitres = 90f).at(packet, null)
+        val telemetry = DashboardTelemetry(packet, Connected, trip = trip)
+        val types = listOf(GaugeType.DISTANCE, GaugeType.CONSUMED_FUEL, GaugeType.FUEL_CONSUMPTION)
+        val layout = DashboardLayout((types + types).mapIndexed { i, gauge ->
+            DashboardElement("value-$i", DashboardKind.Value, DashboardBounds(.5f * (i / 3), .3f * (i % 3), .5f, .25f),
+                gauge = gauge, trip = i >= 3)
+        })
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(), telemetry = telemetry)
+            }
+        }
+        for (text in listOf("1050.0", "94.000", "5.00", "50.0", "4.000", "8.00")) {
+            compose.onNodeWithText(text).assertIsDisplayed()
         }
     }
 

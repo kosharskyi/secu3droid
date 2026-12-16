@@ -608,8 +608,9 @@ private fun DashboardLayer(
                 }
             } else {
                 val kind = element.kind
-                val gauge = element.gauge
-                val presentation = gauge?.let(catalog::gauge)
+                val source = element.source
+                val gauge = source?.gauge
+                val presentation = source?.let(catalog::gauge)
                 val scale = remember(gauge, presentation, timingMode) {
                     if (gauge != null && presentation != null &&
                         (kind == DashboardKind.Dial || kind == DashboardKind.Bar || kind == DashboardKind.Graph)
@@ -619,7 +620,7 @@ private fun DashboardLayer(
                     if (preview != null && preview != DashboardCondition.Unavailable) {
                         presentation!!.minValue + (presentation.maxValue - presentation.minValue) * .42f
                     } else {
-                        telemetry.value(it)
+                        telemetry.value(source)
                     }
                 }?.let { catalog.displayValue(gauge, it, timingMode) }
                 val formatted = if (value != null) catalog.formatValue(gauge, value) else "—"
@@ -631,7 +632,7 @@ private fun DashboardLayer(
                         element, scale, renderer, foreground, value, formatted, label, unit, fontScale, align,
                     )
                     DashboardKind.Bar, DashboardKind.Graph -> {
-                        val trace = gauge?.let { telemetry.history[it] }.orEmpty()
+                        val trace = source?.let { telemetry.history[it] }.orEmpty()
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = align) {
                             Text(
                                 label, color = color, fontSize = (element.labelFontSize * fontScale).sp,

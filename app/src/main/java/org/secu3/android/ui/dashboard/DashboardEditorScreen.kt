@@ -53,7 +53,7 @@ import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.models.InjectionTimingMode
-import org.secu3.android.models.sensors.GaugeType
+import org.secu3.android.domain.dashboard.DashboardSource
 import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
@@ -69,8 +69,8 @@ internal fun DashboardEditorScreen(
     onReload: () -> Unit,
     onRecover: () -> Unit,
     onSelect: (String?, Boolean) -> Unit,
-    onAdd: (DashboardKind, GaugeType?, IndicatorType?, DashboardSignal?) -> Unit,
-    onAddReadout: (GaugeType) -> Unit,
+    onAdd: (DashboardKind, DashboardSource?, IndicatorType?, DashboardSignal?) -> Unit,
+    onAddReadout: (DashboardSource) -> Unit,
     onChange: (DashboardElement) -> Unit,
     onTransformStart: () -> Unit,
     onTransform: (String, DashboardBounds) -> Unit,
@@ -442,8 +442,9 @@ internal fun dashboardSignalLabel(signal: DashboardSignal): String = stringResou
 @Composable
 internal fun elementLabel(element: DashboardElement, catalog: SensorPresentationCatalog): String =
     element.text.ifBlank {
+        val source = element.source
         val binding = when {
-            element.gauge != null -> stringResource(catalog.gauge(element.gauge).title)
+            source != null -> stringResource(catalog.gauge(source).title)
             element.indicator != null -> stringResource(catalog.indicatorTitle(element.indicator))
             element.systemSignal != null -> dashboardSignalLabel(element.systemSignal)
             else -> null

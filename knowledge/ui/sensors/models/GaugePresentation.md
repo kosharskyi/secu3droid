@@ -5,3 +5,7 @@
 ## Gauge zones are normalized within each configured range
 
 Gauge sections use normalized fractions of each configured range. Keep physical zone thresholds and colors aligned with those ranges, including the uncovered ends of the OTS and AFR-difference bands.
+
+## Trip bindings belong only to the dashboard
+
+The dashboard source selects the raw or trip presentation for the same gauge. Keep calculated trip values out of GaugeType entries, which are also enumerated by sensor card configuration and log readers. The trip average remains available at a stop after positive distance even though the instantaneous L/100 km reading requires speed.

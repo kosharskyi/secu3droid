@@ -40,6 +40,9 @@ data class DashboardBounds(val x: Float, val y: Float, val width: Float, val hei
 }
 
 @Keep enum class DashboardKind { Dial, Bar, Graph, Value, Text, Caption, Unit, Indicator, Icon, Group }
+
+data class DashboardSource(val gauge: GaugeType, val trip: Boolean = false)
+
 @Keep enum class DashboardSignal { OilPressure, Connection, HotCoolant, Overheat, LowVoltage, CriticalVoltage, HotOil, CriticalOilTemperature, Knock }
 @Keep enum class DashboardIcon { CheckEngine, Fan, Fuel, Oil, Lock }
 @Keep enum class DashboardAlignment { Start, Center, End }
@@ -80,7 +83,10 @@ data class DashboardElement(
     val themeSurface: Boolean? = null,
     val shortCaption: Boolean? = null,
     val packVisibleChildren: Boolean? = null,
+    val trip: Boolean = false,
 ) {
+    val source: DashboardSource? get() = gauge?.let { DashboardSource(it, trip) }
+
     fun contentBounds(): DashboardBounds {
         val horizontal = (padding / DashboardLayout.REFERENCE_WIDTH).coerceAtMost(bounds.width * .48f)
         val vertical = (padding * DashboardLayout.ASPECT_RATIO / DashboardLayout.REFERENCE_WIDTH)
@@ -148,7 +154,7 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
     fun add(
         kind: DashboardKind,
         selectedId: String?,
-        gauge: GaugeType? = null,
+        source: DashboardSource? = null,
         indicator: IndicatorType? = null,
         systemSignal: DashboardSignal? = null,
     ): Pair<DashboardLayout, Set<String>> {
@@ -163,9 +169,10 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
             else -> DashboardBounds(.3f, .40f, .4f, .20f)
         }
         val element = DashboardElement.create(kind, bounds, parent.takeUnless { kind == DashboardKind.Group }).copy(
+            trip = source?.trip == true,
             gauge = when (kind) {
                 DashboardKind.Dial, DashboardKind.Bar, DashboardKind.Graph, DashboardKind.Value,
-                DashboardKind.Caption, DashboardKind.Unit -> gauge ?: GaugeType.RPM
+                DashboardKind.Caption, DashboardKind.Unit -> source?.gauge ?: GaugeType.RPM
                 else -> null
             },
             indicator = indicator,
@@ -174,15 +181,15 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
         return copy(elements = elements + element) to setOf(element.id)
     }
 
-    fun addReadout(gauge: GaugeType): Pair<DashboardLayout, Set<String>> {
+    fun addReadout(source: DashboardSource): Pair<DashboardLayout, Set<String>> {
         val group = DashboardElement.create(DashboardKind.Group, DashboardBounds(.27f, .39f, .46f, .22f))
             .copy(background = 0x226687a0, corner = 8f)
         val caption = DashboardElement.create(DashboardKind.Caption, DashboardBounds(.03f, .04f, .94f, .36f), group.id)
-            .copy(gauge = gauge, fontSize = 16f)
+            .copy(gauge = source.gauge, trip = source.trip, fontSize = 16f)
         val value = DashboardElement.create(DashboardKind.Value, DashboardBounds(.06f, .40f, .65f, .55f), group.id)
-            .copy(gauge = gauge, fontSize = 30f)
+            .copy(gauge = source.gauge, trip = source.trip, fontSize = 30f)
         val unit = DashboardElement.create(DashboardKind.Unit, DashboardBounds(.71f, .40f, .25f, .55f), group.id)
-            .copy(gauge = gauge, fontSize = 16f)
+            .copy(gauge = source.gauge, trip = source.trip, fontSize = 16f)
         return copy(elements = elements + listOf(group, caption, value, unit)) to setOf(group.id)
     }
 

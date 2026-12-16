@@ -14,6 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import org.secu3.android.connection.Connected
+import org.secu3.android.models.packets.input.SensorsPacket
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +36,53 @@ import java.nio.file.Files
 
 @RunWith(AndroidJUnit4::class)
 class DashboardLayoutRepositoryTest {
+    @Test
+    fun tripUsesFreshCountersAcrossRestartsAndHandlesWrapAndReset() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "trip-${System.nanoTime()}"
+        var fixture = IsolatedUserPrefs(context, name)
+        var computer = TripComputer(fixture.dataStore)
+        suspend fun read(km: Float, litres: Float): TripState {
+            val packet = SensorsPacket(distance = km, cons_fuel = litres)
+            return computer.observe(flowOf(packet), flowOf(Connected), flowOf(null)).first().trip
+        }
+        try {
+            val start = read(120f, 30f)
+            assertTrue(start.needsReset)
+            computer.reset(start)
+            assertNull(read(120f, 31f).average)
+            computer.configure("1,1", 24)
+            fixture.close()
+            fixture = IsolatedUserPrefs(context, name)
+            computer = TripComputer(fixture.dataStore)
+            val resumed = read(170f, 34f)
+            assertEquals(50f, resumed.distance)
+            assertEquals(4.4f, resumed.fuel)
+            assertEquals(8.8f, resumed.average!!, .001f)
+            assertEquals(24, resumed.resetKey)
+            val offline = computer.observe(flowOf(null), flowOf(Connected), flowOf(null)).first().trip
+            assertNull(offline.distance)
+            val stale = computer.observe(flowOf(SensorsPacket(distance = 180f, cons_fuel = 35f)),
+                flowOf(Connected), flowOf(null)).first { it.trip.odometer == null }
+            assertNull(stale.trip.odometer)
+            assertNull(stale.trip.distance)
+            assertEquals(180f, stale.packet?.distance)
+            assertTrue(runCatching { computer.reset(offline) }.exceptionOrNull() is IOException)
+            assertTrue(read(119f, 34f).needsReset)
+            assertNull(read(170f, 29f).fuel)
+            assertNull(computer.parseCorrection("NaN"))
+            assertNull(computer.parseCorrection("2.1"))
+            computer.configure("1", null)
+            computer.reset(read(98000f, 9800f))
+            val wrapped = read(1000f, 100f)
+            assertEquals(3000f, wrapped.distance)
+            assertEquals(300f, wrapped.fuel)
+            assertNull(wrapped.resetKey)
+        } finally {
+            fixture.close()
+        }
+    }
+
     @Test
     fun designsPreserveTheLegacyLayoutAndPersistTheirSelectionAndIcons() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Context>()
@@ -64,6 +114,7 @@ class DashboardLayoutRepositoryTest {
                 assertTrue(png.delete())
                 val lamp = factory.elements.first { it.id == "check-engine" }.copy(customIcon = retained, tintIcon = false)
                 expected = factory.change(lamp).layer(setOf("lock"), forward = false)
+                    .addReadout(DashboardSource(GaugeType.CONSUMED_FUEL, trip = true)).first
                 repo.save(DEFAULT_DESIGN_ID, expected)
                 assertFalse(File(directory, "dashboard-icons/$unused.png").exists())
                 assertTrue(File(directory, "dashboard-icons/$retained.png").exists())
@@ -115,6 +166,7 @@ class DashboardLayoutRepositoryTest {
                 val json = requireNotNull(reopened.data.first()[stringPreferencesKey("dashboard_layout_v1")])
                 assertFalse(json.contains("showDialTitle") || json.contains("themeSurface") || json.contains("shortCaption"))
                 assertFalse(json.contains("packVisibleChildren"))
+                reopened.edit { it[stringPreferencesKey("dashboard_layout_v1")] = json.replace(",\"trip\":false", "") }
                 assertEquals(earlierLayout, repo.loadForEditing(DEFAULT_DESIGN_ID))
                 assertEquals(trackDesign, repo.designCatalog.first().activeDesign)
                 repo.selectDesign(DEFAULT_DESIGN_ID)
