@@ -6,7 +6,7 @@ Installed skill instructions provide guidance, but repository `AGENTS.md` and th
 
 ## Compose guidance must follow this project's Material3 and Navigation Compose contracts
 
-Use Material3 widgets and Navigation Compose as required by `AGENTS.md` and `knowledge/compose-migration.md`. The adaptive skill may describe Navigation3; adopting or migrating to Navigation3 requires a separately approved task.
+Use Material3 widgets and Navigation Compose as required by `AGENTS.md` and `knowledge/compose-conventions.md`. The adaptive skill may describe Navigation3; adopting or migrating to Navigation3 requires a separately approved task.
 
 ## Installing a skill does not authorize toolchain or app changes
 

@@ -12,7 +12,9 @@ Secu3droid is an Android client for the Secu-3 engine control unit (ECU). The ap
 
 ## UI Architecture
 
-The project uses Jetpack Compose for UI, Material3 for Compose components, and Navigation Compose for navigation. Do not add Compose Material2 widgets or Google Material view/XML libraries. Compose Material icon artifacts are allowed for the existing `androidx.compose.material.icons` namespace. XML resources may provide platform-only Activity/window themes. Follow `knowledge/compose-migration.md` for screen and navigation conventions.
+The project uses Jetpack Compose for UI, Material3 for Compose components, and Navigation Compose for navigation. Do not add Compose Material2 widgets or Google Material view/XML libraries. Compose Material icon artifacts are allowed for the existing `androidx.compose.material.icons` namespace. XML resources may provide platform-only Activity/window themes. Follow `knowledge/compose-conventions.md` for screen and navigation conventions.
+
+When creating or changing UI, support phones and tablets in both portrait and landscape. Base layout decisions on the available window size, including in split-screen mode. Keep content and actions accessible in narrow windows and use wider windows effectively, for example by limiting reading width or arranging related content side by side. Apply relevant guidance from the `adaptive` skill within the project's Material3 and Navigation Compose conventions. When possible, verify the rendered UI on both phone and tablet configurations in both orientations. Report which configurations were checked and any gaps.
 
 Business logic must not be implemented in UI layers, including Activities, Compose routes/screens, ViewModels, adapters, and UI-specific state holders or controllers. Business rules, connection/session lifecycle decisions, protocol behavior, persistence/network policies, and domain error classification belong to the domain, data, or core components that own those responsibilities.
 
@@ -64,11 +66,10 @@ Do not put display-state ownership into a connection manager: no latest-packet c
 - Do not change files outside the requested scope.
 - Use Compose for all new UI and Navigation Compose for new destinations and flows. Do not introduce new Fragment/XML destinations or Safe Args usage.
 - Use `androidx.compose.material3` for all Compose UI widgets and theming. Do not add `androidx.compose.material` widget artifacts or Google Material view/XML libraries; existing `androidx.compose.material.icons` artifacts are allowed for icon compatibility.
-- When rewriting an existing screen or flow, migrate its UI and navigation to Compose. Preserve behavior in legacy code during scoped fixes.
+- Preserve existing screen behavior and appearance unless the approved change requires otherwise.
 - Keep generated files and local configuration files out of edits unless the task explicitly targets them. Never commit signing credentials or keystore files.
 - When changing Room entities or DAOs, check whether schema files under `app/schemas` need to be regenerated.
-- Do not commit generated Safe Args or KSP outputs. Commit generated Room schemas only.
-- When migrating existing navigation, update or remove affected entries in `app/src/main/res/navigation/main_nav_graph.xml` and Safe Args call sites together.
+- Do not commit generated KSP outputs. Commit generated Room schemas only.
 - When changing Bluetooth, USB, foreground-service, or notification behavior, check the relevant permissions in `app/src/main/AndroidManifest.xml`.
 - When changing release/download/network behavior, check ProGuard/R8 rules if Retrofit/Gson model reflection or Firebase behavior could be affected.
 - Name release version-bump commits `Build #<versionCode>`, using the new Android `versionCode` from `app/build.gradle.kts` (for example, `Build #60` when the new code is `60`).
