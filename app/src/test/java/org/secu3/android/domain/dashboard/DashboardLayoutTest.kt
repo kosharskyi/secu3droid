@@ -265,7 +265,7 @@ class DashboardLayoutTest {
     }
 
     @Test
-    fun factoryWarningGroupContainsDriverSignalsAndFitsTwoRows() {
+    fun factoryWarningGroupKeepsOnlyConnectionAndEcuSignalsInOneRow() {
         val elements = DashboardLayout.factory().elements
         val group = elements.single { it.packVisibleChildren == true }
         val warnings = elements.filter { it.parentId == group.id }
@@ -274,20 +274,12 @@ class DashboardLayoutTest {
             warnings.mapNotNull { it.indicator },
         )
         assertEquals(
-            setOf(
-                DashboardSignal.Connection, DashboardSignal.OilPressure,
-                DashboardSignal.Overheat, DashboardSignal.HotCoolant,
-                DashboardSignal.CriticalVoltage, DashboardSignal.LowVoltage,
-                DashboardSignal.CriticalOilTemperature, DashboardSignal.HotOil,
-            ),
-            warnings.mapNotNull { it.systemSignal }.toSet(),
+            listOf(DashboardSignal.Connection, DashboardSignal.OilPressure),
+            warnings.mapNotNull { it.systemSignal },
         )
-
+        assertEquals(5, warnings.size)
         val allActive = group.arrangeChildren(warnings)
-        assertEquals(2, allActive.map { it.bounds.y }.distinct().size)
-        assertTrue(allActive.all { it.bounds.isValid() })
-        val firstOfSecondRow = allActive.first { it.bounds.y > 0f }
-        assertEquals(0f, firstOfSecondRow.bounds.x, .0001f)
+        assertTrue(allActive.all { it.bounds.y == 0f && it.bounds.isValid() })
     }
 
     @Test

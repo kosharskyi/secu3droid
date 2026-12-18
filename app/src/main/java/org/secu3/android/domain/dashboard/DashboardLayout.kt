@@ -470,9 +470,6 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
                 active = DashboardAppearance(color = color), inactive = hidden, unavailable = hidden,
             )
 
-            fun warningBounds(start: Float, top: Float, index: Int, width: Float) =
-                DashboardBounds(start + index * (width + .010f), top, width, .075f)
-
             fun status(
                 id: String,
                 bounds: DashboardBounds,
@@ -492,13 +489,7 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
                 lamp("check-engine", 0, DashboardIcon.CheckEngine, amber, IndicatorType.CHECK_ENGINE),
                 lamp("oil", 1, DashboardIcon.Oil, red, signal = DashboardSignal.OilPressure),
                 lamp("lock", 2, DashboardIcon.Lock, red, IndicatorType.SYSTEM_LOCKED),
-                status("overheat", warningBounds(.390f, .071f, 0, .116f), signal = DashboardSignal.Overheat),
-                status("hot-coolant", warningBounds(.390f, .071f, 1, .116f), signal = DashboardSignal.HotCoolant),
-                status("critical-voltage", warningBounds(.390f, .071f, 2, .116f), signal = DashboardSignal.CriticalVoltage),
-                status("low-voltage", warningBounds(.390f, .071f, 3, .116f), signal = DashboardSignal.LowVoltage),
-                status("critical-oil", warningBounds(.035f, .149f, 0, .133f), signal = DashboardSignal.CriticalOilTemperature),
-                status("hot-oil", warningBounds(.035f, .149f, 1, .133f), signal = DashboardSignal.HotOil),
-                status("gas-valve", warningBounds(.035f, .149f, 2, .133f), IndicatorType.GAS_VALVE),
+                status("gas-valve", DashboardBounds(.346f, .071f, .133f, .075f), IndicatorType.GAS_VALVE),
             )
         }
     }

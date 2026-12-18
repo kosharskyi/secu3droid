@@ -20,7 +20,7 @@ The saved gauge stays a packet gauge name for compatibility. A missing `trip` fl
 
 ## Templates share only the starting layout
 
-Keep the warning group, packing rules and visibility conditions common to every nonempty template. Reserve the same top band for them even when an inactive preview shows only the connection status. The travel layout binds both trip and ECU variants of the same gauges, including on their caption and unit children.
+Keep the warning group, packing rules and visibility conditions common to every nonempty template. Only connection and ECU signals belong in the factory warning group. Keep voltage and temperature signal bindings available for existing documents and manual edits, while new templates use numeric limits alone for those readings. Reserve the same top band for them even when an inactive preview shows only the connection status. The travel layout binds both trip and ECU variants of the same gauges, including on their caption and unit children.
 
 ## Missing limits mean the numeric layer has no highlighting
 
