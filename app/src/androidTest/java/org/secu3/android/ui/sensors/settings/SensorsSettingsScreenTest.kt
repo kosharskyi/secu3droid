@@ -84,6 +84,11 @@ class SensorsSettingsScreenTest {
         compose.onAllNodesWithTag("sensor-gauge-style-precise_arc").assertCountEquals(0)
         compose.onNodeWithTag("sensor-gauge-style-value", useUnmergedTree = true)
             .assertTextEquals(context.getString(R.string.sensor_gauge_style_precise_arc))
+        compose.onNodeWithTag("sensor-gauge-style-row").performScrollTo().performClick()
+        compose.onNodeWithTag("sensor-gauge-style-sport").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(SensorGaugeStyle.Sport, selected.value) }
+        compose.onNodeWithTag("sensor-gauge-style-value", useUnmergedTree = true)
+            .assertTextEquals(context.getString(R.string.gauge_style_sport))
     }
 
     @Test fun sensorSettingsDoesNotDuplicateTheSharedInjectionTimingSelector() {

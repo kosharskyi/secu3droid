@@ -1,5 +1,14 @@
 package org.secu3.android.ui.dashboard
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.secu3.android.models.DashboardGaugeStyle
 import android.view.KeyEvent
 import android.view.View
 import androidx.compose.ui.platform.LocalView
@@ -54,6 +63,41 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 class DashboardContentTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun allDialStylesShowTheSameReadingInBothThemes() {
+        var dark by mutableStateOf(false)
+        var preview by mutableStateOf(DashboardCondition.Active)
+        val dials = DashboardGaugeStyle.entries.mapIndexed { index, style ->
+            DashboardElement(
+                style.name, DashboardKind.Dial,
+                DashboardBounds(index % 3 / 3f, index / 3 * .43f, 1f / 3f, .43f),
+                gauge = GaugeType.RPM, gaugeStyle = style, showDialTitle = false, fontSize = 25f, unitFontSize = 10f,
+            )
+        }
+        val bar = DashboardElement("bar", DashboardKind.Bar, DashboardBounds(.1f, .86f, .8f, .14f),
+            gauge = GaugeType.VOLTAGE, fontSize = 10f, labelFontSize = 9f)
+        val catalog = SensorPresentationCatalog()
+        val renderer = GaugeDialRenderer()
+        compose.setContent {
+            SecuComposeTheme(dark) {
+                DashboardCanvas(DashboardLayout(dials + bar), catalog, renderer,
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), preview = preview)
+            }
+        }
+        for (theme in listOf(false, true)) {
+            compose.runOnIdle { dark = theme }
+            compose.onAllNodes(hasText(catalog.formatValue(GaugeType.RPM, 3360f)), useUnmergedTree = true)
+                .assertCountEquals(dials.size)
+            if (InstrumentationRegistry.getArguments().getString("captureDesignScreenshots") == "true") {
+                val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+                val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+                File(cache, "dials-dark-$theme.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+        compose.runOnIdle { preview = DashboardCondition.Unavailable }
+        compose.onAllNodes(hasText("—"), useUnmergedTree = true).assertCountEquals(dials.size)
+    }
 
     @Test
     fun safetyIconVisibilityIsEditableWithoutAffectingOtherElements() {

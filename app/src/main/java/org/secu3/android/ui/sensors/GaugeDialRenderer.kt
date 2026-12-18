@@ -4,6 +4,10 @@ import android.graphics.Paint as NativePaint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -19,7 +23,6 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
-import org.secu3.android.models.SensorGaugeStyle
 import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.ui.sensors.models.GaugeScale
@@ -28,131 +31,98 @@ internal data class GaugeRange(val start: Float, val end: Float, val color: Colo
 
 @Singleton
 class GaugeDialRenderer @Inject constructor() {
-    internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDashboardGauge(
+    internal fun DrawScope.drawGauge(
         style: DashboardGaugeStyle,
         scale: GaugeScale,
         colors: androidx.compose.material3.ColorScheme,
         sections: List<GaugeRange>,
-        classicSections: List<Pair<Float, Pair<Float, Color>>>,
         progress: Float?,
         activeColor: Color,
-        trackColor: Color,
-        classicTickLabels: List<String>,
+        tickLabels: List<String>,
         dialMeasure: NewGaugeDialMeasure?,
     ) {
+        if (size.minDimension <= 0f) return
         when (style) {
-            DashboardGaugeStyle.Classic -> drawClassicGauge(
-                scale = scale,
-                colors = colors,
-                sections = classicSections,
-                tickLabels = classicTickLabels,
-                normalized = progress,
-            )
+            DashboardGaugeStyle.Classic -> drawClassicGauge(scale, colors, sections, tickLabels, progress)
             DashboardGaugeStyle.PreciseArc, DashboardGaugeStyle.ThinNeedle -> {
                 val measure = requireNotNull(dialMeasure)
                 drawGaugeCanvas(
-                    scale = scale,
-                    colors = colors,
-                    sections = sections,
-                    normalized = progress,
-                    style = if (style == DashboardGaugeStyle.PreciseArc) SensorGaugeStyle.PreciseArc else SensorGaugeStyle.ThinNeedle,
-                    faceRadius = with(this) { measure.faceRadius.toPx() },
-                    arcCenterY = with(this) { measure.centerY.toPx() },
-                    labelTextSize = measure.labelTextSizePx,
-                    labels = measure.labels,
+                    scale, colors, sections, progress, style, measure.faceRadius.toPx(),
+                    measure.centerY.toPx(), measure.labelTextSizePx, measure.labels,
                 )
             }
-            DashboardGaugeStyle.FilledArc -> drawDashboardFilledArc(
-                scale = scale, trackColor = trackColor, tickColor = colors.onSurfaceVariant, activeColor = activeColor, progress = progress,
-            )
-            DashboardGaugeStyle.TriangularNeedle -> drawDashboardTriangle(
-                scale = scale, trackColor = trackColor, tickColor = colors.onSurfaceVariant, activeColor = activeColor,
-                progress = progress ?: 0f, hasValue = progress != null,
+            DashboardGaugeStyle.FilledArc, DashboardGaugeStyle.TriangularNeedle, DashboardGaugeStyle.Sport -> drawDigitalGauge(
+                style, scale, sections, progress, activeColor, colors.onSurfaceVariant,
+                lerp(colors.surface, colors.onSurface, .16f),
             )
         }
     }
 
-    private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDashboardFilledArc(
+    private fun DrawScope.drawDigitalGauge(
+        style: DashboardGaugeStyle,
         scale: GaugeScale,
-        trackColor: Color,
-        tickColor: Color,
-        activeColor: Color,
+        sections: List<GaugeRange>,
         progress: Float?,
+        active: Color,
+        ink: Color,
+        track: Color,
     ) {
-        val diameter = minOf(size.width, size.height) * 0.88f
-        val strokeWidth = diameter * 0.055f
-        val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
-        val arcSize = androidx.compose.ui.geometry.Size(diameter, diameter)
-        drawArc(trackColor, GaugeScale.START_ANGLE_DEGREES, GaugeScale.SWEEP_ANGLE_DEGREES, false, topLeft, arcSize,
-            style = Stroke(width = strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-        if (progress != null && progress > 0f) drawArc(activeColor, GaugeScale.START_ANGLE_DEGREES, GaugeScale.SWEEP_ANGLE_DEGREES * progress, false, topLeft, arcSize,
-            style = Stroke(width = strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-        drawDashboardDecorativeTicks(
-            scale = scale, diameter = diameter, strokeWidth = strokeWidth,
-            tickColor = tickColor.copy(alpha = 0.38f),
-            progressiveColor = { fraction -> activeColor.takeIf { progress != null && fraction <= progress } },
-        )
-    }
-
-    private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDashboardTriangle(
-        scale: GaugeScale,
-        trackColor: Color,
-        tickColor: Color,
-        activeColor: Color,
-        progress: Float,
-        hasValue: Boolean,
-    ) {
-        val diameter = minOf(size.width, size.height) * 0.88f
-        val strokeWidth = diameter * 0.055f
-        val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
-        val arcSize = androidx.compose.ui.geometry.Size(diameter, diameter)
-        drawArc(trackColor, GaugeScale.START_ANGLE_DEGREES, GaugeScale.SWEEP_ANGLE_DEGREES, false, topLeft, arcSize,
-            style = Stroke(width = strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-        drawDashboardDecorativeTicks(
-            scale = scale, diameter = diameter, strokeWidth = strokeWidth,
-            tickColor = tickColor.copy(alpha = 0.38f), progressiveColor = { null },
-        )
-        if (hasValue) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val angle = Math.toRadians(scale.angleAt(progress).toDouble())
-            val directionX = cos(angle).toFloat()
-            val directionY = sin(angle).toFloat()
-            val outerRadius = diameter / 2f
-            val baseCenterX = center.x + directionX * (outerRadius * 0.75f)
-            val baseCenterY = center.y + directionY * (outerRadius * 0.75f)
-            val baseHalfWidth = strokeWidth * 0.72f
-            val baseOffsetX = -directionY * baseHalfWidth
-            val baseOffsetY = directionX * baseHalfWidth
-            val path = androidx.compose.ui.graphics.Path().apply {
-                moveTo(baseCenterX + baseOffsetX, baseCenterY + baseOffsetY)
-                lineTo(center.x + directionX * outerRadius, center.y + directionY * outerRadius)
-                lineTo(baseCenterX - baseOffsetX, baseCenterY - baseOffsetY)
-                close()
-            }
-            drawPath(path, activeColor)
+        val radius = size.minDimension * .445f
+        val sport = style == DashboardGaugeStyle.Sport
+        val pointer = style == DashboardGaugeStyle.TriangularNeedle
+        val width = radius * when {
+            sport -> .19f
+            pointer -> .055f
+            else -> .115f
         }
-    }
-
-    private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDashboardDecorativeTicks(
-        scale: GaugeScale,
-        diameter: Float,
-        strokeWidth: Float,
-        tickColor: Color,
-        progressiveColor: (Float) -> Color?,
-    ) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val outerRadius = diameter / 2f
-        val innerRadius = outerRadius - strokeWidth * 1.9f
+        val rect = Rect(center, radius)
+        if (sport) {
+            val segments = if (size.minDimension < 140.dp.toPx()) 30 else 50
+            val step = scale.sweepFor(1f / segments)
+            val stroke = Stroke(width)
+            repeat(segments) { i ->
+                val start = scale.angleAt(i.toFloat() / segments) + step * .1f
+                val fraction = (i + .5f) / segments
+                val zone = sections.firstOrNull { fraction >= it.start && fraction < it.end }?.color
+                val fill = ((progress ?: 0f) * segments - i).coerceIn(0f, 1f)
+                drawArc(zone?.let { lerp(track, it, .22f) } ?: track, start, step * .8f, false, rect.topLeft, rect.size, style = stroke)
+                if (fill > 0f) drawArc(zone ?: active, start, step * .8f * fill, false, rect.topLeft, rect.size, style = stroke)
+            }
+        } else {
+            val stroke = Stroke(width, cap = StrokeCap.Round)
+            drawArc(track, GaugeScale.START_ANGLE_DEGREES, GaugeScale.SWEEP_ANGLE_DEGREES, false, rect.topLeft, rect.size, style = stroke)
+            if (!pointer && progress != null && progress > 0f) {
+                drawArc(active, GaugeScale.START_ANGLE_DEGREES, scale.sweepFor(progress), false, rect.topLeft, rect.size, style = stroke)
+            }
+        }
+        val outer = radius - width / 2f - radius * .045f
         repeat(11) { index ->
             val fraction = index / 10f
-            val angle = Math.toRadians(scale.angleAt(fraction).toDouble())
-            drawLine(
-                color = progressiveColor(fraction) ?: tickColor,
-                start = Offset(center.x + cos(angle).toFloat() * innerRadius, center.y + sin(angle).toFloat() * innerRadius),
-                end = Offset(center.x + cos(angle).toFloat() * outerRadius, center.y + sin(angle).toFloat() * outerRadius),
-                strokeWidth = strokeWidth * 0.16f,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            val major = index % 5 == 0
+            drawGaugeTick(
+                scale.angleAt(fraction), if (major) ink else ink.copy(alpha = .62f),
+                center.x, center.y, outer, outer - radius * (if (major) .12f else .065f),
+                radius * (if (major) .028f else .018f),
             )
+        }
+        if (progress == null) return
+        val angle = Math.toRadians(scale.angleAt(progress).toDouble())
+        val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+        val tip = center + direction * radius
+        if (pointer) {
+            val base = center + direction * (radius * .74f)
+            val side = Offset(-direction.y, direction.x) * (radius * .105f)
+            val path = Path().apply {
+                moveTo(tip.x, tip.y)
+                lineTo(base.x + side.x, base.y + side.y)
+                lineTo(base.x - side.x, base.y - side.y)
+                close()
+            }
+            drawPath(path, track, style = Stroke(radius * .035f))
+            drawPath(path, active)
+        } else if (!sport) {
+            drawCircle(active, width * .64f, tip)
+            drawCircle(track, width * .29f, tip)
         }
     }
 
@@ -161,6 +131,7 @@ class GaugeDialRenderer @Inject constructor() {
         width: Dp,
         density: Density,
         labelOverflow: Dp = 14.dp,
+        labelScale: Float = 1f,
     ): NewGaugeDialMeasure {
         val labelPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
             textSize = with(density) { 12.sp.toPx() }
@@ -179,7 +150,7 @@ class GaugeDialRenderer @Inject constructor() {
             maxRadius = maxRadius,
             minRadius = minRadius,
             radiusStep = with(density) { 1.dp.toPx() },
-            labelTextSizes = (12 downTo 10).map { with(density) { it.sp.toPx() } },
+            labelTextSizes = (12 downTo 10).map { with(density) { it.sp.toPx() * labelScale } },
             canvasWidth = widthPx + overflowPx * 2f,
             halfStroke = halfStroke,
             labelGap = labelGap,
@@ -276,19 +247,20 @@ class GaugeDialRenderer @Inject constructor() {
     }
 
 
-    internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGaugeCanvas(
+    private fun DrawScope.drawGaugeCanvas(
         scale: GaugeScale,
         colors: androidx.compose.material3.ColorScheme,
         sections: List<GaugeRange>,
         normalized: Float?,
-        style: SensorGaugeStyle,
+        style: DashboardGaugeStyle,
         faceRadius: Float,
         arcCenterY: Float,
         labelTextSize: Float,
         labels: List<NewGaugeDialLabel>,
     ) {
-        val outerStrokeWidth = 5.dp.toPx()
-        val blueStrokeWidth = 5.dp.toPx()
+        if (faceRadius <= 0f) return
+        val outerStrokeWidth = minOf(5.dp.toPx(), faceRadius * .14f)
+        val blueStrokeWidth = outerStrokeWidth
         val centerX = size.width / 2f
         val radius = faceRadius
         val arcRect = Rect(centerX - radius, arcCenterY - radius, centerX + radius, arcCenterY + radius)
@@ -300,39 +272,39 @@ class GaugeDialRenderer @Inject constructor() {
             useCenter = false,
             topLeft = arcRect.topLeft,
             size = arcRect.size,
-            style = Stroke(width = outerStrokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Butt),
+            style = Stroke(width = outerStrokeWidth, cap = StrokeCap.Butt),
         )
         sections.forEach { section ->
             drawArc(
-                color = section.color.copy(alpha = .78f),
+                color = section.color.copy(alpha = .84f),
                 startAngle = scale.angleAt(section.start),
                 sweepAngle = scale.sweepFor(section.end - section.start),
                 useCenter = false,
                 topLeft = arcRect.topLeft,
                 size = arcRect.size,
-                style = Stroke(width = outerStrokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Butt),
+                style = Stroke(width = outerStrokeWidth, cap = StrokeCap.Butt),
             )
         }
 
-        if (style == SensorGaugeStyle.PreciseArc) {
+        if (style == DashboardGaugeStyle.PreciseArc) {
             normalized?.let { progress ->
                 // Keep the arc bands visually grouped while leaving 8dp between the blue edge and readout bounds.
                 val innerRadius = radius - (outerStrokeWidth + blueStrokeWidth) / 2f - 3.dp.toPx()
                 val innerRect = Rect(centerX - innerRadius, arcCenterY - innerRadius, centerX + innerRadius, arcCenterY + innerRadius)
-                if (progress > 0f) drawArc(
+                if (innerRadius > 0f && progress > 0f) drawArc(
                     color = colors.primary,
                     startAngle = GaugeScale.START_ANGLE_DEGREES,
                     sweepAngle = scale.sweepFor(progress),
                     useCenter = false,
                     topLeft = innerRect.topLeft,
                     size = innerRect.size,
-                    style = Stroke(width = blueStrokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                    style = Stroke(width = blueStrokeWidth, cap = StrokeCap.Round),
                 )
             }
-            drawGaugeTicks(scale, colors.onSurfaceVariant, centerX, arcCenterY, radius, preciseArc = true)
+            drawGaugeTicks(scale, colors.onSurfaceVariant, centerX, arcCenterY, radius, labels, preciseArc = true)
             drawDialLabels(labels, colors.onSurfaceVariant, centerX, arcCenterY, labelTextSize)
         } else {
-            drawGaugeTicks(scale, colors.onSurfaceVariant, centerX, arcCenterY, radius, preciseArc = false)
+            drawGaugeTicks(scale, colors.onSurfaceVariant, centerX, arcCenterY, radius, labels, preciseArc = false)
             normalized?.let { progress ->
                 val angle = Math.toRadians(scale.angleAt(progress).toDouble())
                 val needleLength = minOf(radius * .8f, radius - 14.dp.toPx()).coerceAtLeast(0f)
@@ -340,38 +312,38 @@ class GaugeDialRenderer @Inject constructor() {
                     color = colors.primary,
                     start = Offset(centerX, arcCenterY),
                     end = Offset(centerX + cos(angle).toFloat() * needleLength, arcCenterY + sin(angle).toFloat() * needleLength),
-                    strokeWidth = 3.dp.toPx(),
-                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    strokeWidth = (radius * .032f).coerceAtLeast(2.25.dp.toPx()).coerceAtMost(radius * .05f),
+                    cap = StrokeCap.Round,
                 )
-                drawCircle(colors.primary, radius = 5.dp.toPx(), center = Offset(centerX, arcCenterY))
+                val hub = Offset(centerX, arcCenterY)
+                drawCircle(colors.primary, radius * .105f, hub)
+                drawCircle(colors.surface, radius * .049f, hub)
             }
             drawDialLabels(labels, colors.onSurfaceVariant, centerX, arcCenterY, labelTextSize)
         }
-        scale.multiplierLabel?.let { drawScaleMultiplier(it, colors.onSurfaceVariant, centerX, arcCenterY + radius * .84f) }
+        if (labels.isNotEmpty()) scale.multiplierLabel?.let { drawScaleMultiplier(it, colors.onSurfaceVariant, centerX, arcCenterY + radius * .84f, labelTextSize) }
     }
 
-    private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGaugeTicks(
+    private fun DrawScope.drawGaugeTicks(
         scale: GaugeScale,
         tickColor: Color,
         centerX: Float,
         centerY: Float,
         radius: Float,
+        labels: List<NewGaugeDialLabel>,
         preciseArc: Boolean,
     ) {
-        if (preciseArc) {
-            // Configured ticks share their values and positions; this style keeps each mark inside the range band.
-            scale.ticks.forEach { tick ->
-                drawGaugeTick(tick.angleDegrees, tickColor, centerX, centerY, radius + 1.75.dp.toPx(), radius - 1.75.dp.toPx(), 1.5.dp.toPx())
-            }
-        } else {
-            // Keep the configured marks' inner edge at radius - 10dp for needle-tip clearance.
-            scale.ticks.forEach { tick ->
-                drawGaugeTick(tick.angleDegrees, tickColor, centerX, centerY, radius - 4.dp.toPx(), radius - 10.dp.toPx(), 1.5.dp.toPx())
-            }
+        val unit = minOf(1.dp.toPx(), radius / 36f)
+        scale.ticks.forEach { tick ->
+            val major = labels.any { it.index == tick.index }
+            val outer = if (preciseArc) radius + 1.75f * unit else radius - 4f * unit
+            val length = if (preciseArc) (if (major) 3.5f else 2f) else (if (major) 6f else 3.5f)
+            drawGaugeTick(tick.angleDegrees, tickColor, centerX, centerY, outer, outer - length * unit,
+                unit * (if (major) 1.6f else 1f))
         }
     }
 
-    private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGaugeTick(
+    private fun DrawScope.drawGaugeTick(
         angleDegrees: Float,
         color: Color,
         centerX: Float,
@@ -389,7 +361,7 @@ class GaugeDialRenderer @Inject constructor() {
         )
     }
 
-    private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDialLabels(
+    private fun DrawScope.drawDialLabels(
         labels: List<NewGaugeDialLabel>,
         textColor: Color,
         centerX: Float,
@@ -406,15 +378,16 @@ class GaugeDialRenderer @Inject constructor() {
         }
     }
 
-    private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScaleMultiplier(
+    private fun DrawScope.drawScaleMultiplier(
         label: String,
         textColor: Color,
         centerX: Float,
         centerY: Float,
+        labelTextSize: Float,
     ) {
         val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
             color = textColor.toArgb()
-            textSize = 11.sp.toPx()
+            textSize = labelTextSize * .92f
             textAlign = NativePaint.Align.CENTER
         }
         drawIntoCanvas { canvas ->
@@ -423,50 +396,52 @@ class GaugeDialRenderer @Inject constructor() {
         }
     }
 
-    internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawClassicGauge(
-        scale: GaugeScale, colors: androidx.compose.material3.ColorScheme, sections: List<Pair<Float, Pair<Float, Color>>>,
+    private fun DrawScope.drawClassicGauge(
+        scale: GaugeScale, colors: androidx.compose.material3.ColorScheme, sections: List<GaugeRange>,
         tickLabels: List<String>, normalized: Float?,
     ) {
         val cx = size.width / 2f
         val dialSize = size.width
         val cy = dialSize / 2f
-        val radius = dialSize / 2f - 5.dp.toPx()
-        val stroke = 10.dp.toPx()
+        val stroke = dialSize * .052f
+        val radius = dialSize * .46f
         val rect = androidx.compose.ui.geometry.Rect(cx - radius, cy - radius, cx + radius, cy + radius)
-        drawArc(colors.surfaceVariant, GaugeScale.START_ANGLE_DEGREES, GaugeScale.SWEEP_ANGLE_DEGREES, false, rect.topLeft, rect.size, style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Butt))
-        sections.forEach { (start, segment) ->
-            val (end, color) = segment
-            drawArc(color, scale.angleAt(start), scale.sweepFor(end - start), false, rect.topLeft, rect.size, style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Butt))
+        drawArc(colors.surfaceVariant, GaugeScale.START_ANGLE_DEGREES, GaugeScale.SWEEP_ANGLE_DEGREES, false, rect.topLeft, rect.size, style = Stroke(stroke, cap = StrokeCap.Butt))
+        sections.forEach { (start, end, color) ->
+            drawArc(color, scale.angleAt(start), scale.sweepFor(end - start), false, rect.topLeft, rect.size, style = Stroke(stroke, cap = StrokeCap.Butt))
         }
         scale.ticks.forEach { tick ->
-            val angle = Math.toRadians(tick.angleDegrees.toDouble())
-            val outer = radius + stroke / 2f
-            val inner = outer - 9.dp.toPx()
-            drawLine(colors.onSurfaceVariant, Offset(cx + kotlin.math.cos(angle).toFloat() * outer, cy + kotlin.math.sin(angle).toFloat() * outer), Offset(cx + kotlin.math.cos(angle).toFloat() * inner, cy + kotlin.math.sin(angle).toFloat() * inner), 3.dp.toPx())
-        }
-        val angle = Math.toRadians(scale.angleAt(normalized ?: 0f).toDouble())
-        val direction = Offset(kotlin.math.cos(angle).toFloat(), kotlin.math.sin(angle).toFloat())
-        val perpendicular = Offset(-direction.y, direction.x)
-        val tip = Offset(cx, cy) + direction * (dialSize / 2f)
-        val base = Offset(cx, cy) - direction * (dialSize / 6f)
-        val halfBase = 5.dp.toPx()
-        val needlePath = androidx.compose.ui.graphics.Path().apply {
-            moveTo(tip.x, tip.y)
-            lineTo(base.x + perpendicular.x * halfBase, base.y + perpendicular.y * halfBase)
-            quadraticTo(base.x, base.y, base.x - perpendicular.x * halfBase, base.y - perpendicular.y * halfBase)
-            close()
+            val major = tick.index % 2 == 0 || tick == scale.ticks.last()
+            drawGaugeTick(
+                tick.angleDegrees, colors.onSurface, cx, cy, radius - stroke * .7f,
+                radius - stroke * (if (major) 1.85f else 1.3f), dialSize * (if (major) .014f else .008f),
+            )
         }
         if (normalized != null) {
-            drawPath(needlePath, colors.primary)
-            drawCircle(colors.onSurfaceVariant, 10.dp.toPx(), Offset(cx, cy))
+            val angle = Math.toRadians(scale.angleAt(normalized).toDouble())
+            val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+            val tip = center + direction * (radius - stroke * .6f)
+            val base = center - direction * (radius * .23f)
+            val side = Offset(-direction.y, direction.x) * (radius * .055f)
+            val needle = Path().apply {
+                moveTo(tip.x, tip.y)
+                lineTo(base.x + side.x, base.y + side.y)
+                lineTo(base.x - side.x, base.y - side.y)
+                close()
+            }
+            drawPath(needle, colors.primary)
+            drawCircle(colors.onSurface, radius * .135f)
+            drawCircle(colors.surface, radius * .085f)
+            drawCircle(colors.primary, radius * .05f)
         }
+        if (dialSize < 76.dp.toPx()) return
         drawIntoCanvas { canvas ->
             val ticks = scale.ticks
-            val readableTickSize = 12.sp.toPx()
+            val readableTickSize = maxOf(12.sp.toPx(), minOf(22.sp.toPx(), dialSize * .062f))
             val tickPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply { color = colors.onSurfaceVariant.toArgb(); textAlign = NativePaint.Align.CENTER; textSize = readableTickSize }
-            tickPaint.textSize = readableTickSize
             val largestReadableTickWidth = scale.majorLabelTicks.maxOfOrNull { tick -> tickPaint.measureText(tickLabels[tick.index]) } ?: 0f
-            val tickLabelRadius = radius - stroke / 2f - 11.dp.toPx()
+            val tickLabelRadius = radius - stroke * 2.15f - maxOf(largestReadableTickWidth, readableTickSize) / 2f
+            if (tickLabelRadius < radius * .32f) return@drawIntoCanvas
             val labelCapacity = (2..ticks.size).lastOrNull { count ->
                 val halfStepAngle = Math.toRadians((scale.sweepFor(1f) / (2f * (count - 1))).toDouble())
                 tickLabelRadius * 2f * kotlin.math.sin(halfStepAngle).toFloat() >= largestReadableTickWidth + 18.dp.toPx()
@@ -479,7 +454,6 @@ class GaugeDialRenderer @Inject constructor() {
             } else {
                 selectGaugeTickLabelIndices(ticks.size, labelCapacity)
             }
-            tickPaint.textSize = readableTickSize
             selectedTickIndices.sortedBy { if (it == 0 || it == ticks.lastIndex) 0 else 1 }
                 .distinctBy { tickLabels[it] }.sorted().forEach { index ->
                 val tick = ticks[index]
@@ -490,10 +464,10 @@ class GaugeDialRenderer @Inject constructor() {
                 val multiplierPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
                     color = colors.onSurfaceVariant.toArgb()
                     textAlign = NativePaint.Align.CENTER
-                    textSize = 11.sp.toPx()
+                    textSize = readableTickSize * .88f
                 }
                 val baselineOffset = (multiplierPaint.fontMetrics.ascent + multiplierPaint.fontMetrics.descent) / 2f
-                canvas.nativeCanvas.drawText(label, cx, cy + tickLabelRadius * .84f - baselineOffset, multiplierPaint)
+                canvas.nativeCanvas.drawText(label, cx, cy + radius * .82f - baselineOffset, multiplierPaint)
             }
         }
     }

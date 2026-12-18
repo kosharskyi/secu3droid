@@ -45,14 +45,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -86,14 +85,14 @@ import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.domain.dashboard.DashboardSource
 import org.secu3.android.domain.dashboard.DashboardTelemetry
 import org.secu3.android.domain.sensors.SensorChartSession
-import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.InjectionTimingMode
+import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.ui.compose.LocalSecuPalette
 import org.secu3.android.ui.compose.rememberAnimatedGaugeProgress
 import org.secu3.android.ui.sensors.GaugeDialRenderer
-import org.secu3.android.ui.sensors.GaugeRange
+import org.secu3.android.ui.sensors.rememberGaugeRanges
 import org.secu3.android.ui.sensors.models.GaugeScale
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import java.io.File
@@ -713,10 +712,25 @@ private fun DashboardLayer(
                                         }
                                         drawPath(path, accent, style = Stroke(width = 2.dp.toPx()))
                                     } else {
-                                        val barHeight = size.height * .30f
-                                        val barTop = Offset(0f, (size.height - barHeight) / 2f)
-                                        drawRect(track, barTop, Size(size.width, barHeight))
-                                        scale.normalized(value)?.let { drawRect(accent, barTop, Size(size.width * it, barHeight)) }
+                                        val height = minOf(size.height * .32f, size.width * .08f)
+                                        val top = center.y - height * .7f
+                                        val origin = Offset(0f, top)
+                                        val corner = androidx.compose.ui.geometry.CornerRadius(height * .24f)
+                                        drawRoundRect(track, origin, Size(size.width, height), corner)
+                                        scale.normalized(value)?.let {
+                                            val x = size.width * it
+                                            drawRoundRect(accent, origin, Size(x, height), corner)
+                                            val stroke = minOf(2.dp.toPx(), size.width * .02f)
+                                            val marker = x.coerceIn(stroke / 2f, size.width - stroke / 2f)
+                                            drawLine(accent, Offset(marker, top - height * .25f),
+                                                Offset(marker, top + height * 1.25f), stroke)
+                                        }
+                                        val y = top + height * 1.42f
+                                        repeat(11) { i ->
+                                            val x = size.width * i / 10f
+                                            val length = height * (if (i % 5 == 0) .54f else .28f)
+                                            drawLine(color.copy(alpha = .65f), Offset(x, y), Offset(x, y + length), 1.dp.toPx())
+                                        }
                                     }
                                 }
                             }
@@ -844,21 +858,16 @@ internal fun DashboardDial(
     highlight: Color? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val resources = LocalResources.current
     val density = LocalDensity.current
-    val sections = remember(scale, resources, context.theme) {
-        scale.sections.map { GaugeRange(it.start, it.end, Color(resources.getColor(it.color, context.theme))) }
-    }
-    val classic = remember(sections) { sections.map { it.start to (it.end to it.color) } }
-    val tickLabels = remember(scale) { scale.ticks.map(scale::format) }
+    val sections = rememberGaugeRanges(scale)
+    val tickLabels = remember(scale, androidx.compose.ui.platform.LocalConfiguration.current) { scale.ticks.map(scale::format) }
     val progress = scale.normalized(value)
     val animated = rememberAnimatedGaugeProgress(progress ?: 0f)
-    val active = foreground ?: scale.sectionFor(value)?.let { Color(resources.getColor(it.color, context.theme)) } ?: colors.primary
-    val track = if (colors.background.luminance() > .5f) lerp(colors.outline, colors.background, .18f) else colors.surfaceVariant
-    val modern = element.gaugeStyle == DashboardGaugeStyle.PreciseArc || element.gaugeStyle == DashboardGaugeStyle.ThinNeedle
+    val active = foreground ?: scale.sectionFor(value)?.let { sections[scale.sections.indexOf(it)].color } ?: colors.primary
+    val ranges = if (element.gaugeStyle == DashboardGaugeStyle.Sport && foreground != null) emptyList() else sections
+    val outsideLabels = element.gaugeStyle.hasOuterLabels
     val readoutColor = highlight ?: foreground ?: colors.onSurface
-    val below = element.gaugeStyle == DashboardGaugeStyle.Classic || element.gaugeStyle == DashboardGaugeStyle.ThinNeedle
+    val below = element.gaugeStyle.hasFooter
     Column(
         Modifier.fillMaxSize().semantics { contentDescription = title },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -872,22 +881,23 @@ internal fun DashboardDial(
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val edge = minOf(maxWidth, maxHeight)
-            val diameter = if (modern) (edge - 28.dp).coerceAtLeast(1.dp) else edge
-            val measure = remember(scale, diameter, density, modern) {
-                if (modern) renderer.measureNewGaugeDial(scale, diameter, density) else null
+            val diameter = if (outsideLabels) (edge - 28.dp).coerceAtLeast(1.dp) else edge
+            val measure = remember(scale, diameter, density, outsideLabels) {
+                if (outsideLabels) renderer.measureNewGaugeDial(scale, diameter, density, labelScale = (edge.value / 200f).coerceIn(1f, 2f)) else null
             }
             val dialHeight = measure?.height ?: diameter
-            Canvas(Modifier.size(if (modern) diameter + 28.dp else diameter, dialHeight)) {
+            Canvas(Modifier.size(if (outsideLabels) diameter + 28.dp else diameter, dialHeight)) {
                 with(renderer) {
-                    drawDashboardGauge(
-                        element.gaugeStyle, scale, colors, sections, classic, animated().takeIf { progress != null },
-                        active, track, tickLabels, measure,
+                    drawGauge(
+                        element.gaugeStyle, scale, colors, ranges, animated().takeIf { progress != null },
+                        active, tickLabels, measure,
                     )
                 }
             }
             if (!below) {
                 val shift = measure?.let { it.centerY - dialHeight / 2f } ?: 0.dp
-                Box(Modifier.absoluteOffset(y = shift)) {
+                val safeSize = measure?.readoutSize ?: (edge * .52f)
+                Box(Modifier.size(safeSize).absoluteOffset(y = shift), contentAlignment = Alignment.Center) {
                     DashboardDialText(element, formatted, units, fontScale, readoutColor)
                 }
             }
@@ -899,11 +909,16 @@ internal fun DashboardDial(
 @Composable
 private fun DashboardDialText(element: DashboardElement, formatted: String, units: String, fontScale: Float, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(formatted, color = color, fontSize = (element.fontSize * fontScale).sp,
-            lineHeight = (element.fontSize * fontScale).sp,
+        val valueSize = (element.fontSize * fontScale).coerceAtLeast(1f).sp
+        val unitSize = (element.unitFontSize * fontScale).coerceAtLeast(1f).sp
+        Text(formatted, color = color, fontSize = valueSize,
+            modifier = if (element.gaugeStyle.hasFooter) Modifier else Modifier.weight(1f, fill = false),
+            autoSize = TextAutoSize.StepBased(minFontSize = minOf(10f, valueSize.value).sp, maxFontSize = valueSize),
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), lineHeight = 1.em,
             maxLines = 1, fontWeight = FontWeight.Bold, overflow = TextOverflow.Ellipsis)
-        Text(units, color = color, fontSize = (element.unitFontSize * fontScale).sp,
-            lineHeight = (element.unitFontSize * fontScale).sp,
+        Text(units, color = color, fontSize = unitSize,
+            autoSize = TextAutoSize.StepBased(minFontSize = minOf(8f, unitSize.value).sp, maxFontSize = unitSize),
+            lineHeight = 1.em,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

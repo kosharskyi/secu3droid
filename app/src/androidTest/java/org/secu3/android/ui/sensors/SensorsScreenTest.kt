@@ -1058,15 +1058,13 @@ class SensorsScreenTest {
             compose.onNodeWithTag("dial-RPM", useUnmergedTree = true)
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(description)))
         }
-        listOf(SensorGaugeStyle.Current, SensorGaugeStyle.PreciseArc, SensorGaugeStyle.ThinNeedle).forEach { candidate ->
+        SensorGaugeStyle.entries.forEach { candidate ->
             compose.runOnIdle { style.value = candidate }
             compose.onNodeWithTag("dial-RPM", useUnmergedTree = true).assertIsDisplayed()
-            assertReadingDescription("2840")
-        }
-        compose.runOnIdle { reading.value = "not-a-number" }
-        listOf(SensorGaugeStyle.Current, SensorGaugeStyle.PreciseArc, SensorGaugeStyle.ThinNeedle).forEach { candidate ->
-            compose.runOnIdle { style.value = candidate }
-            assertReadingDescription("—")
+            for (sample in listOf("2840", "0", "8000", "not-a-number")) {
+                compose.runOnIdle { reading.value = sample }
+                assertReadingDescription(if (sample == "not-a-number") "—" else sample)
+            }
         }
     }
 

@@ -102,4 +102,7 @@ private fun SensorGaugeStyle.labelResource(): Int = when (this) {
     SensorGaugeStyle.Current -> R.string.sensor_gauge_style_current
     SensorGaugeStyle.PreciseArc -> R.string.sensor_gauge_style_precise_arc
     SensorGaugeStyle.ThinNeedle -> R.string.sensor_gauge_style_thin_needle
+    SensorGaugeStyle.FilledArc -> R.string.dashboard_gauge_style_filled_arc
+    SensorGaugeStyle.TriangularNeedle -> R.string.dashboard_gauge_style_triangular_needle
+    SensorGaugeStyle.Sport -> R.string.gauge_style_sport
 }

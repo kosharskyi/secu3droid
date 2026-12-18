@@ -119,6 +119,7 @@ class DashboardLayoutRepositoryTest {
                 expected = expected.change(fuel.copy(limits = DashboardLimits(
                     listOf(DashboardLimit(DashboardBand.Low, 7.5f, 0xffcc8833)), highlightBackground = true,
                 )))
+                expected = expected.change(factory.elements.first().copy(gaugeStyle = DashboardGaugeStyle.Sport))
                 repo.save(DEFAULT_DESIGN_ID, expected)
                 assertFalse(File(directory, "dashboard-icons/$unused.png").exists())
                 assertTrue(File(directory, "dashboard-icons/$retained.png").exists())

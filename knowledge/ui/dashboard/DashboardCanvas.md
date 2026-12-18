@@ -74,3 +74,7 @@ An assigned key can replace normal volume controls. Keep interception scoped to 
 ## A numeric layer can tint its card only when the group has one reading
 
 Sibling icons have no source binding. Exclude conditional icons and images with tint disabled from the numeric highlight. If grouping changes leave an icon-only rule without a suitable icon, show the alert on the number instead. Keep the original Fuel and Oil assets for saved documents. New cards use the separate FuelLevel and OilPressure outlines.
+
+## Sport uses the layer color only when explicitly supplied
+
+With no foreground override, resolve each segment from its own position in the sensor range. Using the current reading's section for the whole arc would recolor earlier segments whenever the value crosses a threshold. An explicit or inherited layer color takes priority over the section palette.

@@ -328,6 +328,7 @@ private fun gaugeStyleLabel(style: DashboardGaugeStyle): String = stringResource
     DashboardGaugeStyle.PreciseArc -> R.string.sensor_gauge_style_precise_arc
     DashboardGaugeStyle.ThinNeedle -> R.string.sensor_gauge_style_thin_needle
     DashboardGaugeStyle.FilledArc -> R.string.dashboard_gauge_style_filled_arc
+    DashboardGaugeStyle.Sport -> R.string.gauge_style_sport
     DashboardGaugeStyle.TriangularNeedle -> R.string.dashboard_gauge_style_triangular_needle
 })
 

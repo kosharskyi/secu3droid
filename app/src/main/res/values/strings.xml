@@ -581,6 +581,7 @@
     <string name="raw_sensors_frag_add_io8_input_label">Input ADD_I8</string>
 
     <string name="dashboard_gauge_style_filled_arc">Filled arc</string>
+    <string name="gauge_style_sport">Sport · segments</string>
     <string name="dashboard_gauge_style_triangular_needle">Triangular needle</string>
     <string name="dashboard_status_online">Online</string>
     <string name="dashboard_status_connecting">Connecting</string>

@@ -393,6 +393,7 @@
     <string name="raw_sensors_frag_add_io8_input_label">Вход ADD_I8</string>
 
     <string name="dashboard_gauge_style_filled_arc">Заполненная дуга</string>
+    <string name="gauge_style_sport">Спорт · сегменты</string>
     <string name="dashboard_gauge_style_triangular_needle">Треугольная стрелка</string>
     <string name="dashboard_status_online">На связи</string>
     <string name="dashboard_status_connecting">Подключение</string>

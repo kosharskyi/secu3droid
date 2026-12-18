@@ -16,7 +16,7 @@ Keep the persisted keys `writeLog` and `alwaysWriteLog` and their false defaults
 
 ## Sensor gauge style defaults to the precise arc without repairing storage
 
-The stable `sensor_gauge_style` values are `current`, `precise_arc`, and `thin_needle`. Missing or unknown values resolve to `precise_arc` in memory without writing a replacement. Explicitly stored `current` and `thin_needle` values remain selected; the older-sensor and per-gauge numeric preferences remain independent.
+The stable `sensor_gauge_style` values are `current`, `precise_arc`, `thin_needle`, `filled_arc`, `triangular_needle`, and `sport`. Classic is the only choice whose sensor key (`current`) differs from its dashboard preference key (`classic`). Missing or unknown values resolve to `precise_arc` in memory without writing a replacement. Explicitly stored `current` and `thin_needle` values remain selected; the older-sensor and per-gauge numeric preferences remain independent.
 
 ## Injection timing display stores one shared presentation convention
 
@@ -24,7 +24,7 @@ The stable `injection_timing_mode` values are `btdc_720`, `atdc_720`, `btdc_360`
 
 ## Legacy dashboard settings seed the factory layout
 
-`dashboard_left_gauge` and `dashboard_right_gauge` store `GaugeType.name`; missing or unknown names resolve in memory to RPM and vehicle speed respectively without repairing storage. `dashboard_gauge_style` stores one of `classic`, `precise_arc`, `thin_needle`, `filled_arc`, or `triangular_needle`; missing or unknown values resolve in memory to Filled Arc without repairing storage. The dashboard layout repository reads them together until the user saves a layout. An explicit factory reset uses RPM, speed, and Filled Arc.
+`dashboard_left_gauge` and `dashboard_right_gauge` store `GaugeType.name`; missing or unknown names resolve in memory to RPM and vehicle speed respectively without repairing storage. `dashboard_gauge_style` stores one of `classic`, `precise_arc`, `thin_needle`, `filled_arc`, `triangular_needle`, or `sport`; missing or unknown values resolve in memory to Filled Arc without repairing storage. The dashboard layout repository reads them together until the user saves a layout. An explicit factory reset uses RPM, speed, and Filled Arc.
 
 ## Fuel consumption calibration is independent of the ECU injector parameter
 

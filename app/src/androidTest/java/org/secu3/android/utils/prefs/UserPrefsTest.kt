@@ -167,6 +167,9 @@ class UserPrefsTest {
             assertEquals(GaugeType.MAP2.name, persisted[leftKey])
             assertEquals(GaugeType.CONSUMED_FUEL.name, persisted[rightKey])
             assertEquals(DashboardGaugeStyle.FilledArc.preferenceValue, persisted[styleKey])
+            fixture.prefs.setSensorGaugeStyle(SensorGaugeStyle.Sport)
+            assertEquals("sport", fixture.dataStore.data.first()[sensorStyleKey])
+            assertEquals(SensorGaugeStyle.Sport, fixture.prefs.settings.first().sensorGaugeStyle)
         } finally {
             fixture.close()
         }

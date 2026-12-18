@@ -42,8 +42,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
@@ -59,7 +57,6 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.height
 import org.secu3.android.R
@@ -451,35 +448,25 @@ private fun GaugeCard(item: GaugeItem, gaugeStyle: SensorGaugeStyle, injectionTi
                 }
             } else {
                 Spacer(Modifier.weight(1f))
-                val dialLabelOverflow = if (gaugeStyle == SensorGaugeStyle.Current) 0.dp else 14.dp
+                val style = gaugeStyle.dial
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-                val dialMeasure = if (gaugeStyle == SensorGaugeStyle.Current) null else remember(type, dialContentWidth, density, dialLabelOverflow, configuration, injectionTimingMode) {
-                    renderer.measureNewGaugeDial(scale, dialContentWidth, density, dialLabelOverflow)
-                }
+                val dialMeasure = if (style.hasOuterLabels) remember(scale, dialContentWidth, density, configuration) {
+                    renderer.measureNewGaugeDial(scale, dialContentWidth, density)
+                } else null
                 val bodyHeight = dialMeasure?.height ?: dialContentWidth
                 Box(
                     Modifier.width(dialContentWidth).height(bodyHeight).testTag("gauge-body-${type.name}"),
                     contentAlignment = Alignment.TopCenter,
                 ) {
-                    if (gaugeStyle == SensorGaugeStyle.Current) {
-                        GaugeDial(scale, renderer, progress, Modifier.fillMaxSize().testTag("dial-${type.name}").semantics { contentDescription = dialDescription })
-                    } else {
-                        NewGaugeDial(
-                            scale = scale,
-                            renderer = renderer,
-                            progress = progress,
-                            formattedValue = formattedValue,
-                            unit = stringResource(presentation.units),
-                            style = gaugeStyle,
-                            dialMeasure = requireNotNull(dialMeasure),
-                            modifier = Modifier.requiredWidth(dialContentWidth + dialLabelOverflow * 2f).height(bodyHeight)
-                                .testTag("dial-${type.name}").semantics { contentDescription = dialDescription },
-                        )
-                    }
+                    NewGaugeDial(
+                        scale, renderer, progress, formattedValue, stringResource(presentation.units), style, dialMeasure,
+                        modifier = Modifier.requiredWidth(dialContentWidth + if (style.hasOuterLabels) 28.dp else 0.dp)
+                            .height(bodyHeight).testTag("dial-${type.name}").semantics { contentDescription = dialDescription },
+                    )
                 }
             }
-            if (!item.state.isNumericView && (gaugeStyle == SensorGaugeStyle.Current || gaugeStyle == SensorGaugeStyle.ThinNeedle)) {
+            if (!item.state.isNumericView && gaugeStyle.dial.hasFooter) {
                 Spacer(Modifier.height(4.dp))
                 Column(
                     if (gaugeStyle == SensorGaugeStyle.ThinNeedle) Modifier.clearAndSetSemantics {} else Modifier,
@@ -489,7 +476,7 @@ private fun GaugeCard(item: GaugeItem, gaugeStyle: SensorGaugeStyle, injectionTi
                         formattedValue,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                         color = colors.onSurface,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                         fontSize = 24.sp,
                         maxLines = 1,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -524,18 +511,6 @@ private fun rememberGaugeProgress(scale: GaugeScale, value: Float?, enabled: Boo
             val progressReader: () -> Float? = { animatedProgress() }
             progressReader
         }
-    }
-}
-
-@Composable
-private fun GaugeDial(scale: GaugeScale, renderer: GaugeDialRenderer, progress: () -> Float?, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val resources = androidx.compose.ui.platform.LocalResources.current
-    val sections = remember(scale, resources, context.theme) { scale.sections.map { it.start to (it.end to Color(resources.getColor(it.color, context.theme))) } }
-    val tickLabels = remember(scale, androidx.compose.ui.platform.LocalConfiguration.current) { scale.ticks.map(scale::format) }
-    val colors = MaterialTheme.colorScheme
-    Canvas(modifier.aspectRatio(1f)) {
-        with(renderer) { drawClassicGauge(scale, colors, sections, tickLabels, progress()) }
     }
 }
 

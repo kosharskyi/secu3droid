@@ -14,9 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
-import org.secu3.android.models.SensorGaugeStyle
+import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.ui.sensors.models.GaugeScale
 import org.secu3.android.ui.sensors.models.GaugeTick
 import kotlin.math.sqrt
@@ -41,7 +42,26 @@ internal data class NewGaugeDialMeasure(
     val faceRadius: Dp,
     val labelTextSizePx: Float,
     val labels: List<NewGaugeDialLabel>,
-)
+) {
+    // Two 5dp arcs, a 3dp gap and 8dp of text clearance.
+    val readoutSize get() = (faceRadius - 18.5.dp).coerceAtLeast(0.dp) * sqrt(2f)
+}
+
+@Composable
+internal fun rememberGaugeRanges(scale: GaugeScale): List<GaugeRange> {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val surface = MaterialTheme.colorScheme.surface
+    return remember(scale, resources, context.theme, surface) {
+        scale.sections.map { section ->
+            val color = Color(resources.getColor(section.color, context.theme))
+            val contrast = if (surface.luminance() > .5f && color.luminance() > .45f) {
+                lerp(color, Color.Black, .35f)
+            } else color
+            GaugeRange(section.start, section.end, contrast)
+        }
+    }
+}
 
 @Composable
 internal fun NewGaugeDial(
@@ -50,49 +70,30 @@ internal fun NewGaugeDial(
     progress: () -> Float?,
     formattedValue: String,
     unit: String,
-    style: SensorGaugeStyle,
-    dialMeasure: NewGaugeDialMeasure,
+    style: DashboardGaugeStyle,
+    dialMeasure: NewGaugeDialMeasure?,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val sections = remember(scale, resources, context.theme) {
-        scale.sections.map { section ->
-            GaugeRange(section.start, section.end, Color(resources.getColor(section.color, context.theme)))
-        }
-    }
+    val sections = rememberGaugeRanges(scale)
     val colors = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-    Box(modifier) {
+    val tickLabels = remember(scale, androidx.compose.ui.platform.LocalConfiguration.current) { scale.ticks.map(scale::format) }
+    Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            with(renderer) { drawGaugeCanvas(
-                scale = scale,
-                colors = colors,
-                sections = sections,
-                normalized = progress(),
-                style = style,
-                faceRadius = with(density) { dialMeasure.faceRadius.toPx() },
-                arcCenterY = with(density) { dialMeasure.centerY.toPx() },
-                labelTextSize = dialMeasure.labelTextSizePx,
-                labels = dialMeasure.labels,
-            ) }
+            with(renderer) {
+                drawGauge(style, scale, colors, sections, progress(), colors.primary, tickLabels, dialMeasure)
+            }
         }
-        if (style == SensorGaugeStyle.PreciseArc) {
-            val outerStrokeWidth = 5.dp
-            val blueStrokeWidth = 5.dp
-            val interArcGap = 3.dp
-            val textClearance = 8.dp
-            val outerRadius = dialMeasure.faceRadius
-            val blueCenterRadius = outerRadius - outerStrokeWidth / 2f - interArcGap - blueStrokeWidth / 2f
-            val blueInnerEdgeRadius = blueCenterRadius - blueStrokeWidth / 2f
-            val readoutSize = (blueInnerEdgeRadius - textClearance) * sqrt(2f)
-            val dialCenterY = dialMeasure.centerY
+        if (!style.hasFooter) {
+            val bounds = if (dialMeasure != null) {
+                val readoutSize = dialMeasure.readoutSize
+                Modifier.size(readoutSize).align(Alignment.TopCenter).offset(y = dialMeasure.centerY - readoutSize / 2f)
+            } else Modifier.fillMaxSize(.52f)
             GaugeReadout(
                 formattedValue = formattedValue,
                 unit = unit,
                 color = colors.onSurface,
                 unitColor = colors.onSurfaceVariant,
-                modifier = Modifier.size(readoutSize).align(Alignment.TopCenter).offset(y = dialCenterY - readoutSize / 2f),
+                modifier = bounds,
                 maxFontSize = 28.sp,
             )
         }
