@@ -65,7 +65,7 @@ class DashboardContentTest {
     val compose = createComposeRule()
 
     @Test
-    fun allDialStylesShowTheSameReadingInBothThemes() {
+    fun analogDialsExposeReadingsWithoutNumericFootersInBothThemes() {
         var dark by mutableStateOf(false)
         var preview by mutableStateOf(DashboardCondition.Active)
         val dials = DashboardGaugeStyle.entries.mapIndexed { index, style ->
@@ -87,8 +87,14 @@ class DashboardContentTest {
         }
         for (theme in listOf(false, true)) {
             compose.runOnIdle { dark = theme }
-            compose.onAllNodes(hasText(catalog.formatValue(GaugeType.RPM, 3360f)), useUnmergedTree = true)
-                .assertCountEquals(dials.size)
+            val reading = catalog.formatValue(GaugeType.RPM, 3360f)
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val units = context.getString(catalog.gauge(GaugeType.RPM).units)
+            compose.onAllNodes(hasText(reading), useUnmergedTree = true).assertCountEquals(4)
+            compose.onAllNodes(
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "$reading $units"),
+                useUnmergedTree = true,
+            ).assertCountEquals(2)
             if (InstrumentationRegistry.getArguments().getString("captureDesignScreenshots") == "true") {
                 val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
                 val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
@@ -96,7 +102,7 @@ class DashboardContentTest {
             }
         }
         compose.runOnIdle { preview = DashboardCondition.Unavailable }
-        compose.onAllNodes(hasText("—"), useUnmergedTree = true).assertCountEquals(dials.size)
+        compose.onAllNodes(hasText("—"), useUnmergedTree = true).assertCountEquals(4)
     }
 
     @Test

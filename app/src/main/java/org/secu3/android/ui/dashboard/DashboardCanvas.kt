@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -867,9 +868,12 @@ internal fun DashboardDial(
     val ranges = if (element.gaugeStyle == DashboardGaugeStyle.Sport && foreground != null) emptyList() else sections
     val outsideLabels = element.gaugeStyle.hasOuterLabels
     val readoutColor = highlight ?: foreground ?: colors.onSurface
-    val below = element.gaugeStyle.hasFooter
+    val analog = element.gaugeStyle.hasFooter
     Column(
-        Modifier.fillMaxSize().semantics { contentDescription = title },
+        Modifier.fillMaxSize().semantics {
+            contentDescription = title
+            if (analog) stateDescription = "$formatted $units".trim()
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (element.showDialTitle != false) {
@@ -890,19 +894,32 @@ internal fun DashboardDial(
                 with(renderer) {
                     drawGauge(
                         element.gaugeStyle, scale, colors, ranges, animated().takeIf { progress != null },
-                        active, tickLabels, measure,
+                        active, tickLabels, measure, inlineUnits = analog,
                     )
                 }
             }
-            if (!below) {
-                val shift = measure?.let { it.centerY - dialHeight / 2f } ?: 0.dp
+            val shift = measure?.let { it.centerY - dialHeight / 2f } ?: 0.dp
+            if (analog) {
+                val radius = measure?.faceRadius ?: (edge * .46f)
+                val caption = scale.multiplierLabel?.let { stringResource(R.string.dashboard_rpm_caption, it) } ?: units
+                val unitSize = (element.unitFontSize * fontScale).coerceAtLeast(1f).sp
+                Box(
+                    Modifier.size(radius * 1.12f, radius * .26f).absoluteOffset(y = shift + radius * .82f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        caption, modifier = Modifier.clearAndSetSemantics {}, color = readoutColor,
+                        fontSize = unitSize, lineHeight = 1.em, maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = minOf(5f, unitSize.value).sp, maxFontSize = unitSize),
+                    )
+                }
+            } else {
                 val safeSize = measure?.readoutSize ?: (edge * .52f)
                 Box(Modifier.size(safeSize).absoluteOffset(y = shift), contentAlignment = Alignment.Center) {
                     DashboardDialText(element, formatted, units, fontScale, readoutColor)
                 }
             }
         }
-        if (below) DashboardDialText(element, formatted, units, fontScale, readoutColor)
     }
 }
 
@@ -912,7 +929,7 @@ private fun DashboardDialText(element: DashboardElement, formatted: String, unit
         val valueSize = (element.fontSize * fontScale).coerceAtLeast(1f).sp
         val unitSize = (element.unitFontSize * fontScale).coerceAtLeast(1f).sp
         Text(formatted, color = color, fontSize = valueSize,
-            modifier = if (element.gaugeStyle.hasFooter) Modifier else Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = false),
             autoSize = TextAutoSize.StepBased(minFontSize = minOf(10f, valueSize.value).sp, maxFontSize = valueSize),
             style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), lineHeight = 1.em,
             maxLines = 1, fontWeight = FontWeight.Bold, overflow = TextOverflow.Ellipsis)

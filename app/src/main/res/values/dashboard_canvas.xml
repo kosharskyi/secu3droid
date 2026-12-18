@@ -1,4 +1,5 @@
 <resources>
+    <string name="dashboard_rpm_caption">%1$s rpm</string>
     <string name="dashboard_custom_icon">Custom icon</string>
     <string name="dashboard_controls">Dashboard controls</string>
     <string name="dashboard_settings_title">Dashboard settings</string>

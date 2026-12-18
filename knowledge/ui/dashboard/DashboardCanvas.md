@@ -78,3 +78,7 @@ Sibling icons have no source binding. Exclude conditional icons and images with 
 ## Sport uses the layer color only when explicitly supplied
 
 With no foreground override, resolve each segment from its own position in the sensor range. Using the current reading's section for the whole arc would recolor earlier segments whenever the value crosses a threshold. An explicit or inherited layer color takes priority over the section palette.
+
+## Dashboard needle dials reserve no footer height
+
+Classic and Thin Needle share the sensor renderer, but only sensor cards reserve space below the face. On Dashboard the unit caption overlays the lower sector and owns the RPM multiplier, so the renderer must skip its separate multiplier. Keep the exact reading in the dial’s accessibility state without scaling it by the label multiplier. The saved numeric font size takes effect again when switching back to a digital style.

@@ -40,15 +40,16 @@ class GaugeDialRenderer @Inject constructor() {
         activeColor: Color,
         tickLabels: List<String>,
         dialMeasure: NewGaugeDialMeasure?,
+        inlineUnits: Boolean = false,
     ) {
         if (size.minDimension <= 0f) return
         when (style) {
-            DashboardGaugeStyle.Classic -> drawClassicGauge(scale, colors, sections, tickLabels, progress)
+            DashboardGaugeStyle.Classic -> drawClassicGauge(scale, colors, sections, tickLabels, progress, inlineUnits)
             DashboardGaugeStyle.PreciseArc, DashboardGaugeStyle.ThinNeedle -> {
                 val measure = requireNotNull(dialMeasure)
                 drawGaugeCanvas(
                     scale, colors, sections, progress, style, measure.faceRadius.toPx(),
-                    measure.centerY.toPx(), measure.labelTextSizePx, measure.labels,
+                    measure.centerY.toPx(), measure.labelTextSizePx, measure.labels, inlineUnits,
                 )
             }
             DashboardGaugeStyle.FilledArc, DashboardGaugeStyle.TriangularNeedle, DashboardGaugeStyle.Sport -> drawDigitalGauge(
@@ -257,6 +258,7 @@ class GaugeDialRenderer @Inject constructor() {
         arcCenterY: Float,
         labelTextSize: Float,
         labels: List<NewGaugeDialLabel>,
+        inlineUnits: Boolean,
     ) {
         if (faceRadius <= 0f) return
         val outerStrokeWidth = minOf(5.dp.toPx(), faceRadius * .14f)
@@ -321,7 +323,7 @@ class GaugeDialRenderer @Inject constructor() {
             }
             drawDialLabels(labels, colors.onSurfaceVariant, centerX, arcCenterY, labelTextSize)
         }
-        if (labels.isNotEmpty()) scale.multiplierLabel?.let { drawScaleMultiplier(it, colors.onSurfaceVariant, centerX, arcCenterY + radius * .84f, labelTextSize) }
+        if (!inlineUnits && labels.isNotEmpty()) scale.multiplierLabel?.let { drawScaleMultiplier(it, colors.onSurfaceVariant, centerX, arcCenterY + radius * .84f, labelTextSize) }
     }
 
     private fun DrawScope.drawGaugeTicks(
@@ -398,7 +400,7 @@ class GaugeDialRenderer @Inject constructor() {
 
     private fun DrawScope.drawClassicGauge(
         scale: GaugeScale, colors: androidx.compose.material3.ColorScheme, sections: List<GaugeRange>,
-        tickLabels: List<String>, normalized: Float?,
+        tickLabels: List<String>, normalized: Float?, inlineUnits: Boolean,
     ) {
         val cx = size.width / 2f
         val dialSize = size.width
@@ -422,7 +424,7 @@ class GaugeDialRenderer @Inject constructor() {
             val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
             val tip = center + direction * (radius - stroke * .6f)
             val base = center - direction * (radius * .23f)
-            val side = Offset(-direction.y, direction.x) * (radius * .055f)
+            val side = Offset(-direction.y, direction.x) * (radius * if (inlineUnits) .036f else .055f)
             val needle = Path().apply {
                 moveTo(tip.x, tip.y)
                 lineTo(base.x + side.x, base.y + side.y)
@@ -460,7 +462,7 @@ class GaugeDialRenderer @Inject constructor() {
                 val angle = Math.toRadians(tick.angleDegrees.toDouble())
                 canvas.nativeCanvas.drawText(tickLabels[index], cx + kotlin.math.cos(angle).toFloat() * tickLabelRadius, cy + kotlin.math.sin(angle).toFloat() * tickLabelRadius + tickPaint.textSize * .35f, tickPaint)
             }
-            scale.multiplierLabel?.let { label ->
+            if (!inlineUnits) scale.multiplierLabel?.let { label ->
                 val multiplierPaint = NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
                     color = colors.onSurfaceVariant.toArgb()
                     textAlign = NativePaint.Align.CENTER

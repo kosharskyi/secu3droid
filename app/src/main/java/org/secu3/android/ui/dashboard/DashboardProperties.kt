@@ -378,7 +378,8 @@ private fun AppearanceProperties(
         onChange(element.copy(background = it, themeSurface = if (it != null) false else element.themeSurface))
     }
     HorizontalDivider()
-    if (element.kind != DashboardKind.Icon && element.kind != DashboardKind.Group) {
+    val analog = element.kind == DashboardKind.Dial && element.gaugeStyle.hasFooter
+    if (element.kind != DashboardKind.Icon && element.kind != DashboardKind.Group && !analog) {
         NumberField(R.string.dashboard_editor_font_size, "font", element.fontSize, 8f..96f, onSliding) {
             onChange(element.copy(fontSize = it))
         }

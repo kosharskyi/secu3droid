@@ -1,4 +1,5 @@
 <resources>
+    <string name="dashboard_rpm_caption">%1$s об/хв</string>
     <string name="dashboard_custom_icon">Власна іконка</string>
     <string name="dashboard_controls">Дії панелі приладів</string>
     <string name="dashboard_settings_title">Налаштування приладової панелі</string>
