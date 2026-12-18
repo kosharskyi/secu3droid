@@ -51,7 +51,6 @@ internal open class StartScreenViewModel @Inject constructor(
     private var selectedCompanion: BluetoothDevice? = null
     private var usbDevice: UsbDevice? = null
     private val devices = mutableListOf<BluetoothDevice>()
-    var pendingBluetoothPermissions: Array<String> = emptyArray()
     private val bluetoothBondGate = BluetoothBondRequestGate()
     private var pendingBluetoothBondDevice: BluetoothDevice? = null
     private var connectionJob: Job? = null
@@ -94,7 +93,7 @@ internal open class StartScreenViewModel @Inject constructor(
         startRouteCurrent = active
         if (!active) {
             cancelStartPreparation(clearPendingBond = true)
-            pendingBluetoothPermissions = emptyArray()
+            clearBluetoothPermission()
             waitingForBluetoothEnableResult = false
             returnFromLocationSettings = false
             pendingUsbPermission = null
@@ -289,8 +288,26 @@ internal open class StartScreenViewModel @Inject constructor(
         val device = pendingBluetoothBondDevice ?: return
         if (bluetoothSetup.bondState(device) != null) onBondStateChanged(device)
     }
-    fun showBluetoothRationale() { _uiState.value = _uiState.value.copy(showBluetoothRationale = true) }
-    fun dismissBluetoothRationale() { _uiState.value = _uiState.value.copy(showBluetoothRationale = false) }
+    fun setBluetoothPermissionStep(step: BluetoothPermissionStep) {
+        _uiState.value = _uiState.value.copy(bluetoothPermissionStep = step)
+    }
+
+    fun clearBluetoothPermission() {
+        val state = _uiState.value
+        if (state.bluetoothPermissionStep == null) return
+        _uiState.value = state.copy(
+            bluetoothPermissionStep = null,
+            bluetoothPermissionRequestId = state.bluetoothPermissionRequestId + 1,
+        )
+    }
+
+    fun consumeBluetoothPermissionStep(expected: BluetoothPermissionStep, requestId: Long): Boolean {
+        val state = _uiState.value
+        if (state.bluetoothPermissionStep != expected || state.bluetoothPermissionRequestId != requestId) return false
+        clearBluetoothPermission()
+        return true
+    }
+
     fun dismissBluetoothDevices() { _uiState.value = _uiState.value.copy(showBluetoothDevices = false) }
     private fun publishDevices(show: Boolean) {
         _uiState.value = _uiState.value.copy(showBluetoothDevices = show, bluetoothDevices = devices.mapNotNull { d ->
@@ -353,6 +370,7 @@ internal open class StartScreenViewModel @Inject constructor(
     }
     fun cancelConnection() {
         if (connectionManager.isUsbReady) return
+        clearBluetoothPermission()
         cancelPendingUsbPermission()
         connectionJob?.cancel()
         connectionJob = null
@@ -365,6 +383,7 @@ internal open class StartScreenViewModel @Inject constructor(
     }
     fun newUsbDeviceAttached(device: UsbDevice) {
         if (!isStartRouteActive || device.isMassStorageOnly()) return
+        clearBluetoothPermission()
         usbDevice = device
         _uiState.value = _uiState.value.copy(usbDeviceDetected = true)
         refreshConnecting()

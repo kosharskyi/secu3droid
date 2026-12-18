@@ -2,6 +2,7 @@ package org.secu3.android.ui.start
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,7 @@ import android.hardware.usb.UsbManager
 import android.app.PendingIntent
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -19,6 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,14 +56,39 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
     val continueBluetooth = remember { mutableStateOf<(() -> Unit)?>(null) }
     val pendingBluetoothContinuation = rememberSaveable { mutableStateOf(false) }
     val startRouteIsCurrent: () -> Boolean = {
-        activity.rootNavigationController?.currentDestination?.route == START_ROUTE
+        activity.rootNavigationController?.currentBackStackEntry === entry
     }
-    val btPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        val requested = vm.pendingBluetoothPermissions.isNotEmpty()
-        vm.pendingBluetoothPermissions = emptyArray()
-        if (requested && startRouteIsCurrent() && grants.isNotEmpty() && grants.values.all { it }) {
-            if (vm.isStartRouteActive) coroutineScope.launch { continueBluetooth.value?.invoke() }
-            else pendingBluetoothContinuation.value = true
+    fun missingPermissions() = vm.bluetoothPermissionPolicy
+        .connectionPermissions(systemPicker = vm.bluetoothSetup.supportsSystemPicker)
+        .filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+
+    fun permissionMessage(message: Int) {
+        activity.uiMessageQueue.publish(message, UiMessageDuration.SHORT, scope = START_ROUTE)
+    }
+
+    val requestId = state.bluetoothPermissionRequestId
+    fun finishPermissionRequest(step: BluetoothPermissionStep, grants: Map<String, Boolean>? = null) {
+        if (!vm.consumeBluetoothPermissionStep(step, requestId) || !startRouteIsCurrent() || grants?.isEmpty() == true) return
+        val missing = missingPermissions()
+        when {
+            missing.isEmpty() -> {
+                if (vm.isStartRouteActive) coroutineScope.launch { continueBluetooth.value?.invoke() }
+                else pendingBluetoothContinuation.value = true
+            }
+            missing.any { grants?.get(it) == false && !activity.shouldShowRequestPermissionRationale(it) } ->
+                vm.setBluetoothPermissionStep(BluetoothPermissionStep.SETTINGS)
+            else -> permissionMessage(R.string.bluetooth_permission_denied)
+        }
+    }
+
+    val btPermissionLauncher = key(requestId) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+            finishPermissionRequest(BluetoothPermissionStep.REQUESTING, grants)
+        }
+    }
+    val permissionSettingsLauncher = key(requestId) {
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            finishPermissionRequest(BluetoothPermissionStep.IN_SETTINGS)
         }
     }
     val btEnableLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -74,7 +102,7 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
     }, vm::onCompanionSelected)
     val checkBluetoothConfiguration: () -> Unit = {
         when {
-            !vm.isStartRouteActive -> Unit
+            !vm.isStartRouteActive || vm.selectedUsbDevice() != null -> Unit
             !vm.isBtEnabled() -> {
                 vm.markBluetoothEnableRequested()
                 btEnableLauncher.launch(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
@@ -89,6 +117,37 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
             }
         }
     }
+    fun requestBluetoothPermissions(explain: Boolean) {
+        val missing = missingPermissions()
+        when {
+            missing.isEmpty() -> {
+                vm.clearBluetoothPermission()
+                checkBluetoothConfiguration()
+            }
+            explain && missing.any(activity::shouldShowRequestPermissionRationale) ->
+                vm.setBluetoothPermissionStep(BluetoothPermissionStep.RATIONALE)
+            else -> {
+                vm.setBluetoothPermissionStep(BluetoothPermissionStep.REQUESTING)
+                btPermissionLauncher.launch(missing.toTypedArray())
+            }
+        }
+    }
+
+    fun openPermissionSettings() {
+        vm.setBluetoothPermissionStep(BluetoothPermissionStep.IN_SETTINGS)
+        try {
+            permissionSettingsLauncher.launch(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+            )
+        } catch (_: ActivityNotFoundException) {
+            vm.clearBluetoothPermission()
+            permissionMessage(R.string.bluetooth_settings_unavailable)
+        } catch (_: SecurityException) {
+            vm.clearBluetoothPermission()
+            permissionMessage(R.string.bluetooth_settings_unavailable)
+        }
+    }
+
     SideEffect { continueBluetooth.value = checkBluetoothConfiguration }
     val requestUsbPermissionOrConnect = ConnectionEntryEffect(entry, activity, vm) {
         pendingBluetoothContinuation.value = false
@@ -142,22 +201,21 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
                 onConnectOrCancel = { inProgress ->
                     if (inProgress) vm.cancelConnection()
                     else if (vm.selectedUsbDevice() != null) requestUsbPermissionOrConnect(vm.selectedUsbDevice())
-                    else {
-                        val permissions = vm.bluetoothPermissionPolicy.connectionPermissions(systemPicker = vm.bluetoothSetup.supportsSystemPicker)
-                        if (permissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) {
-                            checkBluetoothConfiguration()
-                        } else {
-                            vm.pendingBluetoothPermissions = permissions
-                            if (permissions.any { activity.shouldShowRequestPermissionRationale(it) }) vm.showBluetoothRationale()
-                            else btPermissionLauncher.launch(permissions)
-                        }
+                    else if (vm.uiState.value.bluetoothPermissionStep == null && requestId == vm.uiState.value.bluetoothPermissionRequestId) {
+                        requestBluetoothPermissions(explain = true)
                     }
                 },
                 onLogs = { activity.openLogs() }, onSettings = { activity.openSettings() },
                 onBluetoothDeviceSelected = { address -> vm.selectBluetoothDevice(address) },
                 onBluetoothSheetDismissed = { vm.cancelBtDiscovery(); vm.dismissBluetoothDevices() },
-                onRationaleConfirmed = { vm.dismissBluetoothRationale(); btPermissionLauncher.launch(vm.pendingBluetoothPermissions) },
-                onRationaleCancelled = vm::dismissBluetoothRationale,
+                onPermissionConfirmed = {
+                    when (vm.uiState.value.bluetoothPermissionStep) {
+                        BluetoothPermissionStep.RATIONALE -> requestBluetoothPermissions(explain = false)
+                        BluetoothPermissionStep.SETTINGS -> openPermissionSettings()
+                        else -> Unit
+                    }
+                },
+                onPermissionCancelled = vm::clearBluetoothPermission,
             ),
         )
     }

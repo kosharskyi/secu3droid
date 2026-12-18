@@ -67,8 +67,15 @@
     <string name="about_license">Лицензия GNU GPL v3</string>
     <string name="about_sources">Исходный код</string>
 
-    <string name="permission_rationale_title">Необходимо дать разрешения</string>
-    <string name="permission_rationale_message">Приложение не собирает и не использует ваши геоданные. Это ограничения операционной системы, запрашивать разрешения на геоданные вместе с блютузом</string>
+    <string name="permission_rationale_title">Устройства поблизости</string>
+    <string name="permission_rationale_message">Разрешите доступ к устройствам поблизости, чтобы найти Bluetooth-адаптер и подключиться к ЭБУ.</string>
+    <string name="bluetooth_location_title">Доступ к геолокации</string>
+    <string name="bluetooth_location_rationale">Для поиска Bluetooth-устройств Android требует доступ к геолокации. Приложение не собирает данные о вашем местоположении.</string>
+    <string name="bluetooth_nearby_settings">Чтобы подключиться к ЭБУ, откройте разрешения приложения в настройках Android и разрешите доступ к устройствам поблизости.</string>
+    <string name="bluetooth_location_settings">Чтобы найти Bluetooth-адаптер, откройте разрешения приложения в настройках Android и разрешите доступ к геолокации.</string>
+    <string name="bluetooth_permission_continue">Продолжить</string>
+    <string name="bluetooth_permission_denied">Для подключения к ЭБУ по Bluetooth нужны разрешения.</string>
+    <string name="bluetooth_settings_unavailable">Не удалось открыть настройки приложения.</string>
 
     <string name="download_manager_permission_rationale_title">Необходимо дать разрешение на скачивание</string>
     <string name="download_manager_permission_rationale_message">Это ограничения операционной системы, запрашивать разрешение на доступ к хранилищу для скачивания файлов</string>

@@ -92,8 +92,15 @@
     <string name="about_license">GNU GPL v3 license</string>
     <string name="about_sources">Source code</string>
 
-    <string name="permission_rationale_title">You need to grant permissions to work with the app</string>
-    <string name="permission_rationale_message">The app doesn\'t collect your location data. This is restrictions of android to ask location permission with bluetooth</string>
+    <string name="permission_rationale_title">Nearby devices</string>
+    <string name="permission_rationale_message">Allow access to nearby devices to find the Bluetooth adapter and connect to the ECU.</string>
+    <string name="bluetooth_location_title">Location access</string>
+    <string name="bluetooth_location_rationale">Android requires location access to find Bluetooth devices. The app does not collect your location.</string>
+    <string name="bluetooth_nearby_settings">To connect to the ECU, allow access to nearby devices in the app permissions in Android settings.</string>
+    <string name="bluetooth_location_settings">To find the Bluetooth adapter, allow location access in the app permissions in Android settings.</string>
+    <string name="bluetooth_permission_continue">Continue</string>
+    <string name="bluetooth_permission_denied">Bluetooth connection requires permission.</string>
+    <string name="bluetooth_settings_unavailable">Could not open app settings.</string>
 
     <string name="download_manager_permission_rationale_title">You need to grant permissions to download new version</string>
     <string name="download_manager_permission_rationale_message">This is restrictions of the Android OS to ask access to the storage to download files</string>

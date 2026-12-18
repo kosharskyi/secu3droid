@@ -47,3 +47,7 @@ Retain the selected device until Start is active and unlocked again. Check bondi
 ## Storage-only USB devices must leave Connect available for Bluetooth
 
 The selected attachment controls both the USB hint and the Connect button. Exclude storage-only devices from selection and direct attach requests, while retaining the full snapshot for detach reconciliation. A class-zero device can be a CP2102 with a vendor-specific interface or a flash drive with a mass-storage interface. Composite serial adapters can expose storage alongside their serial interface.
+
+## A Bluetooth permission result belongs to one launcher and one Start entry
+
+A canceled request can return while a later request is waiting at the same step. Clearing the step also advances the ID used to key both Compose launchers. Keep that ID through configuration changes and temporary backgrounding. Leaving Start, canceling, or selecting USB invalidates the request. Consume a matching result before continuing so a duplicate callback cannot repeat the action.

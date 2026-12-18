@@ -457,15 +457,23 @@ class StartScreenContentTest {
 
     @Test fun permissionRationaleOffersConfirmAndCancelCallbacks() {
         val calls = mutableListOf<String>()
+        val step = mutableStateOf(BluetoothPermissionStep.RATIONALE)
         compose.setContent {
-            StartScreenContent(StartScreenState(showBluetoothRationale = true), StartScreenActions(
-                onRationaleConfirmed = { calls += "confirm" }, onRationaleCancelled = { calls += "cancel" },
-            ))
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.5f)) {
+                StartScreenContent(StartScreenState(bluetoothPermissionStep = step.value), StartScreenActions(
+                    onPermissionConfirmed = { calls += "confirm" }, onPermissionCancelled = { calls += "cancel" },
+                ))
+            }
         }
-        compose.onNodeWithText(context.getString(R.string.permission_rationale_title)).assertIsDisplayed()
+        val nearby = android.os.Build.VERSION.SDK_INT >= 31
+        compose.onNodeWithText(context.getString(if (nearby) R.string.permission_rationale_message else R.string.bluetooth_location_rationale)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
-        compose.onNodeWithText(context.getString(R.string.permission_rationale_title)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(android.R.string.ok)).performClick()
-        assertEquals(listOf("cancel", "confirm"), calls)
+        compose.onNodeWithText(context.getString(R.string.bluetooth_permission_continue)).performClick()
+        compose.runOnIdle { step.value = BluetoothPermissionStep.SETTINGS }
+        compose.onNodeWithText(context.getString(if (nearby) R.string.bluetooth_nearby_settings else R.string.bluetooth_location_settings)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.open_settings)).performClick()
+        compose.runOnIdle { step.value = BluetoothPermissionStep.IN_SETTINGS }
+        compose.onNodeWithText(context.getString(R.string.open_settings)).assertDoesNotExist()
+        assertEquals(listOf("cancel", "confirm", "confirm"), calls)
     }
 }

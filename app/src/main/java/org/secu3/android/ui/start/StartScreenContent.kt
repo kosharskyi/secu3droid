@@ -61,13 +61,16 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 
 data class StartBluetoothDevice(val id: String, val name: String)
 
+enum class BluetoothPermissionStep { RATIONALE, REQUESTING, SETTINGS, IN_SETTINGS }
+
 data class StartScreenState(
     val connecting: Boolean = false,
     val usbDeviceDetected: Boolean = false,
     val usbAwaitingEcu: Boolean = false,
     val showBluetoothDevices: Boolean = false,
     val bluetoothDevices: List<StartBluetoothDevice> = emptyList(),
-    val showBluetoothRationale: Boolean = false,
+    val bluetoothPermissionStep: BluetoothPermissionStep? = null,
+    val bluetoothPermissionRequestId: Long = 0,
 )
 
 data class StartScreenActions(
@@ -76,8 +79,8 @@ data class StartScreenActions(
     val onSettings: () -> Unit = {},
     val onBluetoothDeviceSelected: (id: String) -> Unit = {},
     val onBluetoothSheetDismissed: () -> Unit = {},
-    val onRationaleConfirmed: () -> Unit = {},
-    val onRationaleCancelled: () -> Unit = {},
+    val onPermissionConfirmed: () -> Unit = {},
+    val onPermissionCancelled: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -186,12 +189,21 @@ fun StartScreenContent(
                         }
                     }
                 }
-                if (state.showBluetoothRationale) {
+                val step = state.bluetoothPermissionStep
+                if (step == BluetoothPermissionStep.RATIONALE || step == BluetoothPermissionStep.SETTINGS) {
+                    val settings = step == BluetoothPermissionStep.SETTINGS
+                    val nearby = android.os.Build.VERSION.SDK_INT >= 31
                     ConfirmationDialog(
-                        title = R.string.permission_rationale_title,
-                        message = R.string.permission_rationale_message,
-                        onConfirm = actions.onRationaleConfirmed,
-                        onCancel = actions.onRationaleCancelled,
+                        title = if (nearby) R.string.permission_rationale_title else R.string.bluetooth_location_title,
+                        message = when {
+                            settings && nearby -> R.string.bluetooth_nearby_settings
+                            settings -> R.string.bluetooth_location_settings
+                            nearby -> R.string.permission_rationale_message
+                            else -> R.string.bluetooth_location_rationale
+                        },
+                        confirmLabel = if (settings) R.string.open_settings else R.string.bluetooth_permission_continue,
+                        onConfirm = actions.onPermissionConfirmed,
+                        onCancel = actions.onPermissionCancelled,
                     )
                 }
             }

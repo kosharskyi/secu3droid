@@ -17,6 +17,7 @@ import org.secu3.android.connection.Reconnecting
 import org.secu3.android.connection.UsbAwaitingEcu
 import org.secu3.android.connection.UsbReconnecting
 import org.secu3.android.connection.UsbReconnectingAwaitingEcu
+import org.secu3.android.ui.start.BluetoothPermissionStep
 import org.secu3.android.ui.start.StartScreenViewModel
 
 class ActivityNavigationResumeTest {
@@ -141,15 +142,38 @@ class ActivityNavigationResumeTest {
         }
     }
 
+    @Test fun bluetoothPermissionReturnsAreConsumedOnceAndExpireOnLeave() = withActivity { scenario ->
+        scenario.onActivity { activity ->
+            startViewModel(activity).setBluetoothPermissionStep(BluetoothPermissionStep.IN_SETTINGS)
+        }
+        scenario.recreate()
+        idle()
+        scenario.onActivity { activity ->
+            val vm = startViewModel(activity)
+            val settingsId = vm.uiState.value.bluetoothPermissionRequestId
+            assertEquals(false, vm.consumeBluetoothPermissionStep(BluetoothPermissionStep.REQUESTING, settingsId))
+            assertEquals(true, vm.consumeBluetoothPermissionStep(BluetoothPermissionStep.IN_SETTINGS, settingsId))
+            assertEquals(false, vm.consumeBluetoothPermissionStep(BluetoothPermissionStep.IN_SETTINGS, settingsId))
+            vm.setBluetoothPermissionStep(BluetoothPermissionStep.REQUESTING)
+            val oldId = vm.uiState.value.bluetoothPermissionRequestId
+            vm.onStartRouteActive(false)
+            assertEquals(null, vm.uiState.value.bluetoothPermissionStep)
+            vm.onStartRouteActive(true)
+            vm.setBluetoothPermissionStep(BluetoothPermissionStep.REQUESTING)
+            assertEquals(false, vm.consumeBluetoothPermissionStep(BluetoothPermissionStep.REQUESTING, oldId))
+            assertEquals(true, vm.consumeBluetoothPermissionStep(BluetoothPermissionStep.REQUESTING, vm.uiState.value.bluetoothPermissionRequestId))
+        }
+    }
+
     @Test fun temporaryActivityBackgroundPreservesStartPermissionContinuations() = withActivity { scenario ->
         scenario.onActivity { activity ->
             val startViewModel = startViewModel(activity)
-            startViewModel.pendingBluetoothPermissions = arrayOf("android.permission.BLUETOOTH_CONNECT")
+            startViewModel.setBluetoothPermissionStep(BluetoothPermissionStep.REQUESTING)
             startViewModel.markLocationSettingsLaunched()
 
             startViewModel.onStartActivityForegrounded(false)
 
-            assertEquals(listOf("android.permission.BLUETOOTH_CONNECT"), startViewModel.pendingBluetoothPermissions.toList())
+            assertEquals(BluetoothPermissionStep.REQUESTING, startViewModel.uiState.value.bluetoothPermissionStep)
             assertEquals(true, startViewModel.consumeLocationSettingsReturn())
             startViewModel.onStartActivityForegrounded(true)
         }
