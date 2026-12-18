@@ -1,12 +1,19 @@
 package org.secu3.android.ui.logger
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -29,6 +36,7 @@ import org.secu3.android.ui.sensors.models.GaugeItem
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import org.secu3.android.utils.logger.LocalLogRecord
 import org.secu3.android.utils.logger.LogEvent
+import org.secu3.android.utils.logger.LogPlaybackSpeed
 import org.secu3.android.utils.logger.LogPlaybackState
 import org.secu3.android.utils.logger.LogSample
 import org.secu3.android.utils.logger.LogTimelineEvent
@@ -89,5 +97,90 @@ class LogPlayerScreenTest {
         assertEquals(top(0), top(2))
         compose.onNodeWithTag("log-player-events").assertExists()
         compose.onNodeWithTag("log-player-event-Mark1").assertExists()
+    }
+
+    @Test
+    fun shortWindowsKeepControlsAndNumericReadingsVisibleAcrossFontScales() {
+        val size = mutableStateOf(640 to 320)
+        val scale = mutableStateOf(1f)
+        val duration = 7_200_000L
+        val sample = LogSample(1L, 1000L, LocalLogRecord(1000L, FloatArray(GaugeType.entries.size), 0, 7))
+        val events = LogEvent.entries.map { LogTimelineEvent(1000L, it) }
+        val state = LogPlaybackState.Ready(duration, 3, events, sample, 1000L, false)
+        var speed = LogPlaybackSpeed.Normal
+        var steps = 0
+        val gauges = GaugeType.entries.take(4).mapIndexed { index, type ->
+            GaugeItem(GaugeState(gaugeType = type, idx = index, isNumericView = true), "10")
+        }
+        val renderer = GaugeDialRenderer()
+        val catalog = SensorPresentationCatalog()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, scale.value)) {
+                SecuComposeTheme {
+                    Box(Modifier.requiredSize(size.value.first.dp, size.value.second.dp)
+                        .consumeWindowInsets(PaddingValues(128.dp))) {
+                        LogPlayerScreen(
+                            "log.s3l", state, {}, {}, {}, { steps += it }, { speed = it }, {}, {},
+                        ) { playhead ->
+                            SensorsScreen(
+                                gauges, emptyList(), null, null, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                                presentationCatalog = catalog, renderer = renderer, chartEndMillis = playhead,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val windows = listOf(320 to 568, 360 to 800, 560 to 280, 640 to 320, 800 to 360, 800 to 480, 960 to 540, 1280 to 800)
+        for (font in listOf(1f, 1.5f, 2f)) {
+            for (window in windows) {
+                compose.runOnIdle { size.value = window; scale.value = font }
+                fun height(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().size.height
+                val panel = height("log-player-controls")
+                val content = height("log-player-content")
+                val label = "$window at $font: $panel / $content"
+                if (window.second < 480) {
+                    assertTrue(label, panel <= 64 && content >= window.second * .7f)
+                    compose.onNodeWithTag("gauge-value-RPM", useUnmergedTree = true).assertIsDisplayed()
+                } else {
+                    assertTrue(label, content >= 200)
+                }
+                compose.onNodeWithTag("log-player-toggle").assertIsDisplayed()
+                compose.onNodeWithContentDescription(context.getString(R.string.log_player_seek)).assertIsDisplayed()
+            }
+        }
+        compose.runOnIdle { size.value = 320 to 280 }
+        val options = compose.onNodeWithContentDescription(context.getString(R.string.log_player_options))
+        options.performClick()
+        compose.onNodeWithText(context.getString(R.string.log_player_next_record)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, steps) }
+        options.performClick()
+        compose.onNodeWithText(context.getString(R.string.log_player_speed)).performScrollTo().performClick()
+        compose.onNodeWithText(LogPlaybackSpeed.Sixteen.label).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(LogPlaybackSpeed.Sixteen, speed) }
+        options.performClick()
+        compose.onNodeWithText(context.getString(R.string.log_player_fullscreen)).performScrollTo().performClick()
+        compose.onNodeWithTag("log-player-controls").assertDoesNotExist()
+        compose.onNodeWithTag("log-player-event-Mark1").assertExists()
+        compose.onNodeWithContentDescription(context.getString(R.string.log_player_show_controls)).performClick()
+        compose.onNodeWithTag("log-player-compact").assertIsDisplayed()
+    }
+
+    @Test
+    fun singleRecordHasNoTimelineAndCannotPlayOrSeek() {
+        val sample = LogSample(0, 0, LocalLogRecord(0, FloatArray(GaugeType.entries.size), 0, 0))
+        val state = LogPlaybackState.Ready(0, 1, emptyList(), sample, isPlaying = false)
+        compose.setContent {
+            SecuComposeTheme {
+                Box(Modifier.requiredSize(480.dp, 280.dp)) {
+                    LogPlayerScreen("single.csv", state, {}, {}, {}, {}, {}, {}, {}) {}
+                }
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNodeWithTag("log-player-toggle").assertIsNotEnabled()
+        compose.onNodeWithContentDescription(context.getString(R.string.log_player_seek)).assertIsNotEnabled()
+        compose.onNodeWithTag("log-player-events").assertDoesNotExist()
     }
 }

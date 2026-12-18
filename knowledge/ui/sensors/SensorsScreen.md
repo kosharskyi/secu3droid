@@ -77,3 +77,7 @@ Both routes use `SensorCardEditor` with the same Room repository. Treat gauge/ca
 ## Opening the add menu removes the card popup immediately
 
 A card dropdown lives in a separate popup window above the in-screen add buttons. Remove it from composition when the add menu opens. Letting it animate closed would leave its window over the newly expanded buttons during the exit transition. The small add buttons reserve 48dp of clickable layout around each 40dp surface, including the transparent space that used to separate the buttons.
+
+## Size the add menu against the sensor viewport
+
+The log player can leave a short viewport even in a wide window. Three 48 dp actions, the 56 dp FAB and both 16 dp margins need 232 dp along the expansion axis. Expand horizontally in short grids when that width is available, keeping the FAB anchored at the bottom end.

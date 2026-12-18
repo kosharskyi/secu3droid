@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
@@ -709,9 +710,13 @@ class SensorsScreenTest {
         delete.assertIsDisplayed()
     }
 
-    @Test fun addButtonsRespondToTapsOutsideTheVisibleButton() {
+    @Test fun addButtonsRespondToTapsOutsideTheVisibleButton() = verifyAddButtons(Modifier)
+
+    @Test fun shortGridKeepsAllAddButtonsReachable() = verifyAddButtons(Modifier.requiredHeight(144.dp))
+
+    private fun verifyAddButtons(modifier: Modifier) {
         val requestedActions = mutableListOf<String>()
-        compose.setContent { SecuComposeTheme {
+        compose.setContent { SecuComposeTheme { Box(modifier) {
             SensorsScreen(
                 gauges = emptyList(),
                 indicators = emptyList(),
@@ -732,7 +737,7 @@ class SensorsScreenTest {
                 renderer = renderer,
                 onAddChartRequest = { requestedActions += "chart" },
             )
-        } }
+        } } }
 
         val actions = listOf("gauge", "chart", "indicator")
         for (action in actions) {

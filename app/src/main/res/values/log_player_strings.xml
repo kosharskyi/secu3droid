@@ -16,4 +16,6 @@
     <string name="log_player_pause_at_check_engine">Pause at Check Engine</string>
     <string name="log_player_timeline_events">Marks and Check Engine on the timeline</string>
     <string name="log_player_mark">Mark %1$d</string>
+    <string name="log_player_fullscreen">Show sensors full screen</string>
+    <string name="log_player_show_controls">Show playback controls</string>
 </resources>

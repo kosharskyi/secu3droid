@@ -292,7 +292,7 @@ internal fun SensorsScreen(
                 }
             }
         }
-        Column(Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalAlignment = Alignment.End) {
+        val addActions: @Composable () -> Unit = {
             if (fabExpanded) {
                 SensorAddButton("sensors-add-indicator", onClick = { menuFor = null; onAddIndicatorRequest() }) {
                     Icon(painterResource(R.drawable.ic_indicator), stringResource(R.string.sensors_add_indicator))
@@ -312,6 +312,12 @@ internal fun SensorsScreen(
             ) {
                 Icon(painterResource(R.drawable.ic_add), stringResource(R.string.sensors_add))
             }
+        }
+        val menuModifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+        if (maxHeight < 232.dp && maxWidth >= 232.dp) {
+            Row(menuModifier, verticalAlignment = Alignment.CenterVertically) { addActions() }
+        } else {
+            Column(menuModifier, horizontalAlignment = Alignment.End) { addActions() }
         }
     }
 

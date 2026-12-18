@@ -15,4 +15,6 @@
     <string name="log_player_pause_at_check_engine">Пауза при Check Engine</string>
     <string name="log_player_timeline_events">Метки и Check Engine на шкале</string>
     <string name="log_player_mark">Метка %1$d</string>
+    <string name="log_player_fullscreen">Датчики на весь экран</string>
+    <string name="log_player_show_controls">Показать управление воспроизведением</string>
 </resources>

@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -68,6 +70,9 @@ class LogPlayerNavigationTest {
             binary.writeBytes(encoder.encodeBinaryRecord(SensorsPacket(rpm = 3000), 4, LocalTime.MIDNIGHT))
             awaitNavigation()
             compose.activityRule.scenario.onActivity { it.openLogs() }
+            val list = hasScrollToIndexAction()
+            compose.waitUntil(5_000) { compose.onAllNodes(list).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(list).performScrollToKey(csv.absolutePath)
             compose.onNodeWithText(csv.name).assertIsDisplayed().performClick()
 
             var player = currentViewModel(LOG_PLAYER_ROUTE, LogPlayerViewModel::class.java)
@@ -102,12 +107,18 @@ class LogPlayerNavigationTest {
             assertEventActive(LogEvent.Mark2)
             awaitTag("sensor-chart-plot-RPM", useUnmergedTree = true)
 
+            compose.onNodeWithContentDescription(context.getString(R.string.log_player_fullscreen)).performClick()
+            compose.onNodeWithTag("log-player-controls").assertDoesNotExist()
             compose.activityRule.scenario.recreate()
             player = currentViewModel(LOG_PLAYER_ROUTE, LogPlayerViewModel::class.java)
             assertEquals(csv.name, player.filename)
             awaitPausedAt(player, 2)
             assertEventActive(LogEvent.Mark2)
             awaitTag(card)
+            compose.onNodeWithContentDescription(context.getString(R.string.log_player_show_controls)).assertIsDisplayed()
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.onNodeWithTag("log-player-toggle").assertIsDisplayed()
+            awaitPausedAt(player, 2)
 
             compose.runOnIdle {
                 player.seekTo(180_000L)
@@ -135,6 +146,8 @@ class LogPlayerNavigationTest {
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             compose.waitForIdle()
             compose.activityRule.scenario.onActivity { assertEquals(LOGS_ROUTE, it.rootNavigationController?.currentDestination?.route) }
+            compose.onNodeWithText(csv.name).assertIsDisplayed()
+            compose.onNode(list).performScrollToKey(binary.absolutePath)
             compose.onNodeWithText(binary.name).assertIsDisplayed().performClick()
             val binaryPlayer = currentViewModel(LOG_PLAYER_ROUTE, LogPlayerViewModel::class.java)
             compose.waitUntil(10_000) { playable(binaryPlayer) != null }
@@ -142,7 +155,7 @@ class LogPlayerNavigationTest {
             assertEquals(3000f, playable(binaryPlayer)?.sample?.gauge(GaugeType.RPM, 16_000))
             assertEventActive(LogEvent.Mark3)
             compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
-            compose.onNodeWithText(csv.name).assertIsDisplayed()
+            compose.onNodeWithText(binary.name).assertIsDisplayed()
 
             compose.activityRule.scenario.onActivity { it.openSensors() }
             currentViewModel(SENSORS_ROUTE, SensorsViewModel::class.java)
