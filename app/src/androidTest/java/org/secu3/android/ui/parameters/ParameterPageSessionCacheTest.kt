@@ -222,6 +222,7 @@ class ParameterPageSessionCacheTest {
             val inbound = UniOutParamPacket().parse(intArrayOf('@'.code, '&'.code) + inboundPayload) as UniOutParamPacket
             usb.emit(inbound)
             await { vm.universalOutputsControl.values.value != null }
+            confirmDbwProbe(usb, vm)
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             queue.onActiveScopeChanged(PARAMETERS_ROUTE)
@@ -308,7 +309,7 @@ class ParameterPageSessionCacheTest {
             val packet = AdcCorrectionsParamPacket().parse(frame) as AdcCorrectionsParamPacket
             usb.emit(packet)
             await { vm.adcCorrectionsControl.values.value != null }
-            delay(150)
+            confirmDbwProbe(usb, vm)
             assertTrue(vm.adcCorrectionsControl.values.value!!.adcCompMode)
             assertEquals(0f, vm.adcCorrectionsControl.values.value!!.mapCorrection)
 
@@ -346,7 +347,7 @@ class ParameterPageSessionCacheTest {
             usb.awaitReadRequest('r', 1)
             usb.emit(AdcCorrectionsParamPacket())
             await { vm.adcCorrectionsControl.values.value != null }
-            delay(150)
+            confirmDbwProbe(usb, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -833,6 +834,7 @@ class ParameterPageSessionCacheTest {
             usb.awaitReadRequest('o', 1)
             usb.emit(StarterParamPacket(starterOff = 120, crankToRunTime = 1.2345f))
             await { vm.starterControl.values.value?.starterOff == 120 }
+            confirmDbwProbe(usb, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -900,6 +902,7 @@ class ParameterPageSessionCacheTest {
                 wallwetModel = 1,
             ))
             await { vm.accelerationControl.values.value?.tpsThreshold == 42 }
+            confirmDbwProbe(usb, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -954,7 +957,6 @@ class ParameterPageSessionCacheTest {
     }
 
     @Test fun ltftMapsOpenFromParametersAfterReadAndTimeoutAndResumeTheSameTab() = runBlocking {
-        compose.activityRule.scenario.onActivity { it.openHome() }
         val usb = installFakeUsb(paramsViewModel(), firmwareOptions = 1 shl 28)
         val ltftTitle = compose.activity.getString(R.string.params_tab_ltft_title)
         val mapsButton = compose.onNodeWithTag("ltft-open-maps")
@@ -970,21 +972,21 @@ class ParameterPageSessionCacheTest {
             }
         }
 
-        fun recentStreamModes(): List<Char> = usb.writes.mapNotNull { bytes ->
+        fun ltftStreamModes(): List<Char> = usb.writes.mapNotNull { bytes ->
             bytes.getOrNull(2)?.toInt()?.toChar()?.takeIf { bytes[1].toInt().toChar() == 'h' }
-        }.takeLast(3)
+        }.dropWhile { it != 'O' }
 
         suspend fun awaitMode(descriptor: Char, count: Int) {
             try {
                 usb.awaitReadRequest(descriptor, count)
             } catch (timeout: TimeoutCancellationException) {
                 val route = compose.runOnUiThread { compose.activity.rootNavigationController?.currentDestination?.route }
-                throw AssertionError("Expected request '$descriptor' #$count on $route; recent modes ${recentStreamModes()}", timeout)
+                throw AssertionError("Expected request '$descriptor' #$count on $route; recent modes ${ltftStreamModes()}", timeout)
             }
         }
 
         try {
-            compose.onNodeWithTag("home-card-parameters").performClick()
+            openParametersAfterUsbConnection()
             compose.onNodeWithText(ltftTitle).performScrollTo().performClick()
             compose.onNodeWithText(ltftTitle).assertIsSelected()
             awaitMode('O', 1)
@@ -997,7 +999,8 @@ class ParameterPageSessionCacheTest {
             assertCurrentRoute(LTFT_MAPS_ROUTE)
             compose.onNodeWithText(compose.activity.getString(R.string.ltft_maps_reading)).assertIsDisplayed()
             awaitMode('"', 1)
-            assertEquals(listOf('O', 'q', '"'), recentStreamModes())
+            val firstRead = listOf('O', 'q', 'P', 'q', '"')
+            assertEquals(firstRead, ltftStreamModes())
 
             compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).performClick()
             compose.waitForIdle()
@@ -1006,7 +1009,7 @@ class ParameterPageSessionCacheTest {
             awaitMode('O', 2)
             compose.onNodeWithTag("ltft_loading").assertIsDisplayed()
             mapsButton.assertDoesNotExist()
-            assertEquals(listOf('"', 'q', 'O'), recentStreamModes())
+            assertEquals(firstRead + listOf('q', 'O'), ltftStreamModes())
 
             compose.waitUntil(15_000) {
                 compose.onAllNodesWithTag("parameter-read-error").fetchSemanticsNodes().isNotEmpty()
@@ -1016,7 +1019,7 @@ class ParameterPageSessionCacheTest {
             compose.waitForIdle()
             assertCurrentRoute(LTFT_MAPS_ROUTE)
             awaitMode('"', 2)
-            assertEquals(listOf('O', 'q', '"'), recentStreamModes())
+            assertEquals(firstRead + listOf('q', 'O', 'q', '"'), ltftStreamModes())
         } finally {
             usb.close()
         }
@@ -1034,7 +1037,7 @@ class ParameterPageSessionCacheTest {
             usb.awaitReadRequest('O', 1)
             usb.emit(LtftParamPacket(mode = 0, learnClt = 12.5f, learnRpm0 = 800))
             await { vm.ltftControl.values.value != null }
-            delay(150)
+            confirmDbwProbe(usb, vm)
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             queue.onActiveScopeChanged(PARAMETERS_ROUTE)
@@ -1130,10 +1133,9 @@ class ParameterPageSessionCacheTest {
     }
 
     @Test fun dbwTabAppearsOnlyAfterReplyAndKeepsTheCurrentPageSelected(): Unit = runBlocking {
-        compose.activityRule.scenario.onActivity { it.openHome() }
         val usb = installFakeUsb(paramsViewModel())
         try {
-            compose.onNodeWithTag("home-card-parameters").performClick()
+            openParametersAfterUsbConnection()
             compose.waitForIdle()
             val starter = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_start_title))
             val dbwTitle = compose.activity.getString(R.string.params_tab_el_throttle_title)
@@ -1167,10 +1169,9 @@ class ParameterPageSessionCacheTest {
     }
 
     @Test fun missingDbwReplyHidesTheTabAndDisablesOnlyApps1Calibration(): Unit = runBlocking {
-        compose.activityRule.scenario.onActivity { it.openHome() }
         val usb = installFakeUsb(paramsViewModel())
         try {
-            compose.onNodeWithTag("home-card-parameters").performClick()
+            openParametersAfterUsbConnection()
             compose.waitForIdle()
             usb.awaitReadRequest('o', 1)
             usb.emit(StarterParamPacket(starterOff = 120))
@@ -1198,10 +1199,9 @@ class ParameterPageSessionCacheTest {
     }
 
     @Test fun secu3tKeepsDbwHiddenWithoutProbing(): Unit = runBlocking {
-        compose.activityRule.scenario.onActivity { it.openHome() }
         val usb = installFakeUsb(paramsViewModel(), firmwareOptions = 1 shl 17)
         try {
-            compose.onNodeWithTag("home-card-parameters").performClick()
+            openParametersAfterUsbConnection()
             compose.waitForIdle()
             usb.awaitReadRequest('o', 1)
             usb.emit(StarterParamPacket(starterOff = 120))
@@ -1341,6 +1341,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(.25f, vm.idlingControl.values.value?.proportionalPositive)
             assertEquals(.375f, vm.idlingControl.values.value?.integralNegative)
             assertEquals(.5f, vm.idlingControl.values.value?.integralPositive)
+            confirmDbwProbe(usb, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -1436,6 +1437,7 @@ class ParameterPageSessionCacheTest {
                 intTimeCost = 31, recoveryDelay = 12, selectedChanels = 0x05,
             ))
             await { vm.knockControl.values.value?.useKnockChannel == 2 }
+            confirmDbwProbe(usb, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -1492,6 +1494,7 @@ class ParameterPageSessionCacheTest {
             usb.awaitReadRequest('m', 1)
             usb.emit(AnglesParamPacket(maxAngle = 4f))
             await { vm.anglesControl.values.value?.maxAngle == 4f }
+            confirmDbwProbe(usb, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -1568,6 +1571,7 @@ class ParameterPageSessionCacheTest {
             usb.awaitReadRequest('k', 1)
             usb.emit(CarburParamPacket(fuelcut_uni = 6, igncut_uni = 41, carbInvers = 2))
             await { vm.carburControl.values.value?.fuelCutOutput == 6 }
+            confirmDbwProbe(usb, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -1666,6 +1670,7 @@ class ParameterPageSessionCacheTest {
             usb.awaitReadRequest('j', 1)
             usb.emit(TemperatureParamPacket(tmpFlags = 0x80, ventOn = 95f, ventOff = 90f, ventPwmFrq = 100, ventTmr = 1.27f))
             await { vm.temperatureControl.values.value?.fanOn == 95f }
+            confirmDbwProbe(usb, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -1877,6 +1882,7 @@ class ParameterPageSessionCacheTest {
             transport.emit(SecurityParamPacket(btFlags = 0xA0, iButton0 = listOf(1, 2, 3, 4, 5, 6), iButton1 = listOf(10, 11, 12, 13, 14, 15)))
             await { vm.securityControl.values.value != null }
             assertFalse(requireNotNull(vm.securityControl.values.value).useImmobilizer)
+            confirmDbwProbe(transport, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -2008,6 +2014,7 @@ class ParameterPageSessionCacheTest {
                 heatingAct = .25f, aflowThrd = 320000f, lambdaSelectedChanel = 0xA5)
             usb.emit(incoming, intArrayOf(0x71, 0x72))
             await { vm.lambdaControl.values.value != null }
+            confirmDbwProbe(usb, vm)
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             queue.onActiveScopeChanged(PARAMETERS_ROUTE)
@@ -2114,6 +2121,7 @@ class ParameterPageSessionCacheTest {
             stage = "emit and receive Gas Dose values"
             usb.emit(GasDoseParamPacket(steps = 120, fcClosing = 10f, lambdaCorrLimitP = 10f, lambdaCorrLimitM = 10f, lambdaStoichval = 14.7f))
             await { vm.gasDoseControl.values.value?.steps == 120f }
+            confirmDbwProbe(usb, vm)
 
             stage = "pause Activity at STARTED and isolate toast scope"
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
@@ -2184,10 +2192,9 @@ class ParameterPageSessionCacheTest {
     }
 
     @Test fun editingEitherEvapThresholdUpdatesBothRowsAndWritesOnePacket() = runBlocking {
-        compose.activityRule.scenario.onActivity { it.openHome() }
         val usb = installFakeUsb(paramsViewModel(), firmwareOptions = 1 shl 28)
         try {
-            compose.onNodeWithTag("home-card-parameters").performClick()
+            openParametersAfterUsbConnection()
             compose.waitForIdle()
             val miscTitle = compose.activity.getString(R.string.params_tab_miscellaneous_title)
             compose.onNodeWithText(miscTitle).performScrollTo().performClick()
@@ -2296,6 +2303,7 @@ class ParameterPageSessionCacheTest {
             usb.awaitReadRequest('%', 1)
             usb.emit(ChokeControlParPacket(smSteps = 120))
             await { vm.chokeControl.values.value?.steps == 120 }
+            confirmDbwProbe(usb, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -2426,7 +2434,6 @@ class ParameterPageSessionCacheTest {
     }
 
     @Test fun parameterDensitySaveUsesBothNewValuesForTheNextInjectionEdit() = runBlocking {
-        compose.activityRule.scenario.onActivity { it.openHome() }
         val usb = installFakeUsb(paramsViewModel(), firmwareOptions = 1 shl 28)
         val injectionTab = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_fuel_injection_title))
         val firstFuel = compose.onNodeWithTag("parameter-primary-fuel-density")
@@ -2451,7 +2458,7 @@ class ParameterPageSessionCacheTest {
         }
 
         try {
-            compose.onNodeWithTag("home-card-parameters").performClick()
+            openParametersAfterUsbConnection()
             injectionTab.performScrollTo().performClick()
             injectionTab.assertIsSelected()
             awaitInjectionRead(1)
@@ -2509,7 +2516,6 @@ class ParameterPageSessionCacheTest {
         val prefs = compose.activity.userPrefs
         val originalMode = prefs.settings.first().injectionTimingMode
         prefs.setInjectionTimingMode(InjectionTimingMode.Btdc720)
-        compose.activityRule.scenario.onActivity { it.openHome() }
         val usb = installFakeUsb(paramsViewModel(), firmwareOptions = 1 shl 28)
         val timingRows = listOf("inj-timing-0", "inj-timing-1", "inj-cranking-0", "inj-cranking-1")
         val input = compose.onNodeWithTag("numeric_value")
@@ -2539,7 +2545,7 @@ class ParameterPageSessionCacheTest {
         }
 
         try {
-            compose.onNodeWithTag("home-card-parameters").performClick()
+            openParametersAfterUsbConnection()
             val tab = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_fuel_injection_title))
             tab.performScrollTo().performClick()
             tab.assertIsSelected()
@@ -2613,6 +2619,7 @@ class ParameterPageSessionCacheTest {
             // Hall angles arrive quantized to the protocol's 1/32-degree words.
             assertEquals(-12.3125f, vm.ckpsControl.values.value?.hallWindowWidth)
             assertEquals(-45.59375f, vm.ckpsControl.values.value?.hallDegreesBeforeTdc)
+            confirmDbwProbe(usb, vm)
 
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -2693,6 +2700,11 @@ class ParameterPageSessionCacheTest {
             } else decoded += byte
         }
         return decoded.toIntArray()
+    }
+
+    private fun openParametersAfterUsbConnection() {
+        compose.waitUntil(4_000) { compose.onAllNodesWithTag("home-card-parameters").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-card-parameters").performClick()
     }
 
     private fun paramsViewModel(): ParamsViewModel {

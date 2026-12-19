@@ -106,9 +106,9 @@ class ConnectionStatusIndicatorTest {
         val settingsBounds = compose.onNodeWithTag("toolbar-settings").fetchSemanticsNode().boundsInRoot
         val statusBounds = compose.onNodeWithTag("connection-status-indicator", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertEquals(48f, statusBounds.width, 0f)
-        org.junit.Assert.assertTrue(titleBounds.right <= settingsBounds.left)
-        org.junit.Assert.assertTrue(settingsBounds.right <= statusBounds.left)
-        org.junit.Assert.assertTrue(statusBounds.right <= 320f)
+        org.junit.Assert.assertTrue(titleBounds.right <= statusBounds.left)
+        org.junit.Assert.assertTrue(statusBounds.right <= settingsBounds.left)
+        org.junit.Assert.assertTrue(settingsBounds.right <= 320f)
         compose.onNodeWithTag("toolbar-settings").performClick()
         assertEquals(1, settingsCalls)
     }

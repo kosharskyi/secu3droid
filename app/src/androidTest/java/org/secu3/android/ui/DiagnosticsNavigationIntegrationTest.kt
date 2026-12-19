@@ -1,7 +1,7 @@
 package org.secu3.android.ui
 
 import android.view.KeyEvent
-import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
@@ -95,7 +95,7 @@ class DiagnosticsNavigationIntegrationTest {
         assertEquals(DIAGNOSTICS_ROUTE, compose.activity.rootNavigationController?.currentDestination?.route)
         assertSame(restoredVm, diagnosticsViewModel())
         assertEquals(false, restoredVm.state.value.enableBlDe)
-        compose.onNodeWithText("IGN_OUT3").assertExists()
+        compose.onNodeWithText("IGN_O3").assertExists()
         compose.onNodeWithText("321.0 Hz").assertExists()
         compose.onNodeWithText("37.5 %").assertExists()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).performClick()
@@ -210,9 +210,9 @@ class DiagnosticsNavigationIntegrationTest {
         compose.activityRule.scenario.onActivity { it.openDiagnostics() }
         compose.waitForIdle()
         val vm = diagnosticsViewModel()
-        await { transport.enterCount == 1 }
+        await { transport.enterCount == 1 && transport.diagInputRequestCount == 1 }
         transport.emitDiagnosticInput(flags = 1, voltageRaw = 500)
-        await { vm.state.value.controlsEnabled }
+        await { vm.state.value.controlsEnabled && vm.state.value.input?.voltage == 1.25f && transport.outputCount == 1 }
 
         transport.beginReconnect()
         await { !vm.state.value.controlsEnabled && vm.state.value.input == null }
@@ -320,7 +320,8 @@ class DiagnosticsNavigationIntegrationTest {
         val connection = btField.get(manager) as BtConnection
         val driver = ConnectionTestDriver(manager, connection)
         val writes = CopyOnWriteArrayList<ByteArray>()
-        val adapter = requireNotNull(BluetoothAdapter.getDefaultAdapter()) { "Bluetooth adapter is unavailable" }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val adapter = requireNotNull(context.getSystemService(BluetoothManager::class.java)?.adapter) { "Bluetooth adapter is unavailable" }
         val socket = adapter.getRemoteDevice("00:11:22:33:44:55").createRfcommSocketToServiceRecord(UUID.randomUUID())
         val socketState = runCatching { BluetoothSocket::class.java.getDeclaredField("mSocketState").apply { isAccessible = true } }.getOrNull()
         assumeTrue("Run DiagnosticsNavigationIntegrationTest with --no-hidden-api-checks", socketState != null)
@@ -389,7 +390,8 @@ class DiagnosticsNavigationIntegrationTest {
         fun beginReconnect() = driver.fail(Reconnecting, ConnectionEvent.End.RETRYING)
 
         fun restoreConnection() {
-            val adapter = requireNotNull(BluetoothAdapter.getDefaultAdapter())
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val adapter = requireNotNull(context.getSystemService(BluetoothManager::class.java)?.adapter)
             val replacement = adapter.getRemoteDevice("00:11:22:33:44:55")
                 .createRfcommSocketToServiceRecord(UUID.randomUUID())
             val state = BluetoothSocket::class.java.getDeclaredField("mSocketState").apply { isAccessible = true }
