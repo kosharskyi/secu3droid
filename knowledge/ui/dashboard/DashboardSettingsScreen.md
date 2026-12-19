@@ -13,3 +13,7 @@ The gallery and editor normally use simulated readings. The trip dialog shares t
 ## Keep source selection independent of the name and scroll position
 
 The add dialog stays open while its source changes. Initialize the name and grid position once per dialog, including when duplicating an existing design. Keeping the grid state outside the keyboard-dependent content preserves the scroll position when the keyboard temporarily hides the previews. Use the same filtered set of readable designs for copy cards and the initial copy index.
+
+## Send test keys to the window that owns the control
+
+Android’s first-use immersive mode hint can own system input while Compose already reports the trip dialog or editor menu as displayed. Device-wide injection then changes system volume or sends Back to the hint. Dispatch the down/up pair through the target node’s Android root view so the dialog still routes keys through focus and the popup still handles Back before the editor.

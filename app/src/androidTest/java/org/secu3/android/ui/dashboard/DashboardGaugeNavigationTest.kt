@@ -42,7 +42,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
-import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -76,14 +76,14 @@ class DashboardGaugeNavigationTest {
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
         composeRule.onNodeWithTag("dashboard-trip").performClick()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_reset)).assertIsNotEnabled()
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_assign)).performScrollTo().performClick()
-        composeRule.waitForIdle()
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_VOLUME_UP)
-        composeRule.onNodeWithText("VOLUME_UP").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_assign)).performScrollTo().performClick()
-        composeRule.waitForIdle()
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_F8)
-        composeRule.onNodeWithText("F8").performScrollTo().assertIsDisplayed()
+        fun assignKey(code: Int, label: String) {
+            composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_assign)).performScrollTo().performClick()
+            val prompt = composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_listen))
+            sendWindowKey(prompt.assertIsDisplayed(), code)
+            composeRule.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        }
+        assignKey(KeyEvent.KEYCODE_VOLUME_UP, "VOLUME_UP")
+        assignKey(KeyEvent.KEYCODE_F8, "F8")
         composeRule.onNodeWithText(composeRule.activity.getString(android.R.string.cancel)).performClick()
     }
 
@@ -189,10 +189,11 @@ class DashboardGaugeNavigationTest {
         composeRule.onNodeWithTag("dashboard-editor-guides").performClick()
         composeRule.onNodeWithText(guidesOff).assertIsDisplayed()
         composeRule.onNodeWithText(snapOff).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("dashboard-editor-bounds").performScrollTo().assertIsOff().performClick()
-        composeRule.onNodeWithTag("dashboard-editor-bounds").assertIsOn()
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        composeRule.onNodeWithTag("dashboard-editor-bounds").assertDoesNotExist()
+        val bounds = composeRule.onNodeWithTag("dashboard-editor-bounds")
+        bounds.performScrollTo().assertIsOff().performClick()
+        sendWindowKey(bounds.assertIsOn(), KeyEvent.KEYCODE_BACK)
+        bounds.assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-editor-more").assertIsDisplayed()
         addGraph()
         composeRule.onNodeWithTag("dashboard-edit-element").performClick()
         composeRule.onNodeWithTag("dashboard-properties-actions").performClick()
@@ -589,6 +590,17 @@ class DashboardGaugeNavigationTest {
         composeRule.onNodeWithTag("dashboard-canvas").performTouchInput { click(Offset(width * .25f, height * .5f)) }
         composeRule.onNodeWithTag("dashboard-edit-element").performClick()
         composeRule.onNodeWithTag("dashboard-properties").assertIsDisplayed()
+    }
+
+    // Android's first-use immersive hint can intercept device-wide key injection.
+    private fun sendWindowKey(target: SemanticsNodeInteraction, code: Int) {
+        val root = target.fetchSemanticsNode().root as ViewRootForTest
+        composeRule.runOnIdle {
+            val window = root.view.rootView
+            val now = android.os.SystemClock.uptimeMillis()
+            window.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+            window.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
+        }
     }
 
     private fun action(name: String): SemanticsNodeInteraction {

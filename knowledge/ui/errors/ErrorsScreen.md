@@ -15,3 +15,7 @@ An ECU can return set bits outside this catalog. The list displays a separate me
 ## A draft does not change the displayed EEPROM state
 
 During editing, the saved badge still reflects the last ECU read. The checkbox reflects the draft. A saved-only error remains visible after unchecking it so the removal can be undone before writing. Leaving the route or losing the connection dismisses both write confirmation actions, so a confirmation cannot follow a draft from a previous session.
+
+## Offline navigation has no clear action
+
+The clear action requires a nonzero saved mask from a connected ECU. Offline navigation tests must first identify the Errors destination and then check that both the action and its confirmation are absent, including after recreation. A missing button alone would also pass on Home.

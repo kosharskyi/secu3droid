@@ -12,6 +12,7 @@ package org.secu3.android.ui
 import android.view.KeyEvent
 import android.content.pm.ActivityInfo
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -421,19 +422,18 @@ class ParametersNavigationIntegrationTest {
         }
     }
 
-    @Test fun errorsClearIsDisabledOfflineAndShowsNoConfirmationAcrossRecreation() {
+    @Test fun errorsClearIsHiddenOfflineAcrossRecreation() {
         navigateNativeHostToHome()
         compose.onNodeWithTag("home-card-errors").performScrollTo().performClick()
-        compose.waitForIdle()
-        val clearButton = compose.onNodeWithContentDescription(compose.activity.getString(R.string.clear_all_errors))
-        clearButton.assertIsNotEnabled()
-        clearButton.performClick()
-        compose.onAllNodesWithText(compose.activity.getString(R.string.dialog_confirm_clear_errors_message)).assertCountEquals(0)
 
+        fun assertOfflineErrors() {
+            compose.onNodeWithText(compose.activity.getString(R.string.errors_title_ecu)).assertIsDisplayed()
+            compose.onNodeWithTag("errors-clear-button").assertDoesNotExist()
+            compose.onNodeWithText(compose.activity.getString(R.string.dialog_confirm_clear_errors_message)).assertDoesNotExist()
+        }
+        assertOfflineErrors()
         compose.activityRule.scenario.recreate()
-        compose.waitForIdle()
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.clear_all_errors)).assertIsNotEnabled()
-        compose.onAllNodesWithText(compose.activity.getString(R.string.dialog_confirm_clear_errors_message)).assertCountEquals(0)
+        assertOfflineErrors()
     }
 
     @Test fun firmwareModalKeepsHomeStartedBackClosesOnlySheetAndViewModelIsPerEntry() {
