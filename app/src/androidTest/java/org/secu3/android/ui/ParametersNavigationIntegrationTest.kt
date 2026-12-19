@@ -11,6 +11,7 @@ package org.secu3.android.ui
 
 import android.view.KeyEvent
 import android.content.pm.ActivityInfo
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -30,7 +31,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
@@ -340,26 +340,55 @@ class ParametersNavigationIntegrationTest {
     }
 
     @Test fun firmwareDialogKeepsHomeStartedConsumesSheetTouchesAndBackClosesOnlyDialog() {
+        val host = openFirmwareFromHome()
+        compose.onNodeWithText(compose.activity.getString(R.string.firmware_information_title))
+            .performTouchInput { click(center) }
+        compose.activityRule.scenario.onActivity { assertEquals(FIRMWARE_ROUTE, host.currentDestination?.route) }
+        pressFirmwareBack()
+        assertFirmwareClosed(host)
+    }
+
+    @Test fun firmwareOverlayClosesOnlyDialog() {
+        val host = openFirmwareFromHome()
+        val overlay = compose.onNodeWithTag("firmware-overlay")
+        val top = overlay.fetchSemanticsNode().boundsInRoot.top
+        val sheet = compose.onNodeWithTag("firmware-sheet", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("Expected an exposed area above the sheet", sheet.top > top)
+        overlay.performTouchInput { click(Offset(center.x, (sheet.top - top) / 2f)) }
+        assertFirmwareClosed(host)
+    }
+
+    @Test fun firmwareCloseButtonClosesOnlyDialog() {
+        val host = openFirmwareFromHome()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.close)).performClick()
+        assertFirmwareClosed(host)
+    }
+
+    private fun openFirmwareFromHome(): NavHostController {
         val host = navigateNativeHostToHome()
         compose.activityRule.scenario.onActivity { it.openFirmware() }
-        compose.waitForIdle()
-        compose.activityRule.scenario.onActivity { activity ->
+        compose.onNodeWithTag("firmware-overlay").assertIsDisplayed()
+        compose.activityRule.scenario.onActivity {
             assertEquals(FIRMWARE_ROUTE, host.currentDestination?.route)
             assertEquals(Lifecycle.State.STARTED, host.getBackStackEntry(HOME_ROUTE).lifecycle.currentState)
         }
-        compose.onNodeWithText(compose.activity.getString(R.string.firmware_information_title)).performTouchInput { click(center) }
-        compose.waitForIdle()
-        compose.activityRule.scenario.onActivity { assertEquals(FIRMWARE_ROUTE, host.currentDestination?.route) }
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        compose.waitForIdle()
-        assertNativeHostRestored(host, HOME_ROUTE)
-        compose.onAllNodesWithText(compose.activity.getString(R.string.disconnect_device_msg)).assertCountEquals(0)
+        return host
+    }
 
-        compose.activityRule.scenario.onActivity { it.openFirmware() }
-        compose.waitForIdle()
-        compose.onNodeWithTag("firmware-overlay").performTouchInput { click(Offset(4f, 4f)) }
-        compose.waitForIdle()
-        assertNativeHostRestored(host, HOME_ROUTE)
+    private fun pressFirmwareBack() {
+        val root = compose.onNodeWithTag("firmware-overlay").fetchSemanticsNode().root as ViewRootForTest
+        compose.runOnIdle {
+            val window = root.view.rootView
+            val now = android.os.SystemClock.uptimeMillis()
+            window.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0))
+            window.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0))
+        }
+    }
+
+    private fun assertFirmwareClosed(host: NavHostController) {
+        assertNativeHomeRestored(host)
+        compose.onNodeWithTag("firmware-overlay").assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.disconnect_device_msg)).assertDoesNotExist()
     }
 
     @Test fun startAndHomeLogsRoutesRestoreTheirLegacyDestinations() {
@@ -437,9 +466,7 @@ class ParametersNavigationIntegrationTest {
     }
 
     @Test fun firmwareModalKeepsHomeStartedBackClosesOnlySheetAndViewModelIsPerEntry() {
-        val host = navigateNativeHostToHome()
-        compose.activityRule.scenario.onActivity { it.openFirmware() }
-        compose.waitForIdle()
+        val host = openFirmwareFromHome()
         compose.onNodeWithText(compose.activity.getString(R.string.firmware_information_title)).assertExists()
 
         var firstViewModel: org.secu3.android.ui.firmware.FirmwareViewModel? = null
@@ -460,9 +487,8 @@ class ParametersNavigationIntegrationTest {
             assertEquals(Lifecycle.State.STARTED, restoredHost.getBackStackEntry(HOME_ROUTE).lifecycle.currentState)
         }
         assertSame(firstViewModel, restoredViewModel)
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        compose.waitForIdle()
-        assertNativeHostRestored(restoredHost, HOME_ROUTE)
+        pressFirmwareBack()
+        assertFirmwareClosed(restoredHost)
         compose.onNodeWithTag("home-ecu-status", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText(compose.activity.getString(R.string.disconnect_device)).assertCountEquals(0)
 
@@ -486,25 +512,18 @@ class ParametersNavigationIntegrationTest {
             compose.waitUntil(5_000) {
                 compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
             }
-            val host = navigateNativeHostToHome()
+            val host = openFirmwareFromHome()
             val windowWidth = compose.activity.resources.configuration.screenWidthDp
             assertTrue("Landscape tablet window is wider than the sheet cap", windowWidth > 640)
-            compose.activityRule.scenario.onActivity { it.openFirmware() }
-            compose.waitForIdle()
 
-            val overlayBounds = compose.onNodeWithTag("firmware-overlay").getUnclippedBoundsInRoot()
-            val panelBounds = compose.onNodeWithTag("firmware-sheet", useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertTrue("Firmware sheet leaves a side gutter on the tablet", panelBounds.right < overlayBounds.right)
-            compose.onNodeWithTag("firmware-overlay").performTouchInput {
-                click(
-                    Offset(
-                        x = (panelBounds.right.value + 8f - overlayBounds.left.value) * density,
-                        y = ((panelBounds.top.value + panelBounds.bottom.value) / 2f - overlayBounds.top.value) * density,
-                    ),
-                )
+            val overlay = compose.onNodeWithTag("firmware-overlay")
+            val area = overlay.fetchSemanticsNode().boundsInRoot
+            val panel = compose.onNodeWithTag("firmware-sheet", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue("Firmware sheet leaves a side gutter on the tablet", panel.right < area.right)
+            overlay.performTouchInput {
+                click(Offset((panel.right + area.right) / 2f, panel.center.y) - area.topLeft)
             }
-            compose.waitForIdle()
-            assertNativeHostRestored(host, HOME_ROUTE)
+            assertFirmwareClosed(host)
             compose.onAllNodesWithText(compose.activity.getString(R.string.firmware_information_title)).assertCountEquals(0)
         } finally {
             compose.activityRule.scenario.onActivity { it.requestedOrientation = previousOrientation }
@@ -614,15 +633,14 @@ class ParametersNavigationIntegrationTest {
         compose.waitUntil(5_000) {
             var restored = false
             compose.activityRule.scenario.onActivity { activity ->
-                restored = nativeHost.currentDestination?.route == HOME_ROUTE &&
+                val entry = nativeHost.currentBackStackEntry
+                restored = entry?.destination?.route == HOME_ROUTE &&
+                    entry.lifecycle.currentState == Lifecycle.State.RESUMED &&
                     activity.rootNavigationController?.currentDestination?.route == HOME_ROUTE
             }
             restored
         }
-        compose.activityRule.scenario.onActivity { activity ->
-            assertEquals(HOME_ROUTE, nativeHost.currentDestination?.route)
-            assertEquals(HOME_ROUTE, activity.rootNavigationController?.currentDestination?.route)
-        }
+        assertNativeHostRestored(nativeHost, HOME_ROUTE)
         compose.onNodeWithTag("home-card-parameters").assertExists()
     }
 }
