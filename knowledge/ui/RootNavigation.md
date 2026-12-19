@@ -52,7 +52,7 @@ Wait for the first settings snapshot and save the start destination independentl
 
 Dashboard Settings sits over the retained Dashboard entry, and the editor sits over Dashboard Settings. Request landscape and hide system bars while any of the three destinations is current. Capture the normal window state once when entering the flow and restore it after leaving the flow, so transitioning between destinations does not briefly restore bars, rotate the window, or shift the gear.
 
-Automatic connection navigation is deferred across the three destinations. A disconnect clears the live readings and leaves the editor draft intact. MainActivity applies the latest pending automatic navigation after leaving the flow.
+Only dashboard mode defers automatic connection navigation across all three destinations. When disabled, a disconnect or terminal timeout returns to Start even from the editor, so an unsaved draft can be lost. Bluetooth retry progress alone keeps the current destination in either mode.
 
 ## Screen analytics follows restored navigation entries
 

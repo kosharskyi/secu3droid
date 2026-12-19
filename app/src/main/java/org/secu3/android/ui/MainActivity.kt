@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
         val controller = rootNavController ?: return
         val destination = controller.currentDestination ?: return
         val request = viewModel.pendingNavigation.value ?: return
-        if (!request.userInitiated && isDashboardRoute(destination.route)) return
+        if (!request.userInitiated && dashboardMode && isDashboardRoute(destination.route)) return
         viewModel.completeNavigation(request)
         if (request.automaticHomeOnlyFromStart && destination.route != START_ROUTE) return
         val route = request.route

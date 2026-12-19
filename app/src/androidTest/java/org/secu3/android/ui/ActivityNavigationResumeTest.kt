@@ -11,6 +11,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.ConnectionState
+import org.secu3.android.connection.ConnectionTimeout
+import org.secu3.android.domain.dashboard.DashboardLayoutRepository.Companion.DEFAULT_DESIGN_ID
 import org.secu3.android.connection.Disconnected
 import org.secu3.android.connection.Connecting
 import org.secu3.android.connection.Reconnecting
@@ -21,6 +23,39 @@ import org.secu3.android.ui.start.BluetoothPermissionStep
 import org.secu3.android.ui.start.StartScreenViewModel
 
 class ActivityNavigationResumeTest {
+    @Test fun dashboardRoutesFollowDashboardModeAfterRetriesEnd() {
+        lateinit var prefs: UserPrefs
+        withActivity { scenario -> scenario.onActivity { prefs = it.userPrefs } }
+        val original = runBlocking { prefs.settings.first().isDashboardModeEnabled }
+        try {
+            for (enabled in listOf(false, true)) {
+                runBlocking { prefs.setDashboardModeEnabled(enabled) }
+                withActivity { scenario ->
+                    for (route in listOf(DASHBOARD_ROUTE, DASHBOARD_SETTINGS_ROUTE, DASHBOARD_EDITOR_ROUTE)) {
+                        scenario.onActivity { publish(it, Connected) }
+                        idle()
+                        scenario.onActivity {
+                            val controller = requireNotNull(it.rootNavigationController)
+                            if (!enabled) it.openDashboard()
+                            if (route != DASHBOARD_ROUTE && controller.currentDestination?.route == DASHBOARD_ROUTE) {
+                                controller.navigate(DASHBOARD_SETTINGS_ROUTE)
+                            }
+                            if (route == DASHBOARD_EDITOR_ROUTE) controller.navigate("$DASHBOARD_EDITOR_PATH/$DEFAULT_DESIGN_ID")
+                        }
+                        idle()
+                        scenario.onActivity { publish(it, Reconnecting) }
+                        idle()
+                        scenario.onActivity { assertRoute(it, route); publish(it, ConnectionTimeout) }
+                        idle()
+                        scenario.onActivity { assertRoute(it, if (enabled) route else START_ROUTE) }
+                    }
+                }
+            }
+        } finally {
+            runBlocking { prefs.setDashboardModeEnabled(original) }
+        }
+    }
+
     @Test fun dashboardModeAcceptsUsbAndStaysOpenAcrossLossAndRecovery() {
         lateinit var prefs: UserPrefs
         withActivity { scenario -> scenario.onActivity { prefs = it.userPrefs } }
