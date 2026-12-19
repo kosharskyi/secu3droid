@@ -26,6 +26,14 @@
 package org.secu3.android.ui.sensors
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import org.secu3.android.ui.compose.DropdownShape
 import org.secu3.android.ui.compose.rememberAnimatedGaugeProgress
@@ -295,16 +303,23 @@ internal fun SensorsScreen(
             }
         }
         val addActions: @Composable () -> Unit = {
-            if (fabExpanded) {
-                SensorAddButton("sensors-add-indicator", onClick = { menuFor = null; onAddIndicatorRequest() }) {
-                    Icon(painterResource(R.drawable.ic_indicator), stringResource(R.string.sensors_add_indicator))
-                }
-                SensorAddButton("sensors-add-chart", onClick = { menuFor = null; onAddChartRequest() }) {
-                    Icon(painterResource(R.drawable.ic_chart), stringResource(R.string.sensor_chart_add))
-                }
-                SensorAddButton("sensors-add-gauge", onClick = { menuFor = null; onAddGaugeRequest() }) {
-                    Icon(painterResource(R.drawable.ic_gauge), stringResource(R.string.sensors_add_gauge))
-                }
+            SensorAddButton("sensors-add-indicator", fabExpanded, order = 2, onClick = {
+                menuFor = null
+                onAddIndicatorRequest()
+            }) {
+                Icon(painterResource(R.drawable.ic_indicator), stringResource(R.string.sensors_add_indicator))
+            }
+            SensorAddButton("sensors-add-chart", fabExpanded, order = 1, onClick = {
+                menuFor = null
+                onAddChartRequest()
+            }) {
+                Icon(painterResource(R.drawable.ic_chart), stringResource(R.string.sensor_chart_add))
+            }
+            SensorAddButton("sensors-add-gauge", fabExpanded, order = 0, onClick = {
+                menuFor = null
+                onAddGaugeRequest()
+            }) {
+                Icon(painterResource(R.drawable.ic_gauge), stringResource(R.string.sensors_add_gauge))
             }
             FloatingActionButton(
                 onClick = { menuFor = if (fabExpanded) null else ADD_MENU },
@@ -312,9 +327,18 @@ internal fun SensorsScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ) {
+                val iconRotation by animateFloatAsState(
+                    targetValue = if (fabExpanded) 45f else 0f,
+                    animationSpec = tween(
+                        durationMillis = 400,
+                        easing = CubicBezierEasing(0.34f, 1.6f, 0.64f, 1f),
+                    ),
+                    label = "Sensor add icon rotation",
+                )
                 Icon(
-                    painterResource(if (fabExpanded) R.drawable.ic_close else R.drawable.ic_add),
+                    painterResource(R.drawable.ic_add),
                     stringResource(if (fabExpanded) R.string.close else R.string.sensors_add),
+                    modifier = Modifier.graphicsLayer { rotationZ = iconRotation },
                 )
             }
         }
@@ -360,19 +384,34 @@ internal fun SensorsScreen(
 }
 
 @Composable
-private fun SensorAddButton(testTag: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier.size(48.dp).testTag(testTag).clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
+private fun SensorAddButton(
+    testTag: String,
+    expanded: Boolean,
+    order: Int,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    val enterSpec = tween<Float>(durationMillis = 250, delayMillis = order * 50)
+    val exitSpec = tween<Float>(durationMillis = 150, delayMillis = (2 - order) * 50)
+    AnimatedVisibility(
+        visible = expanded,
+        enter = fadeIn(enterSpec) + scaleIn(enterSpec, initialScale = 0.6f),
+        exit = fadeOut(exitSpec) + scaleOut(exitSpec, targetScale = 0.6f),
     ) {
-        Surface(
-            modifier = Modifier.size(40.dp),
-            shape = FloatingActionButtonDefaults.smallShape,
-            color = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shadowElevation = 6.dp,
+        Box(
+            modifier = Modifier.size(48.dp).testTag(testTag)
+                .clickable(enabled = expanded, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) { icon() }
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = FloatingActionButtonDefaults.smallShape,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shadowElevation = 6.dp,
+            ) {
+                Box(contentAlignment = Alignment.Center) { icon() }
+            }
         }
     }
 }
