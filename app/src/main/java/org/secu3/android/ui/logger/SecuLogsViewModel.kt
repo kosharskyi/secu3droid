@@ -119,8 +119,18 @@ class SecuLogsViewModel @Inject constructor(
         }
     }
 
-    fun getShareIntent(file: File): Intent {
-        val fileUri = fileHelper.getFileUri(file)
+    suspend fun getShareIntent(file: File): Intent? {
+        val fileUri = try {
+            fileHelper.getFileUri(file)
+        } catch (_: IOException) {
+            refreshFiles()
+            effectsChannel.send(SecuLogsEffect.LogUnavailable)
+            return null
+        }
+        if (fileUri == null) {
+            effectsChannel.send(SecuLogsEffect.ShareFailed)
+            return null
+        }
         return Intent().apply {
             action = Intent.ACTION_SEND
             putExtra(Intent.EXTRA_STREAM, fileUri)
@@ -138,6 +148,8 @@ class SecuLogsViewModel @Inject constructor(
 data class SecuLogsUiState(val files: List<File> = emptyList())
 
 sealed interface SecuLogsEffect {
+    data object LogUnavailable : SecuLogsEffect
+    data object ShareFailed : SecuLogsEffect
     data object PermissionDenied : SecuLogsEffect
     data object ActiveLogDeleteRejected : SecuLogsEffect
     data object DeleteFailed : SecuLogsEffect

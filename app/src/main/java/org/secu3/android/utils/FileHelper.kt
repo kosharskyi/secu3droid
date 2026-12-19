@@ -34,7 +34,6 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
-import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
@@ -42,10 +41,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import org.threeten.bp.LocalDateTime
 import org.threeten.bp.format.DateTimeFormatter
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileInputStream
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.secu3.android.utils.analytics.UsageAnalytics
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -82,15 +84,18 @@ class FileHelper @Inject constructor(
             return File(logsDir, "${name}.s3l")
         }
 
-    fun getFileUri(file: File): Uri? {
-        return try {
-            FileProvider.getUriForFile(
-                context,
-                "org.secu3.android.fileprovider",
-                file)
-        } catch (e: IllegalArgumentException) {
-            Log.e("File Selector",
-                "The selected file can't be shared: $file")
+    suspend fun getFileUri(file: File): Uri? = withContext(Dispatchers.IO) {
+        try {
+            if (!file.isFile) throw FileNotFoundException()
+            FileInputStream(file).use { /* Verify read access without copying the log. */ }
+        } catch (failure: SecurityException) {
+            throw IOException(failure)
+        }
+        try {
+            FileProvider.getUriForFile(context, "org.secu3.android.fileprovider", file)
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: SecurityException) {
             null
         }
     }

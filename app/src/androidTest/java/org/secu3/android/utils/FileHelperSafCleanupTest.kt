@@ -154,7 +154,11 @@ class FileHelperSafCleanupTest {
         }
     }
 
-    private suspend fun withLogsViewModel(state: SavedStateHandle, block: suspend (SecuLogsViewModel) -> Unit) {
+    private suspend fun withLogsViewModel(
+        state: SavedStateHandle,
+        helper: FileHelper = this.helper,
+        block: suspend (SecuLogsViewModel) -> Unit,
+    ) {
         val fixture = IsolatedUserPrefs(context, "pending-export-${System.nanoTime()}")
         val logger = SecuLogger(fixture.prefs, helper, UiMessageQueue(), SensorLogEncoder(), org.secu3.android.utils.analytics.UsageAnalytics(context, fixture.prefs))
         val store = ViewModelStore()
@@ -174,48 +178,73 @@ class FileHelperSafCleanupTest {
     }
 
     @Test
-    fun shareIntentUsesExportMimeForSelectedFile() {
+    fun shareIntentUsesExportMimeForSelectedFile() = runBlocking {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
         val realHelper = FileHelper(base, analytics)
         val csv = File.createTempFile("share-mime-", ".CSV", realHelper.logsDir).apply { writeText("csv-data") }
         val s3l = File.createTempFile("share-mime-", ".S3L", realHelper.logsDir).apply { writeBytes(byteArrayOf(1, 2, 3)) }
-        var logger: SecuLogger? = null
-        var prefsFixture: IsolatedUserPrefs? = null
         try {
-            InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                val fixture = IsolatedUserPrefs(base, "share-mime-${System.nanoTime()}")
-                prefsFixture = fixture
-                val prefs = fixture.prefs
-                val testLogger = SecuLogger(prefs, realHelper, UiMessageQueue(), SensorLogEncoder(), org.secu3.android.utils.analytics.UsageAnalytics(base, prefs))
-                logger = testLogger
-                val viewModel = SecuLogsViewModel(realHelper, prefs, SavedStateHandle(), testLogger, org.secu3.android.ui.messages.UiMessageQueue())
-                val viewModelStore = ViewModelStore().apply { put("logs-share-test", viewModel) }
-                try {
-                    val csvIntent = viewModel.getShareIntent(csv)
-                    val csvUri = csvIntent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-                    assertEquals(Intent.ACTION_SEND, csvIntent.action)
-                    assertEquals("text/csv", csvIntent.type)
-                    assertEquals(csv.name, csvUri?.lastPathSegment)
-                    assertEquals("csv-data", base.contentResolver.openInputStream(csvUri!!)?.use { it.bufferedReader().readText() })
-                    assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, csvIntent.flags)
+            withLogsViewModel(SavedStateHandle(), realHelper) { viewModel ->
+                val csvIntent = requireNotNull(viewModel.getShareIntent(csv))
+                val csvUri = csvIntent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                assertEquals(Intent.ACTION_SEND, csvIntent.action)
+                assertEquals("text/csv", csvIntent.type)
+                assertEquals("content", csvUri?.scheme)
+                assertEquals(csv.name, csvUri?.lastPathSegment)
+                assertEquals("csv-data", base.contentResolver.openInputStream(csvUri!!)?.use { it.bufferedReader().readText() })
+                assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, csvIntent.flags)
 
-                    val s3lIntent = viewModel.getShareIntent(s3l)
-                    val s3lUri = s3lIntent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-                    assertEquals("application/octet-stream", s3lIntent.type)
-                    assertEquals(s3l.name, s3lUri?.lastPathSegment)
-                    assertEquals(byteArrayOf(1, 2, 3).toList(), base.contentResolver.openInputStream(s3lUri!!)?.use { it.readBytes().toList() })
-                    assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, s3lIntent.flags)
+                val s3lIntent = requireNotNull(viewModel.getShareIntent(s3l))
+                val s3lUri = s3lIntent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                assertEquals("application/octet-stream", s3lIntent.type)
+                assertEquals(s3l.name, s3lUri?.lastPathSegment)
+                assertEquals(byteArrayOf(1, 2, 3).toList(), base.contentResolver.openInputStream(s3lUri!!)?.use { it.readBytes().toList() })
+                assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, s3lIntent.flags)
+
+                val other = File.createTempFile("share-mime-", ".bin", realHelper.logsDir)
+                try {
+                    assertEquals("application/octet-stream", requireNotNull(viewModel.getShareIntent(other)).type)
                 } finally {
-                    viewModelStore.clear()
+                    other.delete()
                 }
             }
         } finally {
-            runBlocking {
-                logger?.shutdownForTests()
-                prefsFixture?.close()
-            }
             csv.delete()
             s3l.delete()
+        }
+    }
+
+    @Test
+    fun missingShareSourceRefreshesOnlyTheMissingRow() = runBlocking {
+        val removed = File(helper.logsDir, "removed.csv").apply { writeText("removed") }
+        val retained = File(helper.logsDir, "retained.s3l").apply { writeText("retained") }
+        withLogsViewModel(SavedStateHandle()) { viewModel ->
+            withTimeout(5_000) { viewModel.state.first { removed in it.files } }
+            assertTrue(removed.delete())
+            assertNull(viewModel.getShareIntent(removed))
+            assertEquals(SecuLogsEffect.LogUnavailable, withTimeout(5_000) { viewModel.effects.first() })
+            withTimeout(5_000) { viewModel.state.first { it.files == listOf(retained) } }
+            assertNull(viewModel.getShareIntent(helper.logsDir))
+            assertEquals(SecuLogsEffect.LogUnavailable, withTimeout(5_000) { viewModel.effects.first() })
+        }
+    }
+
+    @Test
+    fun unreadableLogCannotBeShared() = runBlocking {
+        val file = File(helper.logsDir, "private.csv").apply { writeText("private") }
+        assertTrue(file.setReadable(false, false))
+        withLogsViewModel(SavedStateHandle()) { viewModel ->
+            assertNull(viewModel.getShareIntent(file))
+            assertEquals(SecuLogsEffect.LogUnavailable, withTimeout(5_000) { viewModel.effects.first() })
+        }
+    }
+
+    @Test
+    fun readableFileOutsideProviderPathsCannotBeShared() = runBlocking {
+        val outside = File(root, "outside.csv").apply { writeText("outside") }
+        withLogsViewModel(SavedStateHandle()) { viewModel ->
+            assertNull(viewModel.getShareIntent(outside))
+            assertEquals(SecuLogsEffect.ShareFailed, withTimeout(5_000) { viewModel.effects.first() })
         }
     }
 

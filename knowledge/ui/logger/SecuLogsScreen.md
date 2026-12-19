@@ -21,3 +21,7 @@ The toolbar action is available without a connection or files. Pop the settings 
 ## Opening a log keeps its file actions independent
 
 A click on a log card opens its file as a child destination of the retained list. Share, save, and delete consume their own clicks and continue to address the same row file.
+
+## A share request belongs to the current Logs entry
+
+Prepare the attachment in the route coroutine and recheck that its navigation entry is resumed before opening the chooser. A buffered launch event could open a stale chooser when returning from another screen. Only failures need a snackbar. Android can open its chooser without an eligible recipient, and cancellation gives no evidence of a successful send.

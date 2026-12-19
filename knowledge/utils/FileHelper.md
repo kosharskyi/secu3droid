@@ -17,3 +17,7 @@ Persist only the returned read/write flags; persistable and prefix flags are not
 ## Export analytics wraps the shared save boundary after I/O and cleanup
 
 `saveLog` records one fixed success/failure result after the selected Downloads or custom-tree implementation returns or throws. Picker cancellation/permission denial occurs before this method and is not an export failure. A `CancellationException` is rethrown without logging; other original save exceptions and custom-tree cleanup suppression remain unchanged. Never include a file name, path, URI, or exception in the event.
+
+## A content URI alone does not prove the log can be read
+
+FileProvider can build a URI for a path that disappeared after the list was loaded. Check the regular file and open it for reading on the IO dispatcher before creating the URI. An IOException signals an unavailable source and prompts a list refresh. A null URI signals that the provider rejected the file. The recipient opens the original file later, so this check cannot guarantee that it will still exist then.

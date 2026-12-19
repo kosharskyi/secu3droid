@@ -285,6 +285,8 @@
     <string name="empty_logs_list">У вас поки що немає записаних логів</string>
     <string name="logs_title">Логи</string>
     <string name="share_log_file">Поділитися файлом логу</string>
+    <string name="log_share_unavailable">Файл логу більше недоступний.</string>
+    <string name="log_share_failed">Не вдалося поділитися файлом логу.</string>
     <string name="delete_log_file">Видалити файл логу</string>
     <string name="log_export_success">Збережено в %1$s</string>
     <string name="log_export_failed">Не вдалося зберегти файл логу</string>

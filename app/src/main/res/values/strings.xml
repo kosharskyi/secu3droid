@@ -472,6 +472,8 @@
     <string name="empty_logs_list">You have no recorded logs yet</string>
     <string name="logs_title">Logs</string>
     <string name="share_log_file">Share log file</string>
+    <string name="log_share_unavailable">The log file is no longer available.</string>
+    <string name="log_share_failed">Could not share the log file.</string>
     <string name="delete_log_file">Delete log file</string>
     <string name="log_export_success">Saved to %1$s</string>
     <string name="log_export_failed">Could not save the log file</string>

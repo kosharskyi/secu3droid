@@ -10,6 +10,7 @@
 package org.secu3.android.ui.logger
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -66,6 +67,8 @@ internal fun SecuLogsRoute(
             launch {
                 viewModel.effects.collect { effect ->
                     val message = when (effect) {
+                        SecuLogsEffect.LogUnavailable -> activity.getString(R.string.log_share_unavailable)
+                        SecuLogsEffect.ShareFailed -> activity.getString(R.string.log_share_failed)
                         SecuLogsEffect.PermissionDenied -> activity.getString(R.string.log_export_permission_denied)
                         SecuLogsEffect.ActiveLogDeleteRejected -> activity.getString(R.string.log_delete_active_rejected)
                         SecuLogsEffect.DeleteFailed -> activity.getString(R.string.log_delete_failed)
@@ -86,7 +89,19 @@ internal fun SecuLogsRoute(
             onBackClick = onNavigateUp,
             onOpenSettings = onOpenSettings,
             onOpenLog = onOpenLog,
-            onShareClick = { file -> activity.startActivity(Intent.createChooser(viewModel.getShareIntent(file), null)) },
+            onShareClick = { file ->
+                coroutineScope.launch {
+                    val intent = viewModel.getShareIntent(file) ?: return@launch
+                    if (entry.lifecycle.currentState != Lifecycle.State.RESUMED) return@launch
+                    try {
+                        activity.startActivity(Intent.createChooser(intent, null))
+                    } catch (_: ActivityNotFoundException) {
+                        snackbarHostState.showSnackbar(activity.getString(R.string.log_share_failed))
+                    } catch (_: SecurityException) {
+                        snackbarHostState.showSnackbar(activity.getString(R.string.log_share_failed))
+                    }
+                }
+            },
             onDownloadClick = { file ->
                 coroutineScope.launch {
                     try {
