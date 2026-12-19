@@ -176,7 +176,7 @@ fun LambdaControlScreen(values: LambdaValues?, sensors: List<String>, capabiliti
 
 @Composable private fun SensorSelector(index: Int, sensors: List<String>, enabled: Boolean, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val display = when (index) { 0, 1 -> sensors.getOrNull(index) ?: "Code $index"; else -> "Code $index" }
+    val display = when (index) { 0, 1 -> sensors.getOrNull(index) ?: stringResource(R.string.uniout_unknown_code, index); else -> stringResource(R.string.uniout_unknown_code, index) }
     Box {
         ParameterSelectionRow(stringResource(R.string.lambda_par_sensor_type_title), display, "lambda_sensor_type", enabled = enabled) { expanded = true }
         if (expanded) ParameterChoiceDialog(

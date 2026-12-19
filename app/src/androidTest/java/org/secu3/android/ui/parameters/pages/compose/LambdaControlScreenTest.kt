@@ -24,6 +24,8 @@
  */
 package org.secu3.android.ui.parameters.pages.compose
 
+import androidx.test.platform.app.InstrumentationRegistry
+import org.secu3.android.R
 import androidx.compose.ui.test.*
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -40,6 +42,7 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 
 class LambdaControlScreenTest {
     @get:Rule val compose = createComposeRule()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val sensors = listOf("NBO", "WBO")
 
     @Test fun loadingAndInitialRenderArePassiveAndUnknownSensorIsSafe() {
@@ -50,7 +53,7 @@ class LambdaControlScreenTest {
         compose.runOnIdle { assertEquals(0, calls) }
         val values = lambdaValues(sensor = 7, strokes = 1)
         compose.runOnIdle { state.value = values }
-        compose.onNodeWithTag("lambda_sensor_type").assertTextContains("Code 7")
+        compose.onNodeWithTag("lambda_sensor_type").assertTextContains(context.getString(R.string.uniout_unknown_code, 7))
         compose.onNodeWithTag("lambda_strokes").assertIsEnabled()
         compose.onNodeWithTag("lambda_step_pos").assertIsEnabled()
         compose.onNodeWithTag("lambda_ms_disabled").assertExists()

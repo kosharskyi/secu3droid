@@ -14,7 +14,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
@@ -52,7 +51,7 @@ class NumericEditDialogTest {
                 )
             }
         }
-        compose.onNodeWithContentDescription("Increase value").performClick()
+        compose.onNodeWithTag("numeric_increase").performClick()
         compose.onNodeWithTag("numeric_confirm").performClick()
         assertEquals(listOf(5), accepted)
     }
@@ -98,10 +97,10 @@ class NumericEditDialogTest {
                 NumericEditDialog(ParameterEditRequest.IntValue("Integer", 8, 0, 10, 1) {}, 44L, accepted::add, {})
             }
         }
-        compose.onNodeWithContentDescription("Increase value").performClick()
+        compose.onNodeWithTag("numeric_increase").performClick()
         compose.onNodeWithTag("numeric_value").performTextClearance()
         compose.onNodeWithTag("numeric_value").performTextInput("-")
-        compose.onNodeWithContentDescription("Increase value").performClick()
+        compose.onNodeWithTag("numeric_increase").performClick()
         compose.onNodeWithTag("numeric_value").assertTextEquals("10")
         compose.onNodeWithTag("numeric_confirm").performClick()
         assertEquals(listOf(10), accepted)

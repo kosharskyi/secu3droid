@@ -158,12 +158,12 @@ fun FuelInjectionScreen(state: FuelInjectionValues?, configLabels: Map<Int, Stri
     val maxPulseNumber = if (bank == 0) FuelInjectionNumber.MAX_PW_0 else FuelInjectionNumber.MAX_PW_1
     NumberRow(flowNumber, value.flow, "inj-flow-$bank", enabled = canEditDerivedConstants, onEdit = onEdit)
     val configTitle = stringResource(R.string.injctr_par_injector_config_title)
-    ChoiceRow(configTitle, labels[value.config] ?: "Unknown configuration (${value.config})", "inj-config-$bank", enabled = canEditDerivedConstants) { onConfig(bank, value.config) }
+    ChoiceRow(configTitle, labels[value.config] ?: stringResource(R.string.injection_unknown_config, value.config), "inj-config-$bank", enabled = canEditDerivedConstants) { onConfig(bank, value.config) }
     ChoiceRow(stringResource(R.string.injctr_par_number_of_squirts_per_cycle_title), value.pulses.toString(), "inj-pulses-$bank", enabled = value.pulseOptions.isNotEmpty() && canEditDerivedConstants) { onPulses(bank, value.pulses) }
     NumberRow(timingNumber, injectionTimingMode.transform(value.timing), "inj-timing-$bank", enabled = !value.useMap, onEdit = onEdit)
     NumberRow(crankingNumber, injectionTimingMode.transform(value.cranking), "inj-cranking-$bank", onEdit = onEdit)
     ParameterSwitchRow(stringResource(R.string.injctr_par_use_map_for_inj_timing_title), value.useMap, "inj-use-map-$bank") { onFlag(if (bank == 0) FuelInjectionFlag.USE_MAP_0 else FuelInjectionFlag.USE_MAP_1, it) }
-    ChoiceRow(stringResource(R.string.injctr_par_inj_timing_specifies), timings.getOrNull(value.angleSpec) ?: "Code ${value.angleSpec}", "inj-angle-spec-$bank") { onAngle(bank, value.angleSpec) }
+    ChoiceRow(stringResource(R.string.injctr_par_inj_timing_specifies), timings.getOrNull(value.angleSpec) ?: stringResource(R.string.uniout_unknown_code, value.angleSpec), "inj-angle-spec-$bank") { onAngle(bank, value.angleSpec) }
     NumberRow(minPulseNumber, value.minPw, "inj-min-pw-$bank", onEdit = onEdit)
     NumberRow(maxPulseNumber, value.maxPw, "inj-max-pw-$bank", onEdit = onEdit)
 }

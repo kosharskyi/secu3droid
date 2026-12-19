@@ -112,6 +112,7 @@ internal fun NumericEditDialogContent(
                 modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val decreaseLabel = stringResource(R.string.numeric_decrease)
                 FilledTonalButton(
                     onClick = {
                         changed = true
@@ -119,7 +120,8 @@ internal fun NumericEditDialogContent(
                         inputValue = TextFieldValue(stepped, selection = androidx.compose.ui.text.TextRange(stepped.length))
                     },
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .semantics { contentDescription = "Decrease value" },
+                        .testTag("numeric_decrease")
+                        .semantics { contentDescription = decreaseLabel },
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 ) { Text("−", style = MaterialTheme.typography.titleLarge) }
@@ -178,6 +180,7 @@ internal fun NumericEditDialogContent(
                         )
                     }
                 }
+                val increaseLabel = stringResource(R.string.numeric_increase)
                 FilledTonalButton(
                     onClick = {
                         changed = true
@@ -185,7 +188,8 @@ internal fun NumericEditDialogContent(
                         inputValue = TextFieldValue(stepped, selection = androidx.compose.ui.text.TextRange(stepped.length))
                     },
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .semantics { contentDescription = "Increase value" },
+                        .testTag("numeric_increase")
+                        .semantics { contentDescription = increaseLabel },
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 ) { Text("+", style = MaterialTheme.typography.titleLarge) }

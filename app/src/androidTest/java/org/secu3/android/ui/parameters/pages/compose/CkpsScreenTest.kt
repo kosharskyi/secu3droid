@@ -24,6 +24,8 @@
  */
 package org.secu3.android.ui.parameters.pages.compose
 
+import androidx.test.platform.app.InstrumentationRegistry
+import org.secu3.android.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -44,6 +46,7 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 
 class CkpsScreenTest {
     @get:Rule val compose = createComposeRule()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private fun state() = CkpsValues(60, 2, 5, 12f, 40f, 2.5f, false, true, true, false, false, 24, 4, (11..55).toList())
     @Test
     fun loadingScrollAndRecompositionHaveNoCallbacks() {
@@ -136,7 +139,7 @@ class CkpsScreenTest {
                 CkpsScreen(raw, {}, { _, _ -> }, { _, _ -> }, ParameterCapabilities(FirmwareInfoPacket()))
             }
         }
-        compose.onNodeWithTag("ckps_teeth_btdc-value", useUnmergedTree = true).performScrollTo().assertTextEquals("Code 56")
+        compose.onNodeWithTag("ckps_teeth_btdc-value", useUnmergedTree = true).performScrollTo().assertTextEquals(context.getString(R.string.uniout_unknown_code, 56))
         compose.onNodeWithTag("ckps_cylinders-value", useUnmergedTree = true).performScrollTo().assertTextEquals("3")
         compose.onNodeWithTag("ckps_cylinders").performScrollTo().performClick()
         compose.onNodeWithTag("ckps_option_6").assertIsDisplayed()

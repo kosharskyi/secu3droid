@@ -1,5 +1,6 @@
 package org.secu3.android.utils
 
+import org.secu3.android.ui.logger.SecuLogsUiState
 import android.content.ContentProvider
 import android.content.ContentResolver
 import android.content.ContentValues
@@ -215,15 +216,27 @@ class FileHelperSafCleanupTest {
     }
 
     @Test
+    fun logListReadFailureCanRetryToAnEmptyDirectory() = runBlocking {
+        val path = File(context.filesDir, "logs")
+        assertTrue(path.createNewFile())
+        withLogsViewModel(SavedStateHandle()) { viewModel ->
+            withTimeout(5_000) { viewModel.state.first { it == SecuLogsUiState.Error } }
+            assertTrue(path.delete())
+            viewModel.refreshFiles()
+            withTimeout(5_000) { viewModel.state.first { it == SecuLogsUiState.Loaded(emptyList()) } }
+        }
+    }
+
+    @Test
     fun missingShareSourceRefreshesOnlyTheMissingRow() = runBlocking {
         val removed = File(helper.logsDir, "removed.csv").apply { writeText("removed") }
         val retained = File(helper.logsDir, "retained.s3l").apply { writeText("retained") }
         withLogsViewModel(SavedStateHandle()) { viewModel ->
-            withTimeout(5_000) { viewModel.state.first { removed in it.files } }
+            withTimeout(5_000) { viewModel.state.first { it is SecuLogsUiState.Loaded && removed in it.files } }
             assertTrue(removed.delete())
             assertNull(viewModel.getShareIntent(removed))
             assertEquals(SecuLogsEffect.LogUnavailable, withTimeout(5_000) { viewModel.effects.first() })
-            withTimeout(5_000) { viewModel.state.first { it.files == listOf(retained) } }
+            withTimeout(5_000) { viewModel.state.first { it == SecuLogsUiState.Loaded(listOf(retained)) } }
             assertNull(viewModel.getShareIntent(helper.logsDir))
             assertEquals(SecuLogsEffect.LogUnavailable, withTimeout(5_000) { viewModel.effects.first() })
         }

@@ -81,3 +81,7 @@ A card dropdown lives in a separate popup window above the in-screen add buttons
 ## Size the add menu against the sensor viewport
 
 The log player can leave a short viewport even in a wide window. Three 48 dp actions, the 56 dp FAB and both 16 dp margins need 232 dp along the expansion axis. Expand horizontally in short grids when that width is available, keeping the FAB anchored at the bottom end.
+
+## The add menu takes Back before the fullscreen player
+
+Register the menu handler inside the shared grid, after the player’s fullscreen handler, and enable it only while expanded. Compose dispatches Back to the last enabled handler. The first press should leave fullscreen playback intact when it collapses the menu.

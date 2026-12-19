@@ -302,7 +302,15 @@
     <string name="mark_2">Вставити маркер 2</string>
     <string name="mark_3">Вставити маркер 3</string>
     <string name="dialog_confirm_delete_log_file_title">Видалити файл логу</string>
-    <string name="dialog_confirm_delete_log_message">Ви впевнені що хочете видалити файл логу?</string>
+    <string name="dialog_confirm_delete_log_message">Видалити цей файл логу?\n\n%1$s</string>
+    <string name="logs_read_error">Не вдалося прочитати список логів.</string>
+    <string name="all_gauges_added">Усі доступні датчики вже додано.</string>
+    <string name="all_charts_added">Усі доступні графіки вже додано.</string>
+    <string name="all_indicators_added">Усі доступні індикатори вже додано.</string>
+    <string name="numeric_decrease">Зменшити значення</string>
+    <string name="numeric_increase">Збільшити значення</string>
+    <string name="parameter_unknown_value">Невідоме значення (%1$d)</string>
+    <string name="injection_unknown_config">Невідома конфігурація (%1$d)</string>
     <string name="sensors">Датчики</string>
 
     <string name="sensors_frag_rpm_label">Оберти</string>

@@ -229,7 +229,7 @@ class LogSettingsPreferencePersistenceTest {
     }
 
     private fun openLogSettings() {
-        compose.onNodeWithContentDescription("Logs icon").performClick()
+        compose.onNodeWithTag("start-logs").performClick()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.log_settings_title)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(compose.activity.getString(R.string.log_settings_title)).assertIsDisplayed()

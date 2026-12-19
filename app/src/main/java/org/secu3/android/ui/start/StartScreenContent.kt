@@ -102,14 +102,14 @@ fun StartScreenContent(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_log_file),
-                            contentDescription = "Logs icon",
-                            modifier = Modifier.size(64.dp).padding(16.dp).clickable(onClick = actions.onLogs),
+                            contentDescription = stringResource(R.string.logs_title),
+                            modifier = Modifier.testTag("start-logs").size(64.dp).padding(16.dp).clickable(onClick = actions.onLogs),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                         Icon(
                             painterResource(R.drawable.ic_settings),
-                            contentDescription = "Settings icon",
-                            modifier = Modifier.size(64.dp).padding(16.dp).clickable(onClick = actions.onSettings),
+                            contentDescription = stringResource(R.string.title_activity_settings),
+                            modifier = Modifier.testTag("start-settings").size(64.dp).padding(16.dp).clickable(onClick = actions.onSettings),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }

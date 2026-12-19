@@ -25,6 +25,7 @@
 
 package org.secu3.android.ui.sensors
 
+import androidx.activity.compose.BackHandler
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import org.secu3.android.ui.compose.DropdownShape
 import org.secu3.android.ui.compose.rememberAnimatedGaugeProgress
@@ -107,6 +108,7 @@ internal fun SensorsScreen(
     val latestDragging by rememberUpdatedState(dragging)
     var menuFor by remember { mutableStateOf<String?>(null) }
     val fabExpanded = menuFor == ADD_MENU
+    BackHandler(enabled = fabExpanded) { menuFor = null }
     var gaugeDialog by remember { mutableStateOf<List<GaugeType>?>(null) }
     var chartDialog by remember { mutableStateOf<List<GaugeType>?>(null) }
     var indicatorDialog by remember { mutableStateOf<List<IndicatorType>?>(null) }
@@ -310,7 +312,10 @@ internal fun SensorsScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ) {
-                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.sensors_add))
+                Icon(
+                    painterResource(if (fabExpanded) R.drawable.ic_close else R.drawable.ic_add),
+                    stringResource(if (fabExpanded) R.string.close else R.string.sensors_add),
+                )
             }
         }
         val menuModifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
@@ -324,6 +329,7 @@ internal fun SensorsScreen(
     gaugeDialog?.let { choices ->
         SensorAddDialog(
             title = stringResource(R.string.select_gauge_to_add),
+            emptyMessage = stringResource(R.string.all_gauges_added),
             choices = choices,
             label = { stringResource(presentationCatalog.gauge(it).title) },
             onAdd = onAddGauge,
@@ -333,6 +339,7 @@ internal fun SensorsScreen(
     chartDialog?.let { choices ->
         SensorAddDialog(
             title = stringResource(R.string.sensor_chart_add),
+            emptyMessage = stringResource(R.string.all_charts_added),
             choices = choices,
             label = { stringResource(presentationCatalog.gauge(it).title) },
             onAdd = onAddChart,
@@ -343,6 +350,7 @@ internal fun SensorsScreen(
     indicatorDialog?.let { choices ->
         SensorAddDialog(
             title = stringResource(R.string.select_indicator_to_add),
+            emptyMessage = stringResource(R.string.all_indicators_added),
             choices = choices,
             label = { stringResource(presentationCatalog.indicatorTitle(it)) },
             onAdd = onAddIndicator,
@@ -372,6 +380,7 @@ private fun SensorAddButton(testTag: String, onClick: () -> Unit, icon: @Composa
 @Composable
 private fun <T> SensorAddDialog(
     title: String,
+    emptyMessage: String,
     choices: List<T>,
     label: @Composable (T) -> String,
     onAdd: (T) -> Unit,
@@ -383,6 +392,7 @@ private fun <T> SensorAddDialog(
         title = { Text(title) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                if (choices.isEmpty()) Text(emptyMessage)
                 choices.forEach { choice ->
                     TextButton(
                         onClick = { onDismiss(); onAdd(choice) },
@@ -393,7 +403,11 @@ private fun <T> SensorAddDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(if (choices.isEmpty()) R.string.close else android.R.string.cancel))
+            }
+        },
     )
 }
 

@@ -25,3 +25,7 @@ A click on a log card opens its file as a child destination of the retained list
 ## A share request belongs to the current Logs entry
 
 Prepare the attachment in the route coroutine and recheck that its navigation entry is resumed before opening the chooser. A buffered launch event could open a stale chooser when returning from another screen. Only failures need a snackbar. Android can open its chooser without an eligible recipient, and cancellation gives no evidence of a successful send.
+
+## Refreshing a visible list must preserve its composition
+
+Deletion and unavailable attachments trigger another directory read. Keep the loaded list composed during that read to retain scroll position. Only the initial read and retry after failure need the loading screen. Cancel the previous refresh before starting the next so an old directory snapshot cannot restore a removed row.

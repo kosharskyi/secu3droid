@@ -1,7 +1,7 @@
 package org.secu3.android.ui.settings
 
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,7 +22,7 @@ class AppearancePreferenceIntegrationTest {
     fun choosingDarkUpdatesRootBarsImmediatelyAndSurvivesActivityRecreation() {
         val previous = runBlocking { compose.activity.userPrefs.settings.first().appearanceMode }
         try {
-            compose.onNodeWithContentDescription("Settings icon").performClick()
+            compose.onNodeWithTag("start-settings").performClick()
             compose.waitForIdle()
             compose.onNodeWithText(compose.activity.getString(R.string.appearance_title)).performClick()
             compose.onNodeWithText(compose.activity.getString(R.string.appearance_dark)).performClick()

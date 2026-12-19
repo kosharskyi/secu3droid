@@ -118,7 +118,7 @@ fun CarburScreen(
             ).forEach { (title, ignition) ->
                 val code = if (ignition) values.ignitionCutOutput else values.fuelCutOutput
                 val tag = if (ignition) "carbur_igncut_uni" else "carbur_fuelcut_uni"
-                val selected = selectorCodes.indexOf(code).takeIf { it >= 0 }?.let(options::getOrNull) ?: "Code $code"
+                val selected = selectorCodes.indexOf(code).takeIf { it >= 0 }?.let(options::getOrNull) ?: stringResource(R.string.uniout_unknown_code, code)
                 ParameterSelectionRow(
                     title = title,
                     value = selected,

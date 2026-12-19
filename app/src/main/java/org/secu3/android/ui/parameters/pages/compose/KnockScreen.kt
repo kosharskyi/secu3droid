@@ -112,7 +112,7 @@ fun KnockScreen(
                         integrationOptions
                     }
                     val code = if (selector == KnockSelector.BPF) values.bpfFrequencyCode else values.integrationTimeoutCode
-                    val selected = options.getOrNull(code) ?: "Code $code"
+                    val selected = options.getOrNull(code) ?: stringResource(R.string.uniout_unknown_code, code)
                     KnockSelectorRow(selector, selected, options) { code ->
                         onSelector(selector, code)
                     }

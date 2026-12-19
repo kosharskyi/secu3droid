@@ -24,6 +24,8 @@
  */
 package org.secu3.android.ui.parameters.pages.compose
 
+import androidx.test.platform.app.InstrumentationRegistry
+import org.secu3.android.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -38,6 +40,7 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 
 class GasDoseScreenTest {
     @get:Rule val compose = createComposeRule()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test fun loadingAndUnavailableStatesRenderWithoutSending() {
         val capabilities = mutableStateOf(ParameterCapabilities.All)
@@ -78,7 +81,7 @@ class GasDoseScreenTest {
                 )
             }
         }
-        compose.onNodeWithTag("gas_dose_frequency").assertTextContains("Code 7")
+        compose.onNodeWithTag("gas_dose_frequency").assertTextContains(context.getString(R.string.uniout_unknown_code, 7))
         compose.runOnIdle { state.value = state.value.copy() }
         assertEquals(0, edits)
         assertEquals(emptyList<Int>(), frequencies)

@@ -9,6 +9,8 @@
  */
 package org.secu3.android.ui.parameters.pages.compose
 
+import androidx.test.platform.app.InstrumentationRegistry
+import org.secu3.android.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -27,6 +29,7 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 
 class CarburScreenTest {
     @get:Rule val compose = createComposeRule()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val options = listOf("1", "2", "3", "4", "5", "6", "no")
     private val selectorCodes = listOf(0, 1, 2, 3, 4, 5, 15)
     private fun values(fuel: Int = 1, ignition: Int = 15) = CarburValues(
@@ -83,10 +86,10 @@ class CarburScreenTest {
         compose.onNodeWithTag("carbur_igncut_uni-value", useUnmergedTree = true).performScrollTo().assertTextEquals("6")
         compose.runOnIdle { state.value = values(fuel = 15, ignition = 41) }
         compose.onNodeWithTag("carbur_fuelcut_uni-value", useUnmergedTree = true).assertTextEquals("no")
-        compose.onNodeWithTag("carbur_igncut_uni-value", useUnmergedTree = true).performScrollTo().assertTextEquals("Code 41")
+        compose.onNodeWithTag("carbur_igncut_uni-value", useUnmergedTree = true).performScrollTo().assertTextEquals(context.getString(R.string.uniout_unknown_code, 41))
         compose.runOnIdle { state.value = values(fuel = 6, ignition = 42) }
-        compose.onNodeWithTag("carbur_fuelcut_uni-value", useUnmergedTree = true).assertTextEquals("Code 6")
-        compose.onNodeWithTag("carbur_igncut_uni-value", useUnmergedTree = true).performScrollTo().assertTextEquals("Code 42")
+        compose.onNodeWithTag("carbur_fuelcut_uni-value", useUnmergedTree = true).assertTextEquals(context.getString(R.string.uniout_unknown_code, 6))
+        compose.onNodeWithTag("carbur_igncut_uni-value", useUnmergedTree = true).performScrollTo().assertTextEquals(context.getString(R.string.uniout_unknown_code, 42))
     }
 
     @Test fun fuelSelectorRequiresInjectionButIgnitionSelectorRemainsAvailable() {

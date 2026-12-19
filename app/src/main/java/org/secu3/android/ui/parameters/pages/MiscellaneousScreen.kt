@@ -67,7 +67,7 @@ internal fun MiscellaneousScreen(
         ParameterSection {
             var expanded by remember { mutableStateOf(false) }
             Box {
-                ParameterSelectionRow(stringResource(R.string.miscel_baudrate_title), rates[s.baudDivisor] ?: "Code ${s.baudDivisor}", "misc-baud-selector") { expanded=true }
+                ParameterSelectionRow(stringResource(R.string.miscel_baudrate_title), rates[s.baudDivisor] ?: stringResource(R.string.uniout_unknown_code, s.baudDivisor), "misc-baud-selector") { expanded=true }
                 if (expanded) ParameterChoiceDialog(
                     title = stringResource(R.string.miscel_baudrate_title),
                     choices = rates.map { (code, label) -> ParameterChoice(code, label, "misc-baud-option-$code") },

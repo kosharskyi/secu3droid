@@ -83,7 +83,7 @@ class SettingsPreferencePersistenceTest {
         val tag = "settings-toggle-${R.string.pref_auto_launch_key}"
         try {
             runBlocking { prefs.setAutoLaunchEnabled(true) }
-            compose.onNodeWithContentDescription("Settings icon").performClick()
+            compose.onNodeWithTag("start-settings").performClick()
             compose.onNodeWithTag(tag).performScrollTo().assertIsOn().performClick()
             compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().isAutoLaunchEnabled } }
 
@@ -104,7 +104,7 @@ class SettingsPreferencePersistenceTest {
                 prefs.setAutoLaunchEnabled(false)
                 prefs.setAutoConnectEnabled(false)
             }
-            compose.onNodeWithContentDescription("Settings icon").performClick()
+            compose.onNodeWithTag("start-settings").performClick()
             autoConnect.performScrollTo().assertIsOff()
             dashboard.performScrollTo().assertIsOff().performClick()
             compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isDashboardModeEnabled } }
@@ -131,7 +131,7 @@ class SettingsPreferencePersistenceTest {
         val original = runBlocking { compose.activity.userPrefs.settings.first().isUsageAnalyticsEnabled }
         val tag = "settings-toggle-${R.string.pref_usage_analytics_key}"
         try {
-            compose.onNodeWithContentDescription("Settings icon").performClick()
+            compose.onNodeWithTag("start-settings").performClick()
             compose.waitForIdle()
             val toggle = compose.onNodeWithTag(tag).performScrollTo()
             if (original) toggle.assertIsOn() else toggle.assertIsOff()
@@ -156,7 +156,7 @@ class SettingsPreferencePersistenceTest {
             compose.activity.userPrefs.settings.first().connectionRetriesText
         }
         val draft = ((persisted.toIntOrNull() ?: 3) + 1).toString()
-        compose.onNodeWithContentDescription("Settings icon").performClick()
+        compose.onNodeWithTag("start-settings").performClick()
         compose.waitForIdle()
         assertEquals(SETTINGS_ROUTE, compose.activity.rootNavigationController?.currentDestination?.route)
         compose.onNodeWithText(compose.activity.getString(R.string.pref_connection_retries_title))
@@ -191,7 +191,7 @@ class SettingsPreferencePersistenceTest {
     }
 
     private fun checkAboutLinkFailure(failure: RuntimeException) {
-        compose.onNodeWithContentDescription("Settings icon").performClick()
+        compose.onNodeWithTag("start-settings").performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.pref_about_title)).performScrollTo().performClick()
         val sources = compose.onNodeWithText(compose.activity.getString(R.string.about_sources)).performScrollTo()
         val position = scrollRange().value()
@@ -228,7 +228,7 @@ class SettingsPreferencePersistenceTest {
     }
 
     @Test fun aboutScrollSurvivesRecreationAtStartMiddleAndEnd() {
-        compose.onNodeWithContentDescription("Settings icon").performClick()
+        compose.onNodeWithTag("start-settings").performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.pref_about_title)).performScrollTo().performClick()
         val viewport = compose.onNodeWithTag("about-viewport").assertIsDisplayed()
         val maximum = scrollRange().maxValue()
@@ -244,7 +244,7 @@ class SettingsPreferencePersistenceTest {
     }
 
     @Test fun aboutRouteRestoresAfterRecreationAndReturnsToTheSameSettingsPosition() {
-        compose.onNodeWithContentDescription("Settings icon").performClick()
+        compose.onNodeWithTag("start-settings").performClick()
         val aboutTitle = compose.onNodeWithText(compose.activity.getString(R.string.pref_about_title))
         aboutTitle.performScrollTo()
         val settingsPosition = scrollRange().value()
@@ -280,7 +280,7 @@ class SettingsPreferencePersistenceTest {
         val initial = runBlocking { compose.activity.userPrefs.settings.first().fuelFlowPulsesPerLitre }
         val saved = if (initial == 8_000) 16_000 else 8_000
         try {
-            compose.onNodeWithContentDescription("Settings icon").performClick()
+            compose.onNodeWithTag("start-settings").performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("settings-fuel-flow-pulses-per-litre-row").performScrollTo().performClick()
             compose.onNodeWithTag("settings-fuel-flow-pulses-per-litre-input").performTextClearance()
@@ -303,7 +303,7 @@ class SettingsPreferencePersistenceTest {
         val original = runBlocking { prefs.settings.first().injectionTimingMode }
         try {
             runBlocking { prefs.setInjectionTimingMode(InjectionTimingMode.Btdc360) }
-            compose.onNodeWithContentDescription("Settings icon").performClick()
+            compose.onNodeWithTag("start-settings").performClick()
             val row = compose.onNodeWithTag("injection-timing-mode-row")
             row.performScrollTo().assertTextContains(compose.activity.getString(R.string.injection_timing_btdc_360))
             row.performClick()

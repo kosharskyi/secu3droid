@@ -21,3 +21,7 @@ Persist only the returned read/write flags; persistable and prefix flags are not
 ## A content URI alone does not prove the log can be read
 
 FileProvider can build a URI for a path that disappeared after the list was loaded. Check the regular file and open it for reading on the IO dispatcher before creating the URI. An IOException signals an unavailable source and prompts a list refresh. A null URI signals that the provider rejected the file. The recipient opens the original file later, so this check cannot guarantee that it will still exist then.
+
+## Only a successful directory read can report no logs
+
+File.listFiles returns null when the directory cannot be listed, including when a regular file occupies the logs path. Propagate that case and denied access as IOException so the list can offer Retry. A failed read says nothing about the presence of recordings.

@@ -180,7 +180,7 @@ class HomeScreenTest {
             .fetchSemanticsNode().boundsInRoot
         val remind = compose.onNodeWithTag("release-remind-button").fetchSemanticsNode().boundsInRoot
         val download = compose.onNodeWithTag("release-download-button").fetchSemanticsNode().boundsInRoot
-        val dialog = compose.onNodeWithContentDescription("release_dialog").fetchSemanticsNode().boundsInRoot
+        val dialog = compose.onNodeWithTag("release_dialog").fetchSemanticsNode().boundsInRoot
         assertTrue("What's new follows the release message in the body", notes.top >= message.bottom)
         assertEquals("What's new label aligns with the message", message.left, notesLabel.left, 0.5f)
         assertTrue("What's new keeps a 48dp touch target", notes.height >= with(compose.density) { 48.dp.toPx() })
@@ -193,7 +193,7 @@ class HomeScreenTest {
         )
         assertTrue("Remind me later precedes Download in the footer", remind.left < download.left)
         assertTrue("Download stays compact in the footer", download.width < dialog.width)
-        compose.onNodeWithContentDescription("release_dialog").assertIsDisplayed()
+        compose.onNodeWithTag("release_dialog").assertIsDisplayed()
     }
 
     @Test fun releaseDialogCapturesUkrainianLightAndDarkAppearances() {

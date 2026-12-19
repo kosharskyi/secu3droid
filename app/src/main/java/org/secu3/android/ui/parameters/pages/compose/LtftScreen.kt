@@ -151,7 +151,7 @@ private fun LtftMapsButton(onOpenMaps: (() -> Unit)?, enabled: Boolean) {
 @Composable
 private fun LtftModeSelector(modes: Array<String>, mode: Int, onMode: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val selected = modes.getOrNull(mode) ?: "Unknown ($mode)"
+    val selected = modes.getOrNull(mode) ?: stringResource(R.string.parameter_unknown_value, mode)
     Column {
         ParameterSelectionRow(
             title = stringResource(R.string.ltft_par_mode_title),

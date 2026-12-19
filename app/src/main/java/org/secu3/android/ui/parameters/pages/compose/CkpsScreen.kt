@@ -134,12 +134,12 @@ fun CkpsScreen(
             if (n == CkpsNumber.PULSE) {
                 Choice(
                     title = stringResource(R.string.ckps_cogs_before_tdc_title),
-                    value = values.teethBeforeTdc.toString().takeIf { values.teethBeforeTdc in tdcOptions } ?: "Code ${values.teethBeforeTdc}",
+                    value = values.teethBeforeTdc.toString().takeIf { values.teethBeforeTdc in tdcOptions } ?: stringResource(R.string.uniout_unknown_code, values.teethBeforeTdc),
                     tag = "ckps_teeth_btdc", enabled = capabilities.cogsBtdc,
                 ) { open = true }
                 Choice(
                     title = stringResource(R.string.ckps_engine_cylinders_title),
-                    value = values.cylinders.toString().takeIf { values.cylinders in 1..8 } ?: "Code ${values.cylinders}",
+                    value = values.cylinders.toString().takeIf { values.cylinders in 1..8 } ?: stringResource(R.string.uniout_unknown_code, values.cylinders),
                     tag = "ckps_cylinders",
                 ) { open = false }
             }

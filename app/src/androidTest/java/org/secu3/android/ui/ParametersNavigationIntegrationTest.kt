@@ -243,14 +243,14 @@ class ParametersNavigationIntegrationTest {
 
     @Test fun startAndHomeSettingsRoutesCapLegacyHostAndRestoreItOnBothBackPaths() {
         val nativeHost = nativeHost()
-        compose.onNodeWithContentDescription("Settings icon").performClick()
+        compose.onNodeWithTag("start-settings").performClick()
         compose.waitForIdle()
         assertOnSettingsRoute(nativeHost)
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).performClick()
         compose.waitForIdle()
         assertNativeHostRestored(nativeHost, START_ROUTE)
 
-        compose.onNodeWithContentDescription("Settings icon").performClick()
+        compose.onNodeWithTag("start-settings").performClick()
         compose.waitForIdle()
         assertOnSettingsRoute(nativeHost)
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
@@ -276,7 +276,7 @@ class ParametersNavigationIntegrationTest {
 
     @Test fun settingsOverlayIsRestoredAcrossActivityRecreation() {
         val nativeHost = nativeHost()
-        compose.onNodeWithContentDescription("Settings icon").performClick()
+        compose.onNodeWithTag("start-settings").performClick()
         compose.waitForIdle()
         assertOnSettingsRoute(nativeHost)
         compose.activityRule.scenario.recreate()
@@ -393,7 +393,7 @@ class ParametersNavigationIntegrationTest {
 
     @Test fun startAndHomeLogsRoutesRestoreTheirLegacyDestinations() {
         val host = nativeHost()
-        compose.onNodeWithContentDescription("Logs icon").performClick()
+        compose.onNodeWithTag("start-logs").performClick()
         compose.waitForIdle()
         assertFullScreenComposeRoute(host, LOGS_ROUTE, START_ROUTE)
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)

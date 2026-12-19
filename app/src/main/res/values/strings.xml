@@ -489,7 +489,15 @@
     <string name="mark_2">Insert mark 2</string>
     <string name="mark_3">Insert mark 3</string>
     <string name="dialog_confirm_delete_log_file_title">Delete log file</string>
-    <string name="dialog_confirm_delete_log_message">Are you sure want to delete log file?</string>
+    <string name="dialog_confirm_delete_log_message">Delete this log file?\n\n%1$s</string>
+    <string name="logs_read_error">Unable to read the log list.</string>
+    <string name="all_gauges_added">All available gauges have been added.</string>
+    <string name="all_charts_added">All available charts have been added.</string>
+    <string name="all_indicators_added">All available indicators have been added.</string>
+    <string name="numeric_decrease">Decrease value</string>
+    <string name="numeric_increase">Increase value</string>
+    <string name="parameter_unknown_value">Unknown value (%1$d)</string>
+    <string name="injection_unknown_config">Unknown configuration (%1$d)</string>
     <string name="sensors">Sensors</string>
 
     <string name="sensors_frag_rpm_label">RPM</string>

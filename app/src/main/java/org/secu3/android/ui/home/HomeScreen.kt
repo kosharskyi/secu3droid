@@ -77,8 +77,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
@@ -256,7 +254,7 @@ fun HomeScreen(
             onDismiss = actions.onDialogDismissed,
         )
         HomeDialog.RELEASE -> AlertDialog(onDismissRequest = actions.onDialogDismissed,
-            modifier = Modifier.semantics { contentDescription = "release_dialog" },
+            modifier = Modifier.testTag("release_dialog"),
             title = {
                 Text(
                     releaseTitle,

@@ -39,11 +39,13 @@ class SecuLogsScreenTest {
     }
 
     @Test
-    fun emptyStateShowsAndCanOpenSettingsWhenThereAreNoLogs() {
+    fun loadingAndErrorOnlyShowEmptyMessageAfterSuccessfulRetry() {
+        val state = mutableStateOf<SecuLogsUiState>(SecuLogsUiState.Loading)
         var settingsOpened = false
         composeTestRule.setContent {
             SecuLogsScreen(
-                files = emptyList(),
+                state = state.value,
+                onRetry = { state.value = SecuLogsUiState.Loaded(emptyList()) },
                 snackbarHostState = SnackbarHostState(),
                 onBackClick = {},
                 onOpenSettings = { settingsOpened = true },
@@ -57,7 +59,13 @@ class SecuLogsScreenTest {
             )
         }
 
-        composeTestRule.onNodeWithText(context.getString(R.string.empty_logs_list)).assertIsDisplayed()
+        val empty = composeTestRule.onNodeWithText(context.getString(R.string.empty_logs_list))
+        empty.assertDoesNotExist()
+        composeTestRule.runOnIdle { state.value = SecuLogsUiState.Error }
+        empty.assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.logs_read_error)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.retry)).performClick()
+        empty.assertIsDisplayed()
         composeTestRule.onAllNodesWithText(context.getString(R.string.save)).assertCountEquals(0)
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.log_settings_title))
             .assertIsDisplayed().performClick()
@@ -70,7 +78,8 @@ class SecuLogsScreenTest {
 
         composeTestRule.setContent {
             SecuLogsScreen(
-                files = listOf(file),
+                state = SecuLogsUiState.Loaded(listOf(file)),
+                onRetry = {},
                 snackbarHostState = SnackbarHostState(),
                 onBackClick = {},
                 onOpenSettings = {},
@@ -97,7 +106,8 @@ class SecuLogsScreenTest {
 
         composeTestRule.setContent {
             SecuLogsScreen(
-                files = listOf(file),
+                state = SecuLogsUiState.Loaded(listOf(file)),
+                onRetry = {},
                 snackbarHostState = SnackbarHostState(),
                 onBackClick = {},
                 onOpenSettings = {},
@@ -123,7 +133,8 @@ class SecuLogsScreenTest {
 
         composeTestRule.setContent {
             SecuLogsScreen(
-                files = listOf(file),
+                state = SecuLogsUiState.Loaded(listOf(file)),
+                onRetry = {},
                 snackbarHostState = SnackbarHostState(),
                 onBackClick = {},
                 onOpenSettings = {},
@@ -150,7 +161,8 @@ class SecuLogsScreenTest {
 
         composeTestRule.setContent {
             SecuLogsScreen(
-                files = listOf(file),
+                state = SecuLogsUiState.Loaded(listOf(file)),
+                onRetry = {},
                 snackbarHostState = SnackbarHostState(),
                 onBackClick = {},
                 onOpenSettings = {},
@@ -166,13 +178,13 @@ class SecuLogsScreenTest {
 
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.delete_log_file)).performClick()
         composeTestRule.onNodeWithText(context.getString(R.string.dialog_confirm_delete_log_file_title)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.dialog_confirm_delete_log_message)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.dialog_confirm_delete_log_message, file.name)).assertIsDisplayed()
         composeTestRule.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
         assertEquals(null, deletedFile)
         composeTestRule.onNodeWithText(file.name).assertIsDisplayed()
 
         composeTestRule.onNodeWithContentDescription(context.getString(R.string.delete_log_file)).performClick()
-        composeTestRule.onNodeWithText(context.getString(android.R.string.ok)).performClick()
+        composeTestRule.onNodeWithText(context.getString(R.string.delete)).performClick()
         assertEquals(file, deletedFile)
     }
 
@@ -182,7 +194,8 @@ class SecuLogsScreenTest {
 
         composeTestRule.setContent {
             SecuLogsScreen(
-                files = emptyList(),
+                state = SecuLogsUiState.Loaded(emptyList()),
+                onRetry = {},
                 snackbarHostState = SnackbarHostState(),
                 onBackClick = { clicked = true },
                 onOpenSettings = {},
@@ -218,7 +231,8 @@ class SecuLogsScreenTest {
                 SecuComposeTheme(darkTheme = darkTheme.value) {
                     androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.width(280.dp)) {
                         SecuLogsScreen(
-                            files = listOf(file),
+                            state = SecuLogsUiState.Loaded(listOf(file)),
+                            onRetry = {},
                             snackbarHostState = SnackbarHostState(),
                             onBackClick = {},
                             onOpenSettings = {},

@@ -24,6 +24,8 @@
  */
 package org.secu3.android.ui.sensors
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.graphics.Bitmap
 import androidx.room.Room
 import androidx.compose.ui.test.assert
@@ -1208,6 +1210,44 @@ class SensorsScreenTest {
         assertEquals((0 until 20).toList(), renderer.selectGaugeTickLabelIndices(20, 20))
         assertEquals(listOf(0, 19), renderer.selectGaugeTickLabelIndices(20, 2))
         assertEquals(emptyList<Int>(), renderer.selectGaugeTickLabelIndices(0, 5))
+    }
+
+    @Test fun backClosesAddMenuAndEmptyCategoriesExplainWhyNoOptionsRemain() {
+        compose.setContent {
+            var category by remember { mutableStateOf<String?>(null) }
+            SensorsScreen(
+                gauges = emptyList(),
+                indicators = emptyList(),
+                gaugeChoices = if (category == "gauge") ChoiceRequest(1, emptyList()) else null,
+                chartChoices = if (category == "chart") ChoiceRequest(2, emptyList()) else null,
+                indicatorChoices = if (category == "indicator") ChoiceRequest(3, emptyList()) else null,
+                onAddGaugeRequest = { category = "gauge" },
+                onAddChartRequest = { category = "chart" },
+                onAddIndicatorRequest = { category = "indicator" },
+                onGaugeChoicesConsumed = { category = null },
+                onChartChoicesConsumed = { category = null },
+                onIndicatorChoicesConsumed = { category = null },
+                onAddGauge = {}, onAddIndicator = {}, onDeleteGauge = {}, onDeleteIndicator = {},
+                onUpdateGauge = {}, onReorderGauges = {}, onReorderIndicators = {},
+                presentationCatalog = presentationCatalog, renderer = renderer,
+            )
+        }
+        val add = compose.onNodeWithTag("sensors-add")
+        add.performClick()
+        compose.onNodeWithTag("sensors-add-gauge").assertIsDisplayed()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.onNodeWithTag("sensors-add-gauge").assertDoesNotExist()
+        for ((category, message) in listOf(
+            "gauge" to R.string.all_gauges_added,
+            "chart" to R.string.all_charts_added,
+            "indicator" to R.string.all_indicators_added,
+        )) {
+            add.performClick()
+            compose.onNodeWithTag("sensors-add-$category").performClick()
+            compose.onNodeWithText(context.getString(message)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.close)).performClick()
+            compose.onNodeWithText(context.getString(message)).assertDoesNotExist()
+        }
     }
 
     @Test fun addDialogsSelectGaugeAndIndicatorAndIndicatorDelete() {

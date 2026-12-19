@@ -24,6 +24,8 @@
  */
 package org.secu3.android.ui.parameters.pages.compose
 
+import androidx.test.platform.app.InstrumentationRegistry
+import org.secu3.android.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
@@ -37,13 +39,14 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 
 class ChokeScreenTest {
     @get:Rule val compose = createComposeRule()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test fun initialRenderAndRecompositionDoNotSendOrEditAnything() {
         var calls = 0
         val state = mutableStateOf(values(frequency = 8))
         compose.setContent { SecuComposeTheme { ChokeScreen(state.value, {}, { _, _ -> calls++ }, { calls++ }, { calls++ }, { calls++ }, { calls++ }, { calls++ }, { calls++ }) } }
         compose.waitForIdle()
-        compose.onNodeWithTag("choke_frequency").assertTextContains("Code 8")
+        compose.onNodeWithTag("choke_frequency").assertTextContains(context.getString(R.string.uniout_unknown_code, 8))
         compose.onNodeWithTag("choke_test").assertExists()
         val decrease = compose.onNodeWithTag("choke_manual_dec").fetchSemanticsNode().boundsInRoot
         val increase = compose.onNodeWithTag("choke_manual_inc").fetchSemanticsNode().boundsInRoot

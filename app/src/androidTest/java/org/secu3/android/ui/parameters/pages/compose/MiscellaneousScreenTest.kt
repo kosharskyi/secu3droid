@@ -68,7 +68,7 @@ class MiscellaneousScreenTest {
             {actions += "float"}, {code -> actions += "baud:$code"; state.value=state.value.copy(baudDivisor=code)},
             {toggle,value -> actions += "toggle:$toggle:$value"}) } }
         assertEquals(emptyList<String>(),actions)
-        compose.onNodeWithText("Code 4660").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.uniout_unknown_code, 4660)).assertIsDisplayed()
         compose.onNodeWithTag("misc-baud-selector").performClick()
         compose.onNodeWithTag("misc-baud-option-259", useUnmergedTree=true).performClick()
         assertEquals("baud:259",actions.last()) // 0x0103

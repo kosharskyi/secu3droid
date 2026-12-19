@@ -84,7 +84,8 @@ internal fun SecuLogsRoute(
 
     SecuComposeTheme {
         SecuLogsScreen(
-            files = state.files,
+            state = state,
+            onRetry = viewModel::refreshFiles,
             snackbarHostState = snackbarHostState,
             onBackClick = onNavigateUp,
             onOpenSettings = onOpenSettings,

@@ -148,7 +148,7 @@ fun ChokeScreen(
     val options = listOf("300", "150", "100", "75")
     var expanded by remember { mutableStateOf(false) }
     Box {
-        ParameterSelectionRow(stringResource(R.string.choke_frequency_of_pulses), options.getOrNull(index) ?: "Code $index", "choke_frequency") { expanded = true }
+        ParameterSelectionRow(stringResource(R.string.choke_frequency_of_pulses), options.getOrNull(index) ?: stringResource(R.string.uniout_unknown_code, index), "choke_frequency") { expanded = true }
         if (expanded) ParameterChoiceDialog(
             title = stringResource(R.string.choke_frequency_of_pulses),
             choices = options.mapIndexed { i, option -> ParameterChoice(i, option, "choke_frequency_option_$i") },

@@ -21,6 +21,7 @@
 
 package org.secu3.android.ui.start
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.core.graphics.ColorUtils
@@ -232,8 +233,12 @@ class StartScreenContentTest {
                 if (stableBounds == null) stableBounds = currentBounds else assertEquals(stableBounds, currentBounds)
             }
 
-            val logs = compose.onNodeWithContentDescription("Logs icon").getUnclippedBoundsInRoot()
-            val settings = compose.onNodeWithContentDescription("Settings icon").getUnclippedBoundsInRoot()
+            val logs = compose.onNodeWithTag("start-logs")
+                .assertContentDescriptionEquals(ukrainianContext.getString(R.string.logs_title))
+                .getUnclippedBoundsInRoot()
+            val settings = compose.onNodeWithTag("start-settings")
+                .assertContentDescriptionEquals(ukrainianContext.getString(R.string.title_activity_settings))
+                .getUnclippedBoundsInRoot()
             val usb = compose.onNodeWithText(ukrainianContext.getString(R.string.usb_device_detected)).getUnclippedBoundsInRoot()
             assertTrue("Circle clears top icons at fontScale=$scale", button.top >= logs.bottom && button.top >= settings.bottom)
             assertTrue("Circle clears USB hint at fontScale=$scale", button.bottom <= usb.top)
@@ -293,8 +298,8 @@ class StartScreenContentTest {
         compose.setContent {
             StartScreenContent(StartScreenState(), StartScreenActions(onLogs = { calls += "logs" }, onSettings = { calls += "settings" }))
         }
-        compose.onNodeWithContentDescription("Logs icon").performClick()
-        compose.onNodeWithContentDescription("Settings icon").performClick()
+        compose.onNodeWithTag("start-logs").performClick()
+        compose.onNodeWithTag("start-settings").performClick()
         assertEquals(listOf("logs", "settings"), calls)
     }
 
@@ -316,8 +321,8 @@ class StartScreenContentTest {
         }
         compose.onNodeWithText(context.getString(R.string.connect)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.usb_device_detected)).assertIsDisplayed()
-        compose.onNodeWithContentDescription("Logs icon").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Settings icon").assertIsDisplayed()
+        compose.onNodeWithTag("start-logs").assertIsDisplayed()
+        compose.onNodeWithTag("start-settings").assertIsDisplayed()
     }
 
     @Test fun pairingHelpRemainsAvailableAfterReturningWithAnUnnamedDevice() {

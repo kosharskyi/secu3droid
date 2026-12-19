@@ -1,5 +1,6 @@
 package org.secu3.android.ui.logger
 
+import androidx.compose.ui.test.onNodeWithTag
 import android.app.Instrumentation
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -10,7 +11,6 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
@@ -54,7 +54,7 @@ class SecuLogsShareTest {
         }
         instrumentation.addMonitor(monitor)
         try {
-            compose.onNodeWithContentDescription("Logs icon").performClick()
+            compose.onNodeWithTag("start-logs").performClick()
             val list = hasScrollToIndexAction()
             compose.waitUntil(5_000) { compose.onAllNodes(list).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(list).performScrollToKey(file.absolutePath)

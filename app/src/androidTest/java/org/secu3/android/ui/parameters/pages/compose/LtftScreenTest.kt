@@ -24,6 +24,8 @@
  */
 package org.secu3.android.ui.parameters.pages.compose
 
+import androidx.test.platform.app.InstrumentationRegistry
+import org.secu3.android.R
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertCountEquals
@@ -42,6 +44,7 @@ import org.secu3.android.domain.parameters.LtftValues
 
 class LtftScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test fun loadingAndDataArePassiveUntilTheUserEditsOrSelects() {
         var edits = 0
@@ -59,7 +62,7 @@ class LtftScreenTest {
         compose.onNodeWithTag("ltft_loading").assertIsDisplayed()
         compose.onNodeWithTag("ltft-open-maps").assertDoesNotExist()
         compose.runOnIdle { state.value = LtftValues(8, 5f, 5f, 5f, 5f, 5f, 5f, -5f, 5f, 5, 5, 5f, 5f, 5f, 5f) }
-        compose.onNodeWithTag("ltft_mode_value", useUnmergedTree = true).assertTextEquals("Unknown (8)")
+        compose.onNodeWithTag("ltft_mode_value", useUnmergedTree = true).assertTextEquals(context.getString(R.string.parameter_unknown_value, 8))
         compose.onNodeWithTag("ltft_lower_clt").assertIsDisplayed()
         compose.onNodeWithTag("ltft_bottom_limit").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("ltft_positive_insensitivity").performScrollTo().assertIsDisplayed()

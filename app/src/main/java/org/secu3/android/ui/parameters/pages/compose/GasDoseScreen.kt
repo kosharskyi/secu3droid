@@ -110,7 +110,7 @@ fun GasDoseScreen(values: GasDoseValues?, capabilities: ParameterCapabilities, o
         NumberRow(GasDoseNumber.CORRECTION_NEGATIVE, values, onEdit)
         val frequencyDialogOpen = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         Box {
-            ParameterSelectionRow(stringResource(R.string.choke_frequency_of_pulses), frequencies.getOrNull(values.frequency) ?: "Code ${values.frequency}", "gas_dose_frequency") { frequencyDialogOpen.value = true }
+            ParameterSelectionRow(stringResource(R.string.choke_frequency_of_pulses), frequencies.getOrNull(values.frequency) ?: stringResource(R.string.uniout_unknown_code, values.frequency), "gas_dose_frequency") { frequencyDialogOpen.value = true }
         }
         if (frequencyDialogOpen.value) ParameterChoiceDialog(
             title = stringResource(R.string.choke_frequency_of_pulses),

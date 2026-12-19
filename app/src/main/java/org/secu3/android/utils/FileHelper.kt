@@ -70,7 +70,12 @@ class FileHelper @Inject constructor(
         }
 
     val listOfLogs: List<File>
-        get() = logsDir.listFiles()?.let { orderLogFiles(it.toList(), dateTimeFormatter) } ?: emptyList()
+        get() = try {
+            val files = logsDir.listFiles() ?: throw IOException("Cannot list logs")
+            orderLogFiles(files.toList(), dateTimeFormatter)
+        } catch (failure: SecurityException) {
+            throw IOException("Cannot access logs", failure)
+        }
 
     val generateCsvFile: File
         get() {

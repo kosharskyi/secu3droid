@@ -24,6 +24,7 @@
  */
 package org.secu3.android.ui.parameters.pages.compose
 
+import org.secu3.android.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
@@ -137,12 +138,12 @@ class KnockScreenTest {
                 KnockScreen(values, bpfOptions, integrationOptions, {}, {}, { _, _ -> }, { _, _ -> selections++ })
             }
         }
-        compose.onNodeWithTag("knock_selector_bpf").performScrollTo().assertTextContains("Code 64")
-        compose.onNodeWithTag("knock_selector_integration").performScrollTo().assertTextContains("Code 32")
+        compose.onNodeWithTag("knock_selector_bpf").performScrollTo().assertTextContains(context.getString(R.string.uniout_unknown_code, 64))
+        compose.onNodeWithTag("knock_selector_integration").performScrollTo().assertTextContains(context.getString(R.string.uniout_unknown_code, 32))
 
         compose.onNodeWithTag("knock_selector_bpf").performClick()
         compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
-        compose.onNodeWithTag("knock_selector_bpf").assertTextContains("Code 64")
+        compose.onNodeWithTag("knock_selector_bpf").assertTextContains(context.getString(R.string.uniout_unknown_code, 64))
         assertEquals(0, selections)
     }
 

@@ -24,13 +24,14 @@
  */
 package org.secu3.android.ui.parameters.dialogs
 
+import org.secu3.android.R
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextClearance
@@ -66,9 +67,12 @@ class NumericEditDialogContentTest {
         }
 
         composeTestRule.onNodeWithText("Integer parameter").assertIsDisplayed()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeTestRule.onNodeWithTag("numeric_decrease").assertContentDescriptionEquals(context.getString(R.string.numeric_decrease))
+        composeTestRule.onNodeWithTag("numeric_increase").assertContentDescriptionEquals(context.getString(R.string.numeric_increase))
         composeTestRule.onNodeWithTag("numeric_value").performTextClearance()
         composeTestRule.onNodeWithTag("numeric_value").performTextInput("4")
-        composeTestRule.onNodeWithContentDescription("Increase value").performClick()
+        composeTestRule.onNodeWithTag("numeric_increase").performClick()
         composeTestRule.onNodeWithText("OK").assertIsEnabled().performClick()
 
         assertEquals("8", confirmed)
@@ -91,7 +95,7 @@ class NumericEditDialogContentTest {
 
         composeTestRule.onNodeWithTag("numeric_value").performTextClearance()
         composeTestRule.onNodeWithTag("numeric_value").performTextInput("-1.0")
-        composeTestRule.onNodeWithContentDescription("Increase value").performClick()
+        composeTestRule.onNodeWithTag("numeric_increase").performClick()
         composeTestRule.onNodeWithText("OK").performClick()
 
         assertEquals("-0.75", confirmed)
@@ -144,7 +148,7 @@ class NumericEditDialogContentTest {
         fun step(input: String, increase: Boolean, expected: String) {
             composeTestRule.onNodeWithTag("numeric_value").performTextClearance()
             composeTestRule.onNodeWithTag("numeric_value").performTextInput(input)
-            composeTestRule.onNodeWithContentDescription(if (increase) "Increase value" else "Decrease value").performClick()
+            composeTestRule.onNodeWithTag(if (increase) "numeric_increase" else "numeric_decrease").performClick()
             composeTestRule.onNodeWithTag("numeric_value").assertTextEquals(expected)
         }
 
@@ -178,7 +182,7 @@ class NumericEditDialogContentTest {
         fun step(input: String, increase: Boolean, expected: String) {
             composeTestRule.onNodeWithTag("numeric_value").performTextClearance()
             composeTestRule.onNodeWithTag("numeric_value").performTextInput(input)
-            composeTestRule.onNodeWithContentDescription(if (increase) "Increase value" else "Decrease value").performClick()
+            composeTestRule.onNodeWithTag(if (increase) "numeric_increase" else "numeric_decrease").performClick()
             composeTestRule.onNodeWithTag("numeric_value").assertTextEquals(expected)
         }
 

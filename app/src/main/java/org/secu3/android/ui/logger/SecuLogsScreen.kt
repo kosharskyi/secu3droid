@@ -9,6 +9,9 @@
  */
 package org.secu3.android.ui.logger
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,7 +61,8 @@ import java.io.File
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SecuLogsScreen(
-    files: List<File>,
+    state: SecuLogsUiState,
+    onRetry: () -> Unit,
     snackbarHostState: SnackbarHostState,
     onBackClick: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -86,34 +90,42 @@ internal fun SecuLogsScreen(
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
-        if (files.isEmpty()) {
-            EmptyLogsState(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        val contentModifier = Modifier.fillMaxSize().padding(innerPadding)
+        when (state) {
+            SecuLogsUiState.Loading -> Box(contentModifier, contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            SecuLogsUiState.Error -> Column(
+                modifier = contentModifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                items(files, key = { it.absolutePath }) { file ->
-                    LogFileCard(
-                        file = file,
-                        onOpenClick = { onOpenLog(file) },
-                        onShareClick = { onShareClick(file) },
-                        onDownloadClick = { onDownloadClick(file) },
-                        onDeleteClick = { onDeleteRequest(file) },
-                    )
+                Text(stringResource(R.string.logs_read_error), textAlign = TextAlign.Center)
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+            }
+            is SecuLogsUiState.Loaded -> if (state.files.isEmpty()) {
+                EmptyLogsState(contentModifier)
+            } else {
+                LazyColumn(
+                    modifier = contentModifier,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    items(state.files, key = { it.absolutePath }) { file ->
+                        LogFileCard(
+                            file = file,
+                            onOpenClick = { onOpenLog(file) },
+                            onShareClick = { onShareClick(file) },
+                            onDownloadClick = { onDownloadClick(file) },
+                            onDeleteClick = { onDeleteRequest(file) },
+                        )
+                    }
                 }
             }
         }
     }
 
-    pendingDeleteFile?.let {
+    pendingDeleteFile?.let { file ->
         AlertDialog(
             onDismissRequest = onDeleteCancel,
             modifier = Modifier.border(
@@ -131,8 +143,8 @@ internal fun SecuLogsScreen(
             },
             text = {
                 Text(
-                    text = stringResource(R.string.dialog_confirm_delete_log_message),
-                    modifier = Modifier.fillMaxWidth(),
+                    text = stringResource(R.string.dialog_confirm_delete_log_message, file.name),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -147,7 +159,7 @@ internal fun SecuLogsScreen(
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
                 ) {
-                    Text(text = stringResource(android.R.string.ok))
+                    Text(text = stringResource(R.string.delete))
                 }
             },
             dismissButton = {

@@ -9,6 +9,7 @@
  */
 package org.secu3.android.ui.logger
 
+import kotlinx.coroutines.Job
 import android.content.Intent
 import android.os.Build
 import androidx.lifecycle.SavedStateHandle
@@ -46,7 +47,8 @@ class SecuLogsViewModel @Inject constructor(
     private val secuLogger: SecuLogger,
     private val uiMessageQueue: UiMessageQueue,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(SecuLogsUiState())
+    private var refreshJob: Job? = null
+    private val _state = MutableStateFlow<SecuLogsUiState>(SecuLogsUiState.Loading)
     val state: StateFlow<SecuLogsUiState> = _state.asStateFlow()
     val pendingDeletePath: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_PENDING_DELETE, null)
     private val effectsChannel = Channel<SecuLogsEffect>(Channel.BUFFERED)
@@ -57,9 +59,16 @@ class SecuLogsViewModel @Inject constructor(
     }
 
     fun refreshFiles() {
-        viewModelScope.launch {
-            val files = withContext(Dispatchers.IO) { fileHelper.listOfLogs }
-            _state.value = _state.value.copy(files = files)
+        refreshJob?.cancel()
+        if (_state.value is SecuLogsUiState.Error) _state.value = SecuLogsUiState.Loading
+        refreshJob = viewModelScope.launch {
+            _state.value = withContext(Dispatchers.IO) {
+                try {
+                    SecuLogsUiState.Loaded(fileHelper.listOfLogs)
+                } catch (_: IOException) {
+                    SecuLogsUiState.Error
+                }
+            }
         }
     }
 
@@ -145,7 +154,11 @@ class SecuLogsViewModel @Inject constructor(
     }
 }
 
-data class SecuLogsUiState(val files: List<File> = emptyList())
+sealed interface SecuLogsUiState {
+    data object Loading : SecuLogsUiState
+    data object Error : SecuLogsUiState
+    data class Loaded(val files: List<File>) : SecuLogsUiState
+}
 
 sealed interface SecuLogsEffect {
     data object LogUnavailable : SecuLogsEffect
