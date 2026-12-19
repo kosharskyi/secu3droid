@@ -32,7 +32,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -171,11 +174,31 @@ class SettingsPreferencePersistenceTest {
         compose.onNodeWithTag("settings-connection-retries-input").assertTextEquals(persisted)
     }
 
+    // Window insets can move the Compose root during recreation without moving the visible row.
+    private fun scrollRange() = compose.onNode(hasScrollAction()).fetchSemanticsNode()
+        .config[SemanticsProperties.VerticalScrollAxisRange]
+
+    @Test fun aboutScrollSurvivesRecreationAtStartMiddleAndEnd() {
+        compose.onNodeWithContentDescription("Settings icon").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.pref_about_title)).performScrollTo().performClick()
+        val viewport = compose.onNodeWithTag("about-viewport").assertIsDisplayed()
+        val maximum = scrollRange().maxValue()
+        for (target in listOf(0f, maximum / 2, maximum).distinct()) {
+            val delta = target - scrollRange().value()
+            viewport.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, delta) }
+            assertEquals(target, scrollRange().value(), 0.5f)
+            val position = scrollRange().value()
+            compose.activityRule.scenario.recreate()
+            viewport.assertIsDisplayed()
+            assertEquals(position, scrollRange().value(), 0f)
+        }
+    }
+
     @Test fun aboutRouteRestoresAfterRecreationAndReturnsToTheSameSettingsPosition() {
         compose.onNodeWithContentDescription("Settings icon").performClick()
         val aboutTitle = compose.onNodeWithText(compose.activity.getString(R.string.pref_about_title))
         aboutTitle.performScrollTo()
-        val settingsPosition = aboutTitle.getUnclippedBoundsInRoot().top.value
+        val settingsPosition = scrollRange().value()
         aboutTitle.performClick()
         compose.onNodeWithTag("about-viewport").assertIsDisplayed()
         compose.runOnIdle {
@@ -183,19 +206,22 @@ class SettingsPreferencePersistenceTest {
         }
         val sources = compose.onNodeWithText(compose.activity.getString(R.string.about_sources))
         sources.performScrollTo()
-        val aboutPosition = sources.getUnclippedBoundsInRoot().top.value
+        val aboutPosition = scrollRange().value()
 
         compose.activityRule.scenario.recreate()
         sources.assertIsDisplayed()
-        assertEquals(aboutPosition, sources.getUnclippedBoundsInRoot().top.value, 1f)
+        assertEquals(aboutPosition, scrollRange().value(), 0f)
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).performClick()
         aboutTitle.assertIsDisplayed()
-        assertEquals(settingsPosition, aboutTitle.getUnclippedBoundsInRoot().top.value, 1f)
+        assertEquals(settingsPosition, scrollRange().value(), 0f)
 
         aboutTitle.performClick()
         compose.onNodeWithTag("about-viewport").assertIsDisplayed()
+        assertEquals(0f, scrollRange().value(), 0f)
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.onNodeWithTag("about-viewport").assertDoesNotExist()
+        aboutTitle.assertIsDisplayed()
+        assertEquals(settingsPosition, scrollRange().value(), 0f)
         compose.runOnIdle {
             assertEquals(SETTINGS_ROUTE, compose.activity.rootNavigationController?.currentDestination?.route)
         }
