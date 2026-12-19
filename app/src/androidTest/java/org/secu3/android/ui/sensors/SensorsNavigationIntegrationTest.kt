@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -103,42 +105,82 @@ class SensorsNavigationIntegrationTest {
             runBlocking { prefs.setSensorGaugeStyle(SensorGaugeStyle.PreciseArc) }
             navigateToHomeAndSensors()
             val sensorsViewModel = currentSensorsViewModel()
-            assertEquals(SensorGaugeStyle.PreciseArc, sensorsViewModel.state.value.gaugeStyle)
+            awaitGaugeStyle(sensorsViewModel, SensorGaugeStyle.PreciseArc)
 
             openSensorsSettings()
-            compose.onNodeWithTag("sensor-gauge-style-row").performScrollTo().performClick()
-            compose.onNodeWithTag("sensor-gauge-style-current").performClick()
-            compose.waitForIdle()
-            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().sensorGaugeStyle == SensorGaugeStyle.Current } }
-            assertEquals(SensorGaugeStyle.Current, sensorsViewModel.state.value.gaugeStyle)
+            chooseGaugeStyle(SensorGaugeStyle.Current)
+            awaitGaugeStyle(sensorsViewModel, SensorGaugeStyle.Current)
             compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
-            compose.waitForIdle()
 
             openSensorsSettings()
-            compose.onNodeWithTag("sensor-gauge-style-row").performScrollTo().performClick()
-            compose.onNodeWithTag("sensor-gauge-style-precise_arc").performClick()
-            compose.waitForIdle()
+            assertStyleLabel(R.string.sensor_gauge_style_current)
+            chooseGaugeStyle(SensorGaugeStyle.PreciseArc)
+            awaitGaugeStyle(sensorsViewModel, SensorGaugeStyle.PreciseArc)
             assertEquals("precise_arc", runBlocking { prefs.settings.first().sensorGaugeStyle.preferenceValue })
-            assertEquals(SensorGaugeStyle.PreciseArc, sensorsViewModel.state.value.gaugeStyle)
+            assertStyleLabel(R.string.sensor_gauge_style_precise_arc)
 
             compose.activityRule.scenario.recreate()
-            compose.waitForIdle()
-            compose.onNodeWithTag("sensor-gauge-style-value", useUnmergedTree = true)
-                .assertTextEquals(context.getString(R.string.sensor_gauge_style_precise_arc))
+            assertStyleLabel(R.string.sensor_gauge_style_precise_arc)
             compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
             compose.waitForIdle()
             assertSame(sensorsViewModel, currentSensorsViewModel())
-            assertEquals(SensorGaugeStyle.PreciseArc, sensorsViewModel.state.value.gaugeStyle)
+            awaitGaugeStyle(sensorsViewModel, SensorGaugeStyle.PreciseArc)
 
             runBlocking { prefs.setSensorGaugeStyle(SensorGaugeStyle.ThinNeedle) }
-            compose.waitForIdle()
-            assertEquals(SensorGaugeStyle.ThinNeedle, sensorsViewModel.state.value.gaugeStyle)
+            awaitGaugeStyle(sensorsViewModel, SensorGaugeStyle.ThinNeedle)
             openSensorsSettings()
-            compose.onNodeWithTag("sensor-gauge-style-value", useUnmergedTree = true)
-                .assertTextEquals(context.getString(R.string.sensor_gauge_style_thin_needle))
+            assertStyleLabel(R.string.sensor_gauge_style_thin_needle)
         } finally {
             runBlocking { prefs.setSensorGaugeStyle(originalStyle) }
         }
+    }
+
+    @Test fun everyGaugeStyleSurvivesImmediateReturnToSensors() {
+        val prefs = compose.activity.userPrefs
+        val original = runBlocking { prefs.settings.first() }
+        try {
+            navigateToHomeAndSensors()
+            val sensors = currentSensorsViewModel()
+            awaitGaugeStyle(sensors, original.sensorGaugeStyle)
+            // Select the original style last so every click must change the stored value.
+            val styles = SensorGaugeStyle.entries.filterNot { it == original.sensorGaugeStyle } + original.sensorGaugeStyle
+            for (style in styles) {
+                openSensorsSettings()
+                chooseGaugeStyle(style)
+                compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+                awaitGaugeStyle(sensors, style)
+                compose.activityRule.scenario.onActivity {
+                    assertEquals(SENSORS_ROUTE, it.rootNavigationController?.currentDestination?.route)
+                }
+            }
+            assertEquals(original.oldSensorViewEnabled, runBlocking { prefs.settings.first().oldSensorViewEnabled })
+        } finally {
+            runBlocking { prefs.setSensorGaugeStyle(original.sensorGaugeStyle) }
+        }
+    }
+
+    private fun chooseGaugeStyle(style: SensorGaugeStyle) {
+        compose.onNodeWithTag("sensor-gauge-style-row").performScrollTo().performClick()
+        compose.onNodeWithTag("sensor-gauge-style-${style.preferenceValue}").performScrollTo().performClick()
+    }
+
+    private fun awaitGaugeStyle(sensors: SensorsViewModel, expected: SensorGaugeStyle) {
+        val prefs = compose.activity.userPrefs
+        runBlocking {
+            withTimeout(5_000) {
+                prefs.settings.first { it.sensorGaugeStyle == expected }
+                sensors.state.first { it.gaugeStyle == expected }
+            }
+        }
+    }
+
+    private fun assertStyleLabel(label: Int) {
+        val text = context.getString(label)
+        val value = hasTestTag("sensor-gauge-style-value") and hasText(text)
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(value, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("sensor-gauge-style-value", useUnmergedTree = true).assertTextEquals(text)
     }
 
     @Test fun independentChartCardCanCoexistWithGaugeAndPersistsInTheGrid() {

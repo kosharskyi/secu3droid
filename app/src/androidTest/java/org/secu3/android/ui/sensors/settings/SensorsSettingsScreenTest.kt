@@ -91,6 +91,23 @@ class SensorsSettingsScreenTest {
             .assertTextEquals(context.getString(R.string.gauge_style_sport))
     }
 
+    @Test fun closingStylePickerKeepsSelectionWithoutReportingAChange() {
+        compose.setContent {
+            SensorsSettingsScreen(
+                oldView = false,
+                onOldViewChange = {},
+                onNavigateUp = {},
+                gaugeStyle = SensorGaugeStyle.Current,
+                onGaugeStyleChange = { error("Closing the picker must not select a style") },
+            )
+        }
+        compose.onNodeWithTag("sensor-gauge-style-row").performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.close)).performClick()
+        compose.onNodeWithTag("sensor-gauge-style-current").assertDoesNotExist()
+        compose.onNodeWithTag("sensor-gauge-style-value", useUnmergedTree = true)
+            .assertTextEquals(context.getString(R.string.sensor_gauge_style_current))
+    }
+
     @Test fun sensorSettingsDoesNotDuplicateTheSharedInjectionTimingSelector() {
         compose.setContent {
             SensorsSettingsScreen(
