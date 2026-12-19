@@ -21,6 +21,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -39,6 +42,7 @@ fun CircularButton(
     modifier: Modifier = Modifier,
     textNormal: String,
     textInProgress: String,
+    progressDescription: String,
     isInProgress: Boolean,
     onClick: () -> Unit,
     size: Dp = 150.dp,
@@ -123,10 +127,12 @@ fun CircularButton(
                 .size(diameter)
                 .clip(CircleShape)
                 .clickable(
+                    role = Role.Button,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(bounded = true),
                     onClick = onClick,
-                ),
+                )
+                .semantics { if (isInProgress) stateDescription = progressDescription },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
@@ -192,7 +198,8 @@ private fun CircularButtonExample() {
     org.secu3.android.ui.compose.SecuComposeTheme {
         CircularButton(
             textNormal = "Connect",
-            textInProgress = "Connecting...",
+            textInProgress = "Cancel",
+            progressDescription = "Connecting",
             isInProgress = isButtonInProgress,
             onClick = { isButtonInProgress = isButtonInProgress.not() },
             size = 120.dp,

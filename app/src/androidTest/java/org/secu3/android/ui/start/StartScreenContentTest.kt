@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -73,10 +75,17 @@ class StartScreenContentTest {
         compose.setContent {
             StartScreenContent(StartScreenState(connecting = connecting), StartScreenActions(onConnectOrCancel = states::add))
         }
-        compose.onNodeWithText(context.getString(R.string.connect)).assertIsDisplayed().performClick()
+        val connect = compose.onNodeWithText(context.getString(R.string.connect))
+        connect.assertIsDisplayed().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription)).performClick()
         compose.runOnIdle { connecting = true }
-        compose.onNodeWithText(context.getString(R.string.status_connecting)).assertIsDisplayed().performClick()
+        compose.onNodeWithText(context.getString(android.R.string.cancel))
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.status_connecting)))
+            .performClick()
         assertEquals(listOf(false, true), states)
+        compose.runOnIdle { connecting = false }
+        connect.assertIsDisplayed().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
     }
 
     @Test fun usbIgnitionHintAppearsOnlyAfterEcuHandshakeTimeout() {
@@ -123,7 +132,7 @@ class StartScreenContentTest {
         }
         compose.mainClock.advanceTimeBy(60L)
         compose.waitForIdle()
-        val connectingLabel = ukrainianContext.getString(R.string.status_connecting)
+        val connectingLabel = ukrainianContext.getString(android.R.string.cancel)
         val connectLabel = ukrainianContext.getString(R.string.connect)
         val initialBounds = compose.onNodeWithTag("start-connect-button").getUnclippedBoundsInRoot()
         compose.onNodeWithText(connectLabel).assertIsDisplayed()
@@ -211,7 +220,7 @@ class StartScreenContentTest {
             assertTrue("Button fits its assigned compact slot at fontScale=$scale", button.right > button.left && button.bottom > button.top)
             val labels = listOf(
                 ukrainianContext.getString(R.string.connect),
-                ukrainianContext.getString(R.string.status_connecting),
+                ukrainianContext.getString(android.R.string.cancel),
             )
             var stableBounds: androidx.compose.ui.unit.DpRect? = null
             labels.forEachIndexed { index, label ->

@@ -119,7 +119,8 @@ fun StartScreenContent(
                     ) {
                         CircularButton(
                             textNormal = stringResource(R.string.connect),
-                            textInProgress = stringResource(R.string.status_connecting),
+                            textInProgress = stringResource(android.R.string.cancel),
+                            progressDescription = stringResource(R.string.status_connecting),
                             isInProgress = state.connecting,
                             onClick = { actions.onConnectOrCancel(state.connecting) },
                             size = 200.dp,
