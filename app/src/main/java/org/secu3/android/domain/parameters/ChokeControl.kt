@@ -32,7 +32,7 @@ data class ChokeValues(
 @ViewModelScoped
 class ChokeControl internal constructor(
     private val firmwareInfo: StateFlow<FirmwareInfoPacket?>,
-    private val sendPacket: (OutputPacket) -> Boolean,
+    private val sendPacket: (OutputPacket, ParameterWrite) -> Boolean,
     private val manualPosition: ManualPositionDelta,
 ) {
     @Inject
@@ -144,7 +144,7 @@ class ChokeControl internal constructor(
         if (!ParameterCapabilities(firmwareInfo.value).choke) return false
         val current = packet ?: return false
         current.testing = !current.testing
-        return sendOrdinary(current)
+        return sendOrdinary(current, ParameterWrite.Operational)
     }
 
     fun manualStep(direction: Int) {
@@ -160,7 +160,7 @@ class ChokeControl internal constructor(
         val current = packet ?: return false
         val delta = manualPosition.take()
         if (delta == 0) return false
-        return sendPacket(current.snapshotWithManualPosition(delta))
+        return sendPacket(current.snapshotWithManualPosition(delta), ParameterWrite.Operational)
     }
 
     fun finishManual(): Boolean = flushManual()
@@ -174,9 +174,9 @@ class ChokeControl internal constructor(
 
     private fun canEditCarburetorFields() = canControl() && ParameterCapabilities(firmwareInfo.value).carburetor
 
-    private fun sendOrdinary(current: ChokeControlParPacket): Boolean {
+    private fun sendOrdinary(current: ChokeControlParPacket, kind: ParameterWrite = ParameterWrite.Configuration): Boolean {
         publishValues()
-        return sendPacket(current.snapshotWithManualPosition(0))
+        return sendPacket(current.snapshotWithManualPosition(0), kind)
     }
 
     private fun publishValues() {

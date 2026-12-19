@@ -1,5 +1,6 @@
 package org.secu3.android.ui.parameters
 
+import org.secu3.android.models.packets.out.OpCompNc
 import android.Manifest
 import android.os.Build
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -119,6 +120,40 @@ class ParameterPageSessionCacheTest {
         }
     }
 
+    @Test fun saveAndExitRequiresMatchingEepromReplyAndNoNewerEdit() = runBlocking {
+        val vm = paramsViewModel()
+        val usb = installFakeUsb(vm)
+        fun saves() = usb.writes.count { it.getOrNull(1)?.toInt() == 'u'.code && it.getOrNull(3)?.toInt() == 1 }
+        try {
+            activate(vm, R.string.params_tab_start_title)
+            usb.awaitReadRequest('o', 1)
+            usb.emit(StarterParamPacket(starterOff = 120))
+            await { vm.starterControl.values.value != null }
+            compose.runOnUiThread { vm.editStarterInt(StarterNumber.STARTER_OFF, 140) }
+            await { vm.saveState.value.changed }
+            compose.runOnUiThread { vm.savePacket(leaveAfterSave = true) }
+            await { saves() == 1 }
+            usb.emit(OpCompNc(opCode = 2))
+            compose.runOnUiThread { vm.editStarterInt(StarterNumber.STARTER_OFF, 150) }
+            await { vm.saveState.value.pendingWrites == 0 }
+            assertTrue(vm.saveState.value.saving)
+            usb.emit(OpCompNc(opCode = 1))
+            await { !vm.saveState.value.saving }
+            compose.runOnUiThread {
+                assertFalse(vm.exitConfirmed)
+                assertTrue(vm.saveState.value.changed)
+                vm.savePacket(leaveAfterSave = true)
+            }
+            await { saves() == 2 }
+            usb.emit(OpCompNc(opCode = 1))
+            await { vm.exitConfirmed }
+            assertFalse(vm.saveState.value.needsConfirmation)
+        } finally {
+            usb.close()
+            compose.runOnUiThread { vm.clearPageState() }
+        }
+    }
+
     @Test fun pageReturnUsesSessionCacheAndWritesRefreshOtherPages() = runBlocking {
         val vm = paramsViewModel()
         val transport = installFakeUsb(vm)
@@ -202,7 +237,7 @@ class ParameterPageSessionCacheTest {
                 assertEquals('&', frame[1].toInt().toChar())
                 val decoded = unescapeParameterWrite(frame)
                 assertArrayEquals(expected + expectedTail, decoded.sliceArray(0 until 69))
-                assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+                assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
                 queue.pending.value.forEach { queue.acknowledge(it.id) }
             }
             suspend fun command(action: () -> Boolean, updateExpected: () -> Unit) {
@@ -236,14 +271,14 @@ class ParameterPageSessionCacheTest {
             compose.runOnUiThread { assertFalse(vm.editUniversalOutputThreshold(1, 1, true, 0, 80f)) }
             assertEquals(noWriteCount, usb.writes.size)
             assertEquals(stableState, vm.universalOutputsControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             command({ vm.setUniversalOutputEnabled(2, false) }, { setUniOutFlag(expected, 2, bit = 2, value = false) })
             val pairRefusedCount = usb.writes.size
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             compose.runOnUiThread { assertFalse(vm.selectUniversalOutputsPairFunction(2)) }
             assertEquals(pairRefusedCount, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             compose.runOnUiThread { vm.pausePageSession() }
             val pausedState = vm.universalOutputsControl.values.value
@@ -252,7 +287,7 @@ class ParameterPageSessionCacheTest {
             compose.runOnUiThread { assertFalse(vm.setUniversalOutputEnabled(6, false)) }
             assertEquals(pausedWrites, usb.writes.size)
             assertEquals(pausedState, vm.universalOutputsControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             usb.close()
             compose.runOnUiThread { vm.clearPageState() }
@@ -352,7 +387,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(0x0E, usb.writes[baseline + 24][6].toInt() and 0xFF)
             assertEquals(0x30, usb.writes[baseline + 24][7].toInt() and 0xFF)
             assertEquals(0x00, usb.writes[baseline + 24][8].toInt() and 0xFF)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
             assertEquals(true, vm.adcCorrectionsControl.values.value?.adcCompMode)
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
@@ -367,7 +402,7 @@ class ParameterPageSessionCacheTest {
             delay(100)
             assertEquals(unsupportedBaseline, usb.writes.size)
             assertEquals(unsupportedValues, vm.adcCorrectionsControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             usb.emitFirmware(options = 1 shl 5)
             await { vm.capabilities.value.extraAnalogInputs && !vm.capabilities.value.secu3T }
@@ -378,7 +413,7 @@ class ParameterPageSessionCacheTest {
             delay(100)
             assertEquals(pausedBaseline, usb.writes.size)
             assertEquals(pausedValues, vm.adcCorrectionsControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             val rawWords = IntArray(12) { 0x12345670 + it }
             val rawFrame = intArrayOf(64, 'r'.code, 0xA1) + (0 until 12).flatMap { channel ->
@@ -755,7 +790,7 @@ class ParameterPageSessionCacheTest {
                 mapselUni = 0x43, barocorrType = 3, ve2MapFunc = 2, gasVUni = 5).pack()
             val mafCommand = usb.writes.last().map { it.toInt() and 0xFF }.toIntArray()
             assertArrayEquals(expectedMaf, mafCommand.copyOfRange(1, 1 + expectedMaf.size))
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
             queue.pending.value.forEach { queue.acknowledge(it.id) }
 
             val committed = requireNotNull(vm.functionsControl.values.value)
@@ -770,7 +805,7 @@ class ParameterPageSessionCacheTest {
             delay(100)
             assertEquals(beforeUnsupported, usb.writes.size)
             assertEquals(committed, vm.functionsControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             compose.runOnUiThread { vm.pausePageSession() }
             compose.runOnUiThread {
@@ -779,7 +814,7 @@ class ParameterPageSessionCacheTest {
             }
             assertEquals(beforeUnsupported, usb.writes.size)
             assertEquals(committed, vm.functionsControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             usb.close()
             compose.runOnUiThread { vm.clearPageState() }
@@ -815,7 +850,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(1, usb.writes[baseline + 1][8].toInt() and 0xff)
             assertEquals(2, vm.starterControl.values.value?.afterstartPetrol)
             assertEquals(1.23f, vm.starterControl.values.value?.crankToRunCold)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             usb.emitFirmware(options = 0)
@@ -824,7 +859,7 @@ class ParameterPageSessionCacheTest {
             compose.runOnUiThread { vm.editStarterFloat(StarterNumber.PRIME_COLD, 2f) }
             delay(100)
             assertEquals(beforeUnsupportedEdit, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             val committed = vm.starterControl.values.value
             compose.runOnUiThread {
@@ -833,7 +868,7 @@ class ParameterPageSessionCacheTest {
             }
             assertEquals(beforeUnsupportedEdit, usb.writes.size)
             assertEquals(committed, vm.starterControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()
@@ -883,7 +918,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(0, usb.writes[baseline + 1][3].toInt() and 0xff)
             assertEquals(0xC0, usb.writes[baseline + 1][4].toInt() and 0xff)
             assertEquals(250f, vm.accelerationControl.values.value?.coldMultiplier)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             usb.emitFirmware(options = 0)
@@ -892,7 +927,7 @@ class ParameterPageSessionCacheTest {
             compose.runOnUiThread { assertFalse(vm.editAcceleration(AccelerationNumber.TPS_THRESHOLD, 74)) }
             delay(100)
             assertEquals(beforeUnsupportedEdit, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             usb.emitFirmware(options = 1 shl 28)
@@ -1057,7 +1092,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(1, vm.ltftControl.values.value?.mode)
             assertEquals(LtftValues(1, 12.5f, 80.25f, 100.25f, .25f, 100f, 12f,
                 -10f, 15f, 1234, 5432, 20f, 300f, 1.2f, 3.4f), vm.ltftControl.values.value)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
             queue.pending.value.forEach { queue.acknowledge(it.id) }
 
             usb.emitFirmware(options = 0)
@@ -1069,7 +1104,7 @@ class ParameterPageSessionCacheTest {
             }
             delay(100)
             assertEquals(unsupportedBaseline, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             usb.emitFirmware(options = 1 shl 28)
             await { vm.capabilities.value.fuelInjection }
@@ -1079,7 +1114,7 @@ class ParameterPageSessionCacheTest {
             delay(100)
             assertEquals(pausedBaseline, usb.writes.size)
             assertEquals(12.5f, vm.ltftControl.values.value?.lowerClt)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()
@@ -1231,7 +1266,7 @@ class ParameterPageSessionCacheTest {
             // Each immutable frame carries exactly the 14 writable bytes; Home position stays receive-only.
             assertArrayEquals(intArrayOf(0x02, 0, 0x04, 0, 0x08, 0, 91, 111, 15, 102, 120, 12, 0x02, 0xA0), writes.last().sliceArray(2..15).map { it.toInt() and 0xff }.toIntArray())
             assertEquals(DbwValues(.125f, .25f, .5f, 45.5f, 55.5f, .15f, 6.4f, 7.5f, 12f, 10.5f, 47.5f), vm.dbwControl.values.value)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
             queue.pending.value.forEach { queue.acknowledge(it.id) }
 
             dbwStep = "refresh DBW values"
@@ -1252,7 +1287,7 @@ class ParameterPageSessionCacheTest {
             compose.runOnUiThread { assertFalse(vm.editDbw(DbwNumber.ETC_I, 1f)) }
             delay(100)
             assertEquals(unsupportedBaseline, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             dbwStep = "reject edits after page session pause"
@@ -1265,7 +1300,7 @@ class ParameterPageSessionCacheTest {
             delay(100)
             assertEquals(pausedBaseline, usb.writes.size)
             assertEquals(pausedValues, vm.dbwControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } catch (failure: TimeoutCancellationException) {
             throw AssertionError("DBW fake-USB test timed out while trying to $dbwStep", failure)
         } finally {
@@ -1359,7 +1394,7 @@ class ParameterPageSessionCacheTest {
             assertTrue(vm.editIdlingFloat(org.secu3.android.ui.parameters.pages.compose.IdlingNumber.IAC_ADD, 35f))
             usb.awaitWriteCount(beforeStaleIacAdd + 2)
             assertEquals(35f, vm.idlingControl.values.value?.iacAddAfterExit)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             val afterWrites = usb.writes.size
@@ -1371,7 +1406,7 @@ class ParameterPageSessionCacheTest {
             delay(100)
             assertEquals(afterWrites, usb.writes.size)
             assertEquals(committed, vm.idlingControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()
@@ -1419,7 +1454,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(1, vm.knockControl.values.value?.bpfFrequencyCode)
             assertTrue(vm.knockControl.values.value!!.isChannelSelected(7))
             assertEquals(2, vm.knockControl.values.value?.useKnockChannel)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             val committed = vm.knockControl.values.value
@@ -1430,7 +1465,7 @@ class ParameterPageSessionCacheTest {
             }
             assertEquals(writesBeforePause, usb.writes.size)
             assertEquals(committed, vm.knockControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()
@@ -1466,15 +1501,15 @@ class ParameterPageSessionCacheTest {
 
             compose.runOnUiThread { vm.editAngles(AnglesNumber.MAX, 5.5f) }
             usb.awaitWriteCount(baseline + 1)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             compose.runOnUiThread { vm.setAnglesFlag(org.secu3.android.ui.parameters.pages.compose.AnglesFlag.WORKING_MAP, true) }
             usb.awaitWriteCount(baseline + 2)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             compose.runOnUiThread { vm.setAnglesFlag(org.secu3.android.ui.parameters.pages.compose.AnglesFlag.ZERO, true) }
             usb.awaitWriteCount(baseline + 3)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
             assertArrayEquals(
                 byteArrayOf(0x21, 'm'.code.toByte(), 0, 0xB0.toByte()) + ByteArray(12) + byteArrayOf(0xAE.toByte(), 0xBE.toByte(), 0x0D),
                 usb.writes[baseline],
@@ -1496,7 +1531,7 @@ class ParameterPageSessionCacheTest {
             compose.runOnUiThread { vm.editAngles(AnglesNumber.OCTANE, 4f) }
             assertEquals(afterAcceptedWrites, usb.writes.size)
             assertEquals(committed, vm.anglesControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             compose.runOnUiThread {
                 vm.pausePageSession()
@@ -1506,7 +1541,7 @@ class ParameterPageSessionCacheTest {
             delay(100)
             assertEquals(afterAcceptedWrites, usb.writes.size)
             assertEquals(committed, vm.anglesControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()
@@ -1557,7 +1592,7 @@ class ParameterPageSessionCacheTest {
             }
             assertEquals(15, vm.carburControl.values.value?.fuelCutOutput)
             assertEquals(15, vm.carburControl.values.value?.ignitionCutOutput)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
 
             val numericEdits = listOf(
                 Triple(org.secu3.android.ui.parameters.pages.compose.CarburNumber.IDLE_LOW, 1001, intArrayOf(0x03, 0xE9)),
@@ -1604,7 +1639,7 @@ class ParameterPageSessionCacheTest {
             }
             assertEquals(beforePause, usb.writes.size)
             assertEquals(committedIdle, vm.carburControl.values.value?.idleLowRpm)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()
@@ -1640,7 +1675,7 @@ class ParameterPageSessionCacheTest {
 
             assertTrue(vm.editTemperatureFloat(TemperatureNumber.FAN_ON, 100f))
             usb.awaitWriteCount(baseline + 1)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
             assertArrayEquals(
                 temperatureFrame(intArrayOf('j'.code, 0x80, 0x01, 0x90, 0x01, 0x68, 0x14, 0x7B, 0, 0, 0, 0, 0, 0, 0, 0x7F)),
                 usb.writes[baseline],
@@ -1649,7 +1684,7 @@ class ParameterPageSessionCacheTest {
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             assertTrue(vm.setTemperatureFlag(TemperatureFlag.COOLANT_SENSOR, true))
             usb.awaitWriteCount(baseline + 2)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
             assertArrayEquals(
                 temperatureFrame(intArrayOf('j'.code, 0x81, 0x01, 0x90, 0x01, 0x68, 0x14, 0x7B, 0, 0, 0, 0, 0, 0, 0, 0x7F)),
                 usb.writes[baseline + 1],
@@ -1658,7 +1693,7 @@ class ParameterPageSessionCacheTest {
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             assertTrue(vm.editTemperatureInt(TemperatureNumber.FAN_TIMER, 30))
             usb.awaitWriteCount(baseline + 3)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
             assertArrayEquals(
                 temperatureFrame(intArrayOf('j'.code, 0x81, 0x01, 0x90, 0x01, 0x68, 0x14, 0x7B, 0, 0, 0, 0, 0, 0, 0x0B, 0xB8)),
                 usb.writes[baseline + 2],
@@ -1677,7 +1712,7 @@ class ParameterPageSessionCacheTest {
             delay(100)
             assertEquals(baseline + 3, usb.writes.size)
             assertEquals(committed, vm.temperatureControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()
@@ -1888,7 +1923,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(baseline + 1, securityWrites().size)
             assertEquals("ECU", vm.securityName)
             assertEquals("12", vm.securityPassword)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             compose.runOnUiThread {
                 vm.changeSecurityPassword("1234")
@@ -1897,7 +1932,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(baseline + 1, securityWrites().size) // useBt=false refuses credentials.
             assertEquals("ECU", vm.securityName)
             assertEquals("1234", vm.securityPassword)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             compose.runOnUiThread { vm.changeSecurityBluetooth(true) }
             await { securityWrites().size == baseline + 2 }
@@ -1910,7 +1945,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(4, securityWrites()[baseline + 2][3].toInt() and 0xff) // Password length.
             assertEquals("", vm.securityName)
             assertEquals("", vm.securityPassword)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertTrue(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             compose.runOnUiThread {
@@ -1930,7 +1965,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(baseline + 4, securityWrites().size)
             assertEquals("held", vm.securityName)
             assertEquals("5678", vm.securityPassword)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
             compose.runOnUiThread {
                 vm.changeSecurityKey(0, "111122223333")
                 vm.requestSecurityKey(0)
@@ -1941,7 +1976,7 @@ class ParameterPageSessionCacheTest {
             assertFalse(queue.pending.value.any { it.textRes == R.string.sec_key_queued })
             assertEquals(baseline + 4, securityWrites().size)
             assertEquals("112233445566", vm.securityControl.values.value?.key0)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport.close()
@@ -1984,7 +2019,7 @@ class ParameterPageSessionCacheTest {
                 usb.awaitWriteCount(expectedSize)
                 assertDecodedLambdaWrite(usb.writes[expectedSize - 1], expected + intArrayOf(0x71, 0x72))
                 assertEquals(expectedSize, usb.writes.size)
-                assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+                assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
                 queue.pending.value.forEach { queue.acknowledge(it.id) }
                 baseline = expectedSize
             }
@@ -2000,7 +2035,7 @@ class ParameterPageSessionCacheTest {
             assertFalse(compose.runOnUiThread { vm.editLambdaInt(LambdaNumber.MS, 140) })
             assertEquals(afterStrokes, vm.lambdaControl.values.value)
             assertEquals(baseline, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
             command({ vm.editLambdaFloat(LambdaNumber.STEP_POS, 6.5f) }, { expected[1] = 33 })
             command({ vm.editLambdaFloat(LambdaNumber.STEP_NEG, 13f) }, { expected[2] = 67 })
             command({ vm.editLambdaFloat(LambdaNumber.LIMIT_POS, 26f) }, { expected[3] = 0; expected[4] = 133 })
@@ -2031,7 +2066,7 @@ class ParameterPageSessionCacheTest {
                 })
             }
             assertEquals(330000f, vm.lambdaControl.values.value?.airFlowThreshold)
-            assertTrue(queue.pending.value.none { it.textRes == R.string.packet_sent })
+            assertTrue(queue.pending.value.none { it.textRes == R.string.parameter_command_queued })
 
             val stable = vm.lambdaControl.values.value
             usb.emitFirmware(options = 0)
@@ -2041,7 +2076,7 @@ class ParameterPageSessionCacheTest {
             assertFalse(compose.runOnUiThread { vm.setLambdaChannel(0, false) })
             assertEquals(baseline, usb.writes.size)
             assertEquals(stable, vm.lambdaControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             usb.emitFirmware(options = 1 shl 28)
             await { vm.capabilities.value.known && vm.capabilities.value.lambdaBaseEditing }
@@ -2051,7 +2086,7 @@ class ParameterPageSessionCacheTest {
             assertFalse(compose.runOnUiThread { vm.setLambdaFlag(LambdaFlag.HEATING_VOLTAGE, false) })
             assertEquals(pausedWrites, usb.writes.size)
             assertEquals(pausedState, vm.lambdaControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()
@@ -2094,7 +2129,7 @@ class ParameterPageSessionCacheTest {
             assertEquals('*', usb.writes[baseline][1].toInt().toChar())
             assertEquals(0, usb.writes[baseline][5].toInt() and 0xff)
 
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
 
             compose.runOnUiThread { vm.stepGasDose(1) }
             stage = "firmware support loss"
@@ -2124,7 +2159,7 @@ class ParameterPageSessionCacheTest {
                 vm.finishGasDoseManual()
             }
             assertEquals(beforePausedFlush, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
             compose.runOnUiThread { vm.finishGasDoseManual() }
             assertEquals(beforePausedFlush, usb.writes.size)
         } catch (failure: Throwable) {
@@ -2205,7 +2240,7 @@ class ParameterPageSessionCacheTest {
             await { vm.miscellaneousControl.values.value != null }
             fun miscWrites() = transport.writes.filter { it.getOrNull(1)?.toInt() == 'z'.code }
             assertTrue(miscWrites().isEmpty())
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             queue.onActiveScopeChanged(PARAMETERS_ROUTE)
@@ -2214,14 +2249,14 @@ class ParameterPageSessionCacheTest {
             compose.runOnUiThread { vm.editMiscellaneous(org.secu3.android.ui.parameters.pages.MiscField.PERIOD, 120) }
             await { miscWrites().isNotEmpty() }
             assertTrue(miscWrites().single().size > 6)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             transport.emitFirmware(options = 0)
             await { vm.capabilities.value.known && !vm.capabilities.value.fuelInjection }
             compose.runOnUiThread { vm.toggleMiscellaneous(org.secu3.android.ui.parameters.pages.MiscToggle.GAS, true) }
             assertEquals(1, miscWrites().size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             compose.runOnUiThread {
@@ -2229,10 +2264,10 @@ class ParameterPageSessionCacheTest {
                 vm.editMiscellaneous(org.secu3.android.ui.parameters.pages.MiscField.PERIOD, 130)
             }
             assertEquals(1, miscWrites().size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
             compose.runOnUiThread { vm.clearPageState() }
             assertEquals(null, vm.miscellaneousControl.values.value)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
             assertEquals(1, miscWrites().size)
         } finally {
             try {
@@ -2272,7 +2307,7 @@ class ParameterPageSessionCacheTest {
             usb.awaitWriteCount(baseline + 1)
             assertEquals('%', usb.writes[baseline][1].toInt().toChar())
             assertEquals(0, usb.writes[baseline][5].toInt() and 0xff)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
 
             compose.runOnUiThread { vm.stepChoke(1) }
             usb.emitFirmware(options = 0)
@@ -2298,7 +2333,7 @@ class ParameterPageSessionCacheTest {
                 vm.finishChokeManual()
             }
             assertEquals(beforePausedFlush, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()
@@ -2348,7 +2383,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(0x50, usb.writes[baseline][5].toInt() and 0xff)
             assertEquals(0x40, usb.writes[baseline][6].toInt() and 0xff)
             assertEquals(0, usb.writes[baseline][19].toInt() and 0xff) // Outgoing packet keeps the ECU's zero RX-only cylinder stub.
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             usb.emitFirmware(options = 0)
@@ -2359,7 +2394,7 @@ class ParameterPageSessionCacheTest {
             }
             delay(100)
             assertEquals(beforeUnsupportedEdit, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             usb.emitFirmware(options = options)
             await { vm.capabilities.value.fuelInjection }
@@ -2375,7 +2410,7 @@ class ParameterPageSessionCacheTest {
                 vm.editFuelInjection(org.secu3.android.ui.parameters.pages.compose.FuelInjectionNumber.FLOW_0, 600f)
             }
             assertEquals(beforePausedEdit, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()
@@ -2592,7 +2627,7 @@ class ParameterPageSessionCacheTest {
             assertEquals(0xE0, usb.writes[baseline][7].toInt() and 0xff)
             assertEquals(-12.3125f, vm.ckpsControl.values.value?.hallWindowWidth)
             assertEquals(-45.59375f, vm.ckpsControl.values.value?.hallDegreesBeforeTdc)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_write_rejected || it.textRes == R.string.parameter_write_failed })
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             usb.emitFirmware(options = 1 shl 2)
@@ -2601,7 +2636,7 @@ class ParameterPageSessionCacheTest {
             compose.runOnUiThread { vm.selectCkpsChoice(true, 21) }
             delay(100)
             assertEquals(beforeRestrictedChoice, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
 
             val beforePausedEdit = usb.writes.size
             compose.runOnUiThread {
@@ -2609,7 +2644,7 @@ class ParameterPageSessionCacheTest {
                 vm.editCkps(org.secu3.android.ui.parameters.pages.compose.CkpsNumber.WHEEL, 90f)
             }
             assertEquals(beforePausedEdit, usb.writes.size)
-            assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.parameter_command_queued })
         } finally {
             try {
                 transport?.close()

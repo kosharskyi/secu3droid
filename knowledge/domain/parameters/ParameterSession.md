@@ -25,3 +25,13 @@ TPS and APPS1 share the page-read mutex for one-shot measurements without popula
 ## DBW confirmation is attempted after a page has loaded
 
 The probe shares the page-read mutex because a DBW query changes the stream mode. Page reads, position-sensor measurements and EEPROM save cancel it before using the stream. A canceled probe can resume once ordinary work completes. A completed probe is kept through host pause and is cleared on disconnect or route closure. A timeout means support is unconfirmed because the firmware silently ignores an unsupported request and the transport can also lose a reply.
+
+## A pause invalidates reads but does not recall accepted writes
+
+Observe transport failures across pauses. Only session invalidation detaches old write completions so they cannot report errors on a new connection.
+
+## EEPROM confirmation covers only earlier configuration writes
+
+The read cache revision also changes on pause and on transient commands. Track a separate configuration revision on transport completion. A save cannot start with pending writes. An acknowledgement cannot cover a newer revision, a still queued edit or a failed snapshot. Each successful full configuration snapshot supersedes failures for its own page only.
+
+Firmware may persist settings independently. The marker means this session lacks confirmation, not that the ECU is known to have unsaved data. Choke and Gas Dose test or movement actions share the configuration descriptor but target transient firmware fields. Classify them at the action source.

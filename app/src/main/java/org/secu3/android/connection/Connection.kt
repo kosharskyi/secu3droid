@@ -171,9 +171,9 @@ abstract class Connection<E : Any> {
         _eventAvailable.tryEmit(Unit)
     }
 
-    final fun sendData(packet: OutputPacket) {
-        val target = currentEndpoint() ?: return
-        outboundWrites.enqueue(target, encode(packet))
+    final fun sendData(packet: OutputPacket): Deferred<WriteOutcome>? {
+        val target = currentEndpoint() ?: return null
+        return outboundWrites.enqueue(target, encode(packet))
     }
     protected abstract fun isEndpointOpen(endpoint: E): Boolean
     protected abstract fun writeEndpoint(endpoint: E, bytes: ByteArray)

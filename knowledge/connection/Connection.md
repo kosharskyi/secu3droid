@@ -23,3 +23,7 @@ The transport queues full outcomes under `connectionLock` and only signals that 
 Starting a new run clears undelivered old outcomes before installing its job. The manager consumes the old disconnect before admitting that run, so a queued wake from the old run finds only the current queue. Status publication checks `connectionJob` before queuing an outcome. Asynchronous endpoint closing never publishes another status.
 
 The drain callback runs with the connection lock held, so its caller must already hold the manager lock. Worker publication only queues and signals; it must not call the manager directly and invert that lock order. A normal outcome has no `end`; `RETRYING` marks established loss while transport work continues, and `STOPPED` releases that transport.
+
+## A queued write belongs to the captured endpoint
+
+A null receipt means immediate rejection. Cancelling an observer does not unsend bytes. Written means the transport write returned, before throttling, and says nothing about ECU acceptance. Dropped entries complete as Cancelled.

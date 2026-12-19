@@ -621,7 +621,9 @@
     <string name="select_indicator_to_add">Select indicator to add</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>
-    <string name="packet_sent">Packet sent</string>
+    <string name="parameter_command_queued">Command queued for sending.</string>
+    <string name="parameter_write_rejected">Could not send parameters.</string>
+    <string name="parameter_write_failed">Failed to write parameters to the ECU.</string>
     <string name="new_version_available">New version available</string>
     <string name="the_version_is_available_do_you_want_to_download">The version %1$s is available.\nDo you want to download?</string>
     <string name="download">Download</string>
@@ -632,7 +634,12 @@
     <string name="sensor_gauge_style_current">Classic</string>
     <string name="sensor_gauge_style_precise_arc">Precise arc</string>
     <string name="sensor_gauge_style_thin_needle">Thin needle</string>
-    <string name="packet_saved">Packet saved</string>
+    <string name="parameter_eeprom_save">Save to EEPROM</string>
+    <string name="parameter_eeprom_confirmed">The ECU confirmed that parameters were saved to EEPROM.</string>
+    <string name="parameter_eeprom_lost">Connection lost. The EEPROM status is unknown.</string>
+    <string name="parameter_eeprom_exit_title">Save parameters to EEPROM?</string>
+    <string name="parameter_eeprom_exit_message">Changes may be lost when the ECU is powered off. Leaving does not undo changes already sent.</string>
+    <string name="parameter_eeprom_leave">Leave without saving</string>
     <string name="saving">Saving</string>
     <string name="disconnect_device">Disconnect Device</string>
     <string name="disconnect_device_msg">Are you sure you want to disconnect the device?</string>

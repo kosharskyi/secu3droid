@@ -53,6 +53,7 @@ internal fun ParameterPageContent(
     isActiveNow: () -> Boolean,
     onEdit: (ParameterEditRequest) -> Unit,
     onOpenLtftMaps: (() -> Unit)? = null,
+    saving: Boolean = false,
     injectionTimingMode: InjectionTimingMode = InjectionTimingMode.Default,
 ) {
     if (viewModel.failedPage == page && page != ParameterPage.LTFT) {
@@ -366,7 +367,7 @@ internal fun ParameterPageContent(
                 }
             }, viewModel::selectLtftMode,
                 onOpenMaps = onOpenLtftMaps,
-                mapsEnabled = isActive && (values != null || viewModel.failedPage == ParameterPage.LTFT),
+                mapsEnabled = isActive && !saving && (values != null || viewModel.failedPage == ParameterPage.LTFT),
                 readFailed = viewModel.failedPage == ParameterPage.LTFT,
                 onRetry = { viewModel.refreshPage(ParameterPage.LTFT) },
             )

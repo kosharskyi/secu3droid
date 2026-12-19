@@ -38,7 +38,7 @@ data class GasDoseValues(
 @ViewModelScoped
 class GasDoseControl internal constructor(
     private val firmwareInfo: StateFlow<FirmwareInfoPacket?>,
-    private val sendPacket: (OutputPacket) -> Boolean,
+    private val sendPacket: (OutputPacket, ParameterWrite) -> Boolean,
     private val manualPosition: ManualPositionDelta = ManualPositionDelta(),
 ) {
     @Inject
@@ -133,7 +133,7 @@ class GasDoseControl internal constructor(
         if (!canControl()) return false
         val current = packet ?: return false
         current.testing = !current.testing
-        return sendOrdinary(current)
+        return sendOrdinary(current, ParameterWrite.Operational)
     }
 
     fun manualStep(direction: Int) {
@@ -149,7 +149,7 @@ class GasDoseControl internal constructor(
         val current = packet ?: return false
         val delta = manualPosition.take()
         if (delta == 0) return false
-        return sendPacket(current.snapshotWithManualPosition(delta))
+        return sendPacket(current.snapshotWithManualPosition(delta), ParameterWrite.Operational)
     }
 
     fun finishManual(): Boolean = flushManual()
@@ -161,10 +161,10 @@ class GasDoseControl internal constructor(
 
     private fun canControl() = ParameterCapabilities(firmwareInfo.value).gasDose
 
-    private fun sendOrdinary(current: GasDoseParamPacket): Boolean {
+    private fun sendOrdinary(current: GasDoseParamPacket, kind: ParameterWrite = ParameterWrite.Configuration): Boolean {
         publishValues()
         val snapshot: OutputPacket = current.snapshotWithManualPosition(0)
-        return sendPacket(snapshot)
+        return sendPacket(snapshot, kind)
     }
 
     private fun publishValues() {

@@ -84,7 +84,7 @@ class OutboundWritePipelineTest {
         try {
             queue.enqueue(oldEndpoint, wire('a'))
             withTimeout(2_000) { firstWriteStarted.await() }
-            queue.enqueue(oldEndpoint, wire('b'))
+            val replaced = requireNotNull(queue.enqueue(oldEndpoint, wire('b')))
             current = newEndpoint
             releaseFirstWrite.complete(Unit)
             queue.enqueue(newEndpoint, wire('c'))
@@ -92,6 +92,7 @@ class OutboundWritePipelineTest {
                 while (newWrites.size != 1) kotlinx.coroutines.delay(1)
             }
 
+            assertEquals(WriteOutcome.Cancelled, replaced.await())
             assertTrue(oldEndpoint.open)
             assertEquals(listOf('a'.code), oldWrites.map { it[1].toInt() })
             assertEquals(listOf('c'.code), newWrites.map { it[1].toInt() })
@@ -120,10 +121,12 @@ class OutboundWritePipelineTest {
             onFailure = failures::add,
         )
         try {
-            queue.enqueue(endpoint, wire('d'))
+            assertEquals(null, queue.enqueue(endpoint, wire('d')))
             endpoint.open = true
-            queue.enqueue(endpoint, wire('f'))
-            queue.enqueue(endpoint, wire('s'))
+            val failed = requireNotNull(queue.enqueue(endpoint, wire('f')))
+            val written = requireNotNull(queue.enqueue(endpoint, wire('s')))
+            assertEquals(WriteOutcome.Failed, withTimeout(2_000) { failed.await() })
+            assertEquals(WriteOutcome.Written, withTimeout(2_000) { written.await() })
             withTimeout(2_000) { completed.await() }
 
             assertEquals(listOf('f'.code.toByte(), 's'.code.toByte()), attempts)

@@ -20,17 +20,17 @@ Derive a single `ParameterCapabilities` state from `Secu3ConnectionManager.firmw
 
 `SecurityControl` owns the mutable Security packet, iButton parsing, command validation, immutable snapshots, and `ParameterSession` admission. The ViewModel owns the write-only name/password buffers and partial key text, clearing credentials only after admission. Key programming is allowed while the immobilizer is off, matching desktop behavior; Bluetooth credentials still require `useBt`.
 
-`StarterControl` owns Starter packet edits and live firmware admission. The ViewModel maps UI field choices to named control calls and shows the packet-sent message only when `ParameterSession` admits the packed snapshot.
+`StarterControl` owns Starter packet edits and live firmware admission. The ViewModel maps UI field choices to named control calls.
 
 `AnglesControl` owns all packet edits and its session admission; the ViewModel only maps the six numeric rows and four switches to named commands. ZERO and ZERO_WITH_OCTANE are mutually exclusive on enable, and an OCTANE callback is rejected if raw ZERO became active after the editor opened.
 
 `TemperatureControl` owns the packet, live firmware gates, fan hysteresis, and session admission. Integer editor fields use typed integer commands; packet timer values remain fractional until an explicit whole-second edit.
 
-`CarburControl` owns Fuel Cutoff values, command validation, live firmware gates, and session admission. The ViewModel routes each editor and selector action to a named control command, and reports a sent message only after admission.
+`CarburControl` owns Fuel Cutoff values, command validation, live firmware gates, and session admission. The ViewModel routes each editor and selector action to a named control command.
 
 ## Fuel Injection command admission belongs to its domain control
 
-`FuelInjectionControl` reads the manager's current firmware and sends through `ParameterSession.sendPacket`, whose Boolean result drives the packet-sent message. The screen collects its nullable values flow directly; no second Loading/Data wrapper or packet mapping belongs in the ViewModel.
+`FuelInjectionControl` reads the manager's current firmware and sends through `ParameterSession.sendPacket`. The screen collects its nullable values flow directly; no second Loading/Data wrapper or packet mapping belongs in the ViewModel.
 
 
 `IdlingControl` owns the IDLREG packet, named numeric/flag state, value validation, current firmware admission, and immutable snapshots. `ParamsViewModel` maps the existing P0/I0 positive and P1/I1 negative screen tags to named semantic commands; typed integer and Float entry points remain distinct.
@@ -41,15 +41,15 @@ Derive a single `ParameterCapabilities` state from `Secu3ConnectionManager.firmw
 
 `LtftControl` owns the LTFT packet, all 14 numeric edits, mode validation, live FI admission, rollback, and immutable packed snapshots. Integer RPM editors and Float fields use distinct ViewModel methods. The screen maps localized mode labels and named domain values without a second Loading/Data wrapper.
 
-`DbwControl` owns all ten DBW edits and immutable snapshots. The ViewModel maps DBW row enums to named Float commands and reports packet-sent only when the session admits the command. Refresh and the 14-byte DBW write / 16-byte read contract stay with `ParameterSession` and the packet codec.
+`DbwControl` owns all ten DBW edits and immutable snapshots. The ViewModel maps DBW row enums to named Float commands. Refresh and the 14-byte DBW write / 16-byte read contract stay with `ParameterSession` and the packet codec.
 
-`FunctionsControl` receives the complete `FunctionParameters` result only after `ParameterExchange` has assembled all name fragments and settings. The ViewModel forwards named edits and protocol selector codes, and reports packet-sent only for commands admitted by `ParameterSession`.
+`FunctionsControl` receives the complete `FunctionParameters` result only after `ParameterExchange` has assembled all name fragments and settings. The ViewModel forwards named edits and protocol selector codes.
 
-`AdcCorrectionsControl` owns the received packet, named ADC state, finite range validation, firmware gates, raw-fallback rollback, and immutable parameter writes. The ViewModel maps `AdcNumber` UI fields to named edit methods and reports packet-sent after session admission.
+`AdcCorrectionsControl` owns the received packet, named ADC state, finite range validation, firmware gates, raw-fallback rollback, and immutable parameter writes. The ViewModel maps `AdcNumber` UI fields to named edit methods.
 
-`UniversalOutputsControl` owns all six outputs, the paired function, condition defaults and range checks, raw rollback, and immutable session writes. The ViewModel maps each UI action to a named control method and shows the sent message only after session admission.
+`UniversalOutputsControl` owns all six outputs, the paired function, condition defaults and range checks, raw rollback, and immutable session writes. The ViewModel maps each UI action to a named control method.
 
-`LambdaControl` owns the received Lambda packet, typed numeric edits, raw flag/channel preservation, sensor protocol codes, and live firmware/session admission. The ViewModel maps the screen's numeric and flag enums to named control methods; sent feedback follows successful `ParameterSession` admission.
+`LambdaControl` owns the received Lambda packet, typed numeric edits, raw flag/channel preservation, sensor protocol codes, and live firmware/session admission. The ViewModel maps the screen's numeric and flag enums to named control methods.
 
 ## Paused-Activity command tests do not wait for Compose roots
 
@@ -62,3 +62,11 @@ Security writes include both keys even when editing a Bluetooth setting. Keep bo
 ## Rotation forces a new Security read
 
 The parameters host pauses the page session on configuration changes, which clears the loaded-page cache. Compare each key from the next read with its pre-rotation value before retaining that draft. A changed baseline replaces the draft. A fresh read invalidates confirmation even if the keys match, and session invalidation also clears the rotation snapshot. Keep key text in memory only.
+
+## Queue admission is not ECU acknowledgement
+
+Ordinary edits have no success Toast. Only explicit key and Bluetooth credential actions report queue admission. The session reports rejection and later transport failure separately.
+
+## Initialize event consumers before starting the parameter session
+
+The connection flow replays its current state synchronously during start. Even a disconnected launch can invoke Invalidated before the rest of the ViewModel constructor runs.

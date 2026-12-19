@@ -9,6 +9,8 @@
  */
 package org.secu3.android.domain.parameters
 
+import kotlinx.coroutines.CompletableDeferred
+import org.secu3.android.connection.WriteOutcome
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
@@ -134,7 +136,7 @@ class ParameterSessionTest {
         harness.session.save()
         yield()
         assertEquals(1, harness.count(Task.Secu3OpComSaveEeprom))
-        assertEquals(1, harness.events.count { it == ParameterSessionEvent.SaveStarted })
+        assertTrue(harness.session.saveState.value.saving)
 
         harness.session.pause()
         yield()
@@ -279,6 +281,89 @@ class ParameterSessionTest {
         assertTrue(harness.session.isDbwSupported())
     }
 
+    @Test fun rejectedAndFailedWritesAreDistinctAndOldFailuresDoNotCrossReconnect() = runBlocking {
+        val harness = newHarness()
+        harness.start()
+        val packet = StarterParamPacket()
+        harness.write = null
+        assertFalse(harness.session.sendPacket(packet))
+        assertEquals(ParameterSessionEvent.WriteRejected(ParameterWrite.Configuration), harness.events.last())
+        val pending = CompletableDeferred<WriteOutcome>()
+        harness.write = pending
+        assertTrue(harness.session.sendPacket(packet))
+        harness.session.pause()
+        pending.complete(WriteOutcome.Failed)
+        assertEquals(ParameterSessionEvent.WriteFailed, harness.events.last())
+        assertTrue(harness.session.saveState.value.writeFailed)
+        assertFalse(harness.session.saveState.value.changed)
+        harness.session.activatePage(ParameterPage.STARTER)
+        val old = CompletableDeferred<WriteOutcome>()
+        harness.write = old
+        assertTrue(harness.session.sendPacket(packet))
+        harness.connectionStates.emit(Disconnected)
+        harness.connectionStates.emit(Connected)
+        old.complete(WriteOutcome.Failed)
+        assertEquals(1, harness.events.count { it == ParameterSessionEvent.WriteFailed })
+    }
+
+    @Test fun pendingWritesBlockSaveAndAConfirmationCoversOnlyEarlierChanges() = runBlocking {
+        val h = newHarness()
+        h.start()
+        val session = h.session
+        val state = session.saveState
+        val pending = CompletableDeferred<WriteOutcome>()
+        h.write = pending
+        assertTrue(session.sendPacket(StarterParamPacket()))
+        assertTrue(state.value.needsConfirmation)
+        assertFalse(state.value.canSave)
+        session.save()
+        assertEquals(0, h.count(Task.Secu3OpComSaveEeprom))
+        pending.complete(WriteOutcome.Written)
+        assertTrue(state.value.changed)
+        session.save()
+        h.awaitRequest(Task.Secu3OpComSaveEeprom)
+        assertTrue(state.value.saving)
+        session.sendPacket(AnglesParamPacket())
+        h.packets.emit(OpCompNc(opCode = 1))
+        withTimeout(2_000) { state.first { !it.saving } }
+        assertTrue(state.value.changed)
+        session.save()
+        h.awaitRequest(Task.Secu3OpComSaveEeprom, 2)
+        session.sendPacket(StarterParamPacket(), ParameterWrite.Operational)
+        h.packets.emit(OpCompNc(opCode = 1))
+        withTimeout(2_000) { state.first { !it.saving } }
+        assertEquals(ParameterSaveState(), state.value)
+        assertEquals(
+            listOf(false, true),
+            h.events.filterIsInstance<ParameterSessionEvent.SaveFinished>().map { it.allChangesConfirmed },
+        )
+    }
+
+    @Test fun timeoutAndChildNavigationKeepChangesUntilDisconnect() = runBlocking {
+        val h = newHarness()
+        h.start()
+        val session = h.session
+        val state = session.saveState
+        session.sendPacket(StarterParamPacket(), ParameterWrite.Operational)
+        assertFalse(state.value.needsConfirmation)
+        session.sendPacket(StarterParamPacket(), ParameterWrite.Key)
+        session.pause()
+        session.closePageSession(preserveWrites = true)
+        assertTrue(state.value.changed)
+        session.activatePage(ParameterPage.STARTER)
+        session.save()
+        withTimeout(3_000) { state.first { it.unconfirmed } }
+        assertTrue(state.value.changed && state.value.canSave)
+        session.save()
+        assertTrue(state.value.saving)
+        session.pause()
+        assertTrue(state.value.unconfirmed && !state.value.saving)
+        h.connectionStates.emit(Disconnected)
+        assertTrue(h.events.contains(ParameterSessionEvent.ConnectionLost))
+        h.connectionStates.emit(Connected)
+        assertEquals(ParameterSaveState(), state.value)
+    }
+
     private fun newHarness(replyImmediately: Boolean = true, holdReadCleanup: Boolean = false) =
         SessionHarness(replyImmediately, holdReadCleanup).also(activeHarnesses::add)
 
@@ -319,12 +404,13 @@ class ParameterSessionTest {
             timeoutMillis = 1_000,
         )
 
+        var write: CompletableDeferred<WriteOutcome>? = CompletableDeferred(WriteOutcome.Written)
         val session = ParameterSession(
             connectionStates = connectionStates,
             isTransportConnected = { transportConnected },
             firmware = { firmwareOptions?.let { FirmwareInfoPacket(options = it) } },
             exchange = exchange,
-            sendPacketToEcu = { },
+            sendPacketToEcu = { write },
         )
 
         fun start() = session.start(scope) { events += it }

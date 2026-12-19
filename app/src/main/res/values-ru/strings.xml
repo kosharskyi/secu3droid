@@ -433,7 +433,9 @@
     <string name="select_indicator_to_add">Добавить индикатор</string>
     <string name="save">Сохранить</string>
     <string name="delete">Удалить</string>
-    <string name="packet_sent">Пакет отправлен</string>
+    <string name="parameter_command_queued">Команда добавлена в очередь отправки.</string>
+    <string name="parameter_write_rejected">Не удалось отправить параметры.</string>
+    <string name="parameter_write_failed">Ошибка передачи параметров в ЭБУ.</string>
     <string name="new_version_available">Доступна новая версия</string>
     <string name="the_version_is_available_do_you_want_to_download">Версия %1$s уже доступна.\nЖелаете скачать?</string>
     <string name="download">Скачать</string>
@@ -444,7 +446,12 @@
     <string name="sensor_gauge_style_current">Классический</string>
     <string name="sensor_gauge_style_precise_arc">Точная дуга</string>
     <string name="sensor_gauge_style_thin_needle">Тонкая стрелка</string>
-    <string name="packet_saved">Пакет сохранен</string>
+    <string name="parameter_eeprom_save">Сохранить в EEPROM</string>
+    <string name="parameter_eeprom_confirmed">ЭБУ подтвердил сохранение параметров в EEPROM.</string>
+    <string name="parameter_eeprom_lost">Связь потеряна. Состояние сохранения в EEPROM неизвестно.</string>
+    <string name="parameter_eeprom_exit_title">Сохранить параметры в EEPROM?</string>
+    <string name="parameter_eeprom_exit_message">Изменения могут быть потеряны после отключения питания ЭБУ. Выход не отменит уже переданные изменения.</string>
+    <string name="parameter_eeprom_leave">Выйти без сохранения</string>
     <string name="saving">Сохранение</string>
     <string name="disconnect_device">Отключение устройства</string>
     <string name="disconnect_device_msg">Вы уверены, что хотите отключить устройство?</string>

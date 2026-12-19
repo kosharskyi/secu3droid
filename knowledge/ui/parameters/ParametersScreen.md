@@ -21,3 +21,7 @@ Keep the currently visible pages and the full `currentPage..targetPage` range co
 ## Shrinking or empty tab lists clamp pager-derived indices locally
 
 The catalog can change when firmware capabilities change, so the pager's retained current or settled index may temporarily exceed the new list. Clamp both presentation indices at the screen boundary; for an empty list the only valid fallback is zero, and no page content may activate. Keep this policy local to `ParametersScreen` rather than exporting a generic selection helper.
+
+## Disposing the composition does not necessarily end EEPROM tracking
+
+Settings and LTFT maps leave the parameter back stack entry alive. Clear the editors when leaving for those routes but retain pending writes and EEPROM state. A host pause cancels the wait for confirmation and the corresponding navigation intent. Only an explicit save from the exit dialog may navigate on a complete confirmation.

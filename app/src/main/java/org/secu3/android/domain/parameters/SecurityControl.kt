@@ -32,7 +32,7 @@ enum class SecurityCredentialsResult { INVALID, NOT_ADMITTED, ADMITTED }
 /** Owns the received Security packet and admission of its ECU commands. */
 @ViewModelScoped
 class SecurityControl internal constructor(
-    private val sendPacket: (OutputPacket) -> Boolean,
+    private val sendPacket: (OutputPacket, ParameterWrite) -> Boolean,
 ) {
     @Inject
     constructor(parameterSession: ParameterSession) : this(parameterSession::sendPacket)
@@ -66,7 +66,7 @@ class SecurityControl internal constructor(
     fun changeKey(index: Int, value: String): Boolean {
         if (index !in 0..1) return false
         val bytes = parseIButtonKey(value) ?: return false
-        return edit { packet ->
+        return edit(ParameterWrite.Key) { packet ->
             if (index == 0) packet.iButton0 = bytes else packet.iButton1 = bytes
         }
     }
@@ -82,15 +82,15 @@ class SecurityControl internal constructor(
         } catch (_: IllegalArgumentException) {
             return SecurityCredentialsResult.INVALID
         }
-        return if (sendPacket(snapshot)) SecurityCredentialsResult.ADMITTED else SecurityCredentialsResult.NOT_ADMITTED
+        return if (sendPacket(snapshot, ParameterWrite.Operational)) SecurityCredentialsResult.ADMITTED else SecurityCredentialsResult.NOT_ADMITTED
     }
 
-    private fun edit(change: (SecurityParamPacket) -> Unit): Boolean {
+    private fun edit(kind: ParameterWrite = ParameterWrite.Configuration, change: (SecurityParamPacket) -> Unit): Boolean {
         val current = packet ?: return false
         val before = PacketFields(current)
         val admitted = try {
             change(current)
-            sendPacket(current.packedSnapshot())
+            sendPacket(current.packedSnapshot(), kind)
         } catch (_: IllegalArgumentException) {
             false
         }

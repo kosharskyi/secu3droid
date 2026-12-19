@@ -220,9 +220,12 @@ class Secu3ConnectionManager @Inject constructor(
         }
     }
 
-    fun sendNewTask(task: Task) = sendOutPacket(task.getPacket())
-    fun sendOutPacket(packet: OutputPacket) {
-        currentConnection?.takeIf { it.isReady }?.sendData(packet)
+    fun sendNewTask(task: Task) {
+        sendOutPacket(task.getPacket())
+    }
+
+    fun sendOutPacket(packet: OutputPacket): Deferred<WriteOutcome>? {
+        return currentConnection?.takeIf { it.isReady }?.sendData(packet)
     }
 
     private fun handleConnectionEvent(connection: Connection<*>, event: ConnectionEvent) {

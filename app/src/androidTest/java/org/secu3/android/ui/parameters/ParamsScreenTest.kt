@@ -20,6 +20,8 @@
  */
 package org.secu3.android.ui.parameters
 
+import android.view.KeyEvent
+import org.secu3.android.domain.parameters.ParameterSaveState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -83,7 +85,7 @@ class ParamsScreenTest {
                 )
             }
         }
-        val save = compose.onNodeWithContentDescription(context.getString(R.string.save))
+        val save = compose.onNodeWithContentDescription(context.getString(R.string.parameter_eeprom_save))
         compose.onNodeWithTag("parameters-unavailable").assertIsDisplayed()
         save.assertIsNotEnabled().performTouchInput { click() }
         compose.runOnIdle { assertEquals(0, saves); connection.value = Connected }
@@ -95,6 +97,66 @@ class ParamsScreenTest {
         compose.runOnIdle { assertEquals(1, saves); connection.value = Connected }
         save.assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(2, saves) }
+    }
+
+    @Test fun eepromMarkerAndExitChoicesFollowPendingSaveAndTimeout() {
+        val state = mutableStateOf(ParameterSaveState(pendingWrites = 1, pendingConfiguration = 1))
+        var exits = 0
+        var saveRequests = 0
+        compose.setContent {
+            SecuComposeTheme {
+                ParametersScreen(
+                    titles = listOf("Starter"), connectionState = Connected,
+                    onBack = { exits++ }, onSave = {}, onPageSettled = {},
+                    saveState = state.value,
+                    onSaveAndExit = { saveRequests++; state.value = ParameterSaveState(changed = true, saving = true) },
+                    pageContent = { _, _, _ -> Box(Modifier.fillMaxSize()) },
+                )
+            }
+        }
+        fun back() = InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        val toolbarBack = compose.onNodeWithContentDescription(context.getString(R.string.back))
+        val save = compose.onNodeWithContentDescription(context.getString(R.string.parameter_eeprom_save))
+        val dialog = compose.onNodeWithText(context.getString(R.string.parameter_eeprom_exit_title))
+        val confirm = compose.onNodeWithText(context.getString(R.string.save))
+        val badge = compose.onNodeWithTag("parameter-eeprom-badge", useUnmergedTree = true)
+        val tabs = compose.onNodeWithTag("parameters-tabs")
+        val tabTop = tabs.fetchSemanticsNode().boundsInRoot.top
+        badge.assertIsDisplayed()
+        save.assertIsNotEnabled()
+        toolbarBack.performClick()
+        dialog.assertIsDisplayed()
+        confirm.assertIsNotEnabled()
+        back()
+        dialog.assertDoesNotExist()
+        compose.runOnIdle { state.value = ParameterSaveState(changed = true) }
+        save.assertIsEnabled()
+        assertEquals(tabTop, tabs.fetchSemanticsNode().boundsInRoot.top)
+        back()
+        dialog.assertIsDisplayed()
+        compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+        dialog.assertDoesNotExist()
+        toolbarBack.performClick()
+        confirm.performClick()
+        compose.onNodeWithTag("parameter-eeprom-progress", useUnmergedTree = true).assertIsDisplayed()
+        back()
+        compose.runOnIdle {
+            assertEquals(0, exits)
+            assertEquals(1, saveRequests)
+            state.value = ParameterSaveState(changed = true, unconfirmed = true)
+        }
+        badge.assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.parameter_save_unconfirmed)).assertDoesNotExist()
+        save.assertIsEnabled()
+        toolbarBack.performClick()
+        compose.onNodeWithText(context.getString(R.string.parameter_eeprom_leave)).performClick()
+        compose.runOnIdle {
+            assertEquals(1, exits)
+            assertEquals(1, saveRequests)
+            state.value = ParameterSaveState()
+        }
+        badge.assertDoesNotExist()
+        assertEquals(tabTop, tabs.fetchSemanticsNode().boundsInRoot.top)
     }
 
     @Test fun failedReadHasAnExplicitRetryAction() {
@@ -172,7 +234,7 @@ class ParamsScreenTest {
             assertTrue(unsettled > 0)
         }
         compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
-        compose.onNodeWithContentDescription(context.getString(R.string.save)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.parameter_eeprom_save)).performClick()
         compose.onNodeWithContentDescription(context.getString(R.string.home_connection_connected)).assertExists()
         compose.runOnIdle { assertEquals(1, backCalls); assertEquals(1, saveCalls) }
     }

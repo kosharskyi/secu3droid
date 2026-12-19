@@ -12,15 +12,30 @@
  */
 package org.secu3.android.ui.parameters
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -45,6 +60,7 @@ import org.secu3.android.connection.Connecting
 import org.secu3.android.connection.Reconnecting
 import org.secu3.android.connection.UsbReconnecting
 import org.secu3.android.connection.UsbReconnectingAwaitingEcu
+import org.secu3.android.domain.parameters.ParameterSaveState
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.compose.SecuComposeTheme
@@ -67,6 +83,10 @@ internal fun ParametersRoute(
         factory = activity.defaultViewModelProviderFactory,
         extras = entry.defaultViewModelCreationExtras,
     )
+    val saveState by viewModel.saveState.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel.exitConfirmed) {
+        if (viewModel.exitConfirmed) onNavigateUp()
+    }
     val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
     val pages = remember(capabilities) { viewModel.parameterPages(capabilities) }
     val connectionState by viewModel.connectionState.collectAsStateWithLifecycle(initialValue = null)
@@ -87,7 +107,7 @@ internal fun ParametersRoute(
                 viewModel.deactivatePage()
                 viewModel.cancelManualCommands()
             } else {
-                viewModel.clearPageState()
+                viewModel.clearPageState(preserveWrites = entry.lifecycle.currentState != Lifecycle.State.DESTROYED)
             }
         }
     }
@@ -100,7 +120,9 @@ internal fun ParametersRoute(
             onEditConfirm = viewModel::acceptParameterEditor,
             onEditDismiss = viewModel::dismissParameterEditor,
             onBack = onNavigateUp,
-            onSave = viewModel::savePacket,
+            saveState = saveState,
+            onSave = { viewModel.savePacket() },
+            onSaveAndExit = { viewModel.savePacket(leaveAfterSave = true) },
             onOpenSettings = onOpenSettings,
             onPageSettled = { index -> pages.getOrNull(index)?.page?.let(viewModel::activatePage) },
             onPageUnsettled = viewModel::deactivatePage,
@@ -109,6 +131,7 @@ internal fun ParametersRoute(
                     page.page, viewModel, capabilities, active, isActiveNow,
                     viewModel::openParameterEditor,
                     onOpenLtftMaps = { if (isActiveNow()) onOpenLtftMaps() },
+                    saving = saveState.saving,
                     injectionTimingMode = injectionTimingMode,
                 )
             } },
@@ -130,7 +153,43 @@ internal fun ParametersScreen(
     onEditConfirm: (Long, Number) -> Unit = { _, _ -> },
     onEditDismiss: (Long) -> Unit = {},
     onPageUnsettled: () -> Unit = {},
+    saveState: ParameterSaveState = ParameterSaveState(),
+    onSaveAndExit: () -> Unit = onSave,
 ) {
+    val warnOnExit = saveState.needsConfirmation && connectionState == Connected
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(warnOnExit) {
+        if (!warnOnExit) confirmExit = false
+    }
+    val requestExit: () -> Unit = {
+        if (!saveState.saving) {
+            if (warnOnExit) confirmExit = true else onBack()
+        }
+    }
+    BackHandler(enabled = saveState.saving || warnOnExit, onBack = requestExit)
+    if (confirmExit && warnOnExit && !saveState.saving) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text(stringResource(R.string.parameter_eeprom_exit_title)) },
+            text = {
+                Text(stringResource(R.string.parameter_eeprom_exit_message), Modifier.verticalScroll(rememberScrollState()))
+            },
+            confirmButton = {
+                FlowRow(horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { confirmExit = false; onBack() }) {
+                        Text(stringResource(R.string.parameter_eeprom_leave))
+                    }
+                    TextButton(onClick = { confirmExit = false }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                    TextButton(enabled = saveState.canSave, onClick = { confirmExit = false; onSaveAndExit() }) {
+                        Text(stringResource(R.string.save))
+                    }
+                }
+            },
+        )
+    }
+
     fun clampPageIndex(index: Int, pageCount: Int): Int =
         if (pageCount <= 0) 0 else index.coerceIn(0, pageCount - 1)
 
@@ -186,7 +245,7 @@ internal fun ParametersScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .background(MaterialTheme.colorScheme.background),
     ) {
-        ParametersToolbar(connectionState, onBack, onSave, onOpenSettings)
+        ParametersToolbar(connectionState, requestExit, onSave, onOpenSettings, saveState)
         SecuTabRow(
             titles = titles,
             selectedIndex = clampPageIndex(pagerState.currentPage, titles.size),
@@ -242,18 +301,40 @@ internal fun ParametersScreen(
 }
 
 @Composable
-private fun ParametersToolbar(connectionState: org.secu3.android.connection.ConnectionState?, onBack: () -> Unit, onSave: () -> Unit, onOpenSettings: () -> Unit) {
+@OptIn(ExperimentalMaterial3Api::class)
+private fun ParametersToolbar(
+    connectionState: org.secu3.android.connection.ConnectionState?,
+    onBack: () -> Unit,
+    onSave: () -> Unit,
+    onOpenSettings: () -> Unit,
+    state: ParameterSaveState,
+) {
     SecuTopAppBar(
         title = stringResource(R.string.title_activity_param),
         connectionState = connectionState,
         onNavigateUp = onBack,
         showStatus = true,
         actions = {
-            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("parameters-settings")) {
+            IconButton(onClick = onOpenSettings, enabled = !state.saving, modifier = Modifier.testTag("parameters-settings")) {
                 Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.parameter_settings_title))
             }
-            IconButton(onClick = onSave, enabled = connectionState == Connected) {
-                Icon(painterResource(R.drawable.ic_save), contentDescription = stringResource(R.string.save))
+            val label = stringResource(R.string.parameter_eeprom_save)
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                tooltip = { PlainTooltip { Text(label) } },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(onClick = onSave, enabled = connectionState == Connected && state.canSave) {
+                    if (state.saving) {
+                        CircularProgressIndicator(Modifier.size(24.dp).testTag("parameter-eeprom-progress"), strokeWidth = 2.dp)
+                    } else {
+                        BadgedBox(badge = {
+                            if (state.needsConfirmation) Badge(Modifier.testTag("parameter-eeprom-badge"))
+                        }) {
+                            Icon(painterResource(R.drawable.ic_save), contentDescription = label)
+                        }
+                    }
+                }
             }
         },
     )

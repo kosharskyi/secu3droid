@@ -45,6 +45,7 @@ import org.secu3.android.domain.parameters.ParameterPage
 import org.secu3.android.domain.parameters.ParameterCapabilities
 import org.secu3.android.domain.parameters.ParameterReadResult
 import org.secu3.android.domain.parameters.ParameterSession
+import org.secu3.android.domain.parameters.ParameterWrite
 import org.secu3.android.domain.parameters.ParameterSessionEvent
 import org.secu3.android.domain.parameters.GasDoseControl
 import org.secu3.android.domain.parameters.FuelInjectionControl
@@ -161,7 +162,7 @@ class ParamsViewModel @Inject constructor(
         parameterPageCatalog.pages(capabilities)
 
     fun editStarterInt(number: StarterNumber, value: Int): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             StarterNumber.STARTER_OFF -> starterControl.editStarterOff(value)
             StarterNumber.SMAP_ABANDON -> starterControl.editSmapAbandon(value)
             StarterNumber.AFTERSTART_PETROL -> starterControl.editAfterstartPetrol(value)
@@ -169,11 +170,10 @@ class ParamsViewModel @Inject constructor(
             StarterNumber.STBL_COUNTDOWN -> starterControl.editStblCountdown(value)
             else -> false
         }
-        return reportStarterEdit(admitted)
     }
 
     fun editStarterFloat(number: StarterNumber, value: Float): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             StarterNumber.CRANK_TO_RUN_COLD -> starterControl.editCrankToRunCold(value)
             StarterNumber.CRANK_TO_RUN_HOT -> starterControl.editCrankToRunHot(value)
             StarterNumber.PRIME_COLD -> starterControl.editPrimeCold(value)
@@ -182,24 +182,17 @@ class ParamsViewModel @Inject constructor(
             StarterNumber.FLOOD_CLEAR_THRESHOLD -> starterControl.editFloodClearThreshold(value)
             else -> false
         }
-        return reportStarterEdit(admitted)
     }
 
     fun setStarterFlag(flag: StarterFlag, checked: Boolean): Boolean {
-        val admitted = when (flag) {
+        return when (flag) {
             StarterFlag.ALLOW_FLOOD_CLEAR_START -> starterControl.setAllowFloodClearStart(checked)
             StarterFlag.LIMIT_CRANKING_PW -> starterControl.setLimitCrankingPw(checked)
         }
-        return reportStarterEdit(admitted)
-    }
-
-    private fun reportStarterEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
     }
 
     fun editAngles(number: AnglesNumber, value: Float): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             AnglesNumber.MAX -> anglesControl.editMaxAngle(value)
             AnglesNumber.MIN -> anglesControl.editMinAngle(value)
             AnglesNumber.DECREASE -> anglesControl.editAngleDecSpeed(value)
@@ -207,61 +200,46 @@ class ParamsViewModel @Inject constructor(
             AnglesNumber.OCTANE -> anglesControl.editAngleCorrection(value)
             AnglesNumber.SHIFT -> anglesControl.editShiftIgnitionTiming(value)
         }
-        return reportAnglesEdit(admitted)
     }
 
     fun setAnglesFlag(flag: AnglesFlag, checked: Boolean): Boolean {
-        val admitted = when (flag) {
+        return when (flag) {
             AnglesFlag.ZERO -> anglesControl.setZeroAdvAngle(checked)
             AnglesFlag.WORKING_MAP -> anglesControl.setAlwaysUseIgnitionMap(checked)
             AnglesFlag.MANUAL_CORRECTION -> anglesControl.setApplyManualTimingCorrOnIdl(checked)
             AnglesFlag.ZERO_WITH_OCTANE -> anglesControl.setZeroAdvAngleWithCorr(checked)
         }
-        return reportAnglesEdit(admitted)
-    }
-
-    private fun reportAnglesEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
     }
 
     fun editTemperatureFloat(number: TemperatureNumber, value: Float): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             TemperatureNumber.FAN_ON -> temperatureControl.editFanOn(value)
             TemperatureNumber.FAN_OFF -> temperatureControl.editFanOff(value)
             TemperatureNumber.AC_ON -> temperatureControl.editConditionerOn(value)
             TemperatureNumber.AC_OFF -> temperatureControl.editConditionerOff(value)
             else -> false
         }
-        return reportTemperatureEdit(admitted)
     }
 
     fun editTemperatureInt(number: TemperatureNumber, value: Int): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             TemperatureNumber.PWM_FREQUENCY -> temperatureControl.editPwmFrequency(value)
             TemperatureNumber.AC_MIN_RPM -> temperatureControl.editConditionerMinRpm(value)
             TemperatureNumber.FAN_TIMER -> temperatureControl.editFanTimer(value)
             else -> false
         }
-        return reportTemperatureEdit(admitted)
     }
 
     fun setTemperatureFlag(flag: TemperatureFlag, checked: Boolean): Boolean {
-        val admitted = when (flag) {
+        return when (flag) {
             TemperatureFlag.COOLANT_SENSOR -> temperatureControl.setCoolantSensor(checked)
             TemperatureFlag.PWM_CONTROL -> temperatureControl.setPwmControl(checked)
             TemperatureFlag.SENSOR_CURVE_TABLE -> temperatureControl.setSensorCurveTable(checked)
         }
-        return reportTemperatureEdit(admitted)
-    }
-
-    private fun reportTemperatureEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
     }
 
     fun editCarburInt(number: CarburNumber, value: Int): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             CarburNumber.IDLE_LOW -> carburControl.editIdleLowRpm(value)
             CarburNumber.IDLE_HIGH -> carburControl.editIdleHighRpm(value)
             CarburNumber.IDLE_LOW_GAS -> carburControl.editIdleLowGasRpm(value)
@@ -270,11 +248,10 @@ class ParamsViewModel @Inject constructor(
             CarburNumber.REV_HIGH -> carburControl.editRevLimitHighRpm(value)
             else -> false
         }
-        return reportCarburEdit(admitted)
     }
 
     fun editCarburFloat(number: CarburNumber, value: Float): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             CarburNumber.CUTOFF_DELAY -> carburControl.editCutoffDelay(value)
             CarburNumber.VALVE_PRESSURE -> carburControl.editValvePressure(value)
             CarburNumber.TPS -> carburControl.editTpsThreshold(value)
@@ -282,22 +259,15 @@ class ParamsViewModel @Inject constructor(
             CarburNumber.CTS -> carburControl.editCoolantThreshold(value)
             else -> false
         }
-        return reportCarburEdit(admitted)
     }
 
-    fun setCarburInverted(checked: Boolean): Boolean = reportCarburEdit(carburControl.setInverted(checked))
+    fun setCarburInverted(checked: Boolean): Boolean = carburControl.setInverted(checked)
 
-    fun selectCarburOutput(ignition: Boolean, index: Int): Boolean = reportCarburEdit(
-        if (ignition) carburControl.selectIgnitionCutOutput(index) else carburControl.selectFuelCutOutput(index),
-    )
-
-    private fun reportCarburEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
-    }
+    fun selectCarburOutput(ignition: Boolean, index: Int): Boolean =
+        if (ignition) carburControl.selectIgnitionCutOutput(index) else carburControl.selectFuelCutOutput(index)
 
     internal fun editIdlingInt(number: IdlingNumber, value: Int): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             IdlingNumber.RPM -> idlingControl.editTargetRpm(value)
             IdlingNumber.DEAD_BAND -> idlingControl.editDeadBand(value)
             IdlingNumber.RPM_ADD -> idlingControl.editRpmAddOnRun(value)
@@ -305,11 +275,10 @@ class ParamsViewModel @Inject constructor(
             IdlingNumber.IAC_DB -> idlingControl.editIacDeadBand(value)
             else -> false
         }
-        return reportIdlingEdit(admitted)
     }
 
     internal fun editIdlingFloat(number: IdlingNumber, value: Float): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             IdlingNumber.IFAC1 -> idlingControl.editIFac1(value)
             IdlingNumber.IFAC2 -> idlingControl.editIFac2(value)
             IdlingNumber.MAX_ANGLE -> idlingControl.editMaxAngle(value)
@@ -331,11 +300,10 @@ class ParamsViewModel @Inject constructor(
             IdlingNumber.LOAD -> idlingControl.editLoadThreshold(value)
             else -> false
         }
-        return reportIdlingEdit(admitted)
     }
 
     internal fun setIdlingFlag(flag: IdlingFlag, enabled: Boolean): Boolean {
-        val admitted = when (flag) {
+        return when (flag) {
             IdlingFlag.REGULATOR -> idlingControl.setRegulatorEnabled(enabled)
             IdlingFlag.ON_GAS -> idlingControl.setRegulatorOnGas(enabled)
             IdlingFlag.PROPORTIONAL -> idlingControl.setProportionalMode(enabled)
@@ -344,16 +312,10 @@ class ParamsViewModel @Inject constructor(
             IdlingFlag.CLOSED_LOOP_GAS -> idlingControl.setClosedLoopOnGas(enabled)
             IdlingFlag.WORKS_IAC -> idlingControl.setWorksWithIacRegulator(enabled)
         }
-        return reportIdlingEdit(admitted)
-    }
-
-    private fun reportIdlingEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
     }
 
     internal fun editKnockFloat(number: KnockNumber, value: Float): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             KnockNumber.BEGIN -> knockControl.editWindowBegin(value)
             KnockNumber.END -> knockControl.editWindowEnd(value)
             KnockNumber.RETARD -> knockControl.editRetardStep(value)
@@ -363,30 +325,23 @@ class ParamsViewModel @Inject constructor(
             KnockNumber.CONTROL -> knockControl.editCoolantThreshold(value)
             KnockNumber.DELAY -> false
         }
-        return reportKnockEdit(admitted)
     }
 
-    internal fun editKnockDelay(value: Int): Boolean = reportKnockEdit(knockControl.editRecoveryDelay(value))
+    internal fun editKnockDelay(value: Int): Boolean = knockControl.editRecoveryDelay(value)
 
-    internal fun setKnockEnabled(enabled: Boolean): Boolean = reportKnockEdit(knockControl.setKnockEnabled(enabled))
+    internal fun setKnockEnabled(enabled: Boolean): Boolean = knockControl.setKnockEnabled(enabled)
 
     internal fun selectKnockChannel(channel: Int, checked: Boolean): Boolean =
-        reportKnockEdit(knockControl.selectChannel(channel, checked))
+        knockControl.selectChannel(channel, checked)
 
-    internal fun selectKnock(selector: KnockSelector, code: Int): Boolean = reportKnockEdit(
+    internal fun selectKnock(selector: KnockSelector, code: Int): Boolean =
         when (selector) {
             KnockSelector.BPF -> knockControl.selectBpfFrequency(code)
             KnockSelector.INTEGRATION -> knockControl.selectIntegrationTimeout(code)
-        },
-    )
-
-    private fun reportKnockEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
-    }
+        }
 
     internal fun editAcceleration(number: AccelerationNumber, value: Int): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             AccelerationNumber.TPS_THRESHOLD -> accelerationControl.editTpsThreshold(value)
             AccelerationNumber.COLD_MULTIPLIER -> accelerationControl.editColdMultiplier(value)
             AccelerationNumber.DECAY_TIME -> accelerationControl.editDecayTime(value)
@@ -395,20 +350,14 @@ class ParamsViewModel @Inject constructor(
             AccelerationNumber.XTAU_START -> accelerationControl.editXtauStart(value)
             AccelerationNumber.XTAU_FINISH -> accelerationControl.editXtauFinish(value)
         }
-        return reportAccelerationEdit(admitted)
     }
 
-    internal fun selectAccelerationAeType(code: Int): Boolean = reportAccelerationEdit(accelerationControl.selectAeType(code))
-    internal fun selectAccelerationWallwetModel(code: Int): Boolean = reportAccelerationEdit(accelerationControl.selectWallwetModel(code))
-    internal fun setAccelerationBalance(value: Float): Boolean = reportAccelerationEdit(accelerationControl.setBalance(value))
-
-    private fun reportAccelerationEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
-    }
+    internal fun selectAccelerationAeType(code: Int): Boolean = accelerationControl.selectAeType(code)
+    internal fun selectAccelerationWallwetModel(code: Int): Boolean = accelerationControl.selectWallwetModel(code)
+    internal fun setAccelerationBalance(value: Float): Boolean = accelerationControl.setBalance(value)
 
     internal fun editAdc(number: AdcNumber, value: Float): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             AdcNumber.MAP_FACTOR -> adcCorrectionsControl.editMapFactor(value)
             AdcNumber.MAP_CORRECTION -> adcCorrectionsControl.editMapCorrection(value)
             AdcNumber.VOLTAGE_FACTOR -> adcCorrectionsControl.editVoltageFactor(value)
@@ -434,17 +383,13 @@ class ParamsViewModel @Inject constructor(
             AdcNumber.ADD_I8_FACTOR -> adcCorrectionsControl.editAddI8Factor(value)
             AdcNumber.ADD_I8_CORRECTION -> adcCorrectionsControl.editAddI8Correction(value)
         }
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
     }
 
     internal fun setAdcCompensationMode(enabled: Boolean): Boolean {
-        val admitted = adcCorrectionsControl.setCompensationMode(enabled)
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
+        return adcCorrectionsControl.setCompensationMode(enabled)
     }
 
-    internal fun editLambdaInt(number: LambdaNumber, value: Int): Boolean = reportLambdaEdit(when (number) {
+    internal fun editLambdaInt(number: LambdaNumber, value: Int): Boolean = when (number) {
         LambdaNumber.STROKES -> lambdaControl.editStrokesPerStep(value)
         LambdaNumber.MS -> lambdaControl.editMsPerStep(value)
         LambdaNumber.RPM -> lambdaControl.editRpmThreshold(value)
@@ -454,9 +399,9 @@ class ParamsViewModel @Inject constructor(
         LambdaNumber.HEAT_TEMP -> lambdaControl.editHeatingTemperature(value)
         LambdaNumber.AIR_FLOW -> lambdaControl.editAirFlowThreshold(value)
         else -> false
-    })
+    }
 
-    internal fun editLambdaFloat(number: LambdaNumber, value: Float): Boolean = reportLambdaEdit(when (number) {
+    internal fun editLambdaFloat(number: LambdaNumber, value: Float): Boolean = when (number) {
         LambdaNumber.STEP_POS -> lambdaControl.editPositiveStep(value)
         LambdaNumber.STEP_NEG -> lambdaControl.editNegativeStep(value)
         LambdaNumber.LIMIT_POS -> lambdaControl.editPositiveLimit(value)
@@ -467,33 +412,26 @@ class ParamsViewModel @Inject constructor(
         LambdaNumber.STOICH -> lambdaControl.editStoichiometricRatio(value)
         LambdaNumber.HEAT_PWM -> lambdaControl.editHeatingPwmTime(value)
         else -> false
-    })
+    }
 
-    internal fun setLambdaFlag(flag: LambdaFlag, checked: Boolean): Boolean = reportLambdaEdit(when (flag) {
+    internal fun setLambdaFlag(flag: LambdaFlag, checked: Boolean): Boolean = when (flag) {
         LambdaFlag.HEATING_VOLTAGE -> lambdaControl.setHeatingVoltage(checked)
         LambdaFlag.IDLING_CORRECTION -> lambdaControl.setIdlingCorrection(checked)
         LambdaFlag.BEFORE_CRANKING -> lambdaControl.setBeforeCranking(checked)
         LambdaFlag.MIX_SENSORS -> lambdaControl.setMixSensors(checked)
-    })
-
-    internal fun selectLambdaSensorType(code: Int): Boolean = reportLambdaEdit(lambdaControl.selectSensorType(code))
-    internal fun setLambdaChannel(index: Int, selected: Boolean): Boolean = reportLambdaEdit(lambdaControl.setChannelSelected(index, selected))
-
-    private fun reportLambdaEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
     }
 
+    internal fun selectLambdaSensorType(code: Int): Boolean = lambdaControl.selectSensorType(code)
+    internal fun setLambdaChannel(index: Int, selected: Boolean): Boolean = lambdaControl.setChannelSelected(index, selected)
 
-    internal fun editLtftInt(number: LtftNumber, value: Int): Boolean = reportLtftEdit(
+    internal fun editLtftInt(number: LtftNumber, value: Int): Boolean =
         when (number) {
             LtftNumber.LOWER_RPM -> ltftControl.editLowerRpm(value)
             LtftNumber.UPPER_RPM -> ltftControl.editUpperRpm(value)
             else -> false
-        },
-    )
+        }
 
-    internal fun editLtftFloat(number: LtftNumber, value: Float): Boolean = reportLtftEdit(
+    internal fun editLtftFloat(number: LtftNumber, value: Float): Boolean =
         when (number) {
             LtftNumber.LOWER_CLT -> ltftControl.editLowerClt(value)
             LtftNumber.UPPER_CLT -> ltftControl.editUpperClt(value)
@@ -508,18 +446,12 @@ class ParamsViewModel @Inject constructor(
             LtftNumber.NEGATIVE_INSENSITIVITY -> ltftControl.editNegativeInsensitivity(value)
             LtftNumber.POSITIVE_INSENSITIVITY -> ltftControl.editPositiveInsensitivity(value)
             else -> false
-        },
-    )
+        }
 
-    internal fun selectLtftMode(code: Int): Boolean = reportLtftEdit(ltftControl.selectMode(code))
-
-    private fun reportLtftEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
-    }
+    internal fun selectLtftMode(code: Int): Boolean = ltftControl.selectMode(code)
 
     internal fun editDbw(number: DbwNumber, value: Float): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             DbwNumber.ETC_P -> dbwControl.editEtcP(value)
             DbwNumber.ETC_I -> dbwControl.editEtcI(value)
             DbwNumber.ETC_D -> dbwControl.editEtcD(value)
@@ -531,26 +463,19 @@ class ParamsViewModel @Inject constructor(
             DbwNumber.FRICTION_THRD -> dbwControl.editFrictionThreshold(value)
             DbwNumber.FRICTORQ_IDLE_ADD_MAX -> dbwControl.editFrictionIdleAdditionMax(value)
         }
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
     }
 
-    private fun reportUniversalOutputsEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
-    }
-    internal fun setUniversalOutputEnabled(output: Int, enabled: Boolean) = reportUniversalOutputsEdit(universalOutputsControl.setOutputEnabled(output, enabled))
-    internal fun selectUniversalOutputCondition(output: Int, slot: Int, code: Int) = reportUniversalOutputsEdit(universalOutputsControl.selectCondition(output, slot, code))
-    internal fun setUniversalOutputConditionInverted(output: Int, slot: Int, inverted: Boolean) = reportUniversalOutputsEdit(universalOutputsControl.setConditionInverted(output, slot, inverted))
-    internal fun setUniversalOutputResultInverted(output: Int, inverted: Boolean) = reportUniversalOutputsEdit(universalOutputsControl.setResultInverted(output, inverted))
-    internal fun selectUniversalOutputLogicFunction(output: Int, code: Int) = reportUniversalOutputsEdit(universalOutputsControl.selectLogicFunction(output, code))
-    internal fun editUniversalOutputThreshold(output: Int, slot: Int, on: Boolean, expectedCondition: Int, value: Float) = reportUniversalOutputsEdit(
-        if (on) universalOutputsControl.editOnThreshold(output, slot, expectedCondition, value) else universalOutputsControl.editOffThreshold(output, slot, expectedCondition, value),
-    )
-    internal fun selectUniversalOutputsPairFunction(code: Int) = reportUniversalOutputsEdit(universalOutputsControl.selectPairFunction(code))
+    internal fun setUniversalOutputEnabled(output: Int, enabled: Boolean) = universalOutputsControl.setOutputEnabled(output, enabled)
+    internal fun selectUniversalOutputCondition(output: Int, slot: Int, code: Int) = universalOutputsControl.selectCondition(output, slot, code)
+    internal fun setUniversalOutputConditionInverted(output: Int, slot: Int, inverted: Boolean) = universalOutputsControl.setConditionInverted(output, slot, inverted)
+    internal fun setUniversalOutputResultInverted(output: Int, inverted: Boolean) = universalOutputsControl.setResultInverted(output, inverted)
+    internal fun selectUniversalOutputLogicFunction(output: Int, code: Int) = universalOutputsControl.selectLogicFunction(output, code)
+    internal fun editUniversalOutputThreshold(output: Int, slot: Int, on: Boolean, expectedCondition: Int, value: Float) =
+        if (on) universalOutputsControl.editOnThreshold(output, slot, expectedCondition, value) else universalOutputsControl.editOffThreshold(output, slot, expectedCondition, value)
+    internal fun selectUniversalOutputsPairFunction(code: Int) = universalOutputsControl.selectPairFunction(code)
 
     internal fun editFunctions(number: FunctionsNumber, value: Float): Boolean {
-        val admitted = when (number) {
+        return when (number) {
             FunctionsNumber.LOWER -> functionsControl.editLoadLower(value)
             FunctionsNumber.UPPER -> functionsControl.editLoadUpper(value)
             FunctionsNumber.MAP_OFFSET -> functionsControl.editMapCurveOffset(value)
@@ -566,13 +491,12 @@ class ParamsViewModel @Inject constructor(
             FunctionsNumber.APPS_OFFSET -> functionsControl.editApps1CurveOffset(value)
             FunctionsNumber.APPS_GRADIENT -> functionsControl.editApps1CurveGradient(value)
         }
-        return reportFunctionsEdit(admitted)
     }
 
-    internal fun setFunctionsLoadGrid(checked: Boolean): Boolean = reportFunctionsEdit(functionsControl.setUseLoadGrid(checked))
+    internal fun setFunctionsLoadGrid(checked: Boolean): Boolean = functionsControl.setUseLoadGrid(checked)
 
     internal fun selectFunctionsChoice(selector: FunctionsChoices.Selector, code: Int): Boolean {
-        val admitted = when (selector) {
+        return when (selector) {
             FunctionsChoices.Selector.GASOLINE_MAP -> functionsControl.selectGasolineMap(code)
             FunctionsChoices.Selector.GAS_MAP -> functionsControl.selectGasMap(code)
             FunctionsChoices.Selector.LOAD_SOURCE -> functionsControl.selectLoadSource(code)
@@ -582,23 +506,17 @@ class ParamsViewModel @Inject constructor(
             FunctionsChoices.Selector.VE2 -> functionsControl.selectVe2Function(code)
             FunctionsChoices.Selector.GAS_V_UNI -> functionsControl.selectGasVoltageInput(code)
         }
-        return reportFunctionsEdit(admitted)
     }
 
     internal fun updateFunctionsMafEngineDisplacement(value: Float): Boolean =
-        reportFunctionsEdit(functionsControl.updateMafEngineDisplacement(value))
+        functionsControl.updateMafEngineDisplacement(value)
 
     internal fun applyFunctionsPressureCurve(sensor: PressureSensor, input: PressureCurveInput): Boolean =
-        reportFunctionsEdit(functionsControl.applyPressureCurve(sensor, input))
+        functionsControl.applyPressureCurve(sensor, input)
 
     internal fun captureSensorPosition() = functionsControl.captureSensorPosition(viewModelScope)
 
-    internal fun applyPositionLearning() = reportFunctionsEdit(functionsControl.applyPositionLearning())
-
-    private fun reportFunctionsEdit(admitted: Boolean): Boolean {
-        if (admitted) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
-        return admitted
-    }
+    internal fun applyPositionLearning() = functionsControl.applyPositionLearning()
 
     internal var securityName by mutableStateOf("")
         private set
@@ -614,6 +532,11 @@ class ParamsViewModel @Inject constructor(
     internal var securityError by mutableStateOf("")
         private set
 
+    internal val saveState = parameterSession.saveState
+    private var leaveOnConfirmation = false
+    internal var exitConfirmed by mutableStateOf(false)
+        private set
+
     init {
         parameterSession.start(viewModelScope, ::onParameterSessionEvent)
         chokeControl.start(viewModelScope)
@@ -625,7 +548,11 @@ class ParamsViewModel @Inject constructor(
 
     internal fun deactivatePage() = parameterSession.deactivatePage()
 
-    internal fun pausePageSession() = parameterSession.pause()
+    internal fun pausePageSession() {
+        leaveOnConfirmation = false
+        exitConfirmed = false
+        parameterSession.pause()
+    }
 
     internal fun refreshPage(page: ParameterPage) = parameterSession.refreshPage(page)
 
@@ -635,7 +562,7 @@ class ParamsViewModel @Inject constructor(
     }
 
     internal fun editChoke(number: ChokeNumber, value: Float) {
-        val sent = when (number) {
+        when (number) {
             ChokeNumber.STEPS -> chokeControl.editSteps(value)
             ChokeNumber.REGULATOR_FACTOR -> chokeControl.editRegulatorFactor(value)
             ChokeNumber.COLD_DURATION -> chokeControl.editColdDuration(value)
@@ -643,7 +570,6 @@ class ParamsViewModel @Inject constructor(
             ChokeNumber.CRANK_TO_RUN -> chokeControl.editCrankToRunDuration(value)
             else -> false
         }
-        showParameterPacketSentMessage(sent)
     }
 
     internal fun changeSecurityName(value: String) {
@@ -688,18 +614,16 @@ class ParamsViewModel @Inject constructor(
         val draft = if (index == 0) securityKey0 else securityKey1
         if (securityControl.changeKey(index, draft)) {
             showUiMessage(R.string.sec_key_queued, UiMessageDuration.SHORT)
-        } else {
-            showUiMessage(R.string.sec_key_failed, UiMessageDuration.LONG)
         }
     }
 
     internal fun isSecurityKeyValid(value: String): Boolean = securityControl.isValidKey(value)
 
-    internal fun changeSecurityType(value: Int) = showParameterPacketSentMessage(securityControl.changeType(value))
+    internal fun changeSecurityType(value: Int) = securityControl.changeType(value)
 
-    internal fun changeSecurityBluetooth(value: Boolean) = showParameterPacketSentMessage(securityControl.changeBluetooth(value))
+    internal fun changeSecurityBluetooth(value: Boolean) = securityControl.changeBluetooth(value)
 
-    internal fun changeSecurityImmobilizer(value: Boolean) = showParameterPacketSentMessage(securityControl.changeImmobilizer(value))
+    internal fun changeSecurityImmobilizer(value: Boolean) = securityControl.changeImmobilizer(value)
 
     internal fun applySecurityCredentials() {
         when (securityControl.applyCredentials(securityName, securityPassword)) {
@@ -707,7 +631,7 @@ class ParamsViewModel @Inject constructor(
                 securityName = ""
                 securityPassword = ""
                 securityError = ""
-                showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
+                showUiMessage(R.string.parameter_command_queued, UiMessageDuration.SHORT)
             }
             SecurityCredentialsResult.INVALID -> securityError = context.getString(R.string.sec_invalid_credentials)
             SecurityCredentialsResult.NOT_ADMITTED -> Unit
@@ -715,56 +639,54 @@ class ParamsViewModel @Inject constructor(
     }
 
     internal fun toggleChoke(number: ChokeNumber, enabled: Boolean) {
-        val sent = when (number) {
+        when (number) {
             ChokeNumber.CLOSED_LOOP -> chokeControl.setClosedLoopRegulator(enabled)
             ChokeNumber.DISABLE_ON_GAS -> chokeControl.setRegulatorDisabledOnGas(enabled)
             ChokeNumber.THROTTLE_INIT -> chokeControl.setThrottlePositionAtInit(enabled)
             ChokeNumber.MAX_FREQUENCY_INIT -> chokeControl.setMaximumFrequencyAtInit(enabled)
             else -> false
         }
-        showParameterPacketSentMessage(sent)
     }
 
-    internal fun selectChokeFrequency(index: Int) = showParameterPacketSentMessage(chokeControl.selectFrequency(index))
+    internal fun selectChokeFrequency(index: Int) = chokeControl.selectFrequency(index)
 
-    internal fun toggleChokeTest() = showParameterPacketSentMessage(chokeControl.toggleTest())
+    internal fun toggleChokeTest() = chokeControl.toggleTest()
 
     internal fun stepChoke(direction: Int) = chokeControl.manualStep(direction)
 
-    internal fun flushChokeManual() = showParameterPacketSentMessage(chokeControl.flushManual())
+    internal fun flushChokeManual() = chokeControl.flushManual()
 
-    internal fun finishChokeManual() = showParameterPacketSentMessage(chokeControl.finishManual())
+    internal fun finishChokeManual() = chokeControl.finishManual()
 
     internal fun cancelChokeManual() = chokeControl.cancelManual()
 
     internal fun editGasDose(number: GasDoseNumber, value: Float) {
-        val sent = when (number) {
+        when (number) {
             GasDoseNumber.STEPS -> gasDoseControl.editSteps(value)
             GasDoseNumber.STOICHIOMETRIC_RATIO -> gasDoseControl.editStoichiometricRatio(value)
             GasDoseNumber.FUEL_CUT_CLOSING -> gasDoseControl.editFuelCutClosing(value)
             GasDoseNumber.CORRECTION_POSITIVE -> gasDoseControl.editCorrectionPositive(value)
             GasDoseNumber.CORRECTION_NEGATIVE -> gasDoseControl.editCorrectionNegative(value)
         }
-        showParameterPacketSentMessage(sent)
     }
 
-    internal fun selectGasDoseFrequency(index: Int) = showParameterPacketSentMessage(gasDoseControl.selectFrequency(index))
+    internal fun selectGasDoseFrequency(index: Int) = gasDoseControl.selectFrequency(index)
 
     internal fun setGasDoseMaximumFrequency(enabled: Boolean) =
-        showParameterPacketSentMessage(gasDoseControl.setMaximumFrequency(enabled))
+        gasDoseControl.setMaximumFrequency(enabled)
 
-    internal fun toggleGasDoseTest() = showParameterPacketSentMessage(gasDoseControl.toggleTest())
+    internal fun toggleGasDoseTest() = gasDoseControl.toggleTest()
 
     internal fun stepGasDose(direction: Int) = gasDoseControl.manualStep(direction)
 
-    internal fun flushGasDoseManual() = showParameterPacketSentMessage(gasDoseControl.flushManual())
+    internal fun flushGasDoseManual() = gasDoseControl.flushManual()
 
-    internal fun finishGasDoseManual() = showParameterPacketSentMessage(gasDoseControl.finishManual())
+    internal fun finishGasDoseManual() = gasDoseControl.finishManual()
 
     internal fun cancelGasDoseManual() = gasDoseControl.cancelManual()
 
     internal fun editFuelInjection(number: FuelInjectionNumber, value: Float) {
-        val sent = when (number) {
+        when (number) {
             FuelInjectionNumber.ENGINE_DISPLACEMENT -> fuelInjectionControl.editEngineDisplacement(value)
             FuelInjectionNumber.FLOW_0 -> fuelInjectionControl.editFlow(0, value)
             FuelInjectionNumber.TIMING_0 -> fuelInjectionControl.editTiming(0, value)
@@ -780,11 +702,10 @@ class ParamsViewModel @Inject constructor(
             FuelInjectionNumber.DECREASE_RATE -> fuelInjectionControl.editDecreaseRate(value)
             FuelInjectionNumber.INCREASE_RATE -> fuelInjectionControl.editIncreaseRate(value)
         }
-        showParameterPacketSentMessage(sent)
     }
 
     internal fun editCkps(number: CkpsNumber, value: Float) {
-        val sent = when (number) {
+        when (number) {
             CkpsNumber.WHEEL -> ckpsControl.editWheel(value)
             CkpsNumber.MISSING -> ckpsControl.editMissingTeeth(value)
             CkpsNumber.PULSE -> ckpsControl.editIgnitionPulseCount(value)
@@ -792,26 +713,24 @@ class ParamsViewModel @Inject constructor(
             CkpsNumber.DEGREES -> ckpsControl.editHallDegreesBeforeTdc(value)
             CkpsNumber.MTTF -> ckpsControl.editMttf(value)
         }
-        showParameterPacketSentMessage(sent)
     }
 
     internal fun toggleCkps(flag: CkpsFlag, value: Boolean) {
-        val sent = when (flag) {
+        when (flag) {
             CkpsFlag.CKPS_EDGE -> ckpsControl.setCkpsEdge(value)
             CkpsFlag.REFERENCE_EDGE -> ckpsControl.setReferenceEdge(value)
             CkpsFlag.SPARK_RISING -> ckpsControl.setRisingSpark(value)
             CkpsFlag.MERGE_OUTPUTS -> ckpsControl.setMergeOutputs(value)
             CkpsFlag.USE_CAM_REFERENCE -> ckpsControl.setCamReference(value)
         }
-        showParameterPacketSentMessage(sent)
     }
 
     internal fun selectCkpsChoice(teeth: Boolean, value: Int) {
-        showParameterPacketSentMessage(if (teeth) ckpsControl.selectTeethBeforeTdc(value) else ckpsControl.selectCylinders(value))
+        if (teeth) ckpsControl.selectTeethBeforeTdc(value) else ckpsControl.selectCylinders(value)
     }
 
     internal fun editMiscellaneous(field: MiscField, value: Int) {
-        val sent = when (field) {
+        when (field) {
             MiscField.PERIOD -> miscellaneousControl.editPeriod(value)
             MiscField.CUTOFF -> miscellaneousControl.editCutoff(value)
             MiscField.START -> miscellaneousControl.editStart(value)
@@ -823,36 +742,34 @@ class ParamsViewModel @Inject constructor(
             MiscField.VSS -> miscellaneousControl.editVss(value)
             MiscField.TIMEOUT -> false
         }
-        showParameterPacketSentMessage(sent)
     }
 
     internal fun editMiscellaneousTimeout(value: Float) =
-        showParameterPacketSentMessage(miscellaneousControl.editTimeout(value))
+        miscellaneousControl.editTimeout(value)
 
     internal fun selectMiscellaneousBaud(value: Int) =
-        showParameterPacketSentMessage(miscellaneousControl.selectBaudDivisor(value))
+        miscellaneousControl.selectBaudDivisor(value)
 
     internal fun toggleMiscellaneous(flag: MiscToggle, value: Boolean) {
-        val sent = when (flag) {
+        when (flag) {
             MiscToggle.IGN -> miscellaneousControl.setIgnitionCutoff(value)
             MiscToggle.PUMP -> miscellaneousControl.setPumpOffOnGas(value)
             MiscToggle.GAS -> miscellaneousControl.setInjectorsOffOnGas(value)
             MiscToggle.PETROL -> miscellaneousControl.setInjectorsOffOnPetrol(value)
         }
-        showParameterPacketSentMessage(sent)
     }
 
     internal fun changeFuelInjectionConfig(bank: Int, value: Int) =
-        showParameterPacketSentMessage(fuelInjectionControl.changeConfig(bank, value))
+        fuelInjectionControl.changeConfig(bank, value)
 
     internal fun changeFuelInjectionPulses(bank: Int, value: Int) =
-        showParameterPacketSentMessage(fuelInjectionControl.changePulses(bank, value))
+        fuelInjectionControl.changePulses(bank, value)
 
     internal fun changeFuelInjectionAngleSpec(bank: Int, value: Int) =
-        showParameterPacketSentMessage(fuelInjectionControl.changeAngleSpec(bank, value))
+        fuelInjectionControl.changeAngleSpec(bank, value)
 
     internal fun changeFuelInjectionFlag(flag: FuelInjectionFlag, value: Boolean) {
-        val sent = when (flag) {
+        when (flag) {
             FuelInjectionFlag.USE_MAP_0 -> fuelInjectionControl.setUseMap(0, value)
             FuelInjectionFlag.USE_MAP_1 -> fuelInjectionControl.setUseMap(1, value)
             FuelInjectionFlag.ADDITIONAL_CORRECTIONS -> fuelInjectionControl.setAdditionalCorrections(value)
@@ -861,11 +778,6 @@ class ParamsViewModel @Inject constructor(
             FuelInjectionFlag.SWITCH_ROWS -> fuelInjectionControl.setSwitchRows(value)
             FuelInjectionFlag.FULL_SEQUENTIAL_AFTER_START -> fuelInjectionControl.setFullSequentialAfterStart(value)
         }
-        showParameterPacketSentMessage(sent)
-    }
-
-    private fun showParameterPacketSentMessage(sent: Boolean) {
-        if (sent) showUiMessage(R.string.packet_sent, UiMessageDuration.SHORT)
     }
 
     internal fun openParameterEditor(request: ParameterEditRequest) {
@@ -889,12 +801,15 @@ class ParamsViewModel @Inject constructor(
         }
     }
 
-    internal fun clearPageState() = parameterSession.closePageSession()
+    internal fun clearPageState(preserveWrites: Boolean = false) = parameterSession.closePageSession(preserveWrites)
 
     private fun onParameterSessionEvent(event: ParameterSessionEvent) {
         when (event) {
             ParameterSessionEvent.FunctionsDeactivated -> functionsControl.cancelPositionLearning()
+            ParameterSessionEvent.ConnectionLost -> showUiMessage(R.string.parameter_eeprom_lost, UiMessageDuration.LONG)
             ParameterSessionEvent.Invalidated -> {
+                leaveOnConfirmation = false
+                exitConfirmed = false
                 securityBeforeRotation = null
                 parameterEditSession = null
                 failedPage = null
@@ -906,11 +821,17 @@ class ParamsViewModel @Inject constructor(
             }
             is ParameterSessionEvent.PageLoaded -> applyPageResult(event.page, event.result)
             is ParameterSessionEvent.PageFailed -> failedPage = event.page
-            ParameterSessionEvent.SaveStarted -> showUiMessage(R.string.saving, UiMessageDuration.SHORT)
-            is ParameterSessionEvent.SaveFinished -> when (event.result) {
-                EepromSaveResult.Confirmed -> showUiMessage(R.string.packet_saved, UiMessageDuration.SHORT)
-                EepromSaveResult.Unconfirmed -> showUiMessage(R.string.parameter_save_unconfirmed, UiMessageDuration.LONG)
-                EepromSaveResult.NotStarted -> Unit
+            is ParameterSessionEvent.WriteRejected -> showUiMessage(
+                if (event.kind == ParameterWrite.Key) R.string.sec_key_failed else R.string.parameter_write_rejected,
+                UiMessageDuration.LONG,
+            )
+            ParameterSessionEvent.WriteFailed -> showUiMessage(R.string.parameter_write_failed, UiMessageDuration.LONG)
+            is ParameterSessionEvent.SaveFinished -> {
+                val confirmed = event.result == EepromSaveResult.Confirmed
+                exitConfirmed = leaveOnConfirmation && event.allChangesConfirmed
+                leaveOnConfirmation = false
+                if (confirmed) showUiMessage(R.string.parameter_eeprom_confirmed, UiMessageDuration.SHORT)
+                else showUiMessage(R.string.parameter_save_unconfirmed, UiMessageDuration.LONG)
             }
         }
     }
@@ -997,7 +918,11 @@ class ParamsViewModel @Inject constructor(
     private inline fun <reified T : org.secu3.android.models.packets.base.InputPacket> packet(result: ParameterReadResult): T =
         (result as ParameterReadResult.Packet).packet as T
 
-    fun savePacket() = parameterSession.save()
+    internal fun savePacket(leaveAfterSave: Boolean = false) {
+        if (!saveState.value.canSave) return
+        leaveOnConfirmation = leaveAfterSave
+        parameterSession.save()
+    }
 
     internal fun showUiMessage(textRes: Int, duration: UiMessageDuration) {
         uiMessageQueue.publish(textRes, duration, scope = PARAMETERS_ROUTE)

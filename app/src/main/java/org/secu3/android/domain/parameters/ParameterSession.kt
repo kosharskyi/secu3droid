@@ -9,6 +9,8 @@
  */
 package org.secu3.android.domain.parameters
 
+import org.secu3.android.connection.WriteOutcome
+import kotlinx.coroutines.Deferred
 import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -55,14 +57,30 @@ sealed interface ParameterReadResult {
     data class Functions(val parameters: FunctionParameters) : ParameterReadResult
 }
 
+enum class ParameterWrite { Configuration, Key, Operational }
+
+data class ParameterSaveState(
+    val pendingWrites: Int = 0,
+    val pendingConfiguration: Int = 0,
+    val changed: Boolean = false,
+    val saving: Boolean = false,
+    val unconfirmed: Boolean = false,
+    val writeFailed: Boolean = false,
+) {
+    val needsConfirmation get() = changed || pendingConfiguration > 0 || unconfirmed
+    val canSave get() = !saving && pendingWrites == 0
+}
+
 sealed interface ParameterSessionEvent {
+    data class WriteRejected(val kind: ParameterWrite) : ParameterSessionEvent
+    data object WriteFailed : ParameterSessionEvent
     data object Invalidated : ParameterSessionEvent
     data object FunctionsDeactivated : ParameterSessionEvent
     data class PageLoading(val page: ParameterPage) : ParameterSessionEvent
     data class PageLoaded(val page: ParameterPage, val result: ParameterReadResult) : ParameterSessionEvent
     data class PageFailed(val page: ParameterPage) : ParameterSessionEvent
-    data object SaveStarted : ParameterSessionEvent
-    data class SaveFinished(val result: EepromSaveResult) : ParameterSessionEvent
+    data object ConnectionLost : ParameterSessionEvent
+    data class SaveFinished(val result: EepromSaveResult, val allChangesConfirmed: Boolean) : ParameterSessionEvent
 }
 
 /** Owns parameter page reads, cache validity, command ordering, and session cleanup. */
@@ -72,7 +90,7 @@ class ParameterSession internal constructor(
     private val isTransportConnected: () -> Boolean,
     private val firmware: () -> FirmwareInfoPacket?,
     private val exchange: ParameterExchange,
-    private val sendPacketToEcu: (OutputPacket) -> Unit,
+    private val sendPacketToEcu: (OutputPacket) -> Deferred<WriteOutcome>?,
 ) {
     @Inject
     constructor(connectionManager: Secu3ConnectionManager, exchange: ParameterExchange) : this(
@@ -97,6 +115,11 @@ class ParameterSession internal constructor(
     private var paused = false
     private var activePage: ParameterPage? = null
     private var sessionId = 0
+    private val mutableSaveState = MutableStateFlow(ParameterSaveState())
+    val saveState = mutableSaveState.asStateFlow()
+    private var configurationRevision = 0L
+    private val failedPages = mutableSetOf<ParameterPage?>()
+    private var writeSession = 0L
     private var writeRevision = 0L
 
     fun start(scope: CoroutineScope, eventHandler: (ParameterSessionEvent) -> Unit) {
@@ -170,9 +193,45 @@ class ParameterSession internal constructor(
         }
     }
 
-    fun sendPacket(packet: OutputPacket): Boolean {
-        if (!canOperate()) return false
-        sendPacketToEcu(packet)
+    fun sendPacket(packet: OutputPacket): Boolean = sendPacket(packet, ParameterWrite.Configuration)
+
+    internal fun sendPacket(packet: OutputPacket, kind: ParameterWrite): Boolean {
+        val scope = scope ?: return false
+        val result = if (canOperate()) sendPacketToEcu(packet) else null
+        if (result == null) {
+            eventHandler?.invoke(ParameterSessionEvent.WriteRejected(kind))
+            return false
+        }
+        val session = writeSession
+        val page = activePage
+        val configuration = kind != ParameterWrite.Operational
+        val count = if (configuration) 1 else 0
+        val state = saveState.value
+        mutableSaveState.value = state.copy(
+            pendingWrites = state.pendingWrites + 1,
+            pendingConfiguration = state.pendingConfiguration + count,
+        )
+        scope.launch {
+            val outcome = result.await()
+            if (session != writeSession) return@launch
+            val written = outcome == WriteOutcome.Written
+            if (configuration) {
+                if (written) {
+                    configurationRevision++
+                    failedPages.remove(page)
+                } else {
+                    failedPages.add(page)
+                }
+            }
+            val current = saveState.value
+            mutableSaveState.value = current.copy(
+                pendingWrites = current.pendingWrites - 1,
+                pendingConfiguration = current.pendingConfiguration - count,
+                changed = current.changed || (configuration && written),
+                writeFailed = failedPages.isNotEmpty(),
+            )
+            if (!written) eventHandler?.invoke(ParameterSessionEvent.WriteFailed)
+        }
         writeRevision++
         loadedPages.removeAll { it != activePage }
         return true
@@ -180,18 +239,32 @@ class ParameterSession internal constructor(
 
     fun save() {
         val scope = scope ?: return
-        if (!canOperate() || saveJob?.isActive == true) return
+        if (!canOperate() || !saveState.value.canSave) return
         val session = sessionId
+        val revision = configurationRevision
+        mutableSaveState.value = saveState.value.copy(saving = true)
         val probe = dbwProbeJob
         probe?.cancel()
         saveJob = scope.launch {
             try {
                 probe?.join()
-                if (!isCurrent(session) || !canOperate()) return@launch
-                val result = exchange.saveEeprom {
-                    if (isCurrent(session)) eventHandler?.invoke(ParameterSessionEvent.SaveStarted)
-                }
-                if (isCurrent(session)) eventHandler?.invoke(ParameterSessionEvent.SaveFinished(result))
+                if (!isCurrent(session)) return@launch
+                val result = if (!canOperate() || saveState.value.pendingWrites > 0) {
+                    EepromSaveResult.NotStarted
+                } else exchange.saveEeprom()
+                if (!isCurrent(session)) return@launch
+                val current = saveState.value
+                val confirmed = result == EepromSaveResult.Confirmed
+                mutableSaveState.value = current.copy(
+                    saving = false,
+                    changed = current.changed && (!confirmed || configurationRevision != revision),
+                    unconfirmed = !confirmed,
+                )
+                val state = saveState.value
+                eventHandler?.invoke(ParameterSessionEvent.SaveFinished(
+                    result = result,
+                    allChangesConfirmed = confirmed && !state.needsConfirmation && !state.writeFailed,
+                ))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } finally {
@@ -204,7 +277,7 @@ class ParameterSession internal constructor(
     }
 
     /** Ends a route-owned parameter view and emits a final UI invalidation. */
-    fun closePageSession() {
+    fun closePageSession(preserveWrites: Boolean = false) {
         paused = true
         sessionId++
         activePage = null
@@ -213,6 +286,7 @@ class ParameterSession internal constructor(
         mutableDbwSupport.value = null
         writeRevision++
         cancelPendingWork()
+        if (!preserveWrites) resetWrites()
         eventHandler?.invoke(ParameterSessionEvent.Invalidated)
     }
 
@@ -232,11 +306,23 @@ class ParameterSession internal constructor(
             mutableDbwSupport.value = null
             writeRevision++
             cancelPendingWork()
+            if (saveState.value.needsConfirmation || saveState.value.writeFailed) {
+                eventHandler?.invoke(ParameterSessionEvent.ConnectionLost)
+            }
+            resetWrites()
             eventHandler?.invoke(ParameterSessionEvent.Invalidated)
         }
     }
 
+    private fun resetWrites() {
+        writeSession++
+        failedPages.clear()
+        mutableSaveState.value = ParameterSaveState()
+    }
+
     private fun cancelPendingWork() {
+        val state = saveState.value
+        if (state.saving) mutableSaveState.value = state.copy(saving = false, unconfirmed = true)
         dbwProbeJob?.cancel()
         saveJob?.cancel()
         saveJob = null

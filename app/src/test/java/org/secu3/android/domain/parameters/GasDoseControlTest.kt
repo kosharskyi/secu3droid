@@ -56,6 +56,7 @@ class GasDoseControlTest {
         assertTrue(values.maxFrequencyAtInit)
         assertTrue(values.testing)
         assertEquals(8, f.sent.size)
+        assertEquals(List(7) { ParameterWrite.Configuration } + ParameterWrite.Operational, f.kinds)
         f.sent.forEach { assertEquals(0, it.pack()[4]) }
     }
 
@@ -160,9 +161,11 @@ class GasDoseControlTest {
         val sent = mutableListOf<OutputPacket>()
         var admitted = true
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val kinds = mutableListOf<ParameterWrite>()
         val control = GasDoseControl(
             firmware,
-            { packet ->
+            { packet, kind ->
+                kinds += kind
                 sent += packet
                 admitted
             },

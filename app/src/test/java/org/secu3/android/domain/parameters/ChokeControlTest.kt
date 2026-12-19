@@ -68,6 +68,7 @@ class ChokeControlTest {
         assertEquals(0, f.sent.single().pack()[4])
         assertEquals(0, packet.manualPositionD)
         assertTrue(f.control.finishManual())
+        assertEquals(listOf(ParameterWrite.Configuration, ParameterWrite.Operational), f.kinds)
         assertEquals(1, f.sent[1].pack()[4])
         assertEquals(900, f.sent[0].pack()[1] * 256 + f.sent[0].pack()[2])
 
@@ -137,8 +138,8 @@ class ChokeControlTest {
         val firmware = MutableStateFlow<FirmwareInfoPacket?>(null)
         val chokeSent = mutableListOf<OutputPacket>()
         val gasDoseSent = mutableListOf<OutputPacket>()
-        val choke = ChokeControl(firmware, { chokeSent += it; true }, ManualPositionDelta())
-        val gasDose = GasDoseControl(firmware, { gasDoseSent += it; true }, ManualPositionDelta())
+        val choke = ChokeControl(firmware, { packet, _ -> chokeSent += packet; true }, ManualPositionDelta())
+        val gasDose = GasDoseControl(firmware, { packet, _ -> gasDoseSent += packet; true }, ManualPositionDelta())
         choke.receive(ChokeControlParPacket())
         gasDose.receive(GasDoseParamPacket())
 
@@ -165,7 +166,8 @@ class ChokeControlTest {
         val firmware = MutableStateFlow<FirmwareInfoPacket?>(if (options == 0) null else FirmwareInfoPacket(options = options))
         val sent = mutableListOf<OutputPacket>()
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val control = ChokeControl(firmware, { sent += it; true }, ManualPositionDelta()).also { it.start(scope) }
+        val kinds = mutableListOf<ParameterWrite>()
+        val control = ChokeControl(firmware, { packet, kind -> kinds += kind; sent += packet; true }, ManualPositionDelta()).also { it.start(scope) }
         fun close() = scope.cancel()
     }
 }
