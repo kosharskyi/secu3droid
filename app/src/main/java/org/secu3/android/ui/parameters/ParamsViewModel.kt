@@ -53,6 +53,7 @@ import org.secu3.android.domain.parameters.CkpsControl
 import org.secu3.android.domain.parameters.MiscellaneousControl
 import org.secu3.android.domain.parameters.AnglesControl
 import org.secu3.android.domain.parameters.SecurityControl
+import org.secu3.android.domain.parameters.SecurityValues
 import org.secu3.android.domain.parameters.StarterControl
 import org.secu3.android.domain.parameters.TemperatureControl
 import org.secu3.android.domain.parameters.CarburControl
@@ -607,6 +608,9 @@ class ParamsViewModel @Inject constructor(
         private set
     internal var securityKey1 by mutableStateOf("")
         private set
+    private var securityBeforeRotation: SecurityValues? = null
+    internal var pendingSecurityKey by mutableStateOf<Int?>(null)
+        private set
     internal var securityError by mutableStateOf("")
         private set
 
@@ -654,12 +658,39 @@ class ParamsViewModel @Inject constructor(
         securityError = ""
     }
 
+    internal fun retainSecurityDraftsForRotation() {
+        val current = securityControl.values.value ?: return
+        securityBeforeRotation = current.takeIf { securityKey0 != it.key0 || securityKey1 != it.key1 }
+    }
+
     internal fun changeSecurityKey(index: Int, value: String) {
         if (securityControl.values.value == null || index !in 0..1 || value.length > 12) return
         val normalized = value.uppercase()
         if (index == 0) securityKey0 = normalized else securityKey1 = normalized
-        showParameterPacketSentMessage(securityControl.changeKey(index, normalized))
-        securityError = ""
+        if (pendingSecurityKey == index) pendingSecurityKey = null
+    }
+
+    internal fun requestSecurityKey(index: Int) {
+        val current = securityControl.values.value ?: return
+        if (index !in 0..1) return
+        val draft = if (index == 0) securityKey0 else securityKey1
+        val original = if (index == 0) current.key0 else current.key1
+        if (draft != original && securityControl.isValidKey(draft)) pendingSecurityKey = index
+    }
+
+    internal fun dismissSecurityKey() {
+        pendingSecurityKey = null
+    }
+
+    internal fun confirmSecurityKey(index: Int) {
+        if (pendingSecurityKey != index) return
+        pendingSecurityKey = null
+        val draft = if (index == 0) securityKey0 else securityKey1
+        if (securityControl.changeKey(index, draft)) {
+            showUiMessage(R.string.sec_key_queued, UiMessageDuration.SHORT)
+        } else {
+            showUiMessage(R.string.sec_key_failed, UiMessageDuration.LONG)
+        }
     }
 
     internal fun isSecurityKeyValid(value: String): Boolean = securityControl.isValidKey(value)
@@ -864,6 +895,7 @@ class ParamsViewModel @Inject constructor(
         when (event) {
             ParameterSessionEvent.FunctionsDeactivated -> functionsControl.cancelPositionLearning()
             ParameterSessionEvent.Invalidated -> {
+                securityBeforeRotation = null
                 parameterEditSession = null
                 failedPage = null
                 resetAllStateHolders()
@@ -899,11 +931,14 @@ class ParamsViewModel @Inject constructor(
             ParameterPage.FUNCTIONS -> functionsControl.reset()
             ParameterPage.MISCELLANEOUS -> miscellaneousControl.reset()
             ParameterPage.SECURITY -> {
+                pendingSecurityKey = null
                 securityControl.reset()
                 securityName = ""
                 securityPassword = ""
-                securityKey0 = ""
-                securityKey1 = ""
+                if (securityBeforeRotation == null) {
+                    securityKey0 = ""
+                    securityKey1 = ""
+                }
                 securityError = ""
             }
             ParameterPage.CHOKE_CONTROL -> chokeControl.reset()
@@ -937,12 +972,14 @@ class ParamsViewModel @Inject constructor(
             }
             ParameterPage.MISCELLANEOUS -> miscellaneousControl.receive(packet<MiscellaneousParamPacket>(result))
             ParameterPage.SECURITY -> {
+                pendingSecurityKey = null
                 securityControl.receive(packet(result))
                 val current = securityControl.values.value ?: return
                 securityName = ""
                 securityPassword = ""
-                securityKey0 = current.key0
-                securityKey1 = current.key1
+                if (securityBeforeRotation?.key0 != current.key0) securityKey0 = current.key0
+                if (securityBeforeRotation?.key1 != current.key1) securityKey1 = current.key1
+                securityBeforeRotation = null
                 securityError = ""
             }
             ParameterPage.CHOKE_CONTROL -> {

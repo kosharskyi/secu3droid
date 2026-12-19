@@ -43,7 +43,7 @@ class SecurityScreenTest {
 
     @Test fun loadingAndRenderingDoNotEmitChanges() {
         var calls = 0
-        compose.setContent { SecuComposeTheme { SecurityScreen(null,"","","","",types,false,"",::isKeyValid,{calls++},{calls++},{calls++},{calls++},{calls++},{calls++},{calls++},{calls++},{calls++}) } }
+        compose.setContent { SecuComposeTheme { SecurityScreen(null,"","","","",types,false,"",::isKeyValid,{calls++},{calls++},{calls++},{calls++},{calls++},{calls++},{calls++},{calls++},{calls++},{calls++}) } }
         val indicator = compose.onNodeWithTag("security-loading").assertIsDisplayed()
         indicator.assertWidthIsEqualTo(40.dp).assertHeightIsEqualTo(40.dp)
         val viewport = compose.onNodeWithTag("parameter-loading-container").fetchSemanticsNode().boundsInRoot
@@ -58,23 +58,23 @@ class SecurityScreenTest {
         val actions = mutableListOf<String>()
         val name = mutableStateOf(""); val pass = mutableStateOf(""); val expanded = mutableStateOf(false)
         compose.setContent { SecuComposeTheme { SecurityScreen(SecurityValues(true,false,0,true,false,"010203040506","AABBCCDDEEFF"),name.value,pass.value,"010203040506","AABBCCDDEEFF",types,expanded.value,"",::isKeyValid,
-            {expanded.value = it},{actions += "type"},{actions += "bt"},{actions += "imm"},{name.value = it; actions += "name"},{pass.value = it; actions += "pass"},{actions += "key1"},{actions += "key2"},{actions += "apply"; name.value = ""; pass.value = ""}) } }
+            {expanded.value = it},{actions += "type"},{actions += "bt"},{actions += "imm"},{name.value = it; actions += "name"},{pass.value = it; actions += "pass"},{actions += "key1"},{actions += "key2"},{actions += "apply"; name.value = ""; pass.value = ""},{actions += "request"}) } }
         assertEquals(emptyList<String>(), actions)
         compose.onNodeWithTag("security-credentials-hint").assertTextEquals(targetContext.getString(R.string.sec_credentials_write_only))
         assertEquals(emptyList<String>(), actions)
         compose.onNodeWithTag("security-name").performTextInput("ecu")
         compose.onNodeWithTag("security-password").performTextInput("1234")
-        compose.onNodeWithTag("security-apply").performClick()
+        compose.onNodeWithTag("security-apply").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals("", name.value); assertEquals("", pass.value) }
-        compose.onNodeWithTag("security-type").performClick()
+        compose.onNodeWithTag("security-type").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("BK3432").performClick()
         compose.onNodeWithTag("security-key1").performTextClearance()
         compose.onNodeWithTag("security-key1").performTextInput("112233445566")
         compose.onNodeWithTag("security-key2").performTextClearance()
         compose.onNodeWithTag("security-key2").performTextInput("AABBCCDDEEFF")
         compose.onNodeWithTag("security-key1").assertIsEnabled()
-        compose.onNodeWithTag("security-bt-switch").performClick()
-        compose.onNodeWithTag("security-imm-switch").performClick()
+        compose.onNodeWithTag("security-bt-switch").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("security-imm-switch").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithTag("security-reserve-readonly-value").performScrollTo().assertTextEquals(targetContext.getString(R.string.sec_enabled)).assert(hasNoClickAction())
         compose.onNodeWithTag("security-reserve-readonly-description").assertTextEquals(targetContext.getString(R.string.sec_reserve_params_description))
         compose.onNodeWithTag("security-crc-readonly-value").performScrollTo().assertTextEquals(targetContext.getString(R.string.sec_disabled)).assert(hasNoClickAction())
@@ -82,11 +82,24 @@ class SecurityScreenTest {
         assertEquals(listOf("name","pass","apply","type","key1","key2","bt","imm"), actions.distinct())
     }
 
-    @Test fun malformedCompleteKeyShowsLocalizedErrorHint() {
+    @Test fun malformedKeyShowsLocalizedErrorEvenBeforeItIsComplete() {
         val key = androidx.compose.runtime.mutableStateOf("")
         compose.setContent { SecuComposeTheme { SecurityScreen(SecurityValues(false,false,0,false,false,"",""),"","",key.value,"",types,false,"",::isKeyValid,
-            {},{},{},{},{},{},{ key.value = it },{},{}) } }
-        compose.onNodeWithTag("security-key1").performTextInput("GGGGGGGGGGGG")
-        compose.onNodeWithTag("security-key1").assertTextContains(targetContext.getString(R.string.sec_ibutton_key_invalid), substring = true)
+            {},{},{},{},{},{},{ key.value = it },{},{},{}) } }
+        val field = compose.onNodeWithTag("security-key1")
+        val apply = compose.onNodeWithTag("security-key1-apply")
+        field.performTextReplacement("A2")
+        field.assertTextContains(targetContext.getString(R.string.sec_ibutton_key_hint), substring = true)
+        apply.assertIsNotEnabled()
+        for (value in listOf("GG", "GGGGGGGGGGGG")) {
+            field.performTextReplacement(value)
+            field.assertTextContains(targetContext.getString(R.string.sec_ibutton_key_invalid), substring = true)
+            apply.assertIsNotEnabled()
+        }
+        field.performTextReplacement("112233445566")
+        field.assertTextContains(targetContext.getString(R.string.sec_key_pending), substring = true)
+        apply.assertIsEnabled()
+        compose.onNodeWithTag("security-key1-cancel").performScrollTo().performClick()
+        apply.assertDoesNotExist()
     }
 }

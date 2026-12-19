@@ -37,6 +37,7 @@ import org.secu3.android.models.packets.out.params.UniOutParamPacket
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.domain.parameters.ParameterPage
 import org.secu3.android.domain.parameters.PositionSensor
+import org.secu3.android.ui.compose.ConfirmationDialog
 import org.secu3.android.ui.parameters.pages.*
 import kotlin.math.roundToInt
 import org.secu3.android.ui.parameters.pages.compose.*
@@ -284,7 +285,17 @@ internal fun ParameterPageContent(
                 listOf("BC417", "BK3231", "BK3231S (JDY-31)", "BC352 (HC-05)", "BK3432", "BK3431S"), expanded, viewModel.securityError, viewModel::isSecurityKeyValid,
                 { expanded = it }, viewModel::changeSecurityType, viewModel::changeSecurityBluetooth,
                 viewModel::changeSecurityImmobilizer, viewModel::changeSecurityName, viewModel::changeSecurityPassword,
-                { viewModel.changeSecurityKey(0, it) }, { viewModel.changeSecurityKey(1, it) }, viewModel::applySecurityCredentials)
+                { viewModel.changeSecurityKey(0, it) }, { viewModel.changeSecurityKey(1, it) },
+                viewModel::applySecurityCredentials, viewModel::requestSecurityKey)
+            if (isActive && values != null) viewModel.pendingSecurityKey?.let { index ->
+                ConfirmationDialog(
+                    title = if (index == 0) R.string.sec_key1_confirm else R.string.sec_key2_confirm,
+                    message = R.string.sec_key_confirm_message,
+                    confirmLabel = R.string.apply,
+                    onConfirm = { if (isActiveNow()) viewModel.confirmSecurityKey(index) },
+                    onCancel = viewModel::dismissSecurityKey,
+                )
+            }
         }
         ParameterPage.UNIVERSAL_OUTPUTS -> {
             val values by viewModel.universalOutputsControl.values.collectAsStateWithLifecycle()

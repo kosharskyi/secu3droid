@@ -4,7 +4,7 @@ Choke and gas-dose manual controls use the shared `ManualPositionButton` for rep
 
 ## Security credentials are write-only and keys remain programmable with immobilizer disabled
 
-Bluetooth name and password fields are edit buffers, not values read back from the ECU. Keep password masking, the write-only hint, and the apply gate (`useBt`, nonempty name, password length 4–8) intact. Desktop permits programming valid iButton keys while the immobilizer is off, so key fields stay editable whenever Security is loaded; a complete 12-character invalid key is an error and partial text sends nothing.
+Bluetooth name and password fields are edit buffers, not values read back from the ECU. Keep password masking, the write-only hint, and the apply gate (`useBt`, nonempty name, password length 4–8) intact. Desktop permits programming valid iButton keys while the immobilizer is off, so key fields stay editable whenever Security is loaded; show invalid characters immediately, but treat short hexadecimal input as unfinished. A complete draft must still wait for explicit confirmation. The keyboard inset belongs on the scrollable Security page so its per-key actions remain reachable in a short window.
 
 ## Unknown ECU selector codes remain visible
 

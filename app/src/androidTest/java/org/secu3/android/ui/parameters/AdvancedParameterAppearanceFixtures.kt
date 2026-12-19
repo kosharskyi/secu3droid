@@ -103,7 +103,7 @@ internal fun advancedParameterAppearanceFixtures(): List<ParameterAppearanceFixt
                 error = "",
                 isKeyValid = { value -> value.length == 12 && value.all { it.digitToIntOrNull(16) != null } },
                 expand = {}, selectType = {}, toggleBt = {}, toggleImm = {}, changeName = {}, changePass = {},
-                changeKey0 = {}, changeKey1 = {}, apply = {},
+                changeKey0 = {}, changeKey1 = {}, apply = {}, requestKey = {},
             )
         },
         ParameterAppearanceFixture("universal-outputs") {

@@ -412,6 +412,12 @@
     <string name="sec_reserve_params_description">When enabled, always use the reserved firmware parameters. A damaged EEPROM is not reported.</string>
     <string name="sec_firmware_integrity_description">When enabled, check the firmware checksum at startup and report an error if it is invalid.</string>
     <string name="sec_credentials_write_only">The ECU cannot read back the existing name or password. Enter values here and tap Apply to send them.</string>
+    <string name="sec_key_pending">Unapplied changes</string>
+    <string name="sec_key1_confirm">Change key 1?</string>
+    <string name="sec_key2_confirm">Change key 2?</string>
+    <string name="sec_key_confirm_message">Check the key before sending it to the ECU.</string>
+    <string name="sec_key_queued">Key change queued for sending.</string>
+    <string name="sec_key_failed">Could not send the key change. Try again.</string>
     <string name="sec_ibutton_key_hint">Enter exactly 12 hexadecimal characters.</string>
     <string name="sec_ibutton_key_invalid">Invalid key. Enter exactly 12 hexadecimal characters.</string>
     <string name="sec_invalid_credentials">Name or password is invalid for this ECU.</string>

@@ -424,6 +424,12 @@
     <string name="sec_reserve_params_description">Если включено, всегда используются резервные параметры прошивки. О повреждении EEPROM не сообщается.</string>
     <string name="sec_firmware_integrity_description">Если включено, при запуске проверяется контрольная сумма прошивки; при ошибке сообщается о ней.</string>
     <string name="sec_credentials_write_only">ЭБУ не может прочитать сохранённые имя и пароль. Введите значения и нажмите «Применить», чтобы отправить их.</string>
+    <string name="sec_key_pending">Есть неприменённые изменения</string>
+    <string name="sec_key1_confirm">Изменить ключ 1?</string>
+    <string name="sec_key2_confirm">Изменить ключ 2?</string>
+    <string name="sec_key_confirm_message">Проверьте правильность ключа перед отправкой в ЭБУ.</string>
+    <string name="sec_key_queued">Команда изменения ключа передана на отправку.</string>
+    <string name="sec_key_failed">Не удалось отправить команду изменения ключа. Попробуйте ещё раз.</string>
     <string name="sec_ibutton_key_hint">Введите ровно 12 шестнадцатеричных символов.</string>
     <string name="sec_ibutton_key_invalid">Неверный ключ. Введите ровно 12 шестнадцатеричных символов.</string>
     <string name="sec_invalid_credentials">Имя или пароль не соответствуют формату ЭБУ.</string>

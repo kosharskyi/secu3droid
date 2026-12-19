@@ -1783,6 +1783,53 @@ class ParameterPageSessionCacheTest {
         }
     }
 
+    @Test fun securityReloadRestoresOnlyMatchingRotationDraftsAndInvalidatesConfirmation() = runBlocking {
+        val vm = paramsViewModel()
+        val transport = installFakeUsb(vm)
+        try {
+            val first = listOf(1, 2, 3, 4, 5, 6)
+            val second = listOf(10, 11, 12, 13, 14, 15)
+            suspend fun load(count: Int, secondKey: List<Int>) {
+                activate(vm, R.string.params_tab_security_title)
+                transport.awaitReadRequest('#', count)
+                transport.emit(SecurityParamPacket(iButton0 = first, iButton1 = secondKey))
+                await { vm.securityControl.values.value != null }
+            }
+            load(1, second)
+            compose.runOnUiThread {
+                vm.changeSecurityKey(0, "112233445566")
+                vm.changeSecurityKey(1, "ABCD")
+                vm.requestSecurityKey(0)
+                vm.pausePageSession()
+                vm.retainSecurityDraftsForRotation()
+            }
+            load(2, first)
+            compose.runOnUiThread {
+                assertEquals(null, vm.pendingSecurityKey)
+                vm.confirmSecurityKey(0)
+                assertEquals("112233445566", vm.securityKey0)
+                assertEquals("060504030201", vm.securityKey1)
+                vm.pausePageSession()
+            }
+            load(3, second)
+            compose.runOnUiThread {
+                assertEquals("060504030201", vm.securityKey0)
+                vm.changeSecurityKey(1, "AABBCCDDEEFF")
+                vm.requestSecurityKey(1)
+                vm.retainSecurityDraftsForRotation()
+                vm.clearPageState()
+                vm.confirmSecurityKey(1)
+                assertEquals(null, vm.pendingSecurityKey)
+                assertEquals("", vm.securityKey0)
+                assertEquals("", vm.securityKey1)
+            }
+            assertFalse(transport.writes.any { it.getOrNull(1)?.toInt() == '#'.code })
+        } finally {
+            transport.close()
+            compose.runOnUiThread { vm.clearPageState() }
+        }
+    }
+
     @Test fun securityCommandsUseLiveSessionAdmissionAndRetainWriteOnlyBuffersOnRefusal() = runBlocking {
         val vm = paramsViewModel()
         val transport = installFakeUsb(vm)
@@ -1800,19 +1847,37 @@ class ParameterPageSessionCacheTest {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             queue.onActiveScopeChanged(PARAMETERS_ROUTE)
             queue.pending.value.forEach { queue.acknowledge(it.id) }
-            val baseline = transport.writes.size
+            fun securityWrites() = transport.writes.filter { it.getOrNull(1)?.toInt() == '#'.code }
+            val baseline = securityWrites().size
 
             compose.runOnUiThread { vm.changeSecurityKey(0, "112233") }
-            assertEquals(baseline, transport.writes.size)
+            assertEquals(baseline, securityWrites().size)
             compose.runOnUiThread { vm.changeSecurityKey(0, "11223344556G") }
-            assertEquals(baseline, transport.writes.size)
+            assertEquals(baseline, securityWrites().size)
 
-            compose.runOnUiThread { vm.changeSecurityKey(0, "112233445566") }
-            transport.awaitWriteCount(baseline + 1)
-            assertEquals('#', transport.writes[baseline][1].toInt().toChar())
-            assertEquals(0xA0, transport.writes[baseline][4].toInt() and 0xff)
-            assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
+            compose.runOnUiThread {
+                vm.requestSecurityKey(0)
+                assertEquals(null, vm.pendingSecurityKey)
+                vm.changeSecurityKey(0, "112233445566")
+                vm.changeSecurityKey(1, "aabbccddeeff")
+                vm.requestSecurityKey(0)
+            }
+            assertEquals(baseline, securityWrites().size)
+            assertEquals("060504030201", vm.securityControl.values.value?.key0)
+            assertEquals("AABBCCDDEEFF", vm.securityKey1)
+            compose.runOnUiThread {
+                vm.confirmSecurityKey(0)
+                vm.confirmSecurityKey(0)
+            }
+            await { securityWrites().size == baseline + 1 }
+            assertEquals('#', securityWrites()[baseline][1].toInt().toChar())
+            assertEquals(0xA0, securityWrites()[baseline][4].toInt() and 0xff)
+            val first = listOf(0x66, 0x55, 0x44, 0x33, 0x22, 0x11)
+            val originalSecond = listOf(10, 11, 12, 13, 14, 15)
+            assertEquals(first + originalSecond, unescapeParameterWrite(securityWrites()[baseline]).slice(3..14))
+            assertTrue(queue.pending.value.any { it.textRes == R.string.sec_key_queued })
             assertEquals("112233445566", vm.securityKey0)
+            assertEquals("AABBCCDDEEFF", vm.securityKey1)
 
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             compose.runOnUiThread {
@@ -1820,7 +1885,7 @@ class ParameterPageSessionCacheTest {
                 vm.changeSecurityPassword("12")
                 vm.applySecurityCredentials()
             }
-            assertEquals(baseline + 1, transport.writes.size)
+            assertEquals(baseline + 1, securityWrites().size)
             assertEquals("ECU", vm.securityName)
             assertEquals("12", vm.securityPassword)
             assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
@@ -1829,23 +1894,32 @@ class ParameterPageSessionCacheTest {
                 vm.changeSecurityPassword("1234")
                 vm.applySecurityCredentials()
             }
-            assertEquals(baseline + 1, transport.writes.size) // useBt=false refuses credentials.
+            assertEquals(baseline + 1, securityWrites().size) // useBt=false refuses credentials.
             assertEquals("ECU", vm.securityName)
             assertEquals("1234", vm.securityPassword)
             assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
 
             compose.runOnUiThread { vm.changeSecurityBluetooth(true) }
-            transport.awaitWriteCount(baseline + 2)
+            await { securityWrites().size == baseline + 2 }
+            assertEquals(first + originalSecond, unescapeParameterWrite(securityWrites().last()).slice(3..14))
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             compose.runOnUiThread { vm.applySecurityCredentials() }
-            transport.awaitWriteCount(baseline + 3)
-            assertEquals('#', transport.writes[baseline + 2][1].toInt().toChar())
-            assertEquals(3, transport.writes[baseline + 2][2].toInt() and 0xff) // OEM name length.
-            assertEquals(4, transport.writes[baseline + 2][3].toInt() and 0xff) // Password length.
+            await { securityWrites().size == baseline + 3 }
+            assertEquals('#', securityWrites()[baseline + 2][1].toInt().toChar())
+            assertEquals(3, securityWrites()[baseline + 2][2].toInt() and 0xff) // OEM name length.
+            assertEquals(4, securityWrites()[baseline + 2][3].toInt() and 0xff) // Password length.
             assertEquals("", vm.securityName)
             assertEquals("", vm.securityPassword)
             assertTrue(queue.pending.value.any { it.textRes == R.string.packet_sent })
 
+            queue.pending.value.forEach { queue.acknowledge(it.id) }
+            compose.runOnUiThread {
+                vm.requestSecurityKey(1)
+                vm.confirmSecurityKey(1)
+            }
+            await { securityWrites().size == baseline + 4 }
+            assertEquals(first + listOf(0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA),
+                unescapeParameterWrite(securityWrites().last()).slice(3..14))
             queue.pending.value.forEach { queue.acknowledge(it.id) }
             compose.runOnUiThread {
                 vm.pausePageSession()
@@ -1853,12 +1927,19 @@ class ParameterPageSessionCacheTest {
                 vm.changeSecurityPassword("5678")
                 vm.applySecurityCredentials()
             }
-            assertEquals(baseline + 3, transport.writes.size)
+            assertEquals(baseline + 4, securityWrites().size)
             assertEquals("held", vm.securityName)
             assertEquals("5678", vm.securityPassword)
             assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
-            compose.runOnUiThread { vm.changeSecurityKey(0, "AABBCCDDEEFF") }
-            assertEquals(baseline + 3, transport.writes.size)
+            compose.runOnUiThread {
+                vm.changeSecurityKey(0, "111122223333")
+                vm.requestSecurityKey(0)
+                vm.confirmSecurityKey(0)
+            }
+            assertEquals("111122223333", vm.securityKey0)
+            assertTrue(queue.pending.value.any { it.textRes == R.string.sec_key_failed })
+            assertFalse(queue.pending.value.any { it.textRes == R.string.sec_key_queued })
+            assertEquals(baseline + 4, securityWrites().size)
             assertEquals("112233445566", vm.securityControl.values.value?.key0)
             assertFalse(queue.pending.value.any { it.textRes == R.string.packet_sent })
         } finally {

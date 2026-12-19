@@ -55,10 +55,10 @@ internal fun SecurityScreen(values: SecurityValues?, name: String, pass: String,
     types: List<String>, expanded: Boolean, error: String, isKeyValid: (String) -> Boolean,
     expand: (Boolean) -> Unit, selectType: (Int) -> Unit,
     toggleBt: (Boolean) -> Unit, toggleImm: (Boolean) -> Unit, changeName: (String) -> Unit, changePass: (String) -> Unit,
-    changeKey0: (String) -> Unit, changeKey1: (String) -> Unit, apply: () -> Unit) {
+    changeKey0: (String) -> Unit, changeKey1: (String) -> Unit, apply: () -> Unit, requestKey: (Int) -> Unit) {
     val pageScrollState = rememberScrollState()
     if (values == null) { ParameterLoadingIndicator("security-loading"); return }
-    ParameterPage(scrollState = pageScrollState) {
+    ParameterPage(modifier = Modifier.imePadding(), scrollState = pageScrollState) {
         ParameterSection(stringResource(R.string.sec_bluetooth)) {
             Box {
                 ParameterSelectionRow(
@@ -85,8 +85,8 @@ internal fun SecurityScreen(values: SecurityValues?, name: String, pass: String,
         ParameterSection(stringResource(R.string.sec_immobilizer)) {
             ParameterSwitchRow(stringResource(R.string.secur_par_use_immobilizer_title), values.useImmobilizer, "security-imm", toggleImm)
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                KeyField(key0, stringResource(R.string.sec_key1), "security-key1", isKeyValid, changeKey0)
-                KeyField(key1, stringResource(R.string.sec_key2), "security-key2", isKeyValid, changeKey1)
+                KeyField(key0, values.key0, stringResource(R.string.sec_key1), "security-key1", isKeyValid, changeKey0) { requestKey(0) }
+                KeyField(key1, values.key1, stringResource(R.string.sec_key2), "security-key2", isKeyValid, changeKey1) { requestKey(1) }
             }
         }
         ParameterSection(stringResource(R.string.sec_information)) {
@@ -107,14 +107,48 @@ internal fun SecurityScreen(values: SecurityValues?, name: String, pass: String,
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun KeyField(value: String, label: String, tag: String, isKeyValid: (String) -> Boolean, onChange: (String) -> Unit) {
+private fun KeyField(
+    value: String,
+    original: String,
+    label: String,
+    tag: String,
+    isKeyValid: (String) -> Boolean,
+    onChange: (String) -> Unit,
+    onApply: () -> Unit,
+) {
     val valid = isKeyValid(value)
-    val invalidCompleteValue = value.length == 12 && !valid
-    OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true,
-        isError = invalidCompleteValue,
-        supportingText = { Text(stringResource(if (invalidCompleteValue) R.string.sec_ibutton_key_invalid else R.string.sec_ibutton_key_hint)) },
-        modifier = Modifier.fillMaxWidth().testTag(tag))
+    val changed = value != original
+    val invalid = !valid && value.any { it.digitToIntOrNull(16) == null }
+    val hint = when {
+        invalid -> R.string.sec_ibutton_key_invalid
+        changed && valid -> R.string.sec_key_pending
+        else -> R.string.sec_ibutton_key_hint
+    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
+        label = { Text(label) },
+        singleLine = true,
+        isError = invalid,
+        supportingText = { Text(stringResource(hint)) },
+        modifier = Modifier.fillMaxWidth().testTag(tag),
+    )
+    if (changed) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            TextButton(onClick = { onChange(original) }, modifier = Modifier.testTag("$tag-cancel")) {
+                Text(stringResource(android.R.string.cancel))
+            }
+            Button(onClick = onApply, enabled = valid, modifier = Modifier.testTag("$tag-apply")) {
+                Text(stringResource(R.string.apply))
+            }
+        }
+    }
 }
 
 @Composable

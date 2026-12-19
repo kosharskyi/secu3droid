@@ -54,3 +54,11 @@ Derive a single `ParameterCapabilities` state from `Secu3ConnectionManager.firmw
 ## Paused-Activity command tests do not wait for Compose roots
 
 Parameter command integration tests intentionally pause the host Activity to stop Toast consumption. Use `runOnUiThread` for ViewModel actions there: `runOnIdle` waits for a registered Compose root, which a paused host may no longer provide. Wait on the command's state or recorded writes instead.
+
+## Only a confirmed iButton draft may enter a Security packet
+
+Security writes include both keys even when editing a Bluetooth setting. Keep both drafts outside the packet until confirmation and consume the pending index before calling SecurityControl. Admission publishes the selected key locally and does not establish ECU acknowledgment or EEPROM persistence.
+
+## Rotation forces a new Security read
+
+The parameters host pauses the page session on configuration changes, which clears the loaded-page cache. Compare each key from the next read with its pre-rotation value before retaining that draft. A changed baseline replaces the draft. A fresh read invalidates confirmation even if the keys match, and session invalidation also clears the rotation snapshot. Keep key text in memory only.

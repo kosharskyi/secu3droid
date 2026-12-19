@@ -83,6 +83,7 @@ internal fun ParametersRoute(
         onDispose {
             lifecycle.removeObserver(observer)
             if (activity.isChangingConfigurations) {
+                viewModel.retainSecurityDraftsForRotation()
                 viewModel.deactivatePage()
                 viewModel.cancelManualCommands()
             } else {

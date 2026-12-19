@@ -12,7 +12,13 @@ package org.secu3.android.ui.parameters
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -477,6 +483,7 @@ class ParameterPageEditorRoutingTest {
         )
         vm.securityControl.reset()
         vm.securityControl.receive(packet)
+        vm.changeSecurityKey(1, requireNotNull(vm.securityControl.values.value).key1)
         renderPage(R.string.params_tab_security_title, vm)
 
         compose.onNodeWithTag("security-name").performTextInput("ECU")
@@ -490,6 +497,7 @@ class ParameterPageEditorRoutingTest {
         compose.onNodeWithTag("security-key1").performTextClearance()
         compose.onNodeWithTag("security-key1").performTextInput("112233")
         compose.onNodeWithTag("security-key1").assertTextContains("112233", substring = true)
+        compose.onNodeWithTag("security-key1-apply").assertIsNotEnabled()
         assertEquals("060504030201", vm.securityControl.values.value?.key0)
         compose.onNodeWithTag("security-key1").performTextClearance()
         compose.onNodeWithTag("security-key1").performTextInput("GGGGGGGGGGGG")
@@ -500,7 +508,32 @@ class ParameterPageEditorRoutingTest {
         compose.onNodeWithTag("security-key1").performTextClearance()
         compose.onNodeWithTag("security-key1").performTextInput("112233445566")
         compose.onNodeWithTag("security-key1").assertTextContains("112233445566", substring = true)
+        val apply = compose.onNodeWithTag("security-key1-apply")
+        apply.performScrollTo().assertIsDisplayed()
+        apply.performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.sec_key1_confirm)).assertExists()
+        compose.onNode(hasAnyAncestor(isDialog()) and hasText(compose.activity.getString(android.R.string.cancel))).performClick()
+        assertEquals("112233445566", vm.securityKey0)
+        assertEquals(null, vm.pendingSecurityKey)
+        apply.performScrollTo().performClick()
+        compose.onNode(hasAnyAncestor(isDialog()) and hasText(compose.activity.getString(R.string.apply))).performClick()
+        assertEquals(null, vm.pendingSecurityKey)
+        assertEquals("112233445566", vm.securityKey0)
+        compose.onNodeWithTag("security-key1-cancel").performScrollTo().performClick()
+        apply.assertDoesNotExist()
+        assertEquals("060504030201", vm.securityKey0)
         assertEquals("060504030201", vm.securityControl.values.value?.key0)
+
+        val second = compose.onNodeWithTag("security-key2")
+        second.performScrollTo().performTextClearance()
+        second.performTextInput("aabbccddeeff")
+        compose.onNodeWithTag("security-key2-apply").performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.sec_key2_confirm)).assertExists()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
+        assertEquals(null, vm.pendingSecurityKey)
+        assertEquals("AABBCCDDEEFF", vm.securityKey1)
+        assertEquals("0F0E0D0C0B0A", vm.securityControl.values.value?.key1)
     }
 
     @Test fun parameterEditSessionRejectsStaleAndRepeatedConfirmations() {
