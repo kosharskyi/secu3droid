@@ -30,11 +30,8 @@ class StartDiscoveryLifecycleTest {
 
     @Before fun grantOnlyPermissionsThatWereInitiallyMissing() {
         val targetPackageName = compose.activity.packageName
-        val needed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-        } else {
-            listOf(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val needed = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         needed.forEach { permission ->
             if (compose.activity.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(targetPackageName, permission)
@@ -58,45 +55,39 @@ class StartDiscoveryLifecycleTest {
             automation.rootInActiveWindow?.packageName?.toString() == activity.packageName
         }
         assertFalse(vm.uiState.value.connecting)
-        assertFalse(vm.uiState.value.showBluetoothDevices)
+        assertEquals(null, vm.uiState.value.bluetoothDevices)
         assertEquals(null, runBlocking { activity.userPrefs.settings.first().bluetoothDeviceAddress })
     }
 
-    @Test fun openPickerRestartsDiscoveryAfterPauseAndRetainsItsRows() {
-        val (viewModel, adapter) = viewModelAndEnabledAdapter()
-        compose.runOnIdle { viewModel.startBtDiscovery() }
-        assertTrue(compose.runOnIdle { viewModel.uiState.value.showBluetoothDevices })
-        waitForDiscovery(adapter, expected = true)
-
-        moveToCreatedAndWaitForDiscoveryToStop(adapter)
-        val rowsBeforePause = compose.runOnIdle { viewModel.uiState.value.bluetoothDevices }
+    @Test fun openPickerReturnsWithCurrentBondsWithoutScanningOrSelecting() {
+        val (vm, adapter) = viewModelAndEnabledAdapter()
+        assumeTrue(!adapter.isDiscovering)
+        val prefs = compose.activity.userPrefs
+        val original = runBlocking { prefs.settings.first().bluetoothDeviceAddress }
+        compose.runOnIdle { vm.showPairedDevices() }
+        compose.onNodeWithTag("bluetooth-device-sheet").assertExists()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-
-        waitForDiscovery(adapter, expected = true)
-        compose.onNodeWithText(compose.activity.getString(org.secu3.android.R.string.select_a_device_from_the_list)).assertExists()
-        val resumedRows = compose.runOnIdle { viewModel.uiState.value.bluetoothDevices }
-        assertTrue(compose.runOnIdle { viewModel.uiState.value.showBluetoothDevices })
-        assertEquals(rowsBeforePause.map { it.id }, resumedRows.take(rowsBeforePause.size).map { it.id })
+        compose.onNodeWithText(compose.activity.getString(org.secu3.android.R.string.bluetooth_paired_devices)).assertExists()
+        compose.runOnIdle {
+            assertEquals(adapter.bondedDevices.map { it.address }.sorted(), vm.uiState.value.bluetoothDevices?.map { it.id })
+            assertFalse(adapter.isDiscovering)
+            assertFalse(vm.uiState.value.connecting)
+        }
+        assertEquals(original, runBlocking { prefs.settings.first().bluetoothDeviceAddress })
     }
 
-    @Test fun dismissedPickerDoesNotRestartDiscoveryAfterPause() {
-        val (viewModel, adapter) = viewModelAndEnabledAdapter()
-        compose.runOnIdle { viewModel.startBtDiscovery() }
-        waitForDiscovery(adapter, expected = true)
+    @Test fun dismissedPickerDoesNotReopenAfterPause() {
+        val (vm, _) = viewModelAndEnabledAdapter()
         compose.runOnIdle {
-            viewModel.cancelBtDiscovery()
-            viewModel.dismissBluetoothDevices()
-            assertFalse(viewModel.uiState.value.showBluetoothDevices)
+            vm.showPairedDevices()
+            assertTrue(vm.uiState.value.bluetoothDevices != null)
+            vm.dismissBluetoothDevices()
         }
-
-        moveToCreatedAndWaitForDiscoveryToStop(adapter)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-
-        repeat(10) {
-            Thread.sleep(100)
-            assertFalse("Dismissed picker must not restart adapter discovery", adapter.isDiscovering)
-        }
-        assertFalse(compose.runOnIdle { viewModel.uiState.value.showBluetoothDevices })
+        compose.onNodeWithTag("bluetooth-device-sheet").assertDoesNotExist()
+        assertEquals(null, vm.uiState.value.bluetoothDevices)
     }
 
     private fun viewModelAndEnabledAdapter(): Pair<StartScreenViewModel, android.bluetooth.BluetoothAdapter> {
@@ -118,17 +109,5 @@ class StartDiscoveryLifecycleTest {
             result = vm to adapter
         }
         return requireNotNull(result)
-    }
-
-    private fun moveToCreatedAndWaitForDiscoveryToStop(adapter: android.bluetooth.BluetoothAdapter) {
-        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        waitForDiscovery(adapter, expected = false)
-    }
-
-    private fun waitForDiscovery(adapter: android.bluetooth.BluetoothAdapter, expected: Boolean) {
-        compose.waitUntil(timeoutMillis = 15_000) {
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { }
-            adapter.isDiscovering == expected
-        }
     }
 }

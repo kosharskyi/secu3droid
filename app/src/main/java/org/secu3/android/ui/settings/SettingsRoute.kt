@@ -189,7 +189,7 @@ internal fun SettingsRoute(
                         }
                     }
                     key == R.string.bluetooth_auto_launch -> {
-                        val permissions = viewModel.bluetoothPermissions.connectionPermissions(systemPicker = true)
+                        val permissions = viewModel.bluetoothPermissions.connectionPermissions()
                         if (value && permissions.any { ContextCompat.checkSelfPermission(activity, it) != PackageManager.PERMISSION_GRANTED }) {
                             presencePermissions.launch(permissions)
                         } else viewModel.setBluetoothAutoLaunch(value, associateSavedDevice)

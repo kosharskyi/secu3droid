@@ -231,29 +231,10 @@ class BluetoothDeviceSetup @Inject constructor(
         }
     }
 
-    fun startDiscovery(): Boolean {
-        return try {
-            val adapter = bluetoothAdapter() ?: return false
-            adapter.isEnabled && (adapter.isDiscovering || adapter.startDiscovery())
-        } catch (_: SecurityException) {
-            false
-        }
-    }
-
-    fun cancelDiscovery() {
-        try { bluetoothAdapter()?.cancelDiscovery() } catch (_: SecurityException) { }
-    }
-
-    fun isDiscovering(): Boolean = try {
-        bluetoothAdapter()?.isDiscovering == true
+    fun bondedDevices(): Set<BluetoothDevice>? = try {
+        bluetoothManager.adapter?.takeIf { it.isEnabled }?.bondedDevices
     } catch (_: SecurityException) {
-        false
-    }
-
-    fun bondedDevices(): Set<BluetoothDevice> = try {
-        bluetoothAdapter()?.bondedDevices.orEmpty()
-    } catch (_: SecurityException) {
-        emptySet()
+        null
     }
 
     private fun bluetoothAdapter(): BluetoothAdapter? =

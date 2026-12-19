@@ -14,11 +14,9 @@ The connecting indicator combines the active preference/preflight job, pending B
 
 The Start route keeps the USB hint generic while permission/open/firmware setup is in progress. `UsbAwaitingEcu` and `UsbReconnectingAwaitingEcu` select the localized ignition prompt after a handshake or packet timeout; generic `UsbReconnecting` does not. Keep the prompt visible through automatic retries while the USB device remains attached; a valid firmware response or detach clears it. Do not infer ECU power from the platform USB attachment, permission result or a session counter.
 
-## Resuming an open Bluetooth picker retains its rows
+## Returning from Bluetooth settings must never select a device
 
-Returning from pause resumes discovery only while the Bluetooth picker remains visible and idle. Resume must retain the current device list and order; only an explicit user-started scan reseeds it from bonded devices. The route can also return from location settings after its callback already started discovery, so the resume path must be idempotent.
-
-Bluetooth permission requirements are owned by `BluetoothPermissionPolicy`. Connection requests and discovery resume intentionally use different legacy permission sets, and the API 31 Xiaomi/POCO connection exception must not be applied to discovery.
+A null device list means the sheet is closed. An empty list keeps manual pairing instructions accessible. Refresh only an open sheet after resume or a bond change, since broadcasts may be missed while Android settings are in front. Read the current bonds again on tap because a displayed device may have been unpaired. Only the system chooser may initiate bonding.
 
 ## Connection entry lifetime and transport lifetime are independent
 
@@ -42,7 +40,7 @@ The shared status collector handles both Bluetooth and USB Home transitions. Sta
 
 ## A companion picker result can precede foreground resume
 
-Retain the selected device until Start is active and unlocked again. Check bonding before saving the device or handing the selection to the connection manager. The system picker and the fallback discovery sheet have separate lifecycle owners.
+Retain the selected device until Start is active and unlocked again. Check bonding before saving the device or handing the selection to the connection manager. The system picker and the paired-device sheet have separate lifecycle owners.
 
 ## Storage-only USB devices must leave Connect available for Bluetooth
 

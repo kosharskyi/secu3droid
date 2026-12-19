@@ -26,7 +26,7 @@ The system may ask to open an already visible app independently of its permissio
 
 ## Manual Bluetooth preparation belongs to Start
 
-Activity reports destination and foreground changes separately. Leaving Start cancels unfinished pairing, permission and Bluetooth preparation. Temporary backgrounding preserves pairing, permission and location-settings continuations for resume. Automatic connections use the saved bonded device directly and never open the picker.
+Activity reports destination and foreground changes separately. Leaving Start cancels unfinished pairing, permission and Bluetooth preparation. Temporary backgrounding preserves pending pairing and permission requests and keeps an open paired-device sheet available for refresh on resume. Automatic connections use the saved bonded device directly and never open the picker.
 
 ## Connection navigation uses current state and route-aware automatic requests
 

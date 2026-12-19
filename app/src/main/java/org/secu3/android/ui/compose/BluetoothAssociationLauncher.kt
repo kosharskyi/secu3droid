@@ -2,6 +2,8 @@ package org.secu3.android.ui.compose
 
 import android.app.Activity
 import android.bluetooth.BluetoothDevice
+import android.companion.CompanionDeviceManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,16 +26,25 @@ internal fun rememberBluetoothAssociationLauncher(
     activity: Activity,
     setup: BluetoothDeviceSetup,
     onError: () -> Unit,
+    onTimeout: () -> Unit = onError,
     onSelection: (BluetoothDevice?) -> Unit,
 ): (String?) -> Unit {
     val selection by rememberUpdatedState(onSelection)
     val error by rememberUpdatedState(onError)
+    val timeout by rememberUpdatedState(onTimeout)
     var preparing by rememberSaveable { mutableStateOf(false) }
     var launched by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         launched = false
         val device = if (result.resultCode == Activity.RESULT_OK) setup.selectedDevice(result.data) else null
-        if (device == null && result.resultCode != Activity.RESULT_CANCELED) error()
+        if (device == null) {
+            when {
+                result.resultCode == Activity.RESULT_CANCELED -> Unit
+                Build.VERSION.SDK_INT >= 34 && result.resultCode == CompanionDeviceManager.RESULT_USER_REJECTED -> Unit
+                Build.VERSION.SDK_INT >= 34 && result.resultCode == CompanionDeviceManager.RESULT_DISCOVERY_TIMEOUT -> timeout()
+                else -> error()
+            }
+        }
         selection(device)
     }
     var filterAddress by rememberSaveable { mutableStateOf<String?>(null) }

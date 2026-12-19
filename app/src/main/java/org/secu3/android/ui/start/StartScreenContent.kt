@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,10 +52,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.secu3.android.R
 import org.secu3.android.ui.compose.ConfirmationDialog
 import org.secu3.android.ui.compose.SecuComposeTheme
@@ -67,8 +68,7 @@ data class StartScreenState(
     val connecting: Boolean = false,
     val usbDeviceDetected: Boolean = false,
     val usbAwaitingEcu: Boolean = false,
-    val showBluetoothDevices: Boolean = false,
-    val bluetoothDevices: List<StartBluetoothDevice> = emptyList(),
+    val bluetoothDevices: List<StartBluetoothDevice>? = null,
     val bluetoothPermissionStep: BluetoothPermissionStep? = null,
     val bluetoothPermissionRequestId: Long = 0,
 )
@@ -79,6 +79,7 @@ data class StartScreenActions(
     val onSettings: () -> Unit = {},
     val onBluetoothDeviceSelected: (id: String) -> Unit = {},
     val onBluetoothSheetDismissed: () -> Unit = {},
+    val onOpenBluetoothSettings: () -> Unit = {},
     val onPermissionConfirmed: () -> Unit = {},
     val onPermissionCancelled: () -> Unit = {},
 )
@@ -148,42 +149,56 @@ fun StartScreenContent(
                         Spacer(Modifier.height(64.dp))
                     }
                 }
-                if (state.showBluetoothDevices) {
+                state.bluetoothDevices?.let { devices ->
                     ModalBottomSheet(
                         onDismissRequest = actions.onBluetoothSheetDismissed,
-                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+                        sheetState = rememberModalBottomSheetState(
+                            skipPartiallyExpanded = LocalConfiguration.current.screenHeightDp < 480,
+                        ),
                         modifier = Modifier.testTag("bluetooth-device-sheet"),
                     ) {
                         Column(
                             Modifier.fillMaxWidth().fillMaxHeight().testTag("bluetooth-device-sheet-content"),
                         ) {
                             Text(
-                                text = stringResource(R.string.select_a_device_from_the_list),
+                                text = stringResource(R.string.bluetooth_paired_devices),
                                 style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
                             )
                             HorizontalDivider()
                             LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("bluetooth-device-list")) {
-                                items(state.bluetoothDevices, key = { it.id }) { device ->
+                                items(devices, key = { it.id }) { device ->
                                     ListItem(
-                                        headlineContent = {
-                                            Row {
-                                                Icon(
-                                                    painterResource(R.drawable.ic_bluetooth),
-                                                    contentDescription = "Bluetooth icon",
-                                                    modifier = Modifier.padding(end = 8.dp).align(Alignment.CenterVertically),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                                Column {
-                                                    Text(device.name.ifEmpty { stringResource(R.string.unknown_device) })
-                                                    Text(device.id, fontSize = 12.sp,
-                                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                                                }
-                                            }
+                                        leadingContent = {
+                                            Icon(painterResource(R.drawable.ic_bluetooth), contentDescription = null)
                                         },
+                                        headlineContent = { Text(device.name.ifBlank { stringResource(R.string.unknown_device) }) },
+                                        supportingContent = { Text(device.id) },
                                         modifier = Modifier.clickable { actions.onBluetoothDeviceSelected(device.id) },
                                     )
                                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                }
+                                item {
+                                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                                        if (devices.isEmpty()) {
+                                            Text(
+                                                stringResource(R.string.bluetooth_no_paired_devices),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                modifier = Modifier.padding(bottom = 8.dp),
+                                            )
+                                        }
+                                        Text(
+                                            stringResource(if (devices.isEmpty()) R.string.bluetooth_pair_first else R.string.bluetooth_pair_missing),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Button(
+                                            onClick = actions.onOpenBluetoothSettings,
+                                            modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
+                                        ) {
+                                            Text(stringResource(R.string.bluetooth_open_settings), textAlign = TextAlign.Center)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -192,15 +207,9 @@ fun StartScreenContent(
                 val step = state.bluetoothPermissionStep
                 if (step == BluetoothPermissionStep.RATIONALE || step == BluetoothPermissionStep.SETTINGS) {
                     val settings = step == BluetoothPermissionStep.SETTINGS
-                    val nearby = android.os.Build.VERSION.SDK_INT >= 31
                     ConfirmationDialog(
-                        title = if (nearby) R.string.permission_rationale_title else R.string.bluetooth_location_title,
-                        message = when {
-                            settings && nearby -> R.string.bluetooth_nearby_settings
-                            settings -> R.string.bluetooth_location_settings
-                            nearby -> R.string.permission_rationale_message
-                            else -> R.string.bluetooth_location_rationale
-                        },
+                        title = R.string.permission_rationale_title,
+                        message = if (settings) R.string.bluetooth_nearby_settings else R.string.permission_rationale_message,
                         confirmLabel = if (settings) R.string.open_settings else R.string.bluetooth_permission_continue,
                         onConfirm = actions.onPermissionConfirmed,
                         onCancel = actions.onPermissionCancelled,

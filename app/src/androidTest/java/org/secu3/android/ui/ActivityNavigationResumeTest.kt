@@ -169,12 +169,10 @@ class ActivityNavigationResumeTest {
         scenario.onActivity { activity ->
             val startViewModel = startViewModel(activity)
             startViewModel.setBluetoothPermissionStep(BluetoothPermissionStep.REQUESTING)
-            startViewModel.markLocationSettingsLaunched()
 
             startViewModel.onStartActivityForegrounded(false)
 
             assertEquals(BluetoothPermissionStep.REQUESTING, startViewModel.uiState.value.bluetoothPermissionStep)
-            assertEquals(true, startViewModel.consumeLocationSettingsReturn())
             startViewModel.onStartActivityForegrounded(true)
         }
     }

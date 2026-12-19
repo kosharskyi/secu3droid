@@ -118,7 +118,7 @@ class AutoLaunchController @Inject constructor(
     }
 
     private suspend fun canConnect(): Boolean =
-        permissions.connectionPermissions(systemPicker = true).all {
+        permissions.connectionPermissions().all {
             context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
         } && bluetoothSetup.isEnabled && bluetoothSetup.savedBondedDevice() != null
 

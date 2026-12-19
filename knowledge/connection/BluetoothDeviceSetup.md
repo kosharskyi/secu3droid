@@ -9,3 +9,7 @@ The OS can wake the companion service on a Classic link connection or matching B
 ## The manifest must keep the companion service disabled below API 31
 
 The service extends a framework class introduced in API 31. Keep the default `bluetooth_presence_supported` resource disabled and enable it through `values-v31` so Android only loads the service where its superclass exists.
+
+## Failure to read bonds must remain distinct from an empty list
+
+Android can return an empty set while Bluetooth is off. Check adapter availability before reading bonds so Start can distinguish this case from a successful query with no paired devices.

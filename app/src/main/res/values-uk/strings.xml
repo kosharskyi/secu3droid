@@ -68,10 +68,7 @@
 
     <string name="permission_rationale_title">Пристрої поблизу</string>
     <string name="permission_rationale_message">Дозвольте доступ до пристроїв поблизу, щоб знайти Bluetooth-адаптер і підключитися до ЕБУ.</string>
-    <string name="bluetooth_location_title">Доступ до геолокації</string>
-    <string name="bluetooth_location_rationale">Для пошуку Bluetooth-пристроїв Android вимагає доступу до геолокації. Застосунок не збирає дані про ваше місцезнаходження.</string>
     <string name="bluetooth_nearby_settings">Щоб підключитися до ЕБУ, відкрийте дозволи застосунку в налаштуваннях Android і надайте доступ до пристроїв поблизу.</string>
-    <string name="bluetooth_location_settings">Щоб знайти Bluetooth-адаптер, відкрийте дозволи застосунку в налаштуваннях Android і надайте доступ до геолокації.</string>
     <string name="bluetooth_permission_continue">Продовжити</string>
     <string name="bluetooth_permission_denied">Для підключення до ЕБУ через Bluetooth потрібні дозволи.</string>
     <string name="bluetooth_settings_unavailable">Не вдалося відкрити налаштування застосунку.</string>
@@ -449,7 +446,14 @@
     <string name="usb_connection_failed">Не вдалося підключитися через USB. Перевірте кабель і живлення пристрою</string>
     <string name="usb_connection_lost">USB-з’єднання втрачено</string>
     <string name="unknown_device">Невідомий пристрій</string>
-    <string name="select_a_device_from_the_list">Виберіть пристрій зі списку</string>
+    <string name="bluetooth_paired_devices">Спарені Bluetooth-пристрої</string>
+    <string name="bluetooth_no_paired_devices">Немає спарених пристроїв</string>
+    <string name="bluetooth_pair_first">Спаріть Bluetooth-адаптер ЕБУ в системних налаштуваннях, а потім поверніться до застосунку й виберіть його зі списку.</string>
+    <string name="bluetooth_pair_missing">Якщо потрібного адаптера немає у списку, спаріть його в налаштуваннях Bluetooth.</string>
+    <string name="bluetooth_open_settings">Відкрити налаштування Bluetooth</string>
+    <string name="bluetooth_system_settings_unavailable">Не вдалося відкрити налаштування Bluetooth.</string>
+    <string name="bluetooth_search_timeout_title">Пристроїв не знайдено</string>
+    <string name="bluetooth_search_timeout_message">Переконайтеся, що Bluetooth-адаптер ЕБУ увімкнений і доступний для пошуку. Повторити пошук?</string>
     <string name="clear_all_errors">Очистити збережені помилки</string>
     <string name="dialog_confirm_clear_errors_message">Очистити збережену історію помилок ECU? Активні несправності можуть бути записані знову.</string>
     <string name="errors_title_ecu">Помилки ECU</string>

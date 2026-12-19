@@ -106,7 +106,6 @@ class UsbSessionIntegrationTest {
         val fixture = Fixture(delayedStore = store)
         val viewModel = StartScreenViewModel(
             BluetoothDeviceSetup(context, context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager, fixture.prefs),
-            context.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
             fixture.manager,
             context.packageManager,
             context.getSystemService(Context.USB_SERVICE) as UsbManager,
@@ -190,7 +189,6 @@ class UsbSessionIntegrationTest {
         val fixture = Fixture()
         val viewModel = StartScreenViewModel(
             BluetoothDeviceSetup(context, context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager, fixture.prefs),
-            context.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
             fixture.manager,
             context.packageManager,
             context.getSystemService(Context.USB_SERVICE) as UsbManager,
@@ -1998,7 +1996,6 @@ class UsbSessionIntegrationTest {
 
         fun startViewModel(snapshot: Result<List<UsbDevice>>) = TestStartScreenViewModel(
             BluetoothDeviceSetup(context, bluetoothManager, prefs),
-            context.getSystemService(Context.LOCATION_SERVICE) as LocationManager,
             manager,
             context.packageManager,
             context.getSystemService(Context.USB_SERVICE) as UsbManager,
@@ -2121,14 +2118,13 @@ class UsbSessionIntegrationTest {
 
     private class TestStartScreenViewModel(
         bluetoothSetup: BluetoothDeviceSetup,
-        locationManager: LocationManager,
         connectionManager: Secu3ConnectionManager,
         packageManager: android.content.pm.PackageManager,
         usbManager: UsbManager,
         bluetoothPermissionPolicy: BluetoothPermissionPolicy,
         uiMessageQueue: UiMessageQueue,
     ) : StartScreenViewModel(
-        bluetoothSetup, locationManager, connectionManager, packageManager,
+        bluetoothSetup, connectionManager, packageManager,
         usbManager, bluetoothPermissionPolicy, uiMessageQueue,
     ) {
         var snapshot: Result<List<UsbDevice>> = Result.success(emptyList())

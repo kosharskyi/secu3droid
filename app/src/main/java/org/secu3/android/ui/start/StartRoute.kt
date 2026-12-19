@@ -38,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.START_ROUTE
+import org.secu3.android.ui.compose.ConfirmationDialog
 import org.secu3.android.ui.compose.SecuComposeTheme
 import org.secu3.android.ui.compose.rememberBluetoothAssociationLauncher
 import org.secu3.android.R
@@ -59,7 +60,7 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
         activity.rootNavigationController?.currentBackStackEntry === entry
     }
     fun missingPermissions() = vm.bluetoothPermissionPolicy
-        .connectionPermissions(systemPicker = vm.bluetoothSetup.supportsSystemPicker)
+        .connectionPermissions()
         .filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
 
     fun permissionMessage(message: Int) {
@@ -97,9 +98,13 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
             else pendingBluetoothContinuation.value = true
         }
     }
-    val launchAssociation = rememberBluetoothAssociationLauncher(activity, vm.bluetoothSetup, {
-        activity.uiMessageQueue.publish(R.string.bluetooth_setup_failed, UiMessageDuration.LONG)
-    }, vm::onCompanionSelected)
+    val searchTimedOut = rememberSaveable(state.usbDeviceDetected) { mutableStateOf(false) }
+    val launchAssociation = rememberBluetoothAssociationLauncher(
+        activity, vm.bluetoothSetup,
+        onError = { activity.uiMessageQueue.publish(R.string.bluetooth_setup_failed, UiMessageDuration.LONG, scope = START_ROUTE) },
+        onTimeout = { if (startRouteIsCurrent()) searchTimedOut.value = true },
+        onSelection = vm::onCompanionSelected,
+    )
     val checkBluetoothConfiguration: () -> Unit = {
         when {
             !vm.isStartRouteActive || vm.selectedUsbDevice() != null -> Unit
@@ -107,13 +112,9 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
                 vm.markBluetoothEnableRequested()
                 btEnableLauncher.launch(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
             }
-            !vm.bluetoothSetup.supportsSystemPicker && !vm.isLocationEnabled() -> {
-                vm.markLocationSettingsLaunched()
-                context.startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-            }
             else -> vm.startBluetoothConnection {
                 if (vm.bluetoothSetup.supportsSystemPicker) launchAssociation(null)
-                else vm.startBtDiscovery()
+                else vm.showPairedDevices()
             }
         }
     }
@@ -130,6 +131,16 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
                 vm.setBluetoothPermissionStep(BluetoothPermissionStep.REQUESTING)
                 btPermissionLauncher.launch(missing.toTypedArray())
             }
+        }
+    }
+
+    fun openBluetoothSettings() {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            permissionMessage(R.string.bluetooth_system_settings_unavailable)
+        } catch (_: SecurityException) {
+            permissionMessage(R.string.bluetooth_system_settings_unavailable)
         }
     }
 
@@ -151,6 +162,15 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
     SideEffect { continueBluetooth.value = checkBluetoothConfiguration }
     val requestUsbPermissionOrConnect = ConnectionEntryEffect(entry, activity, vm) {
         pendingBluetoothContinuation.value = false
+        searchTimedOut.value = false
+    }
+    fun refreshPairedDevices() {
+        if (vm.uiState.value.bluetoothDevices == null) return
+        if (missingPermissions().isEmpty()) vm.showPairedDevices()
+        else {
+            vm.dismissBluetoothDevices()
+            permissionMessage(R.string.bluetooth_permission_denied)
+        }
     }
     val resumeStartRoute: () -> Unit = {
         activity.applyKeepScreenOnPreference()
@@ -159,34 +179,26 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
             pendingBluetoothContinuation.value = false
             coroutineScope.launch { continueBluetooth.value?.invoke() }
         }
-        if (visibleStart) vm.resumePendingBluetoothBond()
-        if (vm.locationSettingsReturned()) coroutineScope.launch { continueBluetooth.value?.invoke() }
-        val scanPermissions = vm.bluetoothPermissionPolicy.discoveryPermissions()
-        val hasScanPermissions = scanPermissions.all {
-            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+        if (visibleStart) {
+            vm.resumePendingBluetoothBond()
+            refreshPairedDevices()
         }
-        vm.resumeBtDiscoveryIfPickerVisible(hasScanPermissions)
     }
 
     DisposableEffect(lifecycle, context, vm) {
         val btReceiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
-                when (intent.action) {
-                    BluetoothDevice.ACTION_FOUND -> vm.addDiscoveredDevice(device)
-                    BluetoothDevice.ACTION_BOND_STATE_CHANGED -> vm.onBondStateChanged(device)
-                }
+                vm.onBondStateChanged(device)
+                refreshPairedDevices()
             }
         }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 resumeStartRoute()
             }
-            if (event == Lifecycle.Event.ON_PAUSE) vm.cancelBtDiscovery()
         }
-        ContextCompat.registerReceiver(context, btReceiver, IntentFilter().apply {
-            addAction(BluetoothDevice.ACTION_FOUND); addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-        }, ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(context, btReceiver, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
         lifecycle.addObserver(observer)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) resumeStartRoute()
         onDispose {
@@ -195,6 +207,18 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
         }
     }
     SecuComposeTheme {
+        if (searchTimedOut.value && !state.usbDeviceDetected) {
+            ConfirmationDialog(
+                title = R.string.bluetooth_search_timeout_title,
+                message = R.string.bluetooth_search_timeout_message,
+                confirmLabel = R.string.retry,
+                onConfirm = {
+                    searchTimedOut.value = false
+                    requestBluetoothPermissions(explain = true)
+                },
+                onCancel = { searchTimedOut.value = false },
+            )
+        }
         StartScreenContent(
             state,
             StartScreenActions(
@@ -207,7 +231,8 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
                 },
                 onLogs = { activity.openLogs() }, onSettings = { activity.openSettings() },
                 onBluetoothDeviceSelected = { address -> vm.selectBluetoothDevice(address) },
-                onBluetoothSheetDismissed = { vm.cancelBtDiscovery(); vm.dismissBluetoothDevices() },
+                onBluetoothSheetDismissed = vm::dismissBluetoothDevices,
+                onOpenBluetoothSettings = ::openBluetoothSettings,
                 onPermissionConfirmed = {
                     when (vm.uiState.value.bluetoothPermissionStep) {
                         BluetoothPermissionStep.RATIONALE -> requestBluetoothPermissions(explain = false)

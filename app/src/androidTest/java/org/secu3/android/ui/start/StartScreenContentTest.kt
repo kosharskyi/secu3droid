@@ -275,6 +275,8 @@ class StartScreenContentTest {
 
     private fun captureBluetoothSheetScreenshotIfRequested(fileName: String) {
         if (InstrumentationRegistry.getArguments().getString("captureBluetoothSheetScreenshots") != "true") return
+        compose.waitForIdle()
+        android.os.SystemClock.sleep(200) // Allow the dialog window to reach the compositor before screencap.
         val screenshotCommand = InstrumentationRegistry.getInstrumentation().uiAutomation
             .executeShellCommand("screencap -p /sdcard/Pictures/$fileName")
         android.os.ParcelFileDescriptor.AutoCloseInputStream(screenshotCommand).use { output ->
@@ -318,13 +320,42 @@ class StartScreenContentTest {
         compose.onNodeWithContentDescription("Settings icon").assertIsDisplayed()
     }
 
+    @Test fun pairingHelpRemainsAvailableAfterReturningWithAnUnnamedDevice() {
+        val devices = mutableStateOf(emptyList<StartBluetoothDevice>())
+        var opens = 0
+        val selected = mutableListOf<String>()
+        compose.setContent {
+            StartScreenContent(
+                StartScreenState(bluetoothDevices = devices.value),
+                StartScreenActions(onOpenBluetoothSettings = { opens++ }, onBluetoothDeviceSelected = selected::add),
+            )
+        }
+        compose.onNodeWithText(context.getString(R.string.bluetooth_no_paired_devices)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.bluetooth_pair_first)).assertIsDisplayed()
+        val settings = compose.onNodeWithText(context.getString(R.string.bluetooth_open_settings))
+        captureBluetoothSheetScreenshotIfRequested("bluetooth-sheet-empty.png")
+        settings.performClick()
+        val address = "AA:BB:CC:DD:EE:01"
+        compose.runOnIdle {
+            assertEquals(1, opens)
+            devices.value = listOf(StartBluetoothDevice(address, ""))
+        }
+        compose.onNodeWithText(context.getString(R.string.bluetooth_no_paired_devices)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.bluetooth_pair_missing)).assertExists()
+        captureBluetoothSheetScreenshotIfRequested("bluetooth-sheet-paired.png")
+        settings.performClick()
+        assertEquals(2, opens)
+        assertTrue(selected.isEmpty())
+        compose.onNodeWithText(context.getString(R.string.unknown_device)).performClick()
+        assertEquals(listOf(address), selected)
+    }
+
     @Test fun bluetoothSheetShowsRowsSelectsAddressAndDismisses() {
         val selected = mutableListOf<String>()
         var dismissed = 0
         compose.setContent {
             StartScreenContent(
                 StartScreenState(
-                    showBluetoothDevices = true,
                     bluetoothDevices = listOf(
                         StartBluetoothDevice("AA:BB:CC:DD:EE:01", "ECU One"),
                         StartBluetoothDevice("AA:BB:CC:DD:EE:02", "ECU Two"),
@@ -333,24 +364,24 @@ class StartScreenContentTest {
                 StartScreenActions(onBluetoothDeviceSelected = selected::add, onBluetoothSheetDismissed = { dismissed++ }),
             )
         }
-        compose.onNodeWithText(context.getString(R.string.select_a_device_from_the_list)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.bluetooth_paired_devices)).assertIsDisplayed()
         compose.onNodeWithText("ECU One").assertIsDisplayed()
         compose.onNodeWithText("AA:BB:CC:DD:EE:01").assertIsDisplayed().performClick()
         assertEquals(listOf("AA:BB:CC:DD:EE:01"), selected)
         assertEquals(0, dismissed)
     }
 
-    @Test fun bluetoothSheetExpandsBeforeListScrollsAndKeepsRowsStableDuringDiscovery() {
+    @Test fun bluetoothSheetExpandsBeforeListScrollsAndKeepsRowsStableOnRefresh() {
         val selected = mutableListOf<String>()
         val devices = mutableStateOf(emptyList<StartBluetoothDevice>())
         compose.setContent {
             StartScreenContent(
-                StartScreenState(showBluetoothDevices = true, bluetoothDevices = devices.value),
+                StartScreenState(bluetoothDevices = devices.value),
                 StartScreenActions(onBluetoothDeviceSelected = selected::add),
             )
         }
 
-        val heading = compose.onNodeWithText(context.getString(R.string.select_a_device_from_the_list))
+        val heading = compose.onNodeWithText(context.getString(R.string.bluetooth_paired_devices))
         heading.assertIsDisplayed()
         compose.onNodeWithText("AA:BB:CC:DD:EE:01").assertDoesNotExist()
         val sheet = compose.onNodeWithTag("bluetooth-device-sheet")
@@ -361,11 +392,16 @@ class StartScreenContentTest {
         val initialListBounds = compose.onNodeWithTag("bluetooth-device-list").getUnclippedBoundsInRoot()
         val contentTopRatio = headingBounds.top.value / viewportHeightDp
         val listBottomRatio = initialListBounds.bottom.value / viewportHeightDp
-        assertTrue("The empty modal occupies about half of the available window ($sheetHeightRatio)", sheetHeightRatio in 0.9f..1.05f)
-        assertTrue("Sheet content begins around mid-window ($contentTopRatio)", contentTopRatio in 0.43f..0.62f)
+        assertTrue("The modal measures the full available window ($sheetHeightRatio)", sheetHeightRatio in 0.9f..1.05f)
+        val compact = context.resources.configuration.screenHeightDp < 480
+        if (compact) {
+            assertTrue("Short windows open fully expanded ($contentTopRatio)", contentTopRatio < 0.3f)
+        } else {
+            assertTrue("Sheet content begins around mid-window ($contentTopRatio)", contentTopRatio in 0.43f..0.62f)
+        }
         assertTrue("The list reaches the bottom safe-area edge ($listBottomRatio)", listBottomRatio >= 0.9f)
 
-        // Add a few devices and confirm discovery doesn't move the partially expanded sheet.
+        // Add a few devices and confirm refresh doesn't move the sheet.
         (1..3).forEach { index ->
             compose.runOnIdle {
                 devices.value = devices.value + StartBluetoothDevice(
@@ -378,10 +414,10 @@ class StartScreenContentTest {
         val firstRow = compose.onNodeWithText("AA:BB:CC:DD:EE:01")
         firstRow.assertIsDisplayed()
         val firstRowBounds = firstRow.getUnclippedBoundsInRoot()
-        assertEquals("Discovery keeps the initial sheet anchor fixed", headingBounds, heading.getUnclippedBoundsInRoot())
+        assertEquals("Refresh keeps the initial sheet anchor fixed", headingBounds, heading.getUnclippedBoundsInRoot())
         captureBluetoothSheetScreenshotIfRequested("bluetooth-sheet-half-window.png")
 
-        // Continue discovery until the list overflows its fixed, full-height content viewport.
+        // Add more paired devices until the list overflows its fixed, full-height content viewport.
         (4..20).forEach { index ->
             compose.runOnIdle {
                 devices.value = devices.value + StartBluetoothDevice(
@@ -392,9 +428,9 @@ class StartScreenContentTest {
         }
 
         compose.waitForIdle()
-        assertEquals("The sheet heading stays in place while discovery grows", headingBounds, heading.getUnclippedBoundsInRoot())
-        assertEquals("The first device stays in place while discovery grows", firstRowBounds, firstRow.getUnclippedBoundsInRoot())
-        assertEquals("The sheet measurement stays fixed while discovery grows", sheetBounds, sheet.getUnclippedBoundsInRoot())
+        assertEquals("The sheet heading stays in place while the list grows", headingBounds, heading.getUnclippedBoundsInRoot())
+        assertEquals("The first device stays in place while the list grows", firstRowBounds, firstRow.getUnclippedBoundsInRoot())
+        assertEquals("The sheet measurement stays fixed while the list grows", sheetBounds, sheet.getUnclippedBoundsInRoot())
 
         // Inject at the first row's original screen position, independent of its current semantics bounds.
         val rememberedCenter = Offset(
@@ -414,26 +450,28 @@ class StartScreenContentTest {
 
         compose.runOnIdle { selected.clear() }
         val list = compose.onNodeWithTag("bluetooth-device-list")
-        val firstRowOffsetBeforeExpansion = firstRow.getUnclippedBoundsInRoot().top.value - list.getUnclippedBoundsInRoot().top.value
+        if (!compact) {
+            val firstRowOffsetBeforeExpansion = firstRow.getUnclippedBoundsInRoot().top.value - list.getUnclippedBoundsInRoot().top.value
 
-        // A controlled, short upward swipe expands the partial sheet without leftover travel to scroll the list.
-        val listBounds = list.getUnclippedBoundsInRoot()
-        val visibleListHeightPx = (minOf(listBounds.bottom.value, viewportHeightDp) - maxOf(listBounds.top.value, 0f)) * compose.density.density
-        list.performTouchInput {
-            swipe(
-                start = Offset(width / 2f, visibleListHeightPx * 0.8f),
-                end = Offset(width / 2f, visibleListHeightPx * 0.3f),
-                durationMillis = 1800,
-            )
+            // A controlled, short upward swipe expands the partial sheet without leftover travel to scroll the list.
+            val listBounds = list.getUnclippedBoundsInRoot()
+            val visibleListHeightPx = (minOf(listBounds.bottom.value, viewportHeightDp) - maxOf(listBounds.top.value, 0f)) * compose.density.density
+            list.performTouchInput {
+                swipe(
+                    start = Offset(width / 2f, visibleListHeightPx * 0.8f),
+                    end = Offset(width / 2f, visibleListHeightPx * 0.3f),
+                    durationMillis = 1800,
+                )
+            }
+            compose.waitForIdle()
+            val expandedHeadingBounds = heading.getUnclippedBoundsInRoot()
+            val expandedHeadingTopRatio = expandedHeadingBounds.top.value / viewportHeightDp
+            captureBluetoothSheetScreenshotIfRequested("bluetooth-sheet-expanded.png")
+            val firstRowOffsetAfterExpansion = firstRow.getUnclippedBoundsInRoot().top.value - list.getUnclippedBoundsInRoot().top.value
+            assertTrue("The first swipe expands the sheet to the top ($expandedHeadingTopRatio)", expandedHeadingTopRatio < 0.15f)
+            assertTrue("The first device stays at the list start during expansion", abs(firstRowOffsetBeforeExpansion - firstRowOffsetAfterExpansion) < 4f)
+            firstRow.assertIsDisplayed()
         }
-        compose.waitForIdle()
-        val expandedHeadingBounds = heading.getUnclippedBoundsInRoot()
-        val expandedHeadingTopRatio = expandedHeadingBounds.top.value / viewportHeightDp
-        captureBluetoothSheetScreenshotIfRequested("bluetooth-sheet-expanded.png")
-        val firstRowOffsetAfterExpansion = firstRow.getUnclippedBoundsInRoot().top.value - list.getUnclippedBoundsInRoot().top.value
-        assertTrue("The first swipe expands the sheet to the top ($expandedHeadingTopRatio)", expandedHeadingTopRatio < 0.15f)
-        assertTrue("The first device stays at the list start during expansion", abs(firstRowOffsetBeforeExpansion - firstRowOffsetAfterExpansion) < 4f)
-        firstRow.assertIsDisplayed()
 
         // Further upward swipes now scroll inside the expanded sheet.
         repeat(8) {
@@ -448,9 +486,9 @@ class StartScreenContentTest {
     @Test fun bluetoothSheetDismissCallsCleanupCallback() {
         var dismissed = 0
         compose.setContent {
-            StartScreenContent(StartScreenState(showBluetoothDevices = true), StartScreenActions(onBluetoothSheetDismissed = { dismissed++ }))
+            StartScreenContent(StartScreenState(bluetoothDevices = emptyList()), StartScreenActions(onBluetoothSheetDismissed = { dismissed++ }))
         }
-        compose.onNodeWithText(context.getString(R.string.select_a_device_from_the_list)).performTouchInput { swipeDown() }
+        compose.onNodeWithText(context.getString(R.string.bluetooth_paired_devices)).performTouchInput { swipeDown() }
         compose.waitForIdle()
         assertEquals(1, dismissed)
     }
@@ -465,12 +503,11 @@ class StartScreenContentTest {
                 ))
             }
         }
-        val nearby = android.os.Build.VERSION.SDK_INT >= 31
-        compose.onNodeWithText(context.getString(if (nearby) R.string.permission_rationale_message else R.string.bluetooth_location_rationale)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.permission_rationale_message)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
         compose.onNodeWithText(context.getString(R.string.bluetooth_permission_continue)).performClick()
         compose.runOnIdle { step.value = BluetoothPermissionStep.SETTINGS }
-        compose.onNodeWithText(context.getString(if (nearby) R.string.bluetooth_nearby_settings else R.string.bluetooth_location_settings)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.bluetooth_nearby_settings)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.open_settings)).performClick()
         compose.runOnIdle { step.value = BluetoothPermissionStep.IN_SETTINGS }
         compose.onNodeWithText(context.getString(R.string.open_settings)).assertDoesNotExist()

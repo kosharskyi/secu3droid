@@ -94,10 +94,7 @@
 
     <string name="permission_rationale_title">Nearby devices</string>
     <string name="permission_rationale_message">Allow access to nearby devices to find the Bluetooth adapter and connect to the ECU.</string>
-    <string name="bluetooth_location_title">Location access</string>
-    <string name="bluetooth_location_rationale">Android requires location access to find Bluetooth devices. The app does not collect your location.</string>
     <string name="bluetooth_nearby_settings">To connect to the ECU, allow access to nearby devices in the app permissions in Android settings.</string>
-    <string name="bluetooth_location_settings">To find the Bluetooth adapter, allow location access in the app permissions in Android settings.</string>
     <string name="bluetooth_permission_continue">Continue</string>
     <string name="bluetooth_permission_denied">Bluetooth connection requires permission.</string>
     <string name="bluetooth_settings_unavailable">Could not open app settings.</string>
@@ -635,7 +632,14 @@
     <string name="usb_connection_failed">Could not connect via USB. Check the cable and device power.</string>
     <string name="usb_connection_lost">USB connection lost</string>
     <string name="unknown_device">Unknown Device</string>
-    <string name="select_a_device_from_the_list">Select a device from the list</string>
+    <string name="bluetooth_paired_devices">Paired Bluetooth devices</string>
+    <string name="bluetooth_no_paired_devices">No paired devices</string>
+    <string name="bluetooth_pair_first">Pair your ECU adapter in Android Bluetooth settings, then return to this app to select it.</string>
+    <string name="bluetooth_pair_missing">If your adapter is missing, pair it in Bluetooth settings.</string>
+    <string name="bluetooth_open_settings">Open Bluetooth settings</string>
+    <string name="bluetooth_system_settings_unavailable">Could not open Bluetooth settings.</string>
+    <string name="bluetooth_search_timeout_title">No devices found</string>
+    <string name="bluetooth_search_timeout_message">Make sure your ECU adapter is powered on and discoverable. Try searching again?</string>
     <string name="clear_all_errors">Clear saved errors</string>
     <string name="dialog_confirm_clear_errors_message">Are you sure you want to clear the saved ECU error history? Active faults may be recorded again.</string>
     <string name="errors_title_ecu">ECU Errors</string>

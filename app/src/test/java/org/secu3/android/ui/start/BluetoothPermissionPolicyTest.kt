@@ -19,38 +19,16 @@ class BluetoothPermissionPolicyTest {
         )
     }
 
-    @Test fun legacyAndApi29LocationPermissionSetsArePreserved() {
-        assertArrayEquals(
-            arrayOf(Manifest.permission.BLUETOOTH, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-            policy.connectionPermissions(28, manufacturer = "", brand = "", model = ""),
-        )
-        assertArrayEquals(
-            arrayOf(Manifest.permission.BLUETOOTH, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_BACKGROUND_LOCATION),
-            policy.connectionPermissions(29, manufacturer = "", brand = "", model = ""),
-        )
-    }
-
-    @Test fun systemPickerSkipsLocationAcrossLegacyAndroidVersions() {
+    @Test fun bothPickersUseOnlyBluetoothOnLegacyAndroid() {
         for (api in 26..30) {
             assertArrayEquals(
                 arrayOf(Manifest.permission.BLUETOOTH),
-                policy.connectionPermissions(api, manufacturer = "", brand = "", model = "", systemPicker = true),
+                policy.connectionPermissions(api, manufacturer = "", brand = "", model = ""),
             )
         }
         assertArrayEquals(
             arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN),
-            policy.connectionPermissions(33, manufacturer = "", brand = "", model = "", systemPicker = true),
-        )
-    }
-
-    @Test fun connectionAndDiscoveryKeepTheirDistinctPermissionSets() {
-        assertArrayEquals(
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT),
-            policy.discoveryPermissions(31),
-        )
-        assertArrayEquals(
-            arrayOf(Manifest.permission.BLUETOOTH, Manifest.permission.BLUETOOTH_ADMIN, Manifest.permission.ACCESS_FINE_LOCATION),
-            policy.discoveryPermissions(30),
+            policy.connectionPermissions(33, manufacturer = "", brand = "", model = ""),
         )
     }
 
