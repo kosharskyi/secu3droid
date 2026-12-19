@@ -26,8 +26,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,6 +48,16 @@ internal fun AboutScreen(
     onOpenLink: (String) -> Unit,
 ) {
     val year = LocalDateTime.now().year
+    val scroll = rememberScrollState()
+    val window = LocalWindowInfo.current
+    LaunchedEffect(window) {
+        // Transient system insets on browser return can clamp a position near the bottom.
+        var offset = scroll.value
+        snapshotFlow { window.isWindowFocused }.collect { focused ->
+            if (!focused) offset = scroll.value
+            else if (scroll.value < offset) scroll.scrollTo(offset)
+        }
+    }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -56,7 +69,7 @@ internal fun AboutScreen(
     ) { contentPadding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(contentPadding)
-                .testTag("about-viewport").verticalScroll(rememberScrollState()).padding(16.dp),
+                .testTag("about-viewport").verticalScroll(scroll).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(

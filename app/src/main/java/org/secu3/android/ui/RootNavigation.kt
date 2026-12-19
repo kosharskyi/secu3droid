@@ -9,6 +9,7 @@
  */
 package org.secu3.android.ui
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -63,6 +64,7 @@ import org.secu3.android.ui.logger.settings.LogSettingsRoute
 import org.secu3.android.ui.ltft.LtftMapsRoute
 import org.secu3.android.ui.parameters.ParametersRoute
 import org.secu3.android.ui.parameters.settings.ParameterSettingsRoute
+import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.settings.AboutScreen
 import org.secu3.android.ui.settings.SettingsRoute
 import org.secu3.android.ui.dashboard.DASHBOARD_DESIGN_ID_ARGUMENT
@@ -226,9 +228,20 @@ internal fun RootNavigation(activity: MainActivity) {
                 )
             }
             composable(ABOUT_ROUTE) {
+                fun reportLinkFailure() {
+                    activity.uiMessageQueue.publish(R.string.about_link_unavailable, UiMessageDuration.SHORT, scope = ABOUT_ROUTE)
+                }
                 AboutScreen(
                     onNavigateUp = { navController.popBackStack() },
-                    onOpenLink = { url -> activity.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) },
+                    onOpenLink = { url ->
+                        try {
+                            activity.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                        } catch (_: ActivityNotFoundException) {
+                            reportLinkFailure()
+                        } catch (_: SecurityException) {
+                            reportLinkFailure()
+                        }
+                    },
                 )
             }
             composable(ERRORS_ROUTE) { entry ->

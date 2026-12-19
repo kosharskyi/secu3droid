@@ -66,6 +66,7 @@
     <string name="about_website">Сайт SECU-3</string>
     <string name="about_license">Лицензия GNU GPL v3</string>
     <string name="about_sources">Исходный код</string>
+    <string name="about_link_unavailable">Не удалось открыть ссылку. Проверьте, установлен ли браузер.</string>
 
     <string name="permission_rationale_title">Устройства поблизости</string>
     <string name="permission_rationale_message">Разрешите доступ к устройствам поблизости, чтобы найти Bluetooth-адаптер и подключиться к ЭБУ.</string>

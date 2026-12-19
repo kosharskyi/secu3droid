@@ -24,6 +24,9 @@
  */
 package org.secu3.android.ui.settings
 
+import android.app.Instrumentation
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.compose.ui.test.assertIsOn
@@ -59,6 +62,7 @@ import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.ABOUT_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.SETTINGS_ROUTE
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -177,6 +181,51 @@ class SettingsPreferencePersistenceTest {
     // Window insets can move the Compose root during recreation without moving the visible row.
     private fun scrollRange() = compose.onNode(hasScrollAction()).fetchSemanticsNode()
         .config[SemanticsProperties.VerticalScrollAxisRange]
+
+    @Test fun aboutStaysOpenWhenNoAppCanOpenLinks() {
+        checkAboutLinkFailure(ActivityNotFoundException())
+    }
+
+    @Test fun aboutStaysOpenWhenAndroidBlocksLinks() {
+        checkAboutLinkFailure(SecurityException())
+    }
+
+    private fun checkAboutLinkFailure(failure: RuntimeException) {
+        compose.onNodeWithContentDescription("Settings icon").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.pref_about_title)).performScrollTo().performClick()
+        val sources = compose.onNodeWithText(compose.activity.getString(R.string.about_sources)).performScrollTo()
+        val position = scrollRange().value()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action != Intent.ACTION_VIEW) return null
+                assertEquals("https://github.com/kosharskyi/secu3droid", intent.dataString)
+                throw failure
+            }
+        }
+        instrumentation.addMonitor(monitor)
+        try {
+            val messages = compose.activity.uiMessageQueue.pending
+            runBlocking {
+                // Observe before the click because MainActivity acknowledges messages immediately.
+                val reported = async(Dispatchers.Unconfined) {
+                    messages.first { list ->
+                        list.any { it.textRes == R.string.about_link_unavailable && it.scope == ABOUT_ROUTE }
+                    }
+                }
+                sources.performClick()
+                withTimeout(5_000) { reported.await() }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+        sources.assertIsDisplayed()
+        assertEquals(position, scrollRange().value(), 0f)
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).performClick()
+        compose.runOnIdle {
+            assertEquals(SETTINGS_ROUTE, compose.activity.rootNavigationController?.currentDestination?.route)
+        }
+    }
 
     @Test fun aboutScrollSurvivesRecreationAtStartMiddleAndEnd() {
         compose.onNodeWithContentDescription("Settings icon").performClick()

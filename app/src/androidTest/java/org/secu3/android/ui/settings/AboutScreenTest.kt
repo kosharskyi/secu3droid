@@ -24,15 +24,27 @@
  */
 package org.secu3.android.ui.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.BuildConfig
@@ -57,6 +69,33 @@ class AboutScreenTest {
         compose.onNodeWithText(context.getString(R.string.pref_about_title)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.about_version, BuildConfig.VERSION_NAME))
             .assertIsDisplayed()
+    }
+
+    @Test fun returningToTheWindowRestoresScrollAfterTemporaryViewportGrowth() {
+        val focused = mutableStateOf(true)
+        val height = mutableStateOf(240.dp)
+        val window = object : WindowInfo {
+            override val isWindowFocused get() = focused.value
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalWindowInfo provides window) {
+                Box(Modifier.height(height.value)) {
+                    SecuComposeTheme { AboutScreen(onNavigateUp = {}, onOpenLink = {}) }
+                }
+            }
+        }
+        val viewport = compose.onNodeWithTag("about-viewport")
+        fun range() = viewport.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+
+        val before = range().maxValue()
+        viewport.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, before) }
+        assertEquals(before, range().value(), 0f)
+        compose.runOnIdle { focused.value = false }
+        compose.runOnIdle { height.value = 320.dp }
+        assertTrue("The larger viewport must clamp the scroll offset", range().value() < before)
+        compose.runOnIdle { height.value = 240.dp }
+        compose.runOnIdle { focused.value = true }
+        assertEquals(before, range().value(), 0f)
     }
 
     @Test fun linkRowsOpenTheirDestinations() {
