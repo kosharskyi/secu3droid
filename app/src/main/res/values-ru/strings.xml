@@ -511,6 +511,7 @@
     <string name="refresh">Обновить</string>
     <string name="parameter_read_failed">Не удалось прочитать параметры из ЭБУ.</string>
     <string name="parameter_save_unconfirmed">ЭБУ не подтвердил сохранение параметров.</string>
+    <string name="parameter_settings_unsaved_message">Сохранить изменения плотности топлива перед выходом?</string>
     <string name="parameter_settings_title">Настройки параметров</string>
     <string name="parameter_primary_fuel_density">Плотность основного топлива</string>
     <string name="parameter_secondary_fuel_density">Плотность дополнительного топлива</string>

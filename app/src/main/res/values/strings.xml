@@ -707,6 +707,7 @@
     <string name="refresh">Refresh</string>
     <string name="parameter_read_failed">Could not read parameters from the ECU.</string>
     <string name="parameter_save_unconfirmed">Saving parameters was not confirmed by the ECU.</string>
+    <string name="parameter_settings_unsaved_message">Save fuel density changes before leaving?</string>
     <string name="parameter_settings_title">Parameter settings</string>
     <string name="parameter_primary_fuel_density">Primary fuel density</string>
     <string name="parameter_secondary_fuel_density">Secondary fuel density</string>

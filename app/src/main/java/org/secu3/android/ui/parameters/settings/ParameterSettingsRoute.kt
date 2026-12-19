@@ -32,9 +32,7 @@ internal fun ParameterSettingsRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.saved) { if (state.saved) onNavigateUp() }
     ParameterSettingsScreen(
-        densities = state.densities,
-        canSave = state.densities != null && !state.saving && !state.saved,
-        storageError = state.loadFailed || state.saveFailed,
+        state = state,
         parseDensity = viewModel::parseDensity,
         onSave = viewModel::save,
         onNavigateUp = onNavigateUp,

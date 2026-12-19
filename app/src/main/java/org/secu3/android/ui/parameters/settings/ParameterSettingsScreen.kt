@@ -10,7 +10,12 @@
 
 package org.secu3.android.ui.parameters.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +29,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -49,9 +55,7 @@ import org.secu3.android.utils.prefs.ParameterSettingsPrefs
 
 @Composable
 internal fun ParameterSettingsScreen(
-    densities: FuelDensities?,
-    canSave: Boolean,
-    storageError: Boolean,
+    state: ParameterSettingsUiState,
     parseDensity: (String) -> Float?,
     onSave: (Float, Float) -> Unit,
     onNavigateUp: () -> Unit,
@@ -61,50 +65,85 @@ internal fun ParameterSettingsScreen(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
         ),
     ) {
-        SecuTopAppBar(
-            title = stringResource(R.string.parameter_settings_title),
-            onNavigateUp = onNavigateUp,
-            showStatus = false,
-        )
-        when {
-            densities != null -> DensitySettingsForm(densities, canSave, storageError, parseDensity, Modifier.weight(1f), onSave)
-            storageError -> Text(
-                stringResource(R.string.preferences_storage_error),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp).testTag("parameter-settings-storage-error"),
+        if (state.densities != null) {
+            DensitySettingsForm(
+                densities = state.densities,
+                busy = state.saving || state.saved,
+                storageError = state.loadFailed || state.saveFailed,
+                parseDensity = parseDensity,
+                onSave = onSave,
+                onNavigateUp = onNavigateUp,
             )
-            else -> androidx.compose.foundation.layout.Box(
-                Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center,
-            ) { CircularProgressIndicator() }
+        } else {
+            SecuTopAppBar(
+                title = stringResource(R.string.parameter_settings_title),
+                onNavigateUp = onNavigateUp,
+                showStatus = false,
+            )
+            if (state.loadFailed) {
+                Text(
+                    stringResource(R.string.preferences_storage_error),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp).testTag("parameter-settings-storage-error"),
+                )
+            } else {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DensitySettingsForm(
+private fun ColumnScope.DensitySettingsForm(
     densities: FuelDensities,
-    canSave: Boolean,
+    busy: Boolean,
     storageError: Boolean,
     parseDensity: (String) -> Float?,
-    modifier: Modifier,
     onSave: (Float, Float) -> Unit,
+    onNavigateUp: () -> Unit,
 ) {
     var primaryText by rememberSaveable { mutableStateOf(densities.primary.toString()) }
     var secondaryText by rememberSaveable { mutableStateOf(densities.secondary.toString()) }
     val primary = remember(primaryText) { parseDensity(primaryText) }
     val secondary = remember(secondaryText) { parseDensity(secondaryText) }
     val valid = primary != null && secondary != null
+    val dirty = primary != densities.primary || secondary != densities.secondary
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
+
+    val requestExit = {
+        if (!busy) {
+            if (dirty) confirmExit = true else onNavigateUp()
+        }
+    }
+    val save = {
+        if (!busy && primary != null && secondary != null) {
+            confirmExit = false
+            onSave(primary, secondary)
+        }
+    }
+
+    BackHandler(enabled = busy || dirty, onBack = requestExit)
+    SecuTopAppBar(
+        title = stringResource(R.string.parameter_settings_title),
+        onNavigateUp = if (busy) null else requestExit,
+        showStatus = false,
+    )
     Column(
-        modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         DensityField(
+            enabled = !busy,
             value = primaryText,
             label = stringResource(R.string.parameter_primary_fuel_density),
             tag = "parameter-primary-fuel-density",
             onValueChange = { primaryText = it },
         )
         DensityField(
+            enabled = !busy,
             value = secondaryText,
             label = stringResource(R.string.parameter_secondary_fuel_density),
             tag = "parameter-secondary-fuel-density",
@@ -121,28 +160,56 @@ private fun DensitySettingsForm(
             modifier = Modifier.testTag("parameter-density-validation"),
         )
         Button(
-            onClick = { onSave(requireNotNull(primary), requireNotNull(secondary)) },
-            enabled = valid && canSave,
+            onClick = save,
+            enabled = valid && !busy,
             modifier = Modifier.fillMaxWidth().testTag("parameter-settings-save"),
         ) {
-            if (canSave) Text(stringResource(R.string.save)) else CircularProgressIndicator()
+            if (!busy) Text(stringResource(R.string.save)) else CircularProgressIndicator()
         }
         TextButton(
             onClick = {
                 primaryText = ParameterSettingsPrefs.DEFAULT_PRIMARY_DENSITY.toString()
                 secondaryText = ParameterSettingsPrefs.DEFAULT_SECONDARY_DENSITY.toString()
             },
-            enabled = canSave,
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth().testTag("parameter-settings-restore-defaults"),
         ) {
             Text(stringResource(R.string.parameter_settings_restore_defaults))
         }
     }
+
+    if (confirmExit && !busy) {
+        AlertDialog(
+            modifier = Modifier.testTag("parameter-settings-unsaved-dialog"),
+            onDismissRequest = { confirmExit = false },
+            title = { Text(stringResource(R.string.dashboard_editor_unsaved_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.parameter_settings_unsaved_message),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                FlowRow(horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { confirmExit = false; onNavigateUp() }) {
+                        Text(stringResource(R.string.dashboard_editor_discard))
+                    }
+                    TextButton(onClick = { confirmExit = false }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                    TextButton(onClick = save, enabled = valid, modifier = Modifier.testTag("parameter-settings-confirm-save")) {
+                        Text(stringResource(R.string.save))
+                    }
+                }
+            },
+        )
+    }
 }
 
 @Composable
-private fun DensityField(value: String, label: String, tag: String, onValueChange: (String) -> Unit) {
+private fun DensityField(value: String, label: String, tag: String, enabled: Boolean, onValueChange: (String) -> Unit) {
     OutlinedTextField(
+        enabled = enabled,
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },

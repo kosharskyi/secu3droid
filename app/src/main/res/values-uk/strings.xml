@@ -515,6 +515,7 @@
     <string name="refresh">Оновити</string>
     <string name="parameter_read_failed">Не вдалося прочитати параметри з ЕБУ.</string>
     <string name="parameter_save_unconfirmed">ЕБУ не підтвердив збереження параметрів.</string>
+    <string name="parameter_settings_unsaved_message">Зберегти зміни густини палива перед виходом?</string>
     <string name="parameter_settings_title">Налаштування параметрів</string>
     <string name="parameter_primary_fuel_density">Густина основного палива</string>
     <string name="parameter_secondary_fuel_density">Густина додаткового палива</string>
