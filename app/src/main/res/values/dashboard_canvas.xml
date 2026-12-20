@@ -31,7 +31,7 @@
     <string name="dashboard_caption_oil_temp">Oil temp.</string>
     <string name="dashboard_caption_iat">Intake air</string>
     <string name="dashboard_caption_injection">Injection</string>
-    <string name="dashboard_caption_angle">Ignition angle</string>
+    <string name="dashboard_caption_angle">Ignition advance</string>
     <string name="dashboard_caption_average">Trip average</string>
     <string name="dashboard_caption_odometer">Odometer</string>
     <string name="dashboard_caption_instant">Instant consumption</string>
@@ -44,20 +44,20 @@
     <string name="dashboard_caption_fuel">Fuel</string>
     <string name="dashboard_odometer">Odometer</string>
     <string name="dashboard_total_fuel">Total fuel used</string>
-    <string name="dashboard_hourly_fuel">Hourly fuel consumption</string>
+    <string name="dashboard_hourly_fuel">Instant fuel use</string>
     <string name="trip_title">Trip meter</string>
     <string name="trip_distance">Trip distance</string>
     <string name="trip_fuel">Trip fuel used</string>
     <string name="trip_average">Trip average consumption</string>
-    <string name="trip_reset">Reset trip</string>
+    <string name="trip_reset">Reset trip meter</string>
     <string name="trip_confirm">Start a new trip from the current ECU readings? The previous trip will be cleared.</string>
-    <string name="trip_done">Trip reset</string>
+    <string name="trip_done">Trip meter reset</string>
     <string name="trip_waiting">Waiting for current ECU readings</string>
     <string name="trip_start">Reset the trip meter to set a starting point.</string>
     <string name="trip_assign">Assign a reset button</string>
     <string name="trip_listen">Press a volume or external button</string>
     <string name="trip_clear">Unassign</string>
-    <string name="trip_hold">Hold for 2 seconds on the dashboard, then release. The assigned key replaces its normal action there.</string>
+    <string name="trip_hold">On the dashboard, hold the assigned button for 2 seconds, then release it to reset the trip meter. Its usual action is disabled on this screen.</string>
     <string name="trip_saved">Trip settings saved</string>
     <string name="trip_failed">Unable to save trip. Check the connection and try again.</string>
 </resources>

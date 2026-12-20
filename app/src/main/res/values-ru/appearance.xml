@@ -6,21 +6,21 @@
     <string name="dashboard_theme_switch_to_dark">Включить тёмную тему</string>
     <string name="dashboard_theme_switch_to_light">Включить светлую тему</string>
     <string name="appearance_system_summary">Использовать оформление устройства</string>
-    <string name="log_settings_title">Настройки журналирования</string>
+    <string name="log_settings_title">Настройки записи логов</string>
     <string name="settings_group_connection">Подключение</string>
     <string name="settings_group_display">Экран и питание</string>
     <string name="pref_auto_launch_title">Автозапуск</string>
-    <string name="pref_auto_launch_summary">Открывает Secu3droid после загрузки устройства и при подключении зарядки.</string>
+    <string name="pref_auto_launch_summary">Открывает Secu3Droid после запуска устройства или подключения зарядного устройства.</string>
     <string name="auto_launch_permission_title">Разрешение на автозапуск</string>
-    <string name="auto_launch_permission_message">Чтобы Secu3droid мог открываться из фона, выберите его в настройках Android и разрешите показ поверх других приложений.</string>
-    <string name="auto_launch_permission_missing">Автозапуск приостановлен. Разрешите показ Secu3droid поверх других приложений, чтобы возобновить его.</string>
+    <string name="auto_launch_permission_message">Чтобы Secu3Droid мог открываться из фона, выберите его в настройках Android и разрешите показ поверх других приложений.</string>
+    <string name="auto_launch_permission_missing">Автозапуск приостановлен. Разрешите показ Secu3Droid поверх других приложений, чтобы возобновить его.</string>
     <string name="auto_launch_permission_open_settings">Открыть настройки Android</string>
     <string name="auto_launch_unavailable">Не удалось включить автозапуск.</string>
-    <string name="auto_launch_notification">Secu3droid откроется при подключении зарядки</string>
+    <string name="auto_launch_notification">Secu3Droid откроется после подключения зарядного устройства</string>
     <string name="settings_group_instruments">Приборы</string>
     <string name="settings_group_privacy">Конфиденциальность</string>
     <string name="pref_usage_analytics_title">Делиться статистикой использования</string>
-    <string name="pref_usage_analytics_summary">Отправляет разработчику статистику использования приложения и открытия экранов. Это помогает разработчику улучшать приложение и делать его удобнее. Данные датчиков и настройки ECU не передаются. Можно отключить в любое время.</string>
+    <string name="pref_usage_analytics_summary">Приложение отправляет разработчику статистику использования, в том числе сведения о просмотренных экранах. Это помогает сделать приложение удобнее. Данные датчиков и настройки ЭБУ не передаются. Отправку статистики можно отключить в любое время.</string>
     <string name="pref_fuel_flow_pulses_per_litre_title">Импульсов на литр топлива</string>
     <string name="pref_fuel_flow_pulses_per_litre_summary">Расчёт расхода топлива: %1$s имп./л (1 000–32 000)</string>
 </resources>

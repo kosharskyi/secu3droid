@@ -42,8 +42,8 @@
         <item>Ignition output 2. Enable it and the transistor conducts to ground. On SECU-3 Lite with built-in coil drivers, the checkbox works in reverse.</item>
         <item>Ignition output 3. Enable it and the transistor conducts to ground.</item>
         <item>Ignition output 4. Enable it and the transistor conducts to ground.</item>
-        <item>IE output. When enabled, its transistor passes current from 12 V to the output. I/O reassignment and inversion settings do not change diagnostic output control.</item>
-        <item>FE output. When enabled, its transistor passes current from 12 V to the output. I/O reassignment and inversion settings do not change diagnostic output control.</item>
+        <item>IE output. When enabled, its transistor passes current from 12 V to the output.</item>
+        <item>FE output. When enabled, its transistor passes current from 12 V to the output.</item>
         <item>ECF output for controlling the cooling fan or idle-air valve (PWM).</item>
         <item>CE output for controlling the Check Engine lamp.</item>
         <item>Starter-blocking output (starter relay). When enabled, the transistor conducts to ground.</item>

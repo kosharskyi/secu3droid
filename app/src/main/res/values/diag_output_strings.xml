@@ -26,6 +26,6 @@
 <resources>
     <string name="diag_outputs_ignition_group">Ignition outputs</string>
     <string name="diag_outputs_other_group">Other outputs</string>
-    <string name="diag_outputs_injection_group">Injection and additional outputs</string>
-    <string name="diag_output_controlled_by_generator">Controlled by generator</string>
+    <string name="diag_outputs_injection_group">Injector and auxiliary outputs</string>
+    <string name="diag_output_controlled_by_generator">Controlled by the pulse generator</string>
 </resources>

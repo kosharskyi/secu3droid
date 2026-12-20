@@ -3,8 +3,8 @@
     <string name="dashboard_icon_injector">Injector</string>
     <string name="dashboard_icon_ignition">Spark plug</string>
     <string name="dashboard_icon_ecu">ECU</string>
-    <string name="dashboard_limits">Highlight limits</string>
-    <string name="dashboard_limits_hint">Leave a field empty to disable that limit. System warnings stay active.</string>
+    <string name="dashboard_limits">Highlight thresholds</string>
+    <string name="dashboard_limits_hint">Leave a field blank to disable that threshold. System warnings stay active.</string>
     <string name="dashboard_limits_low">Low</string>
     <string name="dashboard_limits_high">High</string>
     <string name="dashboard_limits_critical_low">Critically low</string>
@@ -14,7 +14,7 @@
     <string name="dashboard_limits_value">Value</string>
     <string name="dashboard_limits_sample">Test value</string>
     <string name="dashboard_limits_normal">Within limits</string>
-    <string name="dashboard_limits_off">Disable all limits</string>
+    <string name="dashboard_limits_off">Disable all thresholds</string>
     <string name="dashboard_limits_background">Background</string>
     <string name="dashboard_icon_fuel_outline">Fuel level (outline)</string>
 </resources>

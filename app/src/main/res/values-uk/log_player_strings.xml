@@ -12,7 +12,7 @@
     <string name="log_player_speed">Швидкість відтворення</string>
     <string name="log_player_options">Параметри відтворення</string>
     <string name="log_player_pause_at_mark">Пауза на мітці</string>
-    <string name="log_player_pause_at_check_engine">Пауза при Check Engine</string>
+    <string name="log_player_pause_at_check_engine">Пауза на події Check Engine</string>
     <string name="log_player_timeline_events">Мітки та Check Engine на шкалі</string>
     <string name="log_player_mark">Мітка %1$d</string>
     <string name="log_player_fullscreen">Датчики на весь екран</string>

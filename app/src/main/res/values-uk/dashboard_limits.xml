@@ -3,8 +3,8 @@
     <string name="dashboard_icon_injector">Форсунка</string>
     <string name="dashboard_icon_ignition">Свічка запалювання</string>
     <string name="dashboard_icon_ecu">ЕБУ</string>
-    <string name="dashboard_limits">Межі підсвічування</string>
-    <string name="dashboard_limits_hint">Порожнє поле вимикає відповідну межу. Системні попередження залишаються активними.</string>
+    <string name="dashboard_limits">Пороги підсвічування</string>
+    <string name="dashboard_limits_hint">Щоб вимкнути відповідний поріг, залиште поле порожнім. Системні попередження залишаться активними.</string>
     <string name="dashboard_limits_low">Низьке значення</string>
     <string name="dashboard_limits_high">Високе значення</string>
     <string name="dashboard_limits_critical_low">Критично низьке</string>
@@ -13,8 +13,8 @@
     <string name="dashboard_limits_target">Виберіть, що підсвічувати.</string>
     <string name="dashboard_limits_value">Число</string>
     <string name="dashboard_limits_sample">Пробне значення</string>
-    <string name="dashboard_limits_normal">У межах норми</string>
-    <string name="dashboard_limits_off">Вимкнути всі межі</string>
+    <string name="dashboard_limits_normal">У заданих межах</string>
+    <string name="dashboard_limits_off">Вимкнути всі пороги</string>
     <string name="dashboard_limits_background">Тло</string>
     <string name="dashboard_icon_fuel_outline">Рівень пального (контур)</string>
 </resources>

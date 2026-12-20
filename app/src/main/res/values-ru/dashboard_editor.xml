@@ -22,25 +22,25 @@
     <string name="dashboard_editor_snap_off">Сетка выключена</string>
     <string name="dashboard_editor_guides_on">Направляющие включены</string>
     <string name="dashboard_editor_guides_off">Направляющие выключены</string>
-    <string name="dashboard_editor_empty">Новый пустой</string>
+    <string name="dashboard_editor_empty">Новый пустой макет</string>
     <string name="dashboard_editor_layers">Слои</string>
     <string name="dashboard_editor_hidden">Скрыто</string>
     <string name="dashboard_editor_group">Сгруппировать</string>
     <string name="dashboard_editor_ungroup">Разгруппировать</string>
     <string name="dashboard_editor_duplicate">Дублировать</string>
-    <string name="dashboard_editor_raise">На передний план</string>
-    <string name="dashboard_editor_lower">На задний план</string>
+    <string name="dashboard_editor_raise">На слой выше</string>
+    <string name="dashboard_editor_lower">На слой ниже</string>
     <string name="dashboard_editor_earlier">Раньше</string>
     <string name="dashboard_editor_later">Позже</string>
     <string name="dashboard_editor_factory">Стандартный</string>
-    <string name="dashboard_editor_select_hint">Выберите элемент на холсте или в списке слоёв. Тяните внутри рамки, чтобы переместить его. Для изменения размера потяните за край рамки или воспользуйтесь щипком.</string>
+    <string name="dashboard_editor_select_hint">Выберите элемент на холсте или в списке слоёв. Чтобы переместить его, перетащите за область внутри рамки. Чтобы изменить размер, потяните за край рамки или сведите либо разведите два пальца.</string>
     <string name="dashboard_editor_properties">Свойства</string>
     <string name="dashboard_editor_text">Текст</string>
     <string name="dashboard_editor_sensor">Источник данных</string>
     <string name="dashboard_editor_signal">Источник индикатора</string>
     <string name="dashboard_editor_system_signal">Источник системного предупреждения</string>
-    <string name="dashboard_editor_icon">Встроенная иконка</string>
-    <string name="dashboard_editor_import_png">Импортировать прозрачный PNG</string>
+    <string name="dashboard_editor_icon">Встроенный значок</string>
+    <string name="dashboard_editor_import_png">Импортировать PNG с прозрачностью</string>
     <string name="dashboard_editor_tint_icon">Окрашивать как силуэт</string>
     <string name="dashboard_editor_style">Стиль шкалы</string>
     <string name="dashboard_editor_position">Позиция и размер (%)</string>
@@ -52,7 +52,7 @@
     <string name="dashboard_editor_font_size">Размер шрифта (sp)</string>
     <string name="dashboard_editor_label_font_size">Размер шрифта подписи (sp)</string>
     <string name="dashboard_editor_unit_font_size">Размер шрифта единиц (sp)</string>
-    <string name="dashboard_editor_corner">Скругление углов (dp)</string>
+    <string name="dashboard_editor_corner">Радиус скругления углов (dp)</string>
     <string name="dashboard_editor_padding">Отступ (dp)</string>
     <string name="dashboard_editor_alignment">Выравнивание</string>
     <string name="dashboard_editor_foreground">Цвет текста и линий</string>
@@ -81,7 +81,7 @@
     <string name="dashboard_editor_multi_selection">Выбрано несколько элементов</string>
     <string name="dashboard_editor_show_dial_title">Показывать название шкалы</string>
     <string name="dashboard_editor_short_caption">Короткая подпись</string>
-    <string name="dashboard_editor_theme_surface">Фон из темы</string>
+    <string name="dashboard_editor_theme_surface">Использовать фон темы</string>
     <string name="dashboard_editor_redo">Повторить</string>
     <string name="dashboard_editor_collapse">Свернуть панель инструментов</string>
     <string name="dashboard_editor_expand">Развернуть панель инструментов</string>
@@ -112,7 +112,7 @@
     <string name="dashboard_catalog_intake">Впуск и дроссель</string>
     <string name="dashboard_catalog_thermal">Температура и охлаждение</string>
     <string name="dashboard_catalog_fuel">Топливо и впрыск</string>
-    <string name="dashboard_catalog_mixture">Топливная смесь</string>
+    <string name="dashboard_catalog_mixture">Топливовоздушная смесь</string>
     <string name="dashboard_catalog_trip">Поездка и расход топлива</string>
     <string name="dashboard_catalog_other">Другие датчики</string>
     <string name="dashboard_catalog_warnings">Системные предупреждения</string>
@@ -147,5 +147,5 @@
     <string name="dashboard_arrange_both">Размер</string>
     <string name="dashboard_arrange_space_x">По горизонтали</string>
     <string name="dashboard_arrange_space_y">По вертикали</string>
-    <string name="dashboard_arrange_preview">Просмотр</string>
+    <string name="dashboard_arrange_preview">Предпросмотр</string>
 </resources>

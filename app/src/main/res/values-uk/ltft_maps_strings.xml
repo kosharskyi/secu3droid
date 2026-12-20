@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ltft_maps_title">Таблиці LTFT</string>
-    <string name="ltft_maps_disconnected">Підключіться до ECU, щоб зчитати таблиці LTFT.</string>
+    <string name="ltft_maps_disconnected">Підключіться до ЕБУ, щоб зчитати таблиці LTFT.</string>
     <string name="ltft_maps_unsupported">Для таблиць LTFT потрібна прошивка з підтримкою впорскування палива.</string>
     <string name="ltft_maps_reading">Зчитування таблиць LTFT…</string>
-    <string name="ltft_maps_timeout">ECU не надіслав усі дані LTFT вчасно.</string>
+    <string name="ltft_maps_timeout">ЕБУ не надіслав усі дані LTFT вчасно.</string>
     <string name="ltft_maps_table">Таблиця %1$d</string>
     <string name="ltft_maps_axes">Оберти по горизонталі · Навантаження (%1$s) по вертикалі · Корекція у %%</string>
     <string name="ltft_maps_waiting_baro">Очікування барометричного тиску для побудови осі навантаження.</string>
@@ -18,20 +18,20 @@
     <string name="ltft_maps_export_error">Не вдалося зберегти таблицю LTFT у CSV.</string>
     <string name="ltft_maps_save_action">Зберегти в EEPROM</string>
     <string name="ltft_maps_reset_action">Скинути обидві таблиці</string>
-    <string name="ltft_maps_reset_confirmation">Ця дія обнулить обидві таблиці LTFT в оперативній пам’яті ECU та в EEPROM. Продовжити?</string>
+    <string name="ltft_maps_reset_confirmation">Ця дія обнулить обидві таблиці LTFT в оперативній пам’яті ЕБУ та в EEPROM. Продовжити?</string>
     <string name="ltft_maps_reset_pending">Скидання обох таблиць LTFT…</string>
     <string name="ltft_maps_save_pending">Збереження обох таблиць LTFT в EEPROM…</string>
-    <string name="ltft_maps_reading_after_reset">ECU підтвердив скидання. Зчитування обох таблиць…</string>
+    <string name="ltft_maps_reading_after_reset">ЕБУ підтвердив скидання. Зчитування обох таблиць…</string>
     <string name="ltft_maps_reset_success">Обидві таблиці LTFT скинуто.</string>
-    <string name="ltft_maps_save_success">ECU зберіг обидві таблиці LTFT в EEPROM.</string>
-    <string name="ltft_maps_reset_unconfirmed">ECU не підтвердив скидання.</string>
-    <string name="ltft_maps_save_unconfirmed">ECU не підтвердив запис в EEPROM.</string>
-    <string name="ltft_maps_reset_readback_failed">ECU підтвердив скидання. Час очікування на зчитування таблиць вичерпано.</string>
+    <string name="ltft_maps_save_success">ЕБУ зберіг обидві таблиці LTFT в EEPROM.</string>
+    <string name="ltft_maps_reset_unconfirmed">ЕБУ не підтвердив скидання.</string>
+    <string name="ltft_maps_save_unconfirmed">ЕБУ не підтвердив запис в EEPROM.</string>
+    <string name="ltft_maps_reset_readback_failed">ЕБУ підтвердив скидання. Час очікування на зчитування таблиць вичерпано.</string>
     <string name="ltft_maps_read_again">Зчитати таблиці ще раз</string>
     <string name="ltft_ve_apply">Застосувати LTFT до VE</string>
     <string name="ltft_ve_matching_setup">Використовуйте файл із Manager для тієї самої конфігурації двигуна. Корекції застосовуються до відповідних клітинок обертів і навантаження.</string>
     <string name="ltft_ve_source">Джерело корекцій</string>
-    <string name="ltft_ve_average">Середнє обох таблиць</string>
+    <string name="ltft_ve_average">Середнє значення з обох таблиць</string>
     <string name="ltft_ve_flash_set">Набір карт прошивки</string>
     <string name="ltft_ve_eeprom_set">Набір карт EEPROM</string>
     <string name="ltft_ve_set_number">Набір %1$d</string>

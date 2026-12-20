@@ -11,14 +11,14 @@
     <string name="ltft_maps_operating_point">Operating point · %1$d %2$s · %3$s %4$s</string>
     <string name="ltft_maps_actions">LTFT table actions</string>
     <string name="ltft_maps_copy_selection">Copy selected cells</string>
-    <string name="ltft_maps_export_csv">Export CSV</string>
+    <string name="ltft_maps_export_csv">Export as CSV</string>
     <string name="ltft_maps_csv_decimal_separator">Decimal separator in CSV</string>
     <string name="ltft_maps_decimal_point">Point (1.5)</string>
     <string name="ltft_maps_decimal_comma">Comma (1,5)</string>
     <string name="ltft_maps_export_error">Could not save the LTFT table as CSV.</string>
     <string name="ltft_maps_save_action">Save to EEPROM</string>
     <string name="ltft_maps_reset_action">Reset both tables</string>
-    <string name="ltft_maps_reset_confirmation">This will reset both LTFT tables to zero in the ECU and EEPROM. Do you want to continue?</string>
+    <string name="ltft_maps_reset_confirmation">Reset both LTFT tables to zero in ECU memory and EEPROM?</string>
     <string name="ltft_maps_reset_pending">Resetting both LTFT tables…</string>
     <string name="ltft_maps_save_pending">Saving both LTFT tables to EEPROM…</string>
     <string name="ltft_maps_reading_after_reset">The ECU confirmed the reset. Reading both tables…</string>
@@ -39,9 +39,9 @@
     <string name="ltft_ve_output_format">Output format</string>
     <string name="ltft_ve_format_bin" translatable="false">BIN</string>
     <string name="ltft_ve_format_hex" translatable="false">HEX</string>
-    <string name="ltft_ve_save_copy">Save copy</string>
+    <string name="ltft_ve_save_copy">Save a copy</string>
     <string name="ltft_ve_invalid_file">Choose ATmega1284 firmware (BIN, HEX or A90) or an EEPROM BIN with valid checksums.</string>
     <string name="ltft_ve_read_error">Could not open the file.</string>
     <string name="ltft_ve_write_error">Could not save the corrected file.</string>
-    <string name="ltft_ve_saved">Copy with corrected VE saved.</string>
+    <string name="ltft_ve_saved">Saved a copy with the corrected VE map.</string>
 </resources>

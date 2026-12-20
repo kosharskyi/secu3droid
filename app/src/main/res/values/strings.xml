@@ -28,41 +28,41 @@
 <resources>
     <string name="preferences_storage_error">Could not access saved settings.</string>
     <string name="numeric_edit_invalid_value">Enter a value within the allowed range</string>
-    <string name="misc_choose_baud">Choose baud rate</string>
+    <string name="misc_choose_baud">Select baud rate</string>
     <string name="misc_invalid_packet">This parameter set cannot be sent safely. Correct the EVAP airflow range first.</string>
     <string name="app_name">Secu3Droid</string>
     <string name="title_activity_param">Parameters</string>
     <string name="menu_param">Parameters</string>
 
-    <string name="pref_bluetooth_device_title">Choose Bluetooth Device</string>
+    <string name="pref_bluetooth_device_title">Select Bluetooth device</string>
     <string name="pref_bluetooth_device_summary">"Current device: %s"</string>
-    <string name="pref_connection_retries_title">Bluetooth connection retries</string>
-    <string name="pref_connection_retries_summary">Bluetooth attempts for manual connections: %s</string>
-    <string name="pref_write_log_title">Show log controls</string>
-    <string name="pref_write_log_summary">Show start, stop and mark buttons on the Sensors screen</string>
-    <string name="pref_always_write_log_title">Automatically record when connecting to the ECU</string>
-    <string name="pref_always_write_log_summary">Start logging when a connection request is admitted, keep the same file through retries, and close it when the session stops</string>
-    <string name="pref_write_binary_log_title">Write log in binary format (s3l)</string>
-    <string name="pref_log_csv_write_title">Title in csv log file</string>
-    <string name="pref_log_csv_delimeter_title">Log delimeter character</string>
+    <string name="pref_connection_retries_title">Bluetooth connection attempts</string>
+    <string name="pref_connection_retries_summary">Attempts when connecting manually: %s</string>
+    <string name="pref_write_log_title">Show recording controls</string>
+    <string name="pref_write_log_summary">Show buttons on the Sensors screen to start and stop recording and add marks</string>
+    <string name="pref_always_write_log_title">Automatically start recording when connecting to the ECU</string>
+    <string name="pref_always_write_log_summary">Recording starts when the app accepts a connection request. It continues in the same file during retries and stops when the session ends.</string>
+    <string name="pref_write_binary_log_title">Record logs in binary format (S3L)</string>
+    <string name="pref_log_csv_write_title">Include column names in text logs (CSV)</string>
+    <string name="pref_log_csv_delimeter_title">Log field separator</string>
     <string name="pref_wakelock_title">Allow app to run in the background</string>
-    <string name="pref_wakelock_summary">Keeps USB and Bluetooth connections and logging active when the app is in the background</string>
+    <string name="pref_wakelock_summary">Keeps USB and Bluetooth connections and logging active in the background</string>
     <string name="connection_notifications_title">Connection notifications</string>
     <string name="connection_notifications_enabled">Notifications are allowed</string>
     <string name="connection_notifications_disabled">Notifications are disabled. Tap to allow them.</string>
     <string name="connection_notifications_rationale_title">Show connection notification</string>
-    <string name="connection_notifications_rationale_message">Android hides the foreground connection service notification until you allow notifications. The connection can continue if you deny access.</string>
+    <string name="connection_notifications_rationale_message">Android needs your permission to show the connection notification. The connection can stay active even if you decline.</string>
     <string name="connection_notifications_allow">Allow</string>
     <string name="connection_notifications_settings_title">Enable notifications in system settings</string>
-    <string name="connection_notifications_settings_message">Manage notifications for Secu3droid in Android app settings.</string>
+    <string name="connection_notifications_settings_message">Manage Secu3Droid notifications in Android settings.</string>
     <string name="connection_notifications_open_settings">Open settings</string>
     <string name="connection_notification_channel">Background service</string>
-    <string name="pref_keep_screen_title">Keep screen active</string>
-    <string name="pref_keep_screen_summary">Disable screen blank while connected to Secu</string>
+    <string name="pref_keep_screen_title">Keep screen on</string>
+    <string name="pref_keep_screen_summary">Prevent the screen from turning off while the app is open</string>
     <string name="pref_about_title">About</string>
 
 
-    <string name="msg_bluetooth_disabled">Bluetooth is disabled</string>
+    <string name="msg_bluetooth_disabled">Bluetooth is off</string>
     <string name="status_connecting">Connecting</string>
     <string name="title_activity_errors">Errors</string>
     <string name="title_activity_settings">Settings</string>
@@ -76,10 +76,10 @@
     <string name="home_connection_disconnected">Disconnected from ECU</string>
     <string name="menu_preferences">Preferences</string>
     <string name="menu_secu_logs">Secu logs</string>
-    <string name="menu_raw_sensors">Raw values</string>
+    <string name="menu_raw_sensors">Raw readings</string>
     <string name="menu_exit">Exit</string>
     <string name="menu_diagnostics">Diagnostics</string>
-    <string name="menu_diagnostics_warning_title">WARNING! Disconnect ignition coils before entering diagnostic mode. Before testing of BL, DE outputs make sure that corresp. jumpers are opened!\nWARNING! Displayed inputs\' values are on the MCU lines, not on the external connector (there are differences).</string>
+    <string name="menu_diagnostics_warning_title">Warning! Disconnect the ignition coils before entering diagnostic mode to avoid damaging them.\nBefore testing the BL and DE outputs, make sure the corresponding jumpers are open.\nThe input readings are taken at the microcontroller pins and may differ from those at the external connector.</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_copyright_1">Copyright © %d Kosharskyi Vitalii</string>
     <string name="about_copyright_2">Copyright © %d Secu3Droid Project</string>
@@ -100,13 +100,13 @@
     <string name="bluetooth_permission_denied">Bluetooth connection requires permission.</string>
     <string name="bluetooth_settings_unavailable">Could not open app settings.</string>
 
-    <string name="download_manager_permission_rationale_title">You need to grant permissions to download new version</string>
-    <string name="download_manager_permission_rationale_message">This is restrictions of the Android OS to ask access to the storage to download files</string>
+    <string name="download_manager_permission_rationale_title">Allow storage access to download the update</string>
+    <string name="download_manager_permission_rationale_message">Android requires storage access to save the downloaded file.</string>
 
     <string-array name="diagnostics_fragments_title">
         <item>Inputs</item>
         <item>Outputs</item>
-        <item>Chart</item>
+        <item>Charts</item>
     </string-array>
 
     <string-array name="inj_timing_specifies">
@@ -121,15 +121,15 @@
     </string-array>
 
     <string-array name="accel_enrichment_types">
-        <item>Acceler. pump</item>
-        <item>Time based</item>
+        <item>Accelerator pump</item>
+        <item>Time-based</item>
     </string-array>
 
     <string-array name="accel_wallwet_types">
-        <item>OFF</item>
+        <item>Off</item>
         <item>X-tau petrol</item>
         <item>X-tau gas</item>
-        <item>X-tau pet. and gas</item>
+        <item>X-tau petrol and gas</item>
     </string-array>
 
     <string-array name="load_measurement_items">
@@ -161,14 +161,14 @@
         <item>Petrol + Gas</item>
     </string-array>
 
-    <string-array name="csv_delimeters" translatable="false">
+    <string-array name="csv_delimeters">
         <item>\",\" Comma</item>
         <item>\";\" Semicolon</item>
         <item>\":\" Colon</item>
         <item>\"+\" Plus</item>
         <item>\"-\" Minus</item>
-        <item>\"*\" Star</item>
-        <item>\"|\" Stick</item>
+        <item>\"*\" Asterisk</item>
+        <item>\"|\" Vertical bar</item>
     </string-array>
 
     <string-array name="csv_delimeters_values" translatable="false">
@@ -182,32 +182,32 @@
     </string-array>
 
     <string-array name="errors_ecu_errors_names">
-        <item>Failures in working of CKP sensor - synchronization errors</item>
+        <item>Crankshaft position sensor synchronization error</item>
         <item>EEPROM parameters are damaged (CRC)</item>
         <item>Firmware code is damaged (CRC)</item>
-        <item>Knock chip doesn\'t respond</item>
-        <item>Detonation detected</item>
-        <item>Breakage or wrong work of MAP sensor</item>
-        <item>Breakage or wrong work of coolant temperature sensor</item>
-        <item>Abnormal board voltage</item>
-        <item>Dwell control</item>
-        <item>Breakage or wrong work of cam sensor</item>
-        <item>Breakage or wrong indications of TPS</item>
-        <item>ADD_I1 input\'s sensor failure</item>
-        <item>ADD_I2 input\'s sensor failure</item>
-        <item>ADD_I3 input\'s sensor failure</item>
-        <item>ADD_I4 input\'s sensor failure</item>
-        <item>Firmware start (reset of processor)</item>
-        <item>ADD_I5 input\'s sensor failure</item>
-        <item>ADD_I6 input\'s sensor failure</item>
-        <item>ADD_I7 input\'s sensor failure</item>
-        <item>ADD_I8 input\'s sensor failure</item>
-        <item>Oil pressure is very low</item>
-        <item>Tables in EEPROM are broken (CRC)</item>
-        <item>Reaching limit of injector\'s duty</item>
-        <item>LTFT map data in EEPROM is currupted</item>
-        <item>Stepper IAC fault</item>
-        <item>Accelerator pedal position sensors failure</item>
+        <item>Knock processor not responding</item>
+        <item>Knock detected</item>
+        <item>Manifold absolute pressure sensor fault</item>
+        <item>Coolant temperature sensor fault</item>
+        <item>Abnormal supply voltage</item>
+        <item>Ignition coil dwell control fault</item>
+        <item>Camshaft position sensor fault</item>
+        <item>Throttle position sensor fault or invalid reading</item>
+        <item>Sensor fault on input ADD_I1</item>
+        <item>Sensor fault on input ADD_I2</item>
+        <item>Sensor fault on input ADD_I3</item>
+        <item>Sensor fault on input ADD_I4</item>
+        <item>Firmware startup (processor reset)</item>
+        <item>Sensor fault on input ADD_I5</item>
+        <item>Sensor fault on input ADD_I6</item>
+        <item>Sensor fault on input ADD_I7</item>
+        <item>Sensor fault on input ADD_I8</item>
+        <item>Very low oil pressure</item>
+        <item>Corrupted EEPROM tables (CRC)</item>
+        <item>Injector duty cycle limit reached</item>
+        <item>Corrupted LTFT table data in EEPROM</item>
+        <item>Stepper motor driver fault</item>
+        <item>Accelerator pedal position sensor fault</item>
     </string-array>
 
     <!-- Check Engine blink codes in protocol bit order. -->
@@ -244,67 +244,67 @@
         <item>OR</item>
         <item>AND</item>
         <item>XOR</item>
-        <item>2nd condition</item>
+        <item>Condition 2</item>
         <item>NONE</item>
     </string-array>
 
     <string name="uniout_condition_cts">Coolant temperature (°C)</string>
-    <string name="uniout_condition_rpm">RPM (min-1)</string>
+    <string name="uniout_condition_rpm">Engine speed (rpm)</string>
     <string name="uniout_condition_map">MAP (kPa)</string>
-    <string name="uniout_condition_ubat">Board voltage (V)</string>
-    <string name="uniout_condition_carb">Carburetor limit switch (logic)</string>
-    <string name="uniout_condition_vspd">Vehicle speed (Km/h)</string>
+    <string name="uniout_condition_ubat">Supply voltage (V)</string>
+    <string name="uniout_condition_carb">Carburetor switch (digital)</string>
+    <string name="uniout_condition_vspd">Vehicle speed (km/h)</string>
     <string name="uniout_condition_airfl">Air flow (0..16)</string>
-    <string name="uniout_condition_tmr">Timer (seconds)</string>
-    <string name="uniout_condition_ittmr">Timer on ignition turn on (sec)</string>
-    <string name="uniout_condition_estmr">Timer on engine turn on (sec)</string>
-    <string name="uniout_condition_cpos">Choke/IAC position (\%%)</string>
+    <string name="uniout_condition_tmr">Timer (s)</string>
+    <string name="uniout_condition_ittmr">Time since ignition on (s)</string>
+    <string name="uniout_condition_estmr">Time since engine start (s)</string>
+    <string name="uniout_condition_cpos">Choke/IAC position (%)</string>
     <string name="uniout_condition_aang">Ignition timing (°CS)</string>
     <string name="uniout_condition_klev">Knock signal (V)</string>
-    <string name="uniout_condition_tps">TPS (\%%)</string>
-    <string name="uniout_condition_ats">Intake ATS (°C)</string>
-    <string name="uniout_condition_ai1">Analog input 1(V)</string>
-    <string name="uniout_condition_ai2">Analog input 2(V)</string>
-    <string name="uniout_condition_gasv">Gas valve input (logic)</string>
+    <string name="uniout_condition_tps">Throttle position (%)</string>
+    <string name="uniout_condition_ats">Intake air temp. (°C)</string>
+    <string name="uniout_condition_ai1">Analog input 1 (V)</string>
+    <string name="uniout_condition_ai2">Analog input 2 (V)</string>
+    <string name="uniout_condition_gasv">Gas valve input (digital)</string>
     <string name="uniout_condition_ipw">Injector PW (ms)</string>
-    <string name="uniout_condition_ce">CE state</string>
-    <string name="uniout_condition_oftmr">Timer on/off 1 cond. (sec)</string>
-    <string name="uniout_condition_ai3">Analog input 3(V)</string>
-    <string name="uniout_condition_ai4">Analog input 4(V)</string>
-    <string name="uniout_condition_looptmr">Looper tmr. 1 cond. (sec.)</string>
-    <string name="uniout_condition_ai5">Analog input 5(V)</string>
-    <string name="uniout_condition_ai6">Analog input 6(V)</string>
-    <string name="uniout_condition_ai7">Analog input 7(V)</string>
-    <string name="uniout_condition_ai8">Analog input 8(V)</string>
-    <string name="uniout_condition_grts">GRTS (°C)</string>
+    <string name="uniout_condition_ce">Check Engine status</string>
+    <string name="uniout_condition_oftmr">Condition 1 on/off timer (s)</string>
+    <string name="uniout_condition_ai3">Analog input 3 (V)</string>
+    <string name="uniout_condition_ai4">Analog input 4 (V)</string>
+    <string name="uniout_condition_looptmr">Condition 1 cycle timer (s)</string>
+    <string name="uniout_condition_ai5">Analog input 5 (V)</string>
+    <string name="uniout_condition_ai6">Analog input 6 (V)</string>
+    <string name="uniout_condition_ai7">Analog input 7 (V)</string>
+    <string name="uniout_condition_ai8">Analog input 8 (V)</string>
+    <string name="uniout_condition_grts">Gas reducer temp. (°C)</string>
     <string name="uniout_condition_map2">MAP2 (kPa)</string>
     <string name="uniout_condition_temp2">TEMP2 (°C)</string>
     <string name="uniout_condition_input1">INPUT1 (logic)</string>
     <string name="uniout_condition_input2">INPUT2 (logic)</string>
     <string name="uniout_condition_maf">MAF (g/sec)</string>
-    <string name="uniout_condition_tps_dot">TPS dot (\%%/sec)</string>
-    <string name="uniout_condition_gps">GPS (kPa)</string>
-    <string name="uniout_condition_fps">FPS (kPa)</string>
-    <string name="uniout_condition_ops">OPS (kg/cm2)</string>
-    <string name="uniout_condition_egts">EGTS (C)</string>
-    <string name="uniout_condition_fts">FTS (C)</string>
-    <string name="uniout_condition_ots">OTS (C)</string>
+    <string name="uniout_condition_tps_dot">TPSdot (%/s)</string>
+    <string name="uniout_condition_gps">Gas pressure (kPa)</string>
+    <string name="uniout_condition_fps">Fuel pressure (kPa)</string>
+    <string name="uniout_condition_ops">Oil pressure (kg/cm²)</string>
+    <string name="uniout_condition_egts">EGT (°C)</string>
+    <string name="uniout_condition_fts">Fuel temperature (°C)</string>
+    <string name="uniout_condition_ots">Oil temperature (°C)</string>
     <string name="uniout_condition_load">Load</string>
 
     <string name="title_activity_diagnostics">Diagnostics</string>
-    <string name="diagnostics_not_supported_title">Diagnostics option disabled in your firmware or Secu-3 device not connected</string>
+    <string name="diagnostics_not_supported_title">Diagnostics are disabled in the firmware or the ECU is disconnected.</string>
 
     <string name="diag_enable_bl_de">Enable testing of BL/DE outputs</string>
     <string name="diag_enable_tach_o">Enable testing of the TACH_O output</string>
-    <string name="diag_bl_de_warning">Before testing of BL, DE outputs make sure that corresp. jumpers are opened!\nWARNING! Displayed inputs\' values are on the MCU lines, not on the external connector (there are differences)</string>
+    <string name="diag_bl_de_warning">Before testing the BL and DE outputs, make sure the corresponding jumpers are open.\nWarning! The input readings are taken at the microcontroller pins and may differ from those at the external connector.</string>
 
-    <string name="choose_bluetooth_adapter">Choose Bluetooth adapter in the settings</string>
+    <string name="choose_bluetooth_adapter">Select a Bluetooth adapter in settings</string>
 
 
     <string name="units_empty" translatable="false"> </string>
     <string name="units_rpm">rpm</string>
     <string name="units_liter">L</string>
-    <string name="units_cc_per_min">cc/min</string>
+    <string name="units_cc_per_min">cm³/min</string>
     <string name="units_hertz">Hz</string>
     <string name="units_degree">°</string>
     <string name="units_degree_word">degr.</string>
@@ -317,7 +317,7 @@
     <string name="units_kpa_per_sec">kPa/sec</string>
     <string name="units_volts">V</string>
     <string name="units_ms">ms</string>
-    <string name="units_ms_per_stroke">ms/s</string>
+    <string name="units_ms_per_stroke">ms/stroke</string>
     <string name="units_percents">%</string>
     <string name="units_percent_per_volts">%/V</string>
     <string name="units_percent_per_second">%/sec</string>
@@ -329,19 +329,19 @@
     <string name="units_km_h">km/h</string>
     <string name="units_km">km</string>
     <string name="units_curve_n">Curve N</string>
-    <string name="units_l_per_100km">L/100km</string>
+    <string name="units_l_per_100km">L/100 km</string>
     <string name="units_gram_per_second">g/sec</string>
-    <string name="units_kg_per_cm2">kg/cm2</string>
-    <string name="units_torque_nm">Nm</string>
+    <string name="units_kg_per_cm2">kg/cm²</string>
+    <string name="units_torque_nm">N·m</string>
 
 
-    <string name="maximum_step_frequency_at_init">Maximum STEP frequency at init</string>
+    <string name="maximum_step_frequency_at_init">Max. step rate at initialization</string>
     <string name="sensors_tab_title">Sensors</string>
-    <string name="enable_bluetooth_to_start_work">Enable bluetooth to start work</string>
+    <string name="enable_bluetooth_to_start_work">Turn on Bluetooth and tap Try again</string>
     <string name="try_again">Try again</string>
-    <string name="secu_device_is_not_selected">Bluetooth device is not selected</string>
+    <string name="secu_device_is_not_selected">No Bluetooth device selected</string>
     <string name="select_bluetooth_device">Select Bluetooth device</string>
-    <string name="bluetooth_device_not_valid">Previously configured Bluetooth device not valid</string>
+    <string name="bluetooth_device_not_valid">The previously selected Bluetooth device is no longer valid</string>
     <string name="open_settings">Open settings</string>
 
 
@@ -448,28 +448,28 @@
     </string-array>
 
     <string name="params_tab_start_title">Start</string>
-    <string name="params_tab_angles_title">Angles</string>
-    <string name="params_tab_idling_title">Idling</string>
+    <string name="params_tab_angles_title">Ignition timing</string>
+    <string name="params_tab_idling_title">Idle control</string>
     <string name="params_tab_functions_title">Functions</string>
     <string name="params_tab_temperature_title">Temperature</string>
     <string name="params_tab_fuel_cutoff_title">Fuel cutoff</string>
-    <string name="params_tab_adc_errors_corr_title">ADC Errors Corr.</string>
+    <string name="params_tab_adc_errors_corr_title">ADC correction</string>
     <string name="params_tab_ckps_title">CKPS</string>
     <string name="params_tab_knock_title">Knock</string>
     <string name="params_tab_miscellaneous_title">Miscellaneous</string>
     <string name="params_tab_choke_control_title">Choke control</string>
     <string name="params_tab_security_title">Security</string>
     <string name="params_tab_universal_outputs_title">Universal outputs</string>
-    <string name="params_tab_fuel_injection_title">Fuel injection</string>
+    <string name="params_tab_fuel_injection_title">Injection</string>
     <string name="params_tab_lambda_control_title">Lambda control</string>
     <string name="params_tab_acceleration_title">Acceleration</string>
-    <string name="params_tab_gas_dose_title">Gas dose</string>
+    <string name="params_tab_gas_dose_title">Gas metering</string>
     <string name="params_tab_ltft_title">LTFT</string>
-    <string name="params_tab_el_throttle_title">El. throttle</string>
+    <string name="params_tab_el_throttle_title">E-throttle</string>
 
 
-    <string name="idlreg_iac_dead_band_title">IAC dead band</string>
-    <string name="empty_logs_list">You have no recorded logs yet</string>
+    <string name="idlreg_iac_dead_band_title">IAC deadband</string>
+    <string name="empty_logs_list">No logs recorded yet</string>
     <string name="logs_title">Logs</string>
     <string name="share_log_file">Share log file</string>
     <string name="log_share_unavailable">The log file is no longer available.</string>
@@ -482,12 +482,12 @@
     <string name="log_delete_failed">Could not delete the log file</string>
     <string name="pref_log_export_directory_title">Log export folder</string>
     <string name="pref_log_export_directory_default">Downloads/Secu3</string>
-    <string name="log_start_writing">Start writing</string>
+    <string name="log_start_writing">Start recording</string>
     <string name="sensor_logger_io_error">Could not write the sensor log. Check available storage and try again.</string>
     <string name="stop">Stop</string>
-    <string name="mark_1">Insert mark 1</string>
-    <string name="mark_2">Insert mark 2</string>
-    <string name="mark_3">Insert mark 3</string>
+    <string name="mark_1">Add mark 1</string>
+    <string name="mark_2">Add mark 2</string>
+    <string name="mark_3">Add mark 3</string>
     <string name="dialog_confirm_delete_log_file_title">Delete log file</string>
     <string name="dialog_confirm_delete_log_message">Delete this log file?\n\n%1$s</string>
     <string name="logs_read_error">Unable to read the log list.</string>
@@ -505,23 +505,23 @@
     <string name="sensors_frag_absolute_pressure_turbo_label">Absolute pressure (turbo)</string>
     <string name="sensors_frag_voltage_label">Voltage</string>
     <string name="sensors_frag_coolant_temperature_label">Coolant temperature</string>
-    <string name="sensors_frag_advance_angle_label">Advance angle</string>
+    <string name="sensors_frag_advance_angle_label">Ignition advance</string>
     <string name="sensors_frag_knock_retard_label">Knock retard</string>
     <string name="sensors_frag_knock_signal_label">Knock signal</string>
     <string name="sensors_frag_air_flow_label">Air flow</string>
-    <string name="sensors_frag_throttle_gate_label">Throttle gate</string>
+    <string name="sensors_frag_throttle_gate_label">Throttle position</string>
     <string name="sensors_frag_input_1_label">Input 1</string>
     <string name="sensors_frag_input_2_label">Input 2</string>
-    <string name="sensors_frag_iac_valve_label">IAC valve</string>
+    <string name="sensors_frag_iac_valve_label">Choke/IAC</string>
     <string name="sensors_frag_gas_dispenser_label">"Gas dispenser"</string>
-    <string name="sensors_frag_synthetic_load_label">Synthetic load:</string>
+    <string name="sensors_frag_synthetic_load_label">Synthetic load</string>
     <string name="sensors_frag_vehicle_speed_label">Vehicle speed</string>
     <string name="sensors_frag_distance_label">Distance</string>
-    <string name="sensors_frag_fuel_consumption_hz_label">Fuel consumption</string>
+    <string name="sensors_frag_fuel_consumption_hz_label">Fuel flow signal</string>
     <string name="sensors_frag_intake_air_temp_label">Intake air temperature</string>
-    <string name="sensors_frag_ego_correction_label">EGO corr.1</string>
-    <string name="sensors_frag_injection_pw_label">Injection PW</string>
-    <string name="sensors_frag_tps_dot_label">TPS dot</string>
+    <string name="sensors_frag_ego_correction_label">EGO correction 1</string>
+    <string name="sensors_frag_injection_pw_label">Injector PW</string>
+    <string name="sensors_frag_tps_dot_label">TPSdot</string>
     <string name="sensors_frag_map2_label">MAP 2</string>
     <string name="sensors_frag_diff_pressure_label">Diff. pressure</string>
     <string name="sensors_frag_iat2_label">IAT 2</string>
@@ -533,47 +533,47 @@
     <string name="sensors_frag_oil_pressure_label">Oil pressure</string>
     <string name="sensors_frag_injector_duty_label">Injector duty</string>
     <string name="sensors_frag_maf_label">MAF</string>
-    <string name="sensors_frag_fan_duty_label">Fan`s duty</string>
-    <string name="sensors_frag_map_dot_label">MAP dot</string>
+    <string name="sensors_frag_fan_duty_label">Fan duty cycle</string>
+    <string name="sensors_frag_map_dot_label">MAPdot</string>
     <string name="sensors_frag_fuel_temp_label">Fuel temperature</string>
-    <string name="sensors_frag_ego_correction2_label">EGO corr.2</string>
+    <string name="sensors_frag_ego_correction2_label">EGO correction 2</string>
     <string name="sensors_frag_afr_difference_label">AFR difference</string>
-    <string name="sensors_frag_afr_difference2_label">AFR difference 2 </string>
-    <string name="sensors_frag_begin_inj_phase_label">Begin inj. phase</string>
-    <string name="sensors_frag_end_inj_phase_label">End inj. phase</string>
-    <string name="wbo_afr_tabl">WBO AFR TABL.</string>
+    <string name="sensors_frag_afr_difference2_label">AFR difference 2</string>
+    <string name="sensors_frag_begin_inj_phase_label">Injection start angle</string>
+    <string name="sensors_frag_end_inj_phase_label">Injection end angle</string>
+    <string name="wbo_afr_tabl">Target AFR</string>
     <string name="sensors_frag_wbo_afr_2_label">WBO AFR 2</string>
     <string name="sensors_frag_gas_pressure_label">Gas pressure</string>
     <string name="sensors_frag_fuel_pressure_label">Fuel pressure</string>
     <string name="sensors_frag_acceleration_pedal_sensor_label">APPS</string>
-    <string name="sensors_frag_oil_temperature_sensor_label">Oil Temp</string>
-    <string name="sensors_frag_estimated_torque_label">Estimated Torque</string>
-    <string name="sensors_frag_requested_torque_label">Requested Torque</string>
+    <string name="sensors_frag_oil_temperature_sensor_label">Oil temperature</string>
+    <string name="sensors_frag_estimated_torque_label">Estimated torque</string>
+    <string name="sensors_frag_requested_torque_label">Requested torque</string>
     <string name="sensors_status_accessibility_on">On</string>
     <string name="sensors_status_accessibility_off">Off</string>
     <string name="sensors_status_accessibility_unavailable">Unavailable</string>
     <string name="sensors_frag_status_gas_valve_label">Gas valve</string>
     <string name="sensors_frag_status_throttle_label">Throttle</string>
-    <string name="sensors_frag_status_fl_fuel_label">Fl fuel</string>
+    <string name="sensors_frag_status_fl_fuel_label">Fuel on overrun</string>
     <string name="sensors_frag_status_power_valve_label">Power valve</string>
-    <string name="sensors_frag_status_univ_out_6_label">Univ. Out. 6</string>
-    <string name="sensors_frag_status_univ_out_5_label">Univ. Out. 5</string>
-    <string name="sensors_frag_status_univ_out_4_label">Univ. Out. 4</string>
-    <string name="sensors_frag_status_univ_out_3_label">Univ. Out. 3</string>
-    <string name="sensors_frag_status_univ_out_2_label">Univ. Out. 2</string>
-    <string name="sensors_frag_status_univ_out_1_label">Univ. Out. 1</string>
+    <string name="sensors_frag_status_univ_out_6_label">Univ. output 6</string>
+    <string name="sensors_frag_status_univ_out_5_label">Univ. output 5</string>
+    <string name="sensors_frag_status_univ_out_4_label">Univ. output 4</string>
+    <string name="sensors_frag_status_univ_out_3_label">Univ. output 3</string>
+    <string name="sensors_frag_status_univ_out_2_label">Univ. output 2</string>
+    <string name="sensors_frag_status_univ_out_1_label">Univ. output 1</string>
     <string name="sensors_frag_status_iac_closed_loop_label">IAC closed loop</string>
-    <string name="sensors_frag_status_afterstart_enr_label">Afterstart enr.</string>
+    <string name="sensors_frag_status_afterstart_enr_label">After-start enrichment</string>
     <string name="sensors_frag_status_input_epas_label">Input EPAS_I</string>
     <string name="sensors_frag_status_input_cond_label">Input COND_I</string>
     <string name="sensors_frag_status_input_ign_label">Input IGN_I</string>
-    <string name="sensors_frag_status_system_locked_label">System locked.</string>
-    <string name="sensors_frag_status_flood_clear_mode_label">Flood clear mode.</string>
-    <string name="sensors_frag_status_starter_blocking_label">Starter blocking</string>
+    <string name="sensors_frag_status_system_locked_label">System locked</string>
+    <string name="sensors_frag_status_flood_clear_mode_label">Flood clear mode</string>
+    <string name="sensors_frag_status_starter_blocking_label">Starter lockout</string>
     <string name="sensors_frag_status_cooling_fan_label">Cooling fan</string>
     <string name="sensors_frag_status_check_engine_label">Check Engine</string>
-    <string name="sensors_frag_status_rev_lim_fuel_cut_label">Rev. lim. fuel cut.</string>
-    <string name="sensors_frag_status_ae_label">AE.</string>
+    <string name="sensors_frag_status_rev_lim_fuel_cut_label">Rev limiter fuel cut</string>
+    <string name="sensors_frag_status_ae_label">Accel. enrichment</string>
     <string name="sensors_frag_status_gpa4_input_label">GPA4_I input</string>
     <string name="sensors_frag_status_input1_label">INPUT1 input</string>
     <string name="sensors_frag_status_input2_label">INPUT2 input</string>
@@ -582,9 +582,9 @@
     <string name="sensors_frag_status_refprs_i_label">REFPRS_I input</string>
     <string name="sensors_frag_status_altrn_i_label">ALTRN_I input</string>
     <string name="raw_sensors_frag_map_sensor_label">MAP sensor</string>
-    <string name="raw_sensors_frag_voltage_label">Voltage</string>
-    <string name="raw_sensors_frag_coolant_sensor_label">Coolant sensor</string>
-    <string name="raw_sensors_frag_knock_signal_lavel_label">Knock signal lavel</string>
+    <string name="raw_sensors_frag_voltage_label">Supply voltage</string>
+    <string name="raw_sensors_frag_coolant_sensor_label">Coolant temperature sensor</string>
+    <string name="raw_sensors_frag_knock_signal_lavel_label">Knock signal level</string>
     <string name="raw_sensors_frag_throttle_position_sensor_label">Throttle position sensor</string>
     <string name="raw_sensors_frag_add_io1_input_label">Input ADD_I1</string>
     <string name="raw_sensors_frag_add_io2_input_label">Input ADD_I2</string>
@@ -614,42 +614,42 @@
     <string name="dashboard_warning_knock">Knock</string>
     <string name="dashboard_indicator_fan">Fan</string>
 
-    <string name="service_working_in_background">Secu3Droid working in background</string>
+    <string name="service_working_in_background">Secu3Droid is running in the background</string>
     <string name="exit">Exit</string>
-    <string name="select_gauge_to_add">Select gauge to add</string>
-    <string name="select_gauge">Select another gauge</string>
-    <string name="select_indicator_to_add">Select indicator to add</string>
+    <string name="select_gauge_to_add">Select a gauge to add</string>
+    <string name="select_gauge">Select a replacement gauge</string>
+    <string name="select_indicator_to_add">Select an indicator to add</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>
     <string name="parameter_command_queued">Command queued for sending.</string>
     <string name="parameter_write_rejected">Could not send parameters.</string>
     <string name="parameter_write_failed">Failed to write parameters to the ECU.</string>
     <string name="new_version_available">New version available</string>
-    <string name="the_version_is_available_do_you_want_to_download">The version %1$s is available.\nDo you want to download?</string>
+    <string name="the_version_is_available_do_you_want_to_download">Version %1$s is available.\nDownload it now?</string>
     <string name="download">Download</string>
     <string name="remind_me_later">Remind me later</string>
     <string name="switch_view">Switch view</string>
-    <string name="enable_old_sensors_view">Enable old sensors view</string>
+    <string name="enable_old_sensors_view">Use the old Sensors layout</string>
     <string name="sensor_gauge_style">Gauge style</string>
     <string name="sensor_gauge_style_current">Classic</string>
     <string name="sensor_gauge_style_precise_arc">Precise arc</string>
     <string name="sensor_gauge_style_thin_needle">Thin needle</string>
     <string name="parameter_eeprom_save">Save to EEPROM</string>
     <string name="parameter_eeprom_confirmed">The ECU confirmed that parameters were saved to EEPROM.</string>
-    <string name="parameter_eeprom_lost">Connection lost. The EEPROM status is unknown.</string>
+    <string name="parameter_eeprom_lost">Connection lost. It is unclear whether the parameters were saved to EEPROM.</string>
     <string name="parameter_eeprom_exit_title">Save parameters to EEPROM?</string>
     <string name="parameter_eeprom_exit_message">Changes may be lost when the ECU is powered off. Leaving does not undo changes already sent.</string>
     <string name="parameter_eeprom_leave">Leave without saving</string>
     <string name="saving">Saving</string>
-    <string name="disconnect_device">Disconnect Device</string>
-    <string name="disconnect_device_msg">Are you sure you want to disconnect the device?</string>
+    <string name="disconnect_device">Disconnect device</string>
+    <string name="disconnect_device_msg">Disconnect the device?</string>
     <string name="what_s_new">What\'s new</string>
     <string name="connect">Connect</string>
     <string name="usb_device_detected">USB device detected</string>
     <string name="usb_ignition_required">Turn on the ignition to connect</string>
     <string name="usb_connection_failed">Could not connect via USB. Check the cable and device power.</string>
     <string name="usb_connection_lost">USB connection lost</string>
-    <string name="unknown_device">Unknown Device</string>
+    <string name="unknown_device">Unknown device</string>
     <string name="bluetooth_paired_devices">Paired Bluetooth devices</string>
     <string name="bluetooth_no_paired_devices">No paired devices</string>
     <string name="bluetooth_pair_first">Pair your ECU adapter in Android Bluetooth settings, then return to this app to select it.</string>
@@ -660,9 +660,9 @@
     <string name="bluetooth_search_timeout_message">Make sure your ECU adapter is powered on and discoverable. Try searching again?</string>
     <string name="clear_all_errors">Clear saved errors</string>
     <string name="dialog_confirm_clear_errors_message">Are you sure you want to clear the saved ECU error history? Active faults may be recorded again.</string>
-    <string name="errors_title_ecu">ECU Errors</string>
-    <string name="errors_saved_read_timeout">Saved ECU errors did not arrive.</string>
-    <string name="errors_active_read_timeout">Active ECU errors did not arrive.</string>
+    <string name="errors_title_ecu">ECU errors</string>
+    <string name="errors_saved_read_timeout">Could not retrieve saved ECU errors.</string>
+    <string name="errors_active_read_timeout">Could not retrieve active ECU errors.</string>
     <string name="error_state_active">• Active</string>
     <string name="error_state_saved">• Saved</string>
     <string name="errors_blink_code" translatable="false">BC %1$02d</string>
@@ -684,14 +684,14 @@
     <string name="errors_help">Help with ECU errors</string>
     <string name="errors_help_text">Live errors reflect what the ECU is reporting now. Enable the brief-error option in settings to keep a fault visible for up to 500 ms after it stops being reported.\n\nSaved errors are the history stored in ECU memory. Refresh to read it again, remove individual entries, or clear the history. An active fault can be saved again until its cause is resolved.\n\nAt power-on, a closed DE jumper (DE_I connected to ground on SECU-3i) triggers an emergency EEPROM reset. This loads the reserve parameters from the firmware, restores the EEPROM map set from the first firmware set where supported, clears saved errors, and zeroes both LTFT tables where supported.\n\nBC is the blink code used by the Check Engine lamp.</string>
     <string name="close">Close</string>
-    <string name="firmware_information_title">Firmware Information</string>
+    <string name="firmware_information_title">Firmware information</string>
     <string name="firmware_enabled_capabilities">ENABLED CAPABILITIES</string>
     <string name="firmware_disabled_capabilities">DISABLED / NOT PRESENT</string>
     <string name="firmware_unknown_value">Unknown</string>
     <string name="name">Name</string>
     <string name="password">Password</string>
     <string name="test_signal_frequency_hz">Test signal frequency</string>
-    <string name="test_signal_duty">Test signal duty</string>
+    <string name="test_signal_duty">Test signal duty cycle</string>
     <string name="test_signal_title">Test signal</string>
     <string name="output_channel_title">Output channel</string>
     <string name="test_signal_frequency_label">Frequency</string>
@@ -704,9 +704,9 @@
     <string name="choke_manual_decrease">Decrease choke position</string>
     <string name="choke_manual_increase">Increase choke position</string>
     <string name="gas_dose_unavailable">These parameters are not available in your firmware</string>
-    <string name="fuel_injection_unavailable">This parameters are not available in your firmware</string>
-    <string name="gas_dose_manual_decrease">Decrease gas dose position</string>
-    <string name="gas_dose_manual_increase">Increase gas dose position</string>
+    <string name="fuel_injection_unavailable">These parameters are not available in your firmware</string>
+    <string name="gas_dose_manual_decrease">Decrease gas metering valve position</string>
+    <string name="gas_dose_manual_increase">Increase gas metering valve position</string>
     <string name="sensors_add">Add sensor</string>
     <string name="sensors_add_gauge">Add gauge</string>
     <string name="sensors_add_indicator">Add indicator</string>
@@ -720,7 +720,7 @@
     <string name="parameter_secondary_fuel_density">Secondary fuel density</string>
     <string name="parameter_fuel_density_range">Enter a value from 0.2 to 2.0.</string>
     <string name="fuel_density_unit">g/cm³</string>
-    <string name="parameter_settings_restore_defaults">Restore Defaults</string>
+    <string name="parameter_settings_restore_defaults">Restore defaults</string>
     <string name="retry">Retry</string>
     <string name="settings_group_auto_launch">Auto-launch and connection</string>
     <string name="pref_auto_connect_title">Auto-connect</string>
@@ -728,7 +728,7 @@
     <string name="auto_connect_bluetooth_unavailable">Turn on Bluetooth and tap Connect on the start screen.</string>
     <string name="pref_dashboard_mode_title">Dashboard mode</string>
     <string name="pref_dashboard_mode_summary">Open the dashboard at startup, enable auto-connect and keep the dashboard visible when offline.</string>
-    <string name="bluetooth_auto_launch">Open Secu3droid and connect when the ECU is detected</string>
+    <string name="bluetooth_auto_launch">Open Secu3Droid and connect when the ECU is detected</string>
     <string name="bluetooth_auto_launch_summary">Requires a previously selected adapter that connects automatically or advertises over Bluetooth LE.</string>
     <string name="bluetooth_setup_failed">Bluetooth setup could not finish. Turn on Bluetooth and Location, and select your ECU on the start screen.</string>
 </resources>

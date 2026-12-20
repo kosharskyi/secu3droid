@@ -3,41 +3,41 @@
 <resources>
     <string name="preferences_storage_error">Не вдалося отримати доступ до збережених налаштувань.</string>
     <string name="numeric_edit_invalid_value">Введіть значення в допустимому діапазоні</string>
-    <string name="misc_choose_baud">Вибрати швидкість передачі</string>
+    <string name="misc_choose_baud">Виберіть швидкість передавання</string>
     <string name="misc_invalid_packet">Цей набір параметрів не можна безпечно надіслати. Спочатку виправте діапазон повітряного потоку EVAP.</string>
     <string name="app_name">Secu3Droid</string>
     <string name="title_activity_param">Параметри</string>
     <string name="menu_param">Параметри</string>
 
-    <string name="pref_bluetooth_device_title">Вибір пристрою Bluetooth</string>
+    <string name="pref_bluetooth_device_title">Вибрати пристрій Bluetooth</string>
     <string name="pref_bluetooth_device_summary">Поточний пристрій: %s</string>
-    <string name="pref_connection_retries_title">Спроби Bluetooth-з’єднання</string>
-    <string name="pref_connection_retries_summary">Спроб Bluetooth-з’єднання вручну: %s</string>
+    <string name="pref_connection_retries_title">Кількість спроб підключення через Bluetooth</string>
+    <string name="pref_connection_retries_summary">Кількість спроб під час підключення вручну: %s</string>
     <string name="pref_write_log_title">Показувати кнопки запису логу</string>
-    <string name="pref_write_log_summary">Показувати кнопки запуску, зупинки та позначок на екрані сенсорів</string>
-    <string name="pref_always_write_log_title">Записувати лог автоматично при під’єднанні до ЕБУ</string>
-    <string name="pref_always_write_log_summary">Починати запис після прийняття запиту підключення, продовжувати у тому самому файлі під час повторних спроб і завершувати після зупинки сеансу</string>
-    <string name="pref_write_binary_log_title">Записувати лог в бінарному форматі (s3l)</string>
-    <string name="pref_log_csv_write_title">Заголовок в CSV лог файлі</string>
-    <string name="pref_log_csv_delimeter_title">Символ-роздільник логу</string>
-    <string name="pref_wakelock_title">Дозволити роботу у фоні</string>
-    <string name="pref_wakelock_summary">Підтримує з’єднання USB і Bluetooth та запис логів, коли застосунок у фоні</string>
+    <string name="pref_write_log_summary">Показувати на екрані «Датчики» кнопки початку й зупинки запису та додавання міток</string>
+    <string name="pref_always_write_log_title">Автоматично починати запис під час підключення до ЕБУ</string>
+    <string name="pref_always_write_log_summary">Запис починається, коли застосунок приймає запит на підключення. Під час повторних спроб запис триває в тому самому файлі до завершення сеансу.</string>
+    <string name="pref_write_binary_log_title">Записувати логи у двійковому форматі (S3L)</string>
+    <string name="pref_log_csv_write_title">Додавати назви стовпців до текстових логів (CSV)</string>
+    <string name="pref_log_csv_delimeter_title">Роздільник полів логу</string>
+    <string name="pref_wakelock_title">Дозволити роботу у фоновому режимі</string>
+    <string name="pref_wakelock_summary">Підтримувати з’єднання через USB і Bluetooth та запис логів у фоновому режимі</string>
     <string name="connection_notifications_title">Сповіщення про з’єднання</string>
     <string name="connection_notifications_enabled">Сповіщення дозволені</string>
     <string name="connection_notifications_disabled">Сповіщення вимкнені. Натисніть, щоб дозволити їх.</string>
     <string name="connection_notifications_rationale_title">Показувати сповіщення про з’єднання</string>
-    <string name="connection_notifications_rationale_message">Android приховує сповіщення сервісу фонового з’єднання, доки ви не дозволите сповіщення. Якщо відмовити, з’єднання може продовжуватися.</string>
+    <string name="connection_notifications_rationale_message">Android потребує дозволу, щоб показувати сповіщення про з’єднання. Навіть у разі відмови з’єднання може залишатися активним.</string>
     <string name="connection_notifications_allow">Дозволити</string>
     <string name="connection_notifications_settings_title">Увімкніть сповіщення в системних налаштуваннях</string>
-    <string name="connection_notifications_settings_message">Керуйте сповіщеннями Secu3droid у системних налаштуваннях програми Android.</string>
+    <string name="connection_notifications_settings_message">Налаштуйте сповіщення Secu3Droid у налаштуваннях Android.</string>
     <string name="connection_notifications_open_settings">Відкрити налаштування</string>
     <string name="connection_notification_channel">Фоновий сервіс</string>
     <string name="pref_keep_screen_title">Не вимикати екран</string>
-    <string name="pref_keep_screen_summary">Екран залишається ввімкненим</string>
+    <string name="pref_keep_screen_summary">Екран залишається ввімкненим, поки застосунок відкритий</string>
     <string name="pref_about_title">Про програму</string>
 
-    <string name="msg_bluetooth_disabled">Bluetooth відключений</string>
-    <string name="status_connecting">Підключається</string>
+    <string name="msg_bluetooth_disabled">Bluetooth вимкнено</string>
+    <string name="status_connecting">Підключення</string>
     <string name="title_activity_errors">Помилки</string>
     <string name="title_activity_settings">Налаштування</string>
     <string name="menu_errors">Помилки</string>
@@ -51,9 +51,9 @@
     <string name="menu_preferences">Налаштування</string>
     <string name="menu_secu_logs">Логи Secu</string>
     <string name="menu_exit">Вихід</string>
-    <string name="menu_raw_sensors">Сирі значення</string>
+    <string name="menu_raw_sensors">Необроблені дані</string>
     <string name="menu_diagnostics">Діагностика</string>
-    <string name="menu_diagnostics_warning_title">Вимкніть котушки запалювання перед входом в діагностичний режим, інакше можливе їх пошкодження!</string>
+    <string name="menu_diagnostics_warning_title">Увага! Перед входом у режим діагностики від’єднайте котушки запалювання, щоб не пошкодити їх.\nПеред перевіркою виходів BL і DE переконайтеся, що відповідні перемички розімкнено.\nНа екрані показано значення на виводах мікроконтролера. Вони можуть відрізнятися від значень на зовнішньому роз’ємі.</string>
     <string name="about_version">Версія %1$s</string>
     <string name="about_copyright_1">Copyright © %d Віталій Кошарський</string>
     <string name="about_copyright_2">Copyright © %d Secu3Droid Project</string>
@@ -74,8 +74,8 @@
     <string name="bluetooth_permission_denied">Для підключення до ЕБУ через Bluetooth потрібні дозволи.</string>
     <string name="bluetooth_settings_unavailable">Не вдалося відкрити налаштування застосунку.</string>
 
-    <string name="download_manager_permission_rationale_title">Потрібно надати дозволи на завантаження</string>
-    <string name="download_manager_permission_rationale_message">Це обмеження операційної системи, запитувати доступ до пам’яті для завантаження файлів</string>
+    <string name="download_manager_permission_rationale_title">Дозвольте доступ до сховища, щоб завантажити оновлення</string>
+    <string name="download_manager_permission_rationale_message">Android вимагає доступу до сховища для збереження завантаженого файлу.</string>
 
     <string-array name="diagnostics_fragments_title">
         <item>Входи</item>
@@ -96,14 +96,14 @@
 
     <string-array name="accel_enrichment_types">
         <item>Прискорювальний насос</item>
-        <item>По часу</item>
+        <item>За часом</item>
     </string-array>
 
     <string-array name="accel_wallwet_types">
         <item>Вимкнено</item>
         <item>X-tau бензин</item>
         <item>X-tau газ</item>
-        <item>X-tau бенз. і газ</item>
+        <item>X-tau бензин і газ</item>
     </string-array>
 
     <string-array name="load_measurement_items">
@@ -115,46 +115,56 @@
     </string-array>
 
     <string-array name="barocorr_items">
-        <item>Відключена</item>
-        <item>Статичка MAP1</item>
+        <item>Вимкнено</item>
+        <item>Статична MAP1</item>
         <item>Динамічна MAP1</item>
         <item>Динамічна MAP2</item>
     </string-array>
 
+    <string-array name="csv_delimeters">
+        <item>\",\" Кома</item>
+        <item>\";\" Крапка з комою</item>
+        <item>\":\" Двокрапка</item>
+        <item>\"+\" Плюс</item>
+        <item>\"-\" Мінус</item>
+        <item>\"*\" Зірочка</item>
+        <item>\"|\" Вертикальна риска</item>
+    </string-array>
+
     <string-array name="errors_ecu_errors_names">
-        <item>Збої в роботі ДПКВ - помилки синхронізації</item>
+        <item>Помилка синхронізації ДПКВ</item>
         <item>Параметри в EEPROM пошкоджені (CRC)</item>
         <item>Код прошивки пошкоджений (CRC)</item>
         <item>Процесор детонації не відповідає</item>
-        <item>Виявлялася детонація</item>
-        <item>Несправність або неправильна робота ДАТ</item>
-        <item>Несправність або неправильна робота ДТОР</item>
-        <item>Ненормальна напруга бортової мережі</item>
-        <item>Управління часом накопичення енергії КЗ</item>
-        <item>Несправність або неправильна робота ДФ</item>
-        <item>Несправність або неправильні показники ДПДЗ</item>
+        <item>Виявлено детонацію</item>
+        <item>Несправність датчика абсолютного тиску</item>
+        <item>Несправність датчика температури охолоджувальної рідини</item>
+        <item>Напруга бортової мережі поза нормою</item>
+        <item>Помилка керування часом накопичення енергії котушки запалювання</item>
+        <item>Несправність датчика фаз</item>
+        <item>Несправність або неправильні покази ДПДЗ</item>
         <item>Несправність датчика на вході ADD_I1</item>
         <item>Несправність датчика на вході ADD_I2</item>
         <item>Несправність датчика на вході ADD_I3</item>
         <item>Несправність датчика на вході ADD_I4</item>
-        <item>Старт прошивки (перезапуск процесора)</item>
+        <item>Запуск прошивки (перезапуск процесора)</item>
         <item>Несправність датчика на вході ADD_I5</item>
         <item>Несправність датчика на вході ADD_I6</item>
         <item>Несправність датчика на вході ADD_I7</item>
         <item>Несправність датчика на вході ADD_I8</item>
-        <item>Занизький тиск масла</item>
+        <item>Дуже низький тиск оливи</item>
         <item>Дані таблиць в EEPROM пошкоджені (CRC)</item>
-        <item>Перевищення межі продуктивності форсунки</item>
-        <item>Дані таблиці навчання в EEPROM пошкоджені</item>
-        <item>Відмова крокового двигуна РХХ</item>
-        <item>Несправність електронної педалі газу</item>
+        <item>Досягнуто межі завантаження форсунки</item>
+        <item>Дані таблиці LTFT в EEPROM пошкоджено</item>
+        <item>Помилка драйвера крокового двигуна</item>
+        <item>Несправність датчиків положення педалі акселератора</item>
     </string-array>
 
     <string-array name="logical_functions">
         <item>АБО</item>
-        <item>I</item>
+        <item>І</item>
         <item>ВИКЛЮЧНЕ АБО</item>
-        <item>2 умова</item>
+        <item>Умова 2</item>
         <item>Відсутня</item>
     </string-array>
 
@@ -166,61 +176,61 @@
     </string-array>
 
     <string name="uniout_condition_cts">ДТОР (°C)</string>
-    <string name="uniout_condition_rpm">Оберти (хв-1)</string>
+    <string name="uniout_condition_rpm">Оберти двигуна (об/хв)</string>
     <string name="uniout_condition_map">ДАТ (кПа)</string>
-    <string name="uniout_condition_ubat">Напруга (В)</string>
-    <string name="uniout_condition_carb">Кінцевик карбюратора (логiч.)</string>
+    <string name="uniout_condition_ubat">Напруга бортової мережі (В)</string>
+    <string name="uniout_condition_carb">Кінцевик карбюратора (лог.)</string>
     <string name="uniout_condition_vspd">Швидкість (км/год)</string>
     <string name="uniout_condition_airfl">Витрата повітря (0..16)</string>
-    <string name="uniout_condition_tmr">Таймер (секунд)</string>
-    <string name="uniout_condition_ittmr">Таймер по включенню запалювання (сек)</string>
-    <string name="uniout_condition_estmr">Таймер по включенню двигуна (сек)</string>
-    <string name="uniout_condition_cpos">Положення ПЗ/РХХ (\%%)</string>
+    <string name="uniout_condition_tmr">Таймер (с)</string>
+    <string name="uniout_condition_ittmr">Час від увімкнення запалювання (с)</string>
+    <string name="uniout_condition_estmr">Час від запуску двигуна (с)</string>
+    <string name="uniout_condition_cpos">Положення ПЗ/РХХ (%)</string>
     <string name="uniout_condition_aang">КВЗ (°КВ)</string>
     <string name="uniout_condition_klev">Детонація (В)</string>
-    <string name="uniout_condition_tps">ДПДЗ (\%%)</string>
-    <string name="uniout_condition_ats">ДТП (°C)</string>
-    <string name="uniout_condition_ai1">Аналоговий вхід 1(В)</string>
-    <string name="uniout_condition_ai2">Аналоговий вхід 2(В)</string>
-    <string name="uniout_condition_gasv">Газовий клапан (логiч)</string>
-    <string name="uniout_condition_ipw">Тривалість уприскування (мс)</string>
-    <string name="uniout_condition_ce">Стан CE</string>
-    <string name="uniout_condition_oftmr">Таймер по включенню/виключенню 1 умови (сек)</string>
-    <string name="uniout_condition_ai3">Аналоговий вхід 3(В)</string>
-    <string name="uniout_condition_ai4">Аналоговий вхід 4(В)</string>
-    <string name="uniout_condition_looptmr">Зацикл. таймер 1 умов. (сек.)</string>
-    <string name="uniout_condition_ai5">Аналоговий вхід 5(В)</string>
-    <string name="uniout_condition_ai6">Аналоговий вхід 6(В)</string>
-    <string name="uniout_condition_ai7">Аналоговий вхід 7(В)</string>
-    <string name="uniout_condition_ai8">Аналоговий вхід 8(В)</string>
-    <string name="uniout_condition_grts">ДТ Газ. Ред (°C)</string>
+    <string name="uniout_condition_tps">Положення дроселя (%)</string>
+    <string name="uniout_condition_ats">Темп. на впуску (°C)</string>
+    <string name="uniout_condition_ai1">Аналоговий вхід 1 (В)</string>
+    <string name="uniout_condition_ai2">Аналоговий вхід 2 (В)</string>
+    <string name="uniout_condition_gasv">Вхід газового клапана (лог.)</string>
+    <string name="uniout_condition_ipw">Тривалість впорскування (мс)</string>
+    <string name="uniout_condition_ce">Стан Check Engine</string>
+    <string name="uniout_condition_oftmr">Таймер увімкнення й вимкнення умови 1 (с)</string>
+    <string name="uniout_condition_ai3">Аналоговий вхід 3 (В)</string>
+    <string name="uniout_condition_ai4">Аналоговий вхід 4 (В)</string>
+    <string name="uniout_condition_looptmr">Циклічний таймер умови 1 (с)</string>
+    <string name="uniout_condition_ai5">Аналоговий вхід 5 (В)</string>
+    <string name="uniout_condition_ai6">Аналоговий вхід 6 (В)</string>
+    <string name="uniout_condition_ai7">Аналоговий вхід 7 (В)</string>
+    <string name="uniout_condition_ai8">Аналоговий вхід 8 (В)</string>
+    <string name="uniout_condition_grts">Темп. редуктора (°C)</string>
     <string name="uniout_condition_map2">ДАТ2 (кПа)</string>
     <string name="uniout_condition_temp2">TEMP2 (°C)</string>
     <string name="uniout_condition_input1">INPUT1 (логіч.)</string>
     <string name="uniout_condition_input2">INPUT2 (логіч.)</string>
     <string name="uniout_condition_maf">ДМВП (г/сек)</string>
-    <string name="uniout_condition_tps_dot">Швидкість ДЗ (\%%/сек)</string>
-    <string name="uniout_condition_gps">ДДГ (кПа)</string>
-    <string name="uniout_condition_fps">ДТП (кПа)</string>
-    <string name="uniout_condition_ops">ДТО (кг/см2)</string>
-    <string name="uniout_condition_egts">ДТВГ (°C)</string>
-    <string name="uniout_condition_fts">ДТП (°C)</string>
-    <string name="uniout_condition_ots">ДТО (°C)</string>
+    <string name="uniout_condition_tps_dot">Швидкість ДЗ (%/с)</string>
+    <string name="uniout_condition_gps">Тиск газу (кПа)</string>
+    <string name="uniout_condition_fps">Тиск палива (кПа)</string>
+    <string name="uniout_condition_ops">Тиск оливи (кг/см²)</string>
+    <string name="uniout_condition_egts">Темп. вихлопних газів (°C)</string>
+    <string name="uniout_condition_fts">Температура палива (°C)</string>
+    <string name="uniout_condition_ots">Температура оливи (°C)</string>
     <string name="uniout_condition_load">Навантаження</string>
 
     <string name="title_activity_diagnostics">Діагностика</string>
-    <string name="diagnostics_not_supported_title">Режим діагностики відключений в прошивці або не встановлено з\'єднання з Secu-3</string>
+    <string name="diagnostics_not_supported_title">Діагностику вимкнено в прошивці або немає з’єднання з ЕБУ.</string>
 
     <string name="diag_enable_bl_de">Ввімкнути тестування виходів BL/DE</string>
     <string name="diag_enable_tach_o">Ввімкнути тестування виходу TACH_O</string>
-    <string name="diag_bl_de_warning">Перед тестуванням виходів BL, DE переконайтесь, що перемички зняті!\nУВАГА! Значення входів відображається на виходах МК, а не на зовнішньому роз\'ємі (є відмінності).</string>
+    <string name="diag_bl_de_warning">Перед перевіркою виходів BL і DE переконайтеся, що відповідні перемички розімкнено.\nУвага! На екрані показано значення на виводах мікроконтролера. Вони можуть відрізнятися від значень на зовнішньому роз’ємі.</string>
 
-    <string name="choose_bluetooth_adapter">Виберіть пристрій Bluetooth в налаштуваннях</string>
+    <string name="choose_bluetooth_adapter">Виберіть Bluetooth-адаптер у налаштуваннях</string>
 
 
-    <string name="units_rpm">Об.хв</string>
+    <string name="units_rpm">об/хв</string>
     <string name="units_liter">Л</string>
-    <string name="units_cc_per_min">см3/хв</string>
+    <string name="units_cc_per_min">см³/хв</string>
     <string name="units_hertz">Гц</string>
     <string name="units_degree">°</string>
     <string name="units_degree_word">град.</string>
@@ -233,20 +243,20 @@
     <string name="units_kpa_per_sec">кПа/сек</string>
     <string name="units_volts">В</string>
     <string name="units_ms">мс</string>
-    <string name="units_ms_per_stroke">мс/т</string>
+    <string name="units_ms_per_stroke">мс/такт</string>
     <string name="units_percents">%</string>
     <string name="units_percent_per_volts">%/В</string>
     <string name="units_percent_per_second">%/сек</string>
     <string name="units_num">чис.</string>
     <string name="units_str">т</string>
     <string name="units_coef">коеф.</string>
-    <string name="units_km_h">км/г</string>
+    <string name="units_km_h">км/год</string>
     <string name="units_km">км</string>
     <string name="units_curve_n">Крива N</string>
-    <string name="units_l_per_100km">Л/100км</string>
+    <string name="units_l_per_100km">л/100 км</string>
     <string name="units_gram_per_second">г/сек</string>
-    <string name="units_torque_nm">Нм</string>
-    <string name="units_kg_per_cm2">кг/см2</string>
+    <string name="units_torque_nm">Н·м</string>
+    <string name="units_kg_per_cm2">кг/см²</string>
 
     <string name="params_tab_start_title">Запуск</string>
     <string name="params_tab_angles_title">КВЗ</string>
@@ -258,31 +268,31 @@
     <string name="params_tab_ckps_title">ДПКВ</string>
     <string name="params_tab_knock_title">Детонація</string>
     <string name="params_tab_miscellaneous_title">Інше</string>
-    <string name="params_tab_choke_control_title">Управління ПЗ</string>
+    <string name="params_tab_choke_control_title">Керування ПЗ</string>
     <string name="params_tab_security_title">Безпека</string>
     <string name="params_tab_universal_outputs_title">Універсальні виходи</string>
-    <string name="params_tab_fuel_injection_title">Уприскування</string>
-    <string name="params_tab_lambda_control_title">Лямбда контроль</string>
+    <string name="params_tab_fuel_injection_title">Впорскування</string>
+    <string name="params_tab_lambda_control_title">Лямбда-регулювання</string>
     <string name="params_tab_acceleration_title">Прискорення</string>
-    <string name="params_tab_gas_dose_title">Доз. газу</string>
+    <string name="params_tab_gas_dose_title">Дозатор газу</string>
     <string name="params_tab_ltft_title">LTFT</string>
     <string name="params_tab_el_throttle_title">Ел. дросель</string>
 
 
-    <string name="maximum_step_frequency_at_init">Максимальна частота при ініц.</string>
+    <string name="maximum_step_frequency_at_init">Макс. частота кроків при ініціалізації</string>
     <string name="choke_manual_control">Ручне керування</string>
     <string name="choke_settings">Налаштування</string>
     <string name="choke_test_active">Тест · УВІМК.</string>
     <string name="choke_manual_decrease">Зменшити положення заслінки</string>
     <string name="choke_manual_increase">Збільшити положення заслінки</string>
     <string name="sensors_tab_title">Датчики</string>
-    <string name="enable_bluetooth_to_start_work">Ввімкніть Bluetooth для початку роботи та натисніть \"Спробувати знову\"</string>
+    <string name="enable_bluetooth_to_start_work">Увімкніть Bluetooth і натисніть «Спробувати знову»</string>
     <string name="try_again">Спробувати знову</string>
-    <string name="secu_device_is_not_selected">Bluetooth пристрій не вибраний</string>
-    <string name="select_bluetooth_device">Вибрати Bluetooth пристрій</string>
-    <string name="bluetooth_device_not_valid">Раніше налаштований пристрій Bluetooth недійсний</string>
-    <string name="open_settings">Перейти в налаштування</string>
-    <string name="empty_logs_list">У вас поки що немає записаних логів</string>
+    <string name="secu_device_is_not_selected">Пристрій Bluetooth не вибрано</string>
+    <string name="select_bluetooth_device">Вибрати пристрій Bluetooth</string>
+    <string name="bluetooth_device_not_valid">Раніше вибраний пристрій Bluetooth недійсний</string>
+    <string name="open_settings">Відкрити налаштування</string>
+    <string name="empty_logs_list">Ще немає записаних логів</string>
     <string name="logs_title">Логи</string>
     <string name="share_log_file">Поділитися файлом логу</string>
     <string name="log_share_unavailable">Файл логу більше недоступний.</string>
@@ -298,13 +308,13 @@
     <string name="log_start_writing">Почати запис</string>
     <string name="sensor_logger_io_error">Не вдалося записати лог датчиків. Перевірте вільне місце та спробуйте ще раз.</string>
     <string name="stop">Стоп</string>
-    <string name="mark_1">Вставити маркер 1</string>
-    <string name="mark_2">Вставити маркер 2</string>
-    <string name="mark_3">Вставити маркер 3</string>
+    <string name="mark_1">Додати мітку 1</string>
+    <string name="mark_2">Додати мітку 2</string>
+    <string name="mark_3">Додати мітку 3</string>
     <string name="dialog_confirm_delete_log_file_title">Видалити файл логу</string>
     <string name="dialog_confirm_delete_log_message">Видалити цей файл логу?\n\n%1$s</string>
     <string name="logs_read_error">Не вдалося прочитати список логів.</string>
-    <string name="all_gauges_added">Усі доступні датчики вже додано.</string>
+    <string name="all_gauges_added">Усі доступні прилади вже додано.</string>
     <string name="all_charts_added">Усі доступні графіки вже додано.</string>
     <string name="all_indicators_added">Усі доступні індикатори вже додано.</string>
     <string name="numeric_decrease">Зменшити значення</string>
@@ -317,23 +327,23 @@
     <string name="sensors_frag_absolute_pressure_label">Абсолютний тиск</string>
     <string name="sensors_frag_absolute_pressure_turbo_label">Абсолютний тиск (турбо)</string>
     <string name="sensors_frag_voltage_label">Напруга</string>
-    <string name="sensors_frag_coolant_temperature_label">Температура ДТОР</string>
-    <string name="sensors_frag_advance_angle_label">Кут випередження</string>
-    <string name="sensors_frag_knock_retard_label">Корр. КВЗ від ДД</string>
+    <string name="sensors_frag_coolant_temperature_label">Температура ОР</string>
+    <string name="sensors_frag_advance_angle_label">КВЗ</string>
+    <string name="sensors_frag_knock_retard_label">Корекція КВЗ за ДД</string>
     <string name="sensors_frag_knock_signal_label">Сигнал детонації</string>
     <string name="sensors_frag_air_flow_label">Витрата повітря</string>
-    <string name="sensors_frag_throttle_gate_label">Дроссельна заслінка</string>
+    <string name="sensors_frag_throttle_gate_label">Дросельна заслінка</string>
     <string name="sensors_frag_input_1_label">Вхід 1</string>
     <string name="sensors_frag_input_2_label">Вхід 2</string>
-    <string name="sensors_frag_iac_valve_label">ВЗ/РДВ</string>
+    <string name="sensors_frag_iac_valve_label">ПЗ/РДП</string>
     <string name="sensors_frag_gas_dispenser_label">"Дозатор газу"</string>
-    <string name="sensors_frag_synthetic_load_label">Синтет. навантаження:</string>
+    <string name="sensors_frag_synthetic_load_label">Синтет. навантаження</string>
     <string name="sensors_frag_vehicle_speed_label">Швидкість авто</string>
     <string name="sensors_frag_distance_label">Пробіг</string>
-    <string name="sensors_frag_fuel_consumption_hz_label">Витрата палива</string>
-    <string name="sensors_frag_intake_air_temp_label">Температура ДТП</string>
+    <string name="sensors_frag_fuel_consumption_hz_label">Сигнал витрати палива</string>
+    <string name="sensors_frag_intake_air_temp_label">Температура на впуску</string>
     <string name="sensors_frag_ego_correction_label">λ-корекція 1</string>
-    <string name="sensors_frag_injection_pw_label">Тривалість вприску</string>
+    <string name="sensors_frag_injection_pw_label">Тривалість впорскування</string>
     <string name="sensors_frag_tps_dot_label">Швидкість ДЗ</string>
     <string name="sensors_frag_map2_label">ДАТ 2</string>
     <string name="sensors_frag_diff_pressure_label">Диф. тиск</string>
@@ -344,17 +354,17 @@
     <string name="sensors_frag_fuel_level_label">Рівень палива</string>
     <string name="sensors_frag_exhaust_gas_temp_label">Темп. вихл. газів</string>
     <string name="sensors_frag_oil_pressure_label">Тиск оливи</string>
-    <string name="sensors_frag_injector_duty_label">Навантаження форсунок</string>
+    <string name="sensors_frag_injector_duty_label">Завантаження форсунок</string>
     <string name="sensors_frag_maf_label">ДМВП</string>
-    <string name="sensors_frag_fan_duty_label">Скважність Вент.</string>
-    <string name="sensors_frag_map_dot_label">Швидкість ДАТ</string>
+    <string name="sensors_frag_fan_duty_label">ШІМ вентилятора</string>
+    <string name="sensors_frag_map_dot_label">Зміна тиску (MAPdot)</string>
     <string name="sensors_frag_fuel_temp_label">Температура палива</string>
     <string name="sensors_frag_ego_correction2_label">λ-корекція 2</string>
-    <string name="sensors_frag_afr_difference_label">Різність AFR</string>
-    <string name="sensors_frag_afr_difference2_label">Різність AFR2</string>
-    <string name="sensors_frag_begin_inj_phase_label">Фаза початку вприску</string>
-    <string name="sensors_frag_end_inj_phase_label">Фаза кінця вприску</string>
-    <string name="wbo_afr_tabl">Повітря/паливо табл.</string>
+    <string name="sensors_frag_afr_difference_label">Різниця AFR</string>
+    <string name="sensors_frag_afr_difference2_label">Різниця AFR 2</string>
+    <string name="sensors_frag_begin_inj_phase_label">Фаза початку впорскування</string>
+    <string name="sensors_frag_end_inj_phase_label">Фаза кінця впорскування</string>
+    <string name="wbo_afr_tabl">Цільове AFR</string>
     <string name="sensors_frag_wbo_afr_2_label">Повітря/паливо ШДК2</string>
     <string name="sensors_frag_gas_pressure_label">Тиск газу</string>
     <string name="sensors_frag_fuel_pressure_label">Тиск палива</string>
@@ -367,26 +377,26 @@
     <string name="sensors_status_accessibility_unavailable">Недоступно</string>
     <string name="sensors_frag_status_gas_valve_label">Газовий клапан</string>
     <string name="sensors_frag_status_throttle_label">Дросель</string>
-    <string name="sensors_frag_status_fl_fuel_label">Паливо при ПХХ</string>
+    <string name="sensors_frag_status_fl_fuel_label">Паливо на ПХХ</string>
     <string name="sensors_frag_status_power_valve_label">Клапан ЕМР</string>
-    <string name="sensors_frag_status_univ_out_6_label">Універ. 6</string>
-    <string name="sensors_frag_status_univ_out_5_label">Універ. 5</string>
-    <string name="sensors_frag_status_univ_out_4_label">Універ. 4</string>
-    <string name="sensors_frag_status_univ_out_3_label">Універ. 3</string>
-    <string name="sensors_frag_status_univ_out_2_label">Універ. 2</string>
-    <string name="sensors_frag_status_univ_out_1_label">Універ. 1</string>
-    <string name="sensors_frag_status_iac_closed_loop_label">РХХ closed loop</string>
-    <string name="sensors_frag_status_afterstart_enr_label">Збагачення після пуску</string>
+    <string name="sensors_frag_status_univ_out_6_label">Унів. вихід 6</string>
+    <string name="sensors_frag_status_univ_out_5_label">Унів. вихід 5</string>
+    <string name="sensors_frag_status_univ_out_4_label">Унів. вихід 4</string>
+    <string name="sensors_frag_status_univ_out_3_label">Унів. вихід 3</string>
+    <string name="sensors_frag_status_univ_out_2_label">Унів. вихід 2</string>
+    <string name="sensors_frag_status_univ_out_1_label">Унів. вихід 1</string>
+    <string name="sensors_frag_status_iac_closed_loop_label">Замкнений контур РДП</string>
+    <string name="sensors_frag_status_afterstart_enr_label">Післяпускове збагачення</string>
     <string name="sensors_frag_status_input_epas_label">Вхід EPAS_I</string>
     <string name="sensors_frag_status_input_cond_label">Вхід COND_I</string>
     <string name="sensors_frag_status_input_ign_label">Вхід IGN_I</string>
-    <string name="sensors_frag_status_system_locked_label">Система заблок.</string>
-    <string name="sensors_frag_status_flood_clear_mode_label">Продувка двиг.</string>
-    <string name="sensors_frag_status_starter_blocking_label">Блокув. стартера</string>
+    <string name="sensors_frag_status_system_locked_label">Систему заблоковано</string>
+    <string name="sensors_frag_status_flood_clear_mode_label">Продування двигуна</string>
+    <string name="sensors_frag_status_starter_blocking_label">Блокування стартера</string>
     <string name="sensors_frag_status_cooling_fan_label">Вентилятор</string>
     <string name="sensors_frag_status_check_engine_label">Check Engine</string>
-    <string name="sensors_frag_status_rev_lim_fuel_cut_label">Відсікання палива по звор.</string>
-    <string name="sensors_frag_status_ae_label">Збагач. при прискор.</string>
+    <string name="sensors_frag_status_rev_lim_fuel_cut_label">Відсічення палива за обертами</string>
+    <string name="sensors_frag_status_ae_label">Збагачення при прискоренні</string>
     <string name="sensors_frag_status_gpa4_input_label">Вхід GPA4_I</string>
     <string name="sensors_frag_status_input1_label">Вхід INPUT1</string>
     <string name="sensors_frag_status_input2_label">Вхід INPUT2</string>
@@ -395,11 +405,11 @@
     <string name="sensors_frag_status_refprs_i_label">Вхід REFPRS_I</string>
     <string name="sensors_frag_status_altrn_i_label">Вхід ALTRN_I</string>
     
-    <string name="raw_sensors_frag_map_sensor_label">Датчик абсолютного Тиску</string>
+    <string name="raw_sensors_frag_map_sensor_label">Датчик абсолютного тиску</string>
     <string name="raw_sensors_frag_voltage_label">Напруга бортової мережі</string>
     <string name="raw_sensors_frag_coolant_sensor_label">Датчик температури ОР</string>
     <string name="raw_sensors_frag_knock_signal_lavel_label">Рівень сигналу детонації</string>
-    <string name="raw_sensors_frag_throttle_position_sensor_label">Датчик полож. дрос. заслінки</string>
+    <string name="raw_sensors_frag_throttle_position_sensor_label">Датчик положення дроселя</string>
     <string name="raw_sensors_frag_add_io1_input_label">Вхід ADD_I1</string>
     <string name="raw_sensors_frag_add_io2_input_label">Вхід ADD_I2</string>
     <string name="raw_sensors_frag_add_io3_input_label">Вхід ADD_I3</string>
@@ -428,10 +438,10 @@
     <string name="dashboard_warning_knock">Детонація</string>
     <string name="dashboard_indicator_fan">Вентилятор</string>
 
-    <string name="service_working_in_background">Secu3Droid працює у фоні</string>
+    <string name="service_working_in_background">Secu3Droid працює у фоновому режимі</string>
     <string name="exit">Вихід</string>
     <string name="select_gauge_to_add">Додати прилад</string>
-    <string name="select_gauge">Замінити прилад на:</string>
+    <string name="select_gauge">Виберіть прилад для заміни</string>
     <string name="select_indicator_to_add">Додати індикатор</string>
     <string name="save">Зберегти</string>
     <string name="delete">Видалити</string>
@@ -439,44 +449,44 @@
     <string name="parameter_write_rejected">Не вдалося надіслати параметри.</string>
     <string name="parameter_write_failed">Помилка передавання параметрів до ЕБУ.</string>
     <string name="new_version_available">Доступна нова версія</string>
-    <string name="the_version_is_available_do_you_want_to_download">Версія %1$s вже доступна.\nБажаєте завантажити?</string>
+    <string name="the_version_is_available_do_you_want_to_download">Доступна версія %1$s.\nЗавантажити її зараз?</string>
     <string name="download">Завантажити</string>
     <string name="remind_me_later">Нагадати пізніше</string>
     <string name="switch_view">Перемкнути вигляд</string>
-    <string name="enable_old_sensors_view">Ввімкнути старий вигляд екрану сенсорів</string>
+    <string name="enable_old_sensors_view">Використовувати попередній вигляд екрана «Датчики»</string>
     <string name="sensor_gauge_style">Стиль шкал</string>
     <string name="sensor_gauge_style_current">Класичний</string>
     <string name="sensor_gauge_style_precise_arc">Точна дуга</string>
     <string name="sensor_gauge_style_thin_needle">Тонка стрілка</string>
     <string name="parameter_eeprom_save">Зберегти в EEPROM</string>
     <string name="parameter_eeprom_confirmed">ЕБУ підтвердив збереження параметрів у EEPROM.</string>
-    <string name="parameter_eeprom_lost">Зв’язок втрачено. Стан збереження в EEPROM невідомий.</string>
+    <string name="parameter_eeprom_lost">Зв’язок втрачено. Невідомо, чи збережено параметри в EEPROM.</string>
     <string name="parameter_eeprom_exit_title">Зберегти параметри в EEPROM?</string>
     <string name="parameter_eeprom_exit_message">Зміни можуть бути втрачені після вимкнення живлення ЕБУ. Вихід не скасує вже передані зміни.</string>
     <string name="parameter_eeprom_leave">Вийти без збереження</string>
     <string name="saving">Збереження</string>
-    <string name="disconnect_device">Відключення пристрою</string>
-    <string name="disconnect_device_msg">Ви впевнені, що хочете відключити пристрій?</string>
+    <string name="disconnect_device">Від’єднати пристрій</string>
+    <string name="disconnect_device_msg">Від’єднати пристрій?</string>
     <string name="what_s_new">Що нового</string>
     <string name="connect">Підключитися</string>
-    <string name="usb_device_detected">Виявлено USB пристрій</string>
+    <string name="usb_device_detected">Виявлено USB-пристрій</string>
     <string name="usb_ignition_required">Ввімкніть запалювання для підключення</string>
     <string name="usb_connection_failed">Не вдалося підключитися через USB. Перевірте кабель і живлення пристрою</string>
     <string name="usb_connection_lost">USB-з’єднання втрачено</string>
     <string name="unknown_device">Невідомий пристрій</string>
-    <string name="bluetooth_paired_devices">Спарені Bluetooth-пристрої</string>
-    <string name="bluetooth_no_paired_devices">Немає спарених пристроїв</string>
-    <string name="bluetooth_pair_first">Спаріть Bluetooth-адаптер ЕБУ в системних налаштуваннях, а потім поверніться до застосунку й виберіть його зі списку.</string>
-    <string name="bluetooth_pair_missing">Якщо потрібного адаптера немає у списку, спаріть його в налаштуваннях Bluetooth.</string>
+    <string name="bluetooth_paired_devices">Зв’язані пристрої Bluetooth</string>
+    <string name="bluetooth_no_paired_devices">Немає зв’язаних пристроїв</string>
+    <string name="bluetooth_pair_first">Створіть пару з адаптером ЕБУ в налаштуваннях Bluetooth, а потім поверніться до застосунку й виберіть адаптер зі списку.</string>
+    <string name="bluetooth_pair_missing">Якщо адаптера немає в списку, створіть із ним пару в налаштуваннях Bluetooth.</string>
     <string name="bluetooth_open_settings">Відкрити налаштування Bluetooth</string>
     <string name="bluetooth_system_settings_unavailable">Не вдалося відкрити налаштування Bluetooth.</string>
     <string name="bluetooth_search_timeout_title">Пристроїв не знайдено</string>
     <string name="bluetooth_search_timeout_message">Переконайтеся, що Bluetooth-адаптер ЕБУ увімкнений і доступний для пошуку. Повторити пошук?</string>
     <string name="clear_all_errors">Очистити збережені помилки</string>
-    <string name="dialog_confirm_clear_errors_message">Очистити збережену історію помилок ECU? Активні несправності можуть бути записані знову.</string>
-    <string name="errors_title_ecu">Помилки ECU</string>
-    <string name="errors_saved_read_timeout">Збережені помилки ECU не отримано.</string>
-    <string name="errors_active_read_timeout">Активні помилки ECU не отримано.</string>
+    <string name="dialog_confirm_clear_errors_message">Очистити збережену історію помилок ЕБУ? Активні несправності можуть бути записані знову.</string>
+    <string name="errors_title_ecu">Помилки ЕБУ</string>
+    <string name="errors_saved_read_timeout">Не вдалося отримати збережені помилки ЕБУ.</string>
+    <string name="errors_active_read_timeout">Не вдалося отримати активні помилки ЕБУ.</string>
     <string name="error_state_active">• Активна</string>
     <string name="error_state_saved">• Збережена</string>
     <string name="errors_hold_active">Довше показувати короткочасні помилки</string>
@@ -486,16 +496,16 @@
     <string name="errors_saved_loading">Зчитування збережених помилок…</string>
     <string name="errors_read_saved">Оновити збережені</string>
     <string name="errors_edit_saved">Редагувати збережені</string>
-    <string name="errors_write_saved">Записати зміни в ECU</string>
-    <string name="errors_confirm_write">Видалити записи без позначок з історії помилок ECU? Активні несправності можуть бути записані знову.</string>
-    <string name="errors_write_busy">Оновлення збережених помилок ECU…</string>
-    <string name="errors_write_success">ECU підтвердив запис. Список збережених помилок оновлено.</string>
-    <string name="errors_write_ack_timeout">ECU не підтвердив запис. Оновіть збережені помилки, щоб перевірити результат.</string>
-    <string name="errors_write_readback_timeout">ECU підтвердив запис, але оновлений список не надійшов. Оновіть збережені помилки, щоб перевірити результат.</string>
-    <string name="errors_unknown_flags">ECU повідомив про помилки, яких немає в цьому каталозі.</string>
+    <string name="errors_write_saved">Записати зміни в ЕБУ</string>
+    <string name="errors_confirm_write">Видалити записи без позначок з історії помилок ЕБУ? Активні несправності можуть бути записані знову.</string>
+    <string name="errors_write_busy">Оновлення збережених помилок ЕБУ…</string>
+    <string name="errors_write_success">ЕБУ підтвердив запис. Список збережених помилок оновлено.</string>
+    <string name="errors_write_ack_timeout">ЕБУ не підтвердив запис. Оновіть збережені помилки, щоб перевірити результат.</string>
+    <string name="errors_write_readback_timeout">ЕБУ підтвердив запис, але оновлений список не надійшов. Оновіть збережені помилки, щоб перевірити результат.</string>
+    <string name="errors_unknown_flags">ЕБУ повідомив про помилки, яких немає в цьому каталозі.</string>
     <string name="errors_no_reported">В отриманих даних помилок немає.</string>
-    <string name="errors_help">Довідка про помилки ECU</string>
-    <string name="errors_help_text">Активні помилки показують, про що ECU повідомляє зараз. У налаштуваннях можна увімкнути затримку, щоб коротка помилка лишалася видимою до 500 мс після останнього спрацювання.\n\nЗбережені помилки — це історія в пам’яті ECU. Її можна перечитати, видалити окремі записи або очистити повністю. Активна помилка може записатися знову, доки її причину не усунуто.\n\nПід час увімкнення блока замкнена перемичка DE (на SECU-3i — вхід DE_I, замкнений на масу) запускає аварійне скидання EEPROM. Воно завантажує резервні параметри з прошивки, відновлює набір карт EEPROM із першого набору прошивки за наявності такої підтримки, стирає збережені помилки й обнуляє обидві таблиці LTFT, якщо прошивка їх підтримує.\n\nBC — код блимання лампи Check Engine.</string>
+    <string name="errors_help">Довідка про помилки ЕБУ</string>
+    <string name="errors_help_text">Активні помилки показують, про що ЕБУ повідомляє зараз. У налаштуваннях можна увімкнути затримку, щоб коротка помилка лишалася видимою до 500 мс після останнього спрацювання.\n\nЗбережені помилки — це історія в пам’яті ЕБУ. Її можна перечитати, видалити окремі записи або очистити повністю. Активна помилка може записатися знову, доки її причину не усунуто.\n\nПід час увімкнення блока замкнена перемичка DE (на SECU-3i — вхід DE_I, замкнений на масу) запускає аварійне скидання EEPROM. Воно завантажує резервні параметри з прошивки, відновлює набір карт EEPROM із першого набору прошивки за наявності такої підтримки, стирає збережені помилки й обнуляє обидві таблиці LTFT, якщо прошивка їх підтримує.\n\nBC — код блимання лампи Check Engine.</string>
     <string name="close">Закрити</string>
     <string name="firmware_information_title">Інформація про прошивку</string>
     <string name="firmware_enabled_capabilities">УВІМКНЕНІ МОЖЛИВОСТІ</string>
@@ -503,8 +513,8 @@
     <string name="firmware_unknown_value">Невідомо</string>
     <string name="name">Ім\'я</string>
     <string name="password">Пароль</string>
-    <string name="test_signal_frequency_hz">Частота тест. сигналу</string>
-    <string name="test_signal_duty">Скважність тест. сигналу</string>
+    <string name="test_signal_frequency_hz">Частота тестового сигналу</string>
+    <string name="test_signal_duty">Заповнення тестового сигналу</string>
     <string name="test_signal_title">Тестовий сигнал</string>
     <string name="output_channel_title">Вихідний канал</string>
     <string name="test_signal_frequency_label">Частота</string>
@@ -512,7 +522,7 @@
 
     <string name="test">Тест</string>
     <string name="sensors_add">Додати датчик</string>
-    <string name="sensors_add_gauge">Додати вимірювач</string>
+    <string name="sensors_add_gauge">Додати прилад</string>
     <string name="sensors_add_indicator">Додати індикатор</string>
     <string name="gas_dose_unavailable">Ці параметри недоступні у вашій прошивці</string>
     <string name="fuel_injection_unavailable">Ці параметри недоступні у вашій прошивці</string>
@@ -536,7 +546,7 @@
     <string name="auto_connect_bluetooth_unavailable">Увімкніть Bluetooth і натисніть «Підключитися» на стартовому екрані.</string>
     <string name="pref_dashboard_mode_title">Режим приладової панелі</string>
     <string name="pref_dashboard_mode_summary">Відкривати панель під час запуску, автоматично підключатися й залишати панель на екрані без зв’язку.</string>
-    <string name="bluetooth_auto_launch">Відкривати Secu3droid і підключатися при виявленні ЕБУ</string>
+    <string name="bluetooth_auto_launch">Відкривати Secu3Droid і підключатися при виявленні ЕБУ</string>
     <string name="bluetooth_auto_launch_summary">Потрібен попередньо вибраний адаптер, який сам встановлює Bluetooth-з’єднання або передає BLE-оголошення.</string>
     <string name="bluetooth_setup_failed">Не вдалося налаштувати Bluetooth. Увімкніть Bluetooth і геолокацію та виберіть ЕБУ на стартовому екрані.</string>
 </resources>
