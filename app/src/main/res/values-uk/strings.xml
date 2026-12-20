@@ -293,6 +293,8 @@
     <string name="bluetooth_device_not_valid">Раніше вибраний пристрій Bluetooth недійсний</string>
     <string name="open_settings">Відкрити налаштування</string>
     <string name="empty_logs_list">Ще немає записаних логів</string>
+    <string name="start_tools">Інструменти</string>
+    <string name="start_firmware">Прошивка</string>
     <string name="logs_title">Логи</string>
     <string name="share_log_file">Поділитися файлом логу</string>
     <string name="log_share_unavailable">Файл логу більше недоступний.</string>

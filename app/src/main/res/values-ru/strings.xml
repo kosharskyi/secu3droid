@@ -291,6 +291,8 @@
     <string name="open_settings">Открыть настройки</string>
     <string name="idlreg_iac_dead_band_title">Зона нечувствительности РДВ</string>
     <string name="empty_logs_list">Пока нет записанных логов</string>
+    <string name="start_tools">Инструменты</string>
+    <string name="start_firmware">Прошивка</string>
     <string name="logs_title">Логи</string>
     <string name="share_log_file">Поделиться файлом лога</string>
     <string name="log_share_unavailable">Файл лога больше недоступен.</string>

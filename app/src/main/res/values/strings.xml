@@ -470,6 +470,8 @@
 
     <string name="idlreg_iac_dead_band_title">IAC deadband</string>
     <string name="empty_logs_list">No logs recorded yet</string>
+    <string name="start_tools">Tools</string>
+    <string name="start_firmware">Firmware</string>
     <string name="logs_title">Logs</string>
     <string name="share_log_file">Share log file</string>
     <string name="log_share_unavailable">The log file is no longer available.</string>

@@ -22,6 +22,14 @@
 package org.secu3.android.ui.start
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,60 +102,37 @@ fun StartScreenContent(
     SecuComposeTheme {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize().systemBarsPadding()) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier.fillMaxWidth().height(64.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    val wide = maxWidth >= 600.dp || (maxWidth >= 480.dp && maxWidth > maxHeight)
+                    Column(
+                        modifier = Modifier.widthIn(max = if (wide) 960.dp else 480.dp)
+                            .fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_log_file),
-                            contentDescription = stringResource(R.string.logs_title),
-                            modifier = Modifier.testTag("start-logs").size(64.dp).padding(16.dp).clickable(onClick = actions.onLogs),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Icon(
-                            painterResource(R.drawable.ic_settings),
-                            contentDescription = stringResource(R.string.title_activity_settings),
-                            modifier = Modifier.testTag("start-settings").size(64.dp).padding(16.dp).clickable(onClick = actions.onSettings),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularButton(
-                            textNormal = stringResource(R.string.connect),
-                            textInProgress = stringResource(android.R.string.cancel),
-                            progressDescription = stringResource(R.string.status_connecting),
-                            isInProgress = state.connecting,
-                            onClick = { actions.onConnectOrCancel(state.connecting) },
-                            size = 200.dp,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant,
-                            progressSegmentColor = MaterialTheme.colorScheme.primary,
-                            textColor = MaterialTheme.colorScheme.onSurface,
-                            borderWidth = 2.dp,
-                            progressSegmentWidth = 6.dp,
-                            modifier = Modifier.testTag("start-connect-button"),
-                        )
-                    }
-                    if (state.usbDeviceDetected) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                            contentAlignment = Alignment.Center,
+                        IconButton(
+                            onClick = actions.onSettings,
+                            modifier = Modifier.align(Alignment.End).size(64.dp).testTag("start-settings"),
                         ) {
-                            Text(
-                                stringResource(
-                                    if (state.usbAwaitingEcu) R.string.usb_ignition_required
-                                    else R.string.usb_device_detected,
-                                ),
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                textAlign = TextAlign.Center,
+                            Icon(
+                                painterResource(R.drawable.ic_settings),
+                                contentDescription = stringResource(R.string.title_activity_settings),
+                                modifier = Modifier.size(32.dp),
                             )
                         }
-                    } else {
-                        Spacer(Modifier.height(64.dp))
+                        Spacer(Modifier.weight(1f))
+                        if (wide) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    StartConnection(state, actions)
+                                }
+                                StartTools(actions, wide = true, modifier = Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.weight(1f))
+                        } else {
+                            StartConnection(state, actions)
+                            Spacer(Modifier.weight(1f))
+                            StartTools(actions, wide = false)
+                        }
                     }
                 }
                 state.bluetoothDevices?.let { devices ->
@@ -216,6 +201,79 @@ fun StartScreenContent(
                         onCancel = actions.onPermissionCancelled,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StartConnection(state: StartScreenState, actions: StartScreenActions) {
+    CircularButton(
+        textNormal = stringResource(R.string.connect),
+        textInProgress = stringResource(android.R.string.cancel),
+        progressDescription = stringResource(R.string.status_connecting),
+        isInProgress = state.connecting,
+        onClick = { actions.onConnectOrCancel(state.connecting) },
+        size = 200.dp,
+        borderColor = MaterialTheme.colorScheme.outlineVariant,
+        progressSegmentColor = MaterialTheme.colorScheme.primary,
+        textColor = MaterialTheme.colorScheme.onSurface,
+        borderWidth = 2.dp,
+        progressSegmentWidth = 6.dp,
+        modifier = Modifier.testTag("start-connect-button"),
+    )
+    if (state.usbDeviceDetected) {
+        Box(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(
+                    if (state.usbAwaitingEcu) R.string.usb_ignition_required
+                    else R.string.usb_device_detected,
+                ),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
+    } else {
+        Spacer(Modifier.height(64.dp))
+    }
+}
+
+@Composable
+private fun StartTools(actions: StartScreenActions, wide: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.start_tools), style = MaterialTheme.typography.titleMedium)
+        if (wide) {
+            ToolButton(R.drawable.ic_log_file, R.string.logs_title, actions.onLogs, Modifier.fillMaxWidth().testTag("start-logs"), wide)
+            ToolButton(R.drawable.ic_ecu, R.string.start_firmware, null, Modifier.fillMaxWidth(), wide)
+        } else {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val tile = Modifier.weight(1f).fillMaxHeight()
+                ToolButton(R.drawable.ic_log_file, R.string.logs_title, actions.onLogs, tile.testTag("start-logs"), wide)
+                ToolButton(R.drawable.ic_ecu, R.string.start_firmware, null, tile, wide)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(icon: Int, label: Int, onClick: (() -> Unit)?, modifier: Modifier, wide: Boolean) {
+    FilledTonalButton(
+        onClick = onClick ?: {},
+        enabled = onClick != null,
+        modifier = modifier.heightIn(min = if (wide) 60.dp else 88.dp),
+        shape = MaterialTheme.shapes.large,
+        contentPadding = PaddingValues(12.dp),
+    ) {
+        if (wide) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
+            Text(stringResource(label), Modifier.weight(1f).padding(start = 12.dp))
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(28.dp))
+                Text(stringResource(label), textAlign = TextAlign.Center)
             }
         }
     }

@@ -41,6 +41,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Color
@@ -243,13 +244,16 @@ class StartScreenContentTest {
             }
 
             val logs = compose.onNodeWithTag("start-logs")
-                .assertContentDescriptionEquals(ukrainianContext.getString(R.string.logs_title))
+                .assertTextEquals(ukrainianContext.getString(R.string.logs_title))
                 .getUnclippedBoundsInRoot()
             val settings = compose.onNodeWithTag("start-settings")
                 .assertContentDescriptionEquals(ukrainianContext.getString(R.string.title_activity_settings))
                 .getUnclippedBoundsInRoot()
             val usb = compose.onNodeWithText(ukrainianContext.getString(R.string.usb_device_detected)).getUnclippedBoundsInRoot()
-            assertTrue("Circle clears top icons at fontScale=$scale", button.top >= logs.bottom && button.top >= settings.bottom)
+            assertTrue("Circle clears settings at fontScale=$scale", button.top >= settings.bottom)
+            assertTrue("Tools follow USB hint at fontScale=$scale", logs.top >= usb.bottom)
+            compose.onNodeWithTag("start-logs").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("start-settings").performScrollTo()
             assertTrue("Circle clears USB hint at fontScale=$scale", button.bottom <= usb.top)
         }
     }
@@ -307,8 +311,10 @@ class StartScreenContentTest {
         compose.setContent {
             StartScreenContent(StartScreenState(), StartScreenActions(onLogs = { calls += "logs" }, onSettings = { calls += "settings" }))
         }
-        compose.onNodeWithTag("start-logs").performClick()
-        compose.onNodeWithTag("start-settings").performClick()
+        compose.onNodeWithText(context.getString(R.string.start_tools)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.start_firmware)).assertIsNotEnabled()
+        compose.onNodeWithTag("start-logs").performScrollTo().performClick()
+        compose.onNodeWithTag("start-settings").performScrollTo().performClick()
         assertEquals(listOf("logs", "settings"), calls)
     }
 
@@ -318,6 +324,33 @@ class StartScreenContentTest {
         compose.onNodeWithText(context.getString(R.string.usb_device_detected)).assertIsDisplayed()
         compose.runOnIdle { deviceDetected = false }
         compose.onNodeWithText(context.getString(R.string.usb_device_detected)).assertDoesNotExist()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun toolsAdaptToPhoneAndTabletWindows() {
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                StartScreenContent(StartScreenState(usbDeviceDetected = true), StartScreenActions())
+            }
+        }
+        for ((size, beside) in listOf(
+            DpSize(360.dp, 800.dp) to false,
+            DpSize(800.dp, 360.dp) to true,
+            DpSize(800.dp, 1280.dp) to true,
+            DpSize(1280.dp, 800.dp) to true,
+        )) {
+            compose.runOnIdle { window = size }
+            val connect = compose.onNodeWithTag("start-connect-button").assertIsDisplayed().getUnclippedBoundsInRoot()
+            val logs = compose.onNodeWithTag("start-logs").assertIsDisplayed().getUnclippedBoundsInRoot()
+            val firmware = compose.onNodeWithText(context.getString(R.string.start_firmware))
+                .assertIsDisplayed().assertIsNotEnabled().getUnclippedBoundsInRoot()
+            if (beside) {
+                assertTrue("Tools beside connection at $size", connect.right <= logs.left && logs.bottom <= firmware.top)
+            } else {
+                assertTrue("Tools below connection at $size", connect.bottom <= logs.top && logs.right <= firmware.left)
+            }
+        }
     }
 
     @Test fun mainControlsRemainVisibleInCompactViewport() {
