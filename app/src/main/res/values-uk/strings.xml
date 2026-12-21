@@ -549,4 +549,14 @@
     <string name="firmware_tag">Позначка: %1$s</string>
     <string name="firmware_read_section">Зчитування</string>
     <string name="firmware_write_section">Запис</string>
+    <string name="firmware_export_format">Формат файлу</string>
+    <string name="firmware_destination">Вибрати місце</string>
+    <string name="firmware_single_adapter">Залиште підключеним один USB-адаптер</string>
+    <string name="firmware_read_warning">Не від’єднуйте USB і не вимикайте живлення блока.</string>
+    <string name="firmware_saving">Збереження FLASH…</string>
+    <string name="firmware_read_device_error">Виберіть один USB-послідовний адаптер і надайте дозвіл</string>
+    <string name="firmware_read_failed">Не вдалося зчитати FLASH</string>
+    <string name="firmware_save_failed">Не вдалося зберегти FLASH</string>
+    <string name="firmware_saved">FLASH збережено</string>
+    <string name="firmware_retry_save">Зберегти повторно</string>
 </resources>

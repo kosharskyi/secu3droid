@@ -10,6 +10,8 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal enum class FirmwareExportFormat(val extension: String) { Bin("bin"), Hex("hex"), A90("a90") }
+
 internal data class FirmwareFileDetails(
     val name: String,
     val format: String,
@@ -69,6 +71,23 @@ internal class FirmwareImage @Inject constructor() {
             FirmwareFileResult.Unreadable
         }
     }
+
+    suspend fun save(resolver: ContentResolver, uri: Uri, image: ByteArray, format: FirmwareExportFormat): Boolean =
+        withContext(Dispatchers.IO) {
+            if (image.size != FLASH_SIZE) return@withContext false
+            try {
+                val bytes = if (format == FirmwareExportFormat.Bin) image else encodeHex(image)
+                val output = resolver.openOutputStream(uri, "wt") ?: return@withContext false
+                output.use { it.write(bytes) }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IOException) {
+                false
+            } catch (_: RuntimeException) {
+                false
+            }
+        }
 
     fun readBounded(input: java.io.InputStream): ByteArray? {
         val output = java.io.ByteArrayOutputStream()

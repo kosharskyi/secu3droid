@@ -545,4 +545,14 @@
     <string name="firmware_tag">Метка: %1$s</string>
     <string name="firmware_read_section">Чтение</string>
     <string name="firmware_write_section">Запись</string>
+    <string name="firmware_export_format">Формат файла</string>
+    <string name="firmware_destination">Выбрать место</string>
+    <string name="firmware_single_adapter">Оставьте подключённым один USB-адаптер</string>
+    <string name="firmware_read_warning">Не отключайте USB и питание блока.</string>
+    <string name="firmware_saving">Сохранение FLASH…</string>
+    <string name="firmware_read_device_error">Выберите один USB-последовательный адаптер и предоставьте разрешение</string>
+    <string name="firmware_read_failed">Не удалось прочитать FLASH</string>
+    <string name="firmware_save_failed">Не удалось сохранить FLASH</string>
+    <string name="firmware_saved">FLASH сохранён</string>
+    <string name="firmware_retry_save">Сохранить повторно</string>
 </resources>

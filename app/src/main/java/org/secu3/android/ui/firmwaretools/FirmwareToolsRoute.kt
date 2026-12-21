@@ -1,32 +1,45 @@
 package org.secu3.android.ui.firmwaretools
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
-import org.secu3.android.ui.MainActivity
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.platform.LocalContext
-import org.secu3.android.ui.compose.SecuTopAppBar
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import org.secu3.android.R
+import org.secu3.android.domain.firmware.BootLoader
+import org.secu3.android.domain.firmware.FirmwareExportFormat
+import org.secu3.android.domain.firmware.FlashReadState
+import org.secu3.android.ui.MainActivity
+import org.secu3.android.ui.compose.SecuTopAppBar
 
 @Composable
 internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity, onBack: () -> Unit) {
@@ -35,36 +48,104 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
         factory = activity.defaultViewModelProviderFactory,
         extras = entry.defaultViewModelCreationExtras,
     )
-    val state by vm.state.collectAsStateWithLifecycle()
+    val baseState by vm.state.collectAsStateWithLifecycle()
+    val flash by vm.flash.collectAsStateWithLifecycle()
+    val state = baseState.copy(flash = flash)
+    val back = { if (vm.canLeave()) onBack() }
+    BackHandler(enabled = state.busy, onBack = back)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.selectFile(uri)
     }
+    var format by rememberSaveable { mutableStateOf(FirmwareExportFormat.Bin) }
+    var retry by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
+    val destination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val token = vm.destinationResult(uri, format, retry)
+        if (token != null) {
+            val device = vm.permissionDevice(token) ?: return@rememberLauncherForActivityResult
+            val intent = Intent("org.secu3.android.FIRMWARE_USB_PERMISSION").setPackage(context.packageName)
+                .setData(Uri.parse("secu3droid://firmware-permission/$token"))
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+            try {
+                usbManager.requestPermission(device, PendingIntent.getBroadcast(context, token.hashCode(), intent, flags))
+            } catch (_: SecurityException) { vm.completePermission(token, device, false) }
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(context, lifecycle, vm) {
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) { vm.refreshUsb() }
+            override fun onReceive(context: Context?, intent: Intent?) {
+                vm.refreshUsb()
+            }
         }
         val filter = IntentFilter().apply {
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        val permissionReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent == null) return
+                intent.data?.lastPathSegment?.let {
+                    vm.completePermission(it, IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java),
+                        intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
+                }
+            }
+        }
+        ContextCompat.registerReceiver(context, permissionReceiver, IntentFilter("org.secu3.android.FIRMWARE_USB_PERMISSION").apply {
+            addDataScheme("secu3droid")
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) vm.refreshUsb()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.refreshUsb()
+                vm.resumePermission()
+            }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
             context.unregisterReceiver(receiver)
+            context.unregisterReceiver(permissionReceiver)
         }
     }
-    FirmwareToolsScreen(state, onBack, { picker.launch(arrayOf("*/*")) }, vm::clearFile)
+    FirmwareToolsScreen(state, back, { picker.launch(arrayOf("*/*")) }, vm::clearFile,
+        onRead = { retry = false; choosing = true },
+        onRetry = { retry = true; choosing = true })
+    if (choosing) {
+        AlertDialog(onDismissRequest = { choosing = false },
+            title = { Text(stringResource(R.string.firmware_export_format)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                    FirmwareExportFormat.entries.forEach { item ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                                selected = format == item, role = Role.RadioButton, onClick = { format = item },
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = format == item, onClick = null)
+                            Text(item.extension.uppercase(), Modifier.padding(start = 12.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                choosing = false
+                if (vm.beginDestination(format, retry)) {
+                    try { destination.launch("SECU-3-FLASH.${format.extension}") }
+                    catch (_: android.content.ActivityNotFoundException) { vm.destinationLaunchFailed() }
+                }
+            }) { Text(stringResource(R.string.firmware_destination)) } },
+            dismissButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(android.R.string.cancel)) } })
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FirmwareToolsScreen(state: FirmwareToolsState, onBack: () -> Unit, onSelect: () -> Unit, onClear: () -> Unit) {
+internal fun FirmwareToolsScreen(state: FirmwareToolsState, onBack: () -> Unit, onSelect: () -> Unit, onClear: () -> Unit, onRead: () -> Unit = {}, onRetry: () -> Unit = {}) {
     Scaffold(topBar = {
         SecuTopAppBar(title = stringResource(R.string.start_firmware), onNavigateUp = onBack)
     }) { padding ->
@@ -75,7 +156,7 @@ internal fun FirmwareToolsScreen(state: FirmwareToolsState, onBack: () -> Unit, 
                 Row(content, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         UsbCard(state)
-                        ReadCard()
+                        ReadCard(state, onRead, onRetry)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         FileCard(state, onSelect, onClear)
@@ -84,7 +165,7 @@ internal fun FirmwareToolsScreen(state: FirmwareToolsState, onBack: () -> Unit, 
             } else {
                 Column(content, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     UsbCard(state)
-                    ReadCard()
+                    ReadCard(state, onRead, onRetry)
                     FileCard(state, onSelect, onClear)
                 }
             }
@@ -100,6 +181,7 @@ private fun UsbCard(state: FirmwareToolsState) {
             Text(when {
                 state.usbUnavailable -> stringResource(R.string.firmware_usb_unavailable)
                 state.usb.isEmpty() -> stringResource(R.string.firmware_usb_absent)
+                state.usb.size > 1 -> stringResource(R.string.firmware_single_adapter)
                 else -> state.usb.joinToString("\n")
             })
         }
@@ -121,11 +203,11 @@ private fun FileCard(state: FirmwareToolsState, onSelect: () -> Unit, onClear: (
                 Text(stringResource(R.string.firmware_version, it.version))
             }
             state.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-            Button(onClick = onSelect) {
+            Button(onClick = onSelect, enabled = !state.busy) {
                 Text(stringResource(if (state.file == null) R.string.firmware_select_file else R.string.firmware_replace_file))
             }
             if (state.file != null || state.error != null || state.loading) {
-                TextButton(onClick = onClear) { Text(stringResource(R.string.firmware_clear_file)) }
+                TextButton(onClick = onClear, enabled = !state.busy) { Text(stringResource(R.string.firmware_clear_file)) }
             }
             OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.firmware_write))
@@ -135,11 +217,27 @@ private fun FileCard(state: FirmwareToolsState, onSelect: () -> Unit, onClear: (
 }
 
 @Composable
-private fun ReadCard() {
+private fun ReadCard(state: FirmwareToolsState, onRead: () -> Unit, onRetry: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.firmware_read_section), style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
+            (state.flash as? FlashReadState.Reading)?.let {
+                LinearProgressIndicator(progress = { it.pages.toFloat() / BootLoader.PAGE_COUNT }, modifier = Modifier.fillMaxWidth())
+                Text("${it.pages} / ${BootLoader.PAGE_COUNT}")
+                Text(stringResource(R.string.firmware_read_warning))
+            }
+            if (state.flash == FlashReadState.Saving) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(stringResource(R.string.firmware_saving))
+            }
+            if (state.flash == FlashReadState.Saved && state.readError == null && !state.busy) Text(stringResource(R.string.firmware_saved))
+            if (state.flash == FlashReadState.ReadFailed) Text(stringResource(R.string.firmware_read_failed), color = MaterialTheme.colorScheme.error)
+            if (state.flash == FlashReadState.SaveFailed) {
+                Text(stringResource(R.string.firmware_save_failed), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onRetry, enabled = !state.busy && !state.loading) { Text(stringResource(R.string.firmware_retry_save)) }
+            }
+            state.readError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            OutlinedButton(onClick = onRead, enabled = state.canRead && !state.busy && !state.loading && state.flash != FlashReadState.SaveFailed, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.firmware_read))
             }
         }

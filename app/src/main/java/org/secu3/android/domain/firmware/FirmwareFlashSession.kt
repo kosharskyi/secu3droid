@@ -1,0 +1,93 @@
+package org.secu3.android.domain.firmware
+
+import android.content.ContentResolver
+import android.hardware.usb.UsbDevice
+import android.net.Uri
+import dagger.hilt.android.scopes.ViewModelScoped
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.job
+import org.secu3.android.connection.UsbFirmwareConnection
+import org.secu3.android.connection.UsbSerialTransport
+
+internal sealed interface FlashReadState {
+    data object Idle : FlashReadState
+    data class Reading(val pages: Int) : FlashReadState
+    data object Saving : FlashReadState
+    data object Saved : FlashReadState
+    data object ReadFailed : FlashReadState
+    data object SaveFailed : FlashReadState
+}
+
+@ViewModelScoped
+internal class FirmwareFlashSession @Inject constructor(
+    private val connection: UsbFirmwareConnection,
+    private val files: FirmwareImage,
+    private val usb: UsbSerialTransport,
+) {
+    private var unsavedImage: ByteArray? = null
+    private var readingDevice: UsbDevice? = null
+    private var readJob: Job? = null
+    private val mutableState = MutableStateFlow<FlashReadState>(FlashReadState.Idle)
+    val state = mutableState.asStateFlow()
+
+    fun reconcileAttachments(devices: List<UsbDevice>) {
+        val device = readingDevice ?: return
+        if (devices.none { usb.samePhysicalDevice(it, device) }) readJob?.cancel()
+    }
+
+    suspend fun readAndSave(device: UsbDevice, resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat) {
+        readingDevice = device
+        readJob = currentCoroutineContext().job
+        mutableState.value = FlashReadState.Reading(0)
+        val image = try {
+            connection.withBootLoader(device) { loader ->
+                readPages(loader) { mutableState.value = it }
+            }
+        } catch (e: CancellationException) {
+            mutableState.value = FlashReadState.ReadFailed
+            throw e
+        } catch (_: Exception) {
+            mutableState.value = FlashReadState.ReadFailed
+            return
+        } finally {
+            readingDevice = null
+            readJob = null
+        }
+        saveDump(resolver, uri, format, image)
+    }
+
+    suspend fun retrySave(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat) {
+        val image = unsavedImage ?: return
+        saveDump(resolver, uri, format, image)
+    }
+
+    internal suspend fun saveDump(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat, image: ByteArray) {
+        mutableState.value = FlashReadState.Saving
+        if (files.save(resolver, uri, image, format)) {
+            unsavedImage = null
+            mutableState.value = FlashReadState.Saved
+        } else {
+            unsavedImage = image
+            mutableState.value = FlashReadState.SaveFailed
+        }
+    }
+
+    companion object {
+        internal suspend fun readPages(loader: BootLoader, progress: (FlashReadState) -> Unit): ByteArray {
+            val bytes = ByteArray(BootLoader.PAGE_SIZE * BootLoader.PAGE_COUNT)
+            for (page in 0 until BootLoader.PAGE_COUNT) {
+                currentCoroutineContext().ensureActive()
+                loader.readPage(page).copyInto(bytes, page * BootLoader.PAGE_SIZE)
+                progress(FlashReadState.Reading(page + 1))
+            }
+            loader.exit()
+            return bytes
+        }
+    }
+}

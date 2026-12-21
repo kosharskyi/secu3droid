@@ -15,11 +15,33 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
+import org.secu3.android.domain.firmware.FlashReadState
 import org.secu3.android.domain.firmware.FirmwareFileDetails
 import org.secu3.android.ui.compose.SecuComposeTheme
 
 class FirmwareToolsScreenTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun captureReadingScreen() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        if (InstrumentationRegistry.getArguments().getString("captureFirmwareScreenshots") != "true") return
+        compose.setContent {
+            SecuComposeTheme {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("reading-screen")) {
+                    FirmwareToolsScreen(
+                        FirmwareToolsState(usb = listOf("CP2102"), canRead = true, busy = true,
+                            flash = FlashReadState.Reading(328)),
+                        {}, {}, {},
+                    )
+                }
+            }
+        }
+        val bitmap = compose.onNodeWithTag("reading-screen").captureToImage().asAndroidBitmap()
+        val directory = instrumentation.targetContext.getExternalFilesDir(null) ?: instrumentation.targetContext.cacheDir
+        File(directory, "firmware-reading.png").outputStream().use {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun captureFilledFirmwareScreens() {
@@ -68,6 +90,16 @@ class FirmwareToolsScreenTest {
         for (size in listOf(DpSize(360.dp, 800.dp), DpSize(800.dp, 360.dp),
             DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
             compose.runOnIdle { window = size; state = FirmwareToolsState() }
+            val read = compose.onNodeWithText(context.getString(R.string.firmware_read))
+            read.assertIsNotEnabled()
+            compose.runOnIdle { state = FirmwareToolsState(usb = listOf("CP2102"), canRead = true) }
+            read.performScrollTo().assertIsEnabled()
+            compose.runOnIdle { state = state.copy(busy = true, flash = FlashReadState.Reading(328)) }
+            compose.onNodeWithText("328 / 512").performScrollTo().assertIsDisplayed()
+            read.assertIsNotEnabled()
+            compose.onNodeWithText(context.getString(R.string.firmware_select_file)).assertIsNotEnabled()
+            compose.runOnIdle { state = FirmwareToolsState(flash = FlashReadState.SaveFailed) }
+            compose.onNodeWithText(context.getString(R.string.firmware_retry_save)).performScrollTo().assertIsEnabled()
             compose.onNodeWithText(context.getString(R.string.firmware_select_file)).performScrollTo().performClick()
             compose.runOnIdle {
                 state = FirmwareToolsState(file = FirmwareFileDetails("test.bin", "BIN", 131072, "SECU", "5.0"))

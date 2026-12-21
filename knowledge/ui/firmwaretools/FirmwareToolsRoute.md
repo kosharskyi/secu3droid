@@ -8,4 +8,8 @@ The USB card reports supported serial adapters from the Android device list. Ref
 
 ## The selected image survives activity recreation
 
-The route-scoped ViewModel retains validated metadata while the system picker is open and across configuration changes. A new process starts with no selected image. Read and write actions remain disabled until their operations are integrated.
+The route-scoped ViewModel retains validated metadata while the system picker is open and across configuration changes. A new process starts with no selected image.
+
+## USB permission belongs to the adapter selected before the document picker
+
+Recheck attachment identity and the platform grant when the picker returns and when permission is delivered. Multiple supported adapters prevent starting a read. The session keeps the complete dump across configuration changes for a retry after a save failure. Leaving the screen discards that in-memory copy. Resume only acts on a confirmed grant because the permission result may arrive later.
