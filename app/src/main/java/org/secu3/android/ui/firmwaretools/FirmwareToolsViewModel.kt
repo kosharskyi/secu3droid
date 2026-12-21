@@ -21,16 +21,16 @@ import org.secu3.android.domain.firmware.*
 internal data class FirmwareToolsState(
     val signature: String? = null,
     val manual: Boolean = false,
-    val usb: List<String> = emptyList(),
-    val usbUnavailable: Boolean = false,
+    val usbDeviceCount: Int? = 0,
     val file: FirmwareFileDetails? = null,
     val error: Int? = null,
     val loading: Boolean = false,
     val flash: FlashReadState = FlashReadState.Idle,
-    val canRead: Boolean = false,
     val busy: Boolean = false,
     val readError: Int? = null,
-)
+) {
+    val canRead: Boolean get() = usbDeviceCount == 1
+}
 
 @HiltViewModel
 internal class FirmwareToolsViewModel @Inject constructor(
@@ -65,12 +65,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
             session.reconcileAttachments(devices)
         }
         mutableState.value = mutableState.value.copy(
-            usb = devices?.map { device ->
-                val product = try { device.productName } catch (_: SecurityException) { null }
-                product?.takeIf(String::isNotBlank) ?: "%04X:%04X".format(device.vendorId, device.productId)
-            } ?: mutableState.value.usb,
-            usbUnavailable = snapshot.isFailure,
-            canRead = devices?.size == 1,
+            usbDeviceCount = devices?.size,
         )
     }
 

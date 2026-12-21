@@ -29,7 +29,7 @@ class FirmwareToolsScreenTest {
             SecuComposeTheme {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("reading-screen")) {
                     FirmwareToolsScreen(
-                        FirmwareToolsState(usb = listOf("CP2102"), canRead = true, busy = true,
+                        FirmwareToolsState(usbDeviceCount = 1, busy = true,
                             flash = FlashReadState.Reading(328)),
                         {}, {}, {},
                     )
@@ -54,7 +54,7 @@ class FirmwareToolsScreenTest {
                 SecuComposeTheme {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("firmware-screen")) {
                         FirmwareToolsScreen(
-                            FirmwareToolsState(usb = listOf("CP2102"), file = FirmwareFileDetails(
+                            FirmwareToolsState(usbDeviceCount = 1, file = FirmwareFileDetails(
                                 "secu3_1284.hex", "HEX", 131072, "SECU-3", "5.2")),
                             {}, {}, {},
                         )
@@ -75,7 +75,7 @@ class FirmwareToolsScreenTest {
 
     @Test fun manualModeAndInfoFailureAreVisible() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        var state by mutableStateOf(FirmwareToolsState(usb = listOf("CP2102"), canRead = true))
+        var state by mutableStateOf(FirmwareToolsState(usbDeviceCount = 1))
         var manual = false
         var info = 0
         compose.setContent {
@@ -111,8 +111,16 @@ class FirmwareToolsScreenTest {
             DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
             compose.runOnIdle { window = size; state = FirmwareToolsState() }
             val read = compose.onNodeWithText(context.getString(R.string.firmware_read))
+            compose.onNodeWithText(context.getString(R.string.firmware_usb_absent)).performScrollTo().assertIsDisplayed()
             read.assertIsNotEnabled()
-            compose.runOnIdle { state = FirmwareToolsState(usb = listOf("CP2102"), canRead = true) }
+            compose.runOnIdle { state = FirmwareToolsState(usbDeviceCount = 2) }
+            compose.onNodeWithText(context.getString(R.string.firmware_single_adapter)).performScrollTo().assertIsDisplayed()
+            read.assertIsNotEnabled()
+            compose.runOnIdle { state = FirmwareToolsState(usbDeviceCount = null) }
+            compose.onNodeWithText(context.getString(R.string.firmware_usb_unavailable)).performScrollTo().assertIsDisplayed()
+            read.assertIsNotEnabled()
+            compose.runOnIdle { state = FirmwareToolsState(usbDeviceCount = 1) }
+            compose.onNodeWithText(context.getString(R.string.firmware_usb_detected)).performScrollTo().assertIsDisplayed()
             read.performScrollTo().assertIsEnabled()
             compose.runOnIdle { state = state.copy(busy = true, flash = FlashReadState.Reading(328)) }
             compose.onNodeWithText("328 / 512").performScrollTo().assertIsDisplayed()
@@ -124,7 +132,7 @@ class FirmwareToolsScreenTest {
             compose.runOnIdle {
                 state = FirmwareToolsState(file = FirmwareFileDetails("test.bin", "BIN", 131072, "SECU", "5.0"))
             }
-            compose.onNodeWithText(context.getString(R.string.firmware_valid_platform)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_write)).performScrollTo().assertIsNotEnabled()
             compose.onNodeWithText(context.getString(R.string.firmware_clear_file)).performScrollTo().performClick()
         }

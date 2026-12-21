@@ -4,7 +4,7 @@ The Start action stops a pending transport without changing the user's Cancel ch
 
 ## USB presence does not establish ECU readiness
 
-The USB card reports supported serial adapters from the Android device list. Refresh on resume and attachment changes. Choosing a file requires no adapter or USB permission.
+The USB status counts only supported serial adapters. A single adapter enables reading but does not confirm a response from the ECU. A failed device query must remain distinct from an empty list. Refresh on resume and attachment changes. Choosing a file requires no adapter or USB permission.
 
 ## The selected image survives activity recreation
 

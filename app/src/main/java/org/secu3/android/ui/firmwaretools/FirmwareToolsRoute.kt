@@ -12,11 +12,13 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,6 +43,7 @@ import org.secu3.android.domain.firmware.BootLoader
 import org.secu3.android.domain.firmware.FirmwareExportFormat
 import org.secu3.android.domain.firmware.FlashReadState
 import org.secu3.android.ui.MainActivity
+import org.secu3.android.ui.compose.LocalSecuPalette
 import org.secu3.android.ui.compose.SecuTopAppBar
 
 @Composable
@@ -183,12 +186,17 @@ private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onIn
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.firmware_usb_title), style = MaterialTheme.typography.titleMedium)
-            Text(when {
-                state.usbUnavailable -> stringResource(R.string.firmware_usb_unavailable)
-                state.usb.isEmpty() -> stringResource(R.string.firmware_usb_absent)
-                state.usb.size > 1 -> stringResource(R.string.firmware_single_adapter)
-                else -> state.usb.joinToString("\n")
-            })
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.canRead) {
+                    Box(Modifier.size(10.dp).background(LocalSecuPalette.current.success, CircleShape))
+                }
+                Text(stringResource(when (state.usbDeviceCount) {
+                    null -> R.string.firmware_usb_unavailable
+                    0 -> R.string.firmware_usb_absent
+                    1 -> R.string.firmware_usb_detected
+                    else -> R.string.firmware_single_adapter
+                }))
+            }
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = state.manual, enabled = !state.busy, role = Role.Checkbox, onValueChange = onManual), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = state.manual, onCheckedChange = null, enabled = !state.busy)
                 Text(stringResource(R.string.firmware_manual), Modifier.padding(start = 12.dp))
@@ -216,7 +224,7 @@ private fun FileCard(state: FirmwareToolsState, onSelect: () -> Unit, onClear: (
             state.file?.let {
                 Text(stringResource(R.string.firmware_name, it.name))
                 Text(stringResource(R.string.firmware_file_details, it.format, it.size))
-                Text(stringResource(R.string.firmware_valid_platform))
+                Text(stringResource(R.string.firmware_crc_verified))
                 if (it.tag.isNotBlank()) Text(stringResource(R.string.firmware_tag, it.tag))
                 Text(stringResource(R.string.firmware_version, it.version))
             }

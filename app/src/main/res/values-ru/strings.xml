@@ -528,11 +528,12 @@
     <string name="bluetooth_auto_launch">Открывать Secu3Droid и подключаться при обнаружении ЭБУ</string>
     <string name="bluetooth_auto_launch_summary">Требуется ранее выбранный адаптер, который сам устанавливает Bluetooth-соединение или передаёт объявления BLE.</string>
     <string name="bluetooth_setup_failed">Не удалось настроить Bluetooth. Включите Bluetooth и геолокацию и выберите ЭБУ на стартовом экране.</string>
-    <string name="firmware_usb_title">USB-адаптер</string>
+    <string name="firmware_usb_title">USB-подключение</string>
     <string name="firmware_usb_unavailable">Статус USB недоступен</string>
-    <string name="firmware_usb_absent">Последовательный адаптер не найден</string>
+    <string name="firmware_usb_absent">USB-устройство не обнаружено</string>
+    <string name="firmware_usb_detected">USB-устройство обнаружено</string>
     <string name="firmware_file_details">%1$s · %2$d байт</string>
-    <string name="firmware_valid_platform">ATmega1284 · CRC проверена</string>
+    <string name="firmware_crc_verified">CRC проверена</string>
     <string name="firmware_select_file">Выбрать файл</string>
     <string name="firmware_replace_file">Заменить файл</string>
     <string name="firmware_clear_file">Сбросить выбор</string>
@@ -556,7 +557,7 @@
     <string name="firmware_saved">FLASH сохранён</string>
     <string name="firmware_retry_save">Сохранить повторно</string>
     <string name="firmware_manual">Загрузчик запущен вручную</string>
-    <string name="firmware_manual_hint">Для установленной перемычки BL. Только ATmega1284.</string>
+    <string name="firmware_manual_hint">Для установленной перемычки BL.</string>
     <string name="firmware_boot_info">Информация о загрузчике</string>
     <string name="firmware_start_failed">Не удалось запустить загрузчик</string>
     <string name="firmware_signature_failed">Не удалось определить загрузчик</string>

@@ -532,11 +532,12 @@
     <string name="bluetooth_auto_launch">Відкривати Secu3Droid і підключатися при виявленні ЕБУ</string>
     <string name="bluetooth_auto_launch_summary">Потрібен попередньо вибраний адаптер, який сам встановлює Bluetooth-з’єднання або передає BLE-оголошення.</string>
     <string name="bluetooth_setup_failed">Не вдалося налаштувати Bluetooth. Увімкніть Bluetooth і геолокацію та виберіть ЕБУ на стартовому екрані.</string>
-    <string name="firmware_usb_title">USB-адаптер</string>
+    <string name="firmware_usb_title">USB-підключення</string>
     <string name="firmware_usb_unavailable">Статус USB недоступний</string>
-    <string name="firmware_usb_absent">Послідовний адаптер не знайдено</string>
+    <string name="firmware_usb_absent">USB-пристрій не виявлено</string>
+    <string name="firmware_usb_detected">USB-пристрій виявлено</string>
     <string name="firmware_file_details">%1$s · %2$d байтів</string>
-    <string name="firmware_valid_platform">ATmega1284 · CRC перевірено</string>
+    <string name="firmware_crc_verified">CRC перевірено</string>
     <string name="firmware_select_file">Вибрати файл</string>
     <string name="firmware_replace_file">Замінити файл</string>
     <string name="firmware_clear_file">Скасувати вибір</string>
@@ -560,7 +561,7 @@
     <string name="firmware_saved">FLASH збережено</string>
     <string name="firmware_retry_save">Зберегти повторно</string>
     <string name="firmware_manual">Завантажувач запущено вручну</string>
-    <string name="firmware_manual_hint">Для встановленої перемички BL. Лише ATmega1284.</string>
+    <string name="firmware_manual_hint">Для встановленої перемички BL.</string>
     <string name="firmware_boot_info">Інформація про завантажувач</string>
     <string name="firmware_start_failed">Не вдалося запустити завантажувач</string>
     <string name="firmware_signature_failed">Не вдалося визначити завантажувач</string>
