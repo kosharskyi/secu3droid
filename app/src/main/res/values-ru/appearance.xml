@@ -5,7 +5,6 @@
     <string name="appearance_dark">Тёмное</string>
     <string name="dashboard_theme_switch_to_dark">Включить тёмную тему</string>
     <string name="dashboard_theme_switch_to_light">Включить светлую тему</string>
-    <string name="appearance_system_summary">Использовать оформление устройства</string>
     <string name="log_settings_title">Настройки записи логов</string>
     <string name="settings_group_connection">Подключение</string>
     <string name="settings_group_display">Экран и питание</string>

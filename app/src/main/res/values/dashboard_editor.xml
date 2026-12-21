@@ -1,5 +1,4 @@
 <resources>
-    <string name="dashboard_editor_title">Dashboard builder</string>
     <string name="dashboard_editor_save_error">Could not save the dashboard layout.</string>
     <string name="dashboard_editor_load_error">Could not load the dashboard layout.</string>
     <string name="dashboard_editor_import_error">Could not import this image.</string>
@@ -33,12 +32,8 @@
     <string name="dashboard_editor_earlier">Earlier</string>
     <string name="dashboard_editor_later">Later</string>
     <string name="dashboard_editor_factory">Factory</string>
-    <string name="dashboard_editor_select_hint">Select an element on the canvas or in the layer list. Drag inside the frame to move it. Drag an edge or pinch to resize.</string>
-    <string name="dashboard_editor_properties">Properties</string>
     <string name="dashboard_editor_text">Text</string>
     <string name="dashboard_editor_sensor">Sensor source</string>
-    <string name="dashboard_editor_signal">Indicator source</string>
-    <string name="dashboard_editor_system_signal">System warning source</string>
     <string name="dashboard_editor_icon">Built-in icon</string>
     <string name="dashboard_editor_import_png">Import PNG with transparency</string>
     <string name="dashboard_editor_tint_icon">Color as a silhouette</string>
@@ -76,9 +71,7 @@
     <string name="dashboard_editor_saving">Saving…</string>
     <string name="dashboard_editor_more">More</string>
     <string name="dashboard_editor_edit">Edit</string>
-    <string name="dashboard_editor_delete">Delete</string>
     <string name="dashboard_editor_exit">Exit editor</string>
-    <string name="dashboard_editor_multi_selection">Multiple elements selected</string>
     <string name="dashboard_editor_show_dial_title">Show dial title</string>
     <string name="dashboard_editor_short_caption">Short caption</string>
     <string name="dashboard_editor_theme_surface">Use theme background</string>

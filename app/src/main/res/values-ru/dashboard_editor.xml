@@ -1,5 +1,4 @@
 <resources>
-    <string name="dashboard_editor_title">Конструктор панели</string>
     <string name="dashboard_editor_save_error">Не удалось сохранить макет панели.</string>
     <string name="dashboard_editor_load_error">Не удалось загрузить макет панели.</string>
     <string name="dashboard_editor_import_error">Не удалось импортировать это изображение.</string>
@@ -33,12 +32,8 @@
     <string name="dashboard_editor_earlier">Раньше</string>
     <string name="dashboard_editor_later">Позже</string>
     <string name="dashboard_editor_factory">Стандартный</string>
-    <string name="dashboard_editor_select_hint">Выберите элемент на холсте или в списке слоёв. Чтобы переместить его, перетащите за область внутри рамки. Чтобы изменить размер, потяните за край рамки или сведите либо разведите два пальца.</string>
-    <string name="dashboard_editor_properties">Свойства</string>
     <string name="dashboard_editor_text">Текст</string>
     <string name="dashboard_editor_sensor">Источник данных</string>
-    <string name="dashboard_editor_signal">Источник индикатора</string>
-    <string name="dashboard_editor_system_signal">Источник системного предупреждения</string>
     <string name="dashboard_editor_icon">Встроенный значок</string>
     <string name="dashboard_editor_import_png">Импортировать PNG с прозрачностью</string>
     <string name="dashboard_editor_tint_icon">Окрашивать как силуэт</string>
@@ -76,9 +71,7 @@
     <string name="dashboard_editor_saving">Сохранение…</string>
     <string name="dashboard_editor_more">Ещё</string>
     <string name="dashboard_editor_edit">Изменить</string>
-    <string name="dashboard_editor_delete">Удалить</string>
     <string name="dashboard_editor_exit">Выйти из редактора</string>
-    <string name="dashboard_editor_multi_selection">Выбрано несколько элементов</string>
     <string name="dashboard_editor_show_dial_title">Показывать название шкалы</string>
     <string name="dashboard_editor_short_caption">Короткая подпись</string>
     <string name="dashboard_editor_theme_surface">Использовать фон темы</string>

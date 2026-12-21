@@ -3,14 +3,11 @@
 <resources>
     <string name="preferences_storage_error">Не удалось получить доступ к сохранённым настройкам.</string>
     <string name="numeric_edit_invalid_value">Введите значение в допустимом диапазоне</string>
-    <string name="misc_choose_baud">Выберите скорость передачи</string>
     <string name="misc_invalid_packet">Этот набор параметров нельзя безопасно отправить. Сначала исправьте диапазон воздушного потока EVAP.</string>
     <string name="app_name">Secu3Droid</string>
     <string name="title_activity_param">Параметры</string>
     <string name="menu_param">Параметры</string>
 
-    <string name="pref_bluetooth_device_title">Выбрать устройство Bluetooth</string>
-    <string name="pref_bluetooth_device_summary">Текущее устройство: %s</string>
     <string name="pref_connection_retries_title">Число попыток подключения по Bluetooth</string>
     <string name="pref_connection_retries_summary">Число попыток при подключении вручную: %s</string>
     <string name="pref_write_log_title">Показывать кнопки записи лога</string>
@@ -37,7 +34,6 @@
     <string name="pref_about_title">О программе</string>
 
 
-    <string name="msg_bluetooth_disabled">Bluetooth выключен</string>
     <string name="status_connecting">Подключение</string>
     <string name="title_activity_errors">Ошибки</string>
     <string name="menu_dashboard">Приборная панель</string>
@@ -48,12 +44,8 @@
     <string name="home_connection_disconnected">ЭБУ не подключен</string>
     <string name="title_activity_settings">Настройки</string>
     <string name="back">Назад</string>
-    <string name="menu_errors">Ошибки</string>
-    <string name="menu_preferences">Настройки</string>
     <string name="menu_secu_logs">Логи Secu</string>
-    <string name="menu_exit">Выход</string>
     <string name="menu_raw_sensors">Исходные данные</string>
-    <string name="menu_diagnostics">Диагностика</string>
     <string name="menu_diagnostics_warning_title">Внимание! Перед входом в режим диагностики отсоедините катушки зажигания, чтобы не повредить их.\nПеред проверкой выходов BL и DE убедитесь, что соответствующие перемычки разомкнуты.\nНа экране показаны значения на выводах микроконтроллера. Они могут отличаться от значений на внешнем разъёме.</string>
     <string name="about_version">Версия %1$s</string>
     <string name="about_copyright_1">Copyright © %d Виталий Кошарский</string>
@@ -231,7 +223,6 @@
 
     <string name="units_rpm">об/мин</string>
     <string name="units_liter">Л</string>
-    <string name="units_cc_per_min">см³/мин</string>
     <string name="units_hertz">Гц</string>
     <string name="units_degree">°</string>
     <string name="units_degree_word">град.</string>
@@ -244,7 +235,6 @@
     <string name="units_kpa_per_sec">кПа/сек</string>
     <string name="units_volts">В</string>
     <string name="units_ms">мс</string>
-    <string name="units_ms_per_stroke">мс/такт</string>
     <string name="units_percents">%</string>
     <string name="units_percent_per_volts">%/В</string>
     <string name="units_percent_per_second">%/сек</string>
@@ -283,11 +273,6 @@
     <string name="maximum_step_frequency_at_init">Макс. частота шагов при инициализации</string>
 
     <string name="sensors_tab_title">Датчики</string>
-    <string name="enable_bluetooth_to_start_work">Включите Bluetooth и нажмите «Повторить попытку»</string>
-    <string name="try_again">Повторить попытку</string>
-    <string name="secu_device_is_not_selected">Устройство Bluetooth не выбрано</string>
-    <string name="select_bluetooth_device">Выбрать устройство Bluetooth</string>
-    <string name="bluetooth_device_not_valid">Ранее выбранное устройство Bluetooth недействительно</string>
     <string name="open_settings">Открыть настройки</string>
     <string name="idlreg_iac_dead_band_title">Зона нечувствительности РДВ</string>
     <string name="empty_logs_list">Пока нет записанных логов</string>
@@ -441,7 +426,6 @@
     <string name="service_working_in_background">Secu3Droid работает в фоновом режиме</string>
     <string name="exit">Выход</string>
     <string name="select_gauge_to_add">Добавить прибор</string>
-    <string name="select_gauge">Выберите прибор для замены</string>
     <string name="select_indicator_to_add">Добавить индикатор</string>
     <string name="save">Сохранить</string>
     <string name="delete">Удалить</string>
@@ -464,15 +448,12 @@
     <string name="parameter_eeprom_exit_title">Сохранить параметры в EEPROM?</string>
     <string name="parameter_eeprom_exit_message">Изменения могут быть потеряны после отключения питания ЭБУ. Выход не отменит уже переданные изменения.</string>
     <string name="parameter_eeprom_leave">Выйти без сохранения</string>
-    <string name="saving">Сохранение</string>
     <string name="disconnect_device">Отключить устройство</string>
     <string name="disconnect_device_msg">Отключить устройство?</string>
     <string name="what_s_new">Что нового</string>
     <string name="connect">Подключиться</string>
     <string name="usb_device_detected">Обнаружено USB-устройство</string>
     <string name="usb_ignition_required">Включите зажигание для подключения</string>
-    <string name="usb_connection_failed">Не удалось подключиться через USB. Проверьте кабель и питание устройства</string>
-    <string name="usb_connection_lost">USB-соединение потеряно</string>
     <string name="unknown_device">Неизвестное устройство</string>
     <string name="bluetooth_paired_devices">Сопряжённые Bluetooth-устройства</string>
     <string name="bluetooth_no_paired_devices">Нет сопряжённых устройств</string>

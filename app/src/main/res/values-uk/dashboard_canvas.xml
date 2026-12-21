@@ -8,7 +8,6 @@
     <string name="dashboard_default_design">Основний</string>
     <string name="dashboard_add_design">Додати дизайн</string>
     <string name="dashboard_edit_design">Редагувати дизайн «%1$s»</string>
-    <string name="dashboard_delete_design">Видалити дизайн «%1$s»</string>
     <string name="dashboard_confirm_delete_design">Видалити «%1$s»?</string>
     <string name="dashboard_design_name">Назва дизайну</string>
     <string name="dashboard_create_design">Створити</string>

@@ -3,14 +3,11 @@
 <resources>
     <string name="preferences_storage_error">Не вдалося отримати доступ до збережених налаштувань.</string>
     <string name="numeric_edit_invalid_value">Введіть значення в допустимому діапазоні</string>
-    <string name="misc_choose_baud">Виберіть швидкість передавання</string>
     <string name="misc_invalid_packet">Цей набір параметрів не можна безпечно надіслати. Спочатку виправте діапазон повітряного потоку EVAP.</string>
     <string name="app_name">Secu3Droid</string>
     <string name="title_activity_param">Параметри</string>
     <string name="menu_param">Параметри</string>
 
-    <string name="pref_bluetooth_device_title">Вибрати пристрій Bluetooth</string>
-    <string name="pref_bluetooth_device_summary">Поточний пристрій: %s</string>
     <string name="pref_connection_retries_title">Кількість спроб підключення через Bluetooth</string>
     <string name="pref_connection_retries_summary">Кількість спроб під час підключення вручну: %s</string>
     <string name="pref_write_log_title">Показувати кнопки запису логу</string>
@@ -36,11 +33,9 @@
     <string name="pref_keep_screen_summary">Екран залишається ввімкненим, поки застосунок відкритий</string>
     <string name="pref_about_title">Про програму</string>
 
-    <string name="msg_bluetooth_disabled">Bluetooth вимкнено</string>
     <string name="status_connecting">Підключення</string>
     <string name="title_activity_errors">Помилки</string>
     <string name="title_activity_settings">Налаштування</string>
-    <string name="menu_errors">Помилки</string>
     <string name="menu_dashboard">Приладова панель</string>
     <string name="home_connection_connected">ЕБУ підключено</string>
     <string name="home_connection_connected_firmware">ЕБУ підключено. Відкрити інформацію про прошивку</string>
@@ -48,11 +43,8 @@
     <string name="connection_status_unknown">Стан з’єднання невідомий</string>
     <string name="home_connection_disconnected">ЕБУ не підключено</string>
     <string name="back">Назад</string>
-    <string name="menu_preferences">Налаштування</string>
     <string name="menu_secu_logs">Логи Secu</string>
-    <string name="menu_exit">Вихід</string>
     <string name="menu_raw_sensors">Необроблені дані</string>
-    <string name="menu_diagnostics">Діагностика</string>
     <string name="menu_diagnostics_warning_title">Увага! Перед входом у режим діагностики від’єднайте котушки запалювання, щоб не пошкодити їх.\nПеред перевіркою виходів BL і DE переконайтеся, що відповідні перемички розімкнено.\nНа екрані показано значення на виводах мікроконтролера. Вони можуть відрізнятися від значень на зовнішньому роз’ємі.</string>
     <string name="about_version">Версія %1$s</string>
     <string name="about_copyright_1">Copyright © %d Віталій Кошарський</string>
@@ -230,7 +222,6 @@
 
     <string name="units_rpm">об/хв</string>
     <string name="units_liter">Л</string>
-    <string name="units_cc_per_min">см³/хв</string>
     <string name="units_hertz">Гц</string>
     <string name="units_degree">°</string>
     <string name="units_degree_word">град.</string>
@@ -243,7 +234,6 @@
     <string name="units_kpa_per_sec">кПа/сек</string>
     <string name="units_volts">В</string>
     <string name="units_ms">мс</string>
-    <string name="units_ms_per_stroke">мс/такт</string>
     <string name="units_percents">%</string>
     <string name="units_percent_per_volts">%/В</string>
     <string name="units_percent_per_second">%/сек</string>
@@ -286,11 +276,6 @@
     <string name="choke_manual_decrease">Зменшити положення заслінки</string>
     <string name="choke_manual_increase">Збільшити положення заслінки</string>
     <string name="sensors_tab_title">Датчики</string>
-    <string name="enable_bluetooth_to_start_work">Увімкніть Bluetooth і натисніть «Спробувати знову»</string>
-    <string name="try_again">Спробувати знову</string>
-    <string name="secu_device_is_not_selected">Пристрій Bluetooth не вибрано</string>
-    <string name="select_bluetooth_device">Вибрати пристрій Bluetooth</string>
-    <string name="bluetooth_device_not_valid">Раніше вибраний пристрій Bluetooth недійсний</string>
     <string name="open_settings">Відкрити налаштування</string>
     <string name="empty_logs_list">Ще немає записаних логів</string>
     <string name="start_tools">Інструменти</string>
@@ -443,7 +428,6 @@
     <string name="service_working_in_background">Secu3Droid працює у фоновому режимі</string>
     <string name="exit">Вихід</string>
     <string name="select_gauge_to_add">Додати прилад</string>
-    <string name="select_gauge">Виберіть прилад для заміни</string>
     <string name="select_indicator_to_add">Додати індикатор</string>
     <string name="save">Зберегти</string>
     <string name="delete">Видалити</string>
@@ -466,15 +450,12 @@
     <string name="parameter_eeprom_exit_title">Зберегти параметри в EEPROM?</string>
     <string name="parameter_eeprom_exit_message">Зміни можуть бути втрачені після вимкнення живлення ЕБУ. Вихід не скасує вже передані зміни.</string>
     <string name="parameter_eeprom_leave">Вийти без збереження</string>
-    <string name="saving">Збереження</string>
     <string name="disconnect_device">Від’єднати пристрій</string>
     <string name="disconnect_device_msg">Від’єднати пристрій?</string>
     <string name="what_s_new">Що нового</string>
     <string name="connect">Підключитися</string>
     <string name="usb_device_detected">Виявлено USB-пристрій</string>
     <string name="usb_ignition_required">Ввімкніть запалювання для підключення</string>
-    <string name="usb_connection_failed">Не вдалося підключитися через USB. Перевірте кабель і живлення пристрою</string>
-    <string name="usb_connection_lost">USB-з’єднання втрачено</string>
     <string name="unknown_device">Невідомий пристрій</string>
     <string name="bluetooth_paired_devices">Зв’язані пристрої Bluetooth</string>
     <string name="bluetooth_no_paired_devices">Немає зв’язаних пристроїв</string>

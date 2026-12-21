@@ -200,7 +200,6 @@
     <string name="unioutput1_condition1_on_value_title">Порог включения</string>
     <string name="unioutput1_condition1_off_value_title">Порог выключения</string>
     <string name="unioutput1_logical_functions_title">Логическая функция</string>
-    <string name="unioutput1_logical_functions_summary">Логическая операция между условиями 1 и 2</string>
     <string name="unioutput1_condition_2_title">Условие 2 для выхода 1</string>
     <string name="unioutput2_condition_1_title">Условие 1 для выхода 2</string>
     <string name="unioutput2_condition_2_title">Условие 2 для выхода 2</string>
@@ -218,7 +217,6 @@
     <string name="uniout_threshold_unavailable">%1$s недоступен</string>
     <string name="uniout_threshold_edit_title">%1$s</string>
     <string name="uniout_threshold_value_label">Значение</string>
-    <string name="uniout_label_value">%1$s: %2$s</string>
 
     <string name="injctr_par_injector_flow_rate_title">Производительность форсунки</string>
     <string name="injctr_par_enjine_displacement_title">Объем двигателя</string>
@@ -336,34 +334,6 @@
     <string name="el_throttle_friqtion_torque_thrd_title">Порог учета момента трения покоя</string>
     <string name="el_throttle_max_addition_from_idl_reg_title">Максимальная добавка от РХХ</string>
     <string name="el_throttle_home_position_title">Исходное положение дросселя</string>
-
-
-    <string name="status_rpm_title">Обороты: %d об/мин\n</string>
-    <string name="status_map_title">Абсолютное давление: %.2f кПа\n</string>
-    <string name="status_voltage_title">Напряжение: %.2f В\n</string>
-    <string name="status_temperature_title">Температура: %.2f °C\n</string>
-    <string name="status_angle_correction_title">Угол опережения зажигания: %+.2f °\n</string>
-    <string name="status_knock_title">Сигнал детонации: %.2f В\n</string>
-    <string name="status_knock_retard_title">Поправка на детонацию: %+.2f °\n</string>
-    <string name="status_air_flow_title">Расход воздуха: %d\n</string>
-    <string name="status_fi_valve_title">Клапан ЭПХХ: %d\n</string>
-    <string name="status_carb_status_title">Дроссельная заслонка: %d\n</string>
-    <string name="status_gas_valve_title">Газовый клапан: %d\n</string>
-    <string name="status_power_valve_title">Клапан ЭМР: %d\n</string>
-    <string name="status_ecf_title">Вентилятор: %d\n</string>
-    <string name="status_starter_block_title">Стартер заблокирован: %d\n</string>
-    <string name="status_tps_title">ДПДЗ: %.2f\n</string>
-    <string name="status_addi1_voltage_title">ADD_I1: %.2f В\n</string>
-    <string name="status_addi2_voltage_title">ADD_I2: %.2f В\n</string>
-    <string name="status_choke_position_title">Воздушная заслонка: %.2f\n</string>
-
-    <string name="raw_status_map_title">Датчик абсолютного давления: %.2f В\n</string>
-    <string name="raw_status_voltage_title">Напряжение бортовой сети: %.2f В\n</string>
-    <string name="raw_status_temperature_title">Датчик температуры: %.2f В\n</string>
-    <string name="raw_status_knock_title">Датчик детонации: %.2f В\n</string>
-    <string name="raw_status_tps_title">ДПДЗ: %.2f В\n</string>
-    <string name="raw_status_addi1_title">ADD_IO1: %.2f В\n</string>
-    <string name="raw_status_addi2_title">ADD_IO2: %.2f В\n</string>
 
     <string name="adc_cor_multiply_corr_and_koef_title">Умножить коррекцию на коэффициент</string>
     <string name="functions_section_general">Общие настройки</string>

@@ -1,5 +1,4 @@
 <resources>
-    <string name="dashboard_editor_title">Конструктор панелі</string>
     <string name="dashboard_editor_save_error">Не вдалося зберегти макет панелі.</string>
     <string name="dashboard_editor_load_error">Не вдалося завантажити макет панелі.</string>
     <string name="dashboard_editor_import_error">Не вдалося імпортувати це зображення.</string>
@@ -33,12 +32,8 @@
     <string name="dashboard_editor_earlier">Раніше</string>
     <string name="dashboard_editor_later">Пізніше</string>
     <string name="dashboard_editor_factory">Стандартний</string>
-    <string name="dashboard_editor_select_hint">Виберіть елемент на полотні або в списку шарів. Щоб перемістити його, перетягніть за область усередині рамки. Щоб змінити розмір, потягніть за край рамки або зведіть чи розведіть два пальці.</string>
-    <string name="dashboard_editor_properties">Властивості</string>
     <string name="dashboard_editor_text">Текст</string>
     <string name="dashboard_editor_sensor">Джерело даних</string>
-    <string name="dashboard_editor_signal">Джерело індикатора</string>
-    <string name="dashboard_editor_system_signal">Джерело системного попередження</string>
     <string name="dashboard_editor_icon">Вбудована іконка</string>
     <string name="dashboard_editor_import_png">Імпортувати PNG із прозорістю</string>
     <string name="dashboard_editor_tint_icon">Фарбувати як силует</string>
@@ -76,9 +71,7 @@
     <string name="dashboard_editor_saving">Збереження…</string>
     <string name="dashboard_editor_more">Ще</string>
     <string name="dashboard_editor_edit">Редагувати</string>
-    <string name="dashboard_editor_delete">Видалити</string>
     <string name="dashboard_editor_exit">Вийти з редактора</string>
-    <string name="dashboard_editor_multi_selection">Вибрано кілька елементів</string>
     <string name="dashboard_editor_show_dial_title">Показувати назву шкали</string>
     <string name="dashboard_editor_short_caption">Короткий підпис</string>
     <string name="dashboard_editor_theme_surface">Використовувати тло теми</string>

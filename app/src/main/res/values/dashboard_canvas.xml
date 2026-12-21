@@ -8,7 +8,6 @@
     <string name="dashboard_default_design">Main</string>
     <string name="dashboard_add_design">Add design</string>
     <string name="dashboard_edit_design">Edit design %1$s</string>
-    <string name="dashboard_delete_design">Delete design %1$s</string>
     <string name="dashboard_confirm_delete_design">Delete “%1$s”?</string>
     <string name="dashboard_design_name">Design name</string>
     <string name="dashboard_create_design">Create</string>
