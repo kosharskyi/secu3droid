@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.secu3.android.R
-import org.secu3.android.domain.ltft.LtftVeImage
+import org.secu3.android.domain.ltft.LtftVeEditor
 
 @Composable
 internal fun rememberLtftVeFileAction(
@@ -87,8 +87,8 @@ internal fun rememberLtftVeFileAction(
 private fun LtftVeFileDialog(
     choice: LtftVeFileWorkflow.State.Choosing,
     onSelectSet: (Int) -> Unit,
-    onSelectSource: (LtftVeImage.Source) -> Unit,
-    onSelectFormat: (LtftVeImage.Format) -> Unit,
+    onSelectSource: (LtftVeEditor.Source) -> Unit,
+    onSelectFormat: (LtftVeEditor.Format) -> Unit,
     onCancel: () -> Unit,
     onSave: () -> Unit,
 ) {
@@ -104,11 +104,11 @@ private fun LtftVeFileDialog(
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 Column(Modifier.selectableGroup()) {
-                    LtftVeImage.Source.entries.forEach { source ->
+                    LtftVeEditor.Source.entries.forEach { source ->
                         val title = when (source) {
-                            LtftVeImage.Source.Ltft1 -> stringResource(R.string.ltft_maps_table, 1)
-                            LtftVeImage.Source.Ltft2 -> stringResource(R.string.ltft_maps_table, 2)
-                            LtftVeImage.Source.Average -> stringResource(R.string.ltft_ve_average)
+                            LtftVeEditor.Source.Ltft1 -> stringResource(R.string.ltft_maps_table, 1)
+                            LtftVeEditor.Source.Ltft2 -> stringResource(R.string.ltft_maps_table, 2)
+                            LtftVeEditor.Source.Average -> stringResource(R.string.ltft_ve_average)
                         }
                         LtftVeChoice(title, choice.source == source) { onSelectSource(source) }
                     }
@@ -132,10 +132,10 @@ private fun LtftVeFileDialog(
                         modifier = Modifier.padding(top = 12.dp),
                     )
                     Column(Modifier.selectableGroup()) {
-                        LtftVeImage.Format.entries.forEach { format ->
+                        LtftVeEditor.Format.entries.forEach { format ->
                             val title = when (format) {
-                                LtftVeImage.Format.Bin -> stringResource(R.string.ltft_ve_format_bin)
-                                LtftVeImage.Format.Hex -> stringResource(R.string.ltft_ve_format_hex)
+                                LtftVeEditor.Format.Bin -> stringResource(R.string.ltft_ve_format_bin)
+                                LtftVeEditor.Format.Hex -> stringResource(R.string.ltft_ve_format_hex)
                             }
                             LtftVeChoice(title, choice.format == format) { onSelectFormat(format) }
                         }
@@ -163,7 +163,7 @@ private fun LtftVeChoice(title: String, selected: Boolean, onSelect: () -> Unit)
 }
 
 internal class LtftVeFileWorkflow(
-    private val codec: LtftVeImage,
+    private val editor: LtftVeEditor,
     private val scope: CoroutineScope,
     private val showMessage: (Int) -> Unit,
 ) {
@@ -173,10 +173,10 @@ internal class LtftVeFileWorkflow(
         data class Choosing(
             val tables: List<List<Float>>,
             val input: Uri,
-            val image: LtftVeImage.Image,
+            val image: LtftVeEditor.Image,
             val setIndex: Int = 0,
-            val source: LtftVeImage.Source = LtftVeImage.Source.Ltft1,
-            val format: LtftVeImage.Format = LtftVeImage.Format.Bin,
+            val source: LtftVeEditor.Source = LtftVeEditor.Source.Ltft1,
+            val format: LtftVeEditor.Format = LtftVeEditor.Format.Bin,
         ) : State
         data class Saving(val choice: Choosing) : State
     }
@@ -197,12 +197,12 @@ internal class LtftVeFileWorkflow(
             return
         }
         scope.launch {
-            when (val result = codec.read(resolver, uri)) {
-                is LtftVeImage.ReadResult.Opened -> {
+            when (val result = editor.read(resolver, uri)) {
+                is LtftVeEditor.ReadResult.Opened -> {
                     mutableState.value = State.Choosing(request.tables, uri, result.image)
                 }
-                LtftVeImage.ReadResult.Invalid -> finishOpenFailure(R.string.ltft_ve_invalid_file)
-                LtftVeImage.ReadResult.Failed -> finishOpenFailure(R.string.ltft_ve_read_error)
+                LtftVeEditor.ReadResult.Invalid -> finishOpenFailure(R.string.ltft_ve_invalid_file)
+                LtftVeEditor.ReadResult.Failed -> finishOpenFailure(R.string.ltft_ve_read_error)
             }
         }
     }
@@ -212,12 +212,12 @@ internal class LtftVeFileWorkflow(
         mutableState.value = choice.copy(setIndex = setIndex)
     }
 
-    fun selectSource(source: LtftVeImage.Source) {
+    fun selectSource(source: LtftVeEditor.Source) {
         val choice = mutableState.value as? State.Choosing ?: return
         mutableState.value = choice.copy(source = source)
     }
 
-    fun selectFormat(format: LtftVeImage.Format) {
+    fun selectFormat(format: LtftVeEditor.Format) {
         val choice = mutableState.value as? State.Choosing ?: return
         if (choice.image.isFlash) mutableState.value = choice.copy(format = format)
     }
@@ -240,7 +240,7 @@ internal class LtftVeFileWorkflow(
             return
         }
         scope.launch {
-            val saved = codec.write(resolver, uri, choice.image, choice.setIndex, choice.source, choice.tables, choice.format)
+            val saved = editor.write(resolver, uri, choice.image, choice.setIndex, choice.source, choice.tables, choice.format)
             mutableState.value = if (saved) State.Idle else choice
             showMessage(if (saved) R.string.ltft_ve_saved else R.string.ltft_ve_write_error)
         }

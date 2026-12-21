@@ -40,7 +40,7 @@ import org.secu3.android.R
 import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.domain.ltft.LtftMapExport
 import org.secu3.android.domain.ltft.LtftMapsSession
-import org.secu3.android.domain.ltft.LtftVeImage
+import org.secu3.android.domain.ltft.LtftVeEditor
 import org.secu3.android.ui.LTFT_MAPS_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.messages.UiMessageDuration
@@ -134,13 +134,13 @@ internal class LtftMapsViewModel @Inject constructor(
     connectionManager: Secu3ConnectionManager,
     private val session: LtftMapsSession,
     private val export: LtftMapExport,
-    veImage: LtftVeImage,
+    veEditor: LtftVeEditor,
     private val uiMessageQueue: UiMessageQueue,
 ) : ViewModel() {
     val connectionState = connectionManager.connectionStateFlow
     val state = session.state
     val writeState = session.writeState
-    val veFileWorkflow = LtftVeFileWorkflow(veImage, viewModelScope, ::showFileMessage)
+    val veFileWorkflow = LtftVeFileWorkflow(veEditor, viewModelScope, ::showFileMessage)
 
     init {
         session.start(viewModelScope)

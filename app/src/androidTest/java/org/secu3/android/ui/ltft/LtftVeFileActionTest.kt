@@ -29,7 +29,7 @@ import org.junit.Test
 import org.secu3.android.R
 import org.secu3.android.connection.Connected
 import org.secu3.android.domain.ltft.LtftMapsState
-import org.secu3.android.domain.ltft.LtftVeImage
+import org.secu3.android.domain.ltft.LtftVeEditor
 import org.secu3.android.domain.ltft.LtftWriteState
 import org.secu3.android.ui.compose.SecuComposeTheme
 import java.io.File
@@ -48,7 +48,7 @@ class LtftVeFileActionTest {
         val restoration = StateRestorationTester(compose)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val messages = mutableListOf<Int>()
-        val workflow = LtftVeFileWorkflow(LtftVeImage(), scope) { messages.add(it) }
+        val workflow = LtftVeFileWorkflow(LtftVeEditor(org.secu3.android.domain.firmware.FirmwareImage()), scope) { messages.add(it) }
         val input = File.createTempFile("ltft-ve-input-", ".bin", context.cacheDir)
         val output = File.createTempFile("ltft-ve-output-", ".bin", context.cacheDir)
         val original = eepromFixture()
@@ -129,13 +129,13 @@ class LtftVeFileActionTest {
         val restoration = StateRestorationTester(compose)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val messages = mutableListOf<Int>()
-        val codec = LtftVeImage()
-        val workflow = LtftVeFileWorkflow(codec, scope) { messages.add(it) }
+        val editor = LtftVeEditor(org.secu3.android.domain.firmware.FirmwareImage())
+        val workflow = LtftVeFileWorkflow(editor, scope) { messages.add(it) }
         val input = File.createTempFile("ltft-ve-input-", ".a90", context.cacheDir)
         val output = File.createTempFile("ltft-ve-output-", ".hex", context.cacheDir)
-        val original = codec.apply(
-            codec.parse(flashFixture())!!, 0, LtftVeImage.Source.Ltft1,
-            List(2) { List(256) { 0f } }, LtftVeImage.Format.Hex,
+        val original = editor.apply(
+            editor.parse(flashFixture())!!, 0, LtftVeEditor.Source.Ltft1,
+            List(2) { List(256) { 0f } }, LtftVeEditor.Format.Hex,
         )
         input.writeBytes(original)
 
@@ -174,7 +174,7 @@ class LtftVeFileActionTest {
 
             compose.runOnIdle { assertEquals(listOf(R.string.ltft_ve_saved), messages) }
             assertArrayEquals(original, input.readBytes())
-            assertArrayEquals(flashFixture(corrected = true), codec.parse(output.readBytes())!!.bytes)
+            assertArrayEquals(flashFixture(corrected = true), editor.parse(output.readBytes())!!.bytes)
         } finally {
             scope.cancel()
             input.delete()

@@ -1,5 +1,6 @@
 package org.secu3.android.domain.ltft
 
+import org.secu3.android.domain.firmware.FirmwareImage
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,35 +10,47 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
 
-class LtftVeImageTest {
-    private val codec = LtftVeImage()
+class LtftVeEditorTest {
+    private val firmware = FirmwareImage()
+    private val editor = LtftVeEditor(firmware)
 
     @Test
     fun parseAcceptsOnlyValidatedManagerFlashAndEepromImages() {
         val flash = managerFlash()
-        val flashImage = codec.parse(flash)
+        val flashImage = editor.parse(flash)
         assertNotNull(flashImage)
         assertTrue(flashImage!!.isFlash)
         assertEquals(listOf("Set 1", "Set 2", "Set 3", "Set 4"), flashImage.setNames)
 
         val eeprom = managerEeprom()
-        val eepromImage = codec.parse(eeprom)
+        val eepromImage = editor.parse(eeprom)
         assertNotNull(eepromImage)
         assertFalse(eepromImage!!.isFlash)
         assertEquals(listOf("EE set"), eepromImage.setNames)
 
         val legacyFlash = flash.copyOf()
         "128 ".toByteArray(Charsets.US_ASCII).copyInto(legacyFlash, legacyFlash.size - 4)
-        assertNull(codec.parse(legacyFlash))
+        assertNull(editor.parse(legacyFlash))
         val flashWithoutInjection = flash.copyOf()
         flashWithoutInjection[112515] = 0
         placeCrc(flashWithoutInjection, 129022, 0, 129022)
-        assertNull(codec.parse(flashWithoutInjection))
+        assertNotNull(firmware.parse(flashWithoutInjection))
+        assertNull(editor.parse(flashWithoutInjection))
 
         flash[0] = 1
-        assertNull(codec.parse(flash))
+        assertNull(editor.parse(flash))
         eeprom[2000] = 1
-        assertNull(codec.parse(eeprom))
+        assertNull(editor.parse(eeprom))
+    }
+
+    @Test
+    fun rejectsWrongPlatformBitEvenWithValidCrc() {
+        val flash = managerFlash()
+        flash[112512] = (flash[112512].toInt() and 0xfd).toByte()
+        flash[112513] = (flash[112513].toInt() or 2).toByte()
+        placeCrc(flash, 129022, 0, 129022)
+        assertNull(firmware.parse(flash))
+        assertNull(editor.parse(flash))
     }
 
     @Test
@@ -56,11 +69,11 @@ class LtftVeImageTest {
         }
         val input = records.joinToString("\n").lowercase().toByteArray(Charsets.US_ASCII)
 
-        val image = codec.parse(input)!!
+        val image = editor.parse(input)!!
         assertTrue(image.isFlash)
         assertEquals(listOf("Set 1", "Set 2", "Set 3", "Set 4"), image.setNames)
         assertArrayEquals(flash, image.bytes)
-        assertArrayEquals(flash, codec.parse(flash)!!.bytes) // ':' is also a valid first BIN byte.
+        assertArrayEquals(flash, editor.parse(flash)!!.bytes) // ':' is also a valid first BIN byte.
     }
 
     @Test
@@ -68,7 +81,7 @@ class LtftVeImageTest {
         val flash = managerFlash(fill = 0xff.toByte())
         val records = hexRecords(flash, sparse = true)
         fun assertRejected(lines: List<String>) {
-            assertNull(codec.parse(lines.joinToString("\r\n", postfix = "\r\n").toByteArray(Charsets.US_ASCII)))
+            assertNull(editor.parse(lines.joinToString("\r\n", postfix = "\r\n").toByteArray(Charsets.US_ASCII)))
         }
 
         assertRejected(records.toMutableList().apply {
@@ -87,33 +100,33 @@ class LtftVeImageTest {
         assertRejected(records.toMutableList().apply { removeAt(lastIndex - 1) }) // Truncated address range.
         assertRejected(hexRecords(flash.copyOf().apply { this[0] = 1 }, sparse = true)) // Valid HEX, wrong firmware CRC.
         assertRejected(hexRecords(managerEeprom(), sparse = false)) // EEPROM stays BIN.
-        assertNull(codec.parse(ByteArray(524289).apply { this[0] = ':'.code.toByte() }))
+        assertNull(editor.parse(ByteArray(524289).apply { this[0] = ':'.code.toByte() }))
     }
 
     @Test
     fun flashApplyWritesManagerHexWithTheCorrectedFirmwareCrc() {
-        val image = codec.parse(managerFlash())!!
+        val image = editor.parse(managerFlash())!!
         val tables = listOf(List(256) { 10.0f }, List(256) { -20.0f })
-        val binary = codec.apply(image, 2, LtftVeImage.Source.Average, tables)
+        val binary = editor.apply(image, 2, LtftVeEditor.Source.Average, tables)
         val expected = hexRecords(binary, sparse = false).joinToString("\r\n", postfix = "\r\n")
 
-        val hex = codec.apply(image, 2, LtftVeImage.Source.Average, tables, LtftVeImage.Format.Hex)
+        val hex = editor.apply(image, 2, LtftVeEditor.Source.Average, tables, LtftVeEditor.Format.Hex)
 
         assertEquals(expected, String(hex, Charsets.US_ASCII))
-        assertArrayEquals(binary, codec.parse(hex)!!.bytes)
+        assertArrayEquals(binary, editor.parse(hex)!!.bytes)
         assertEquals(973, packed12(binary, 123621, 255))
         assertTrue(runCatching {
-            codec.apply(codec.parse(managerEeprom())!!, 0, LtftVeImage.Source.Average, tables, LtftVeImage.Format.Hex)
+            editor.apply(editor.parse(managerEeprom())!!, 0, LtftVeEditor.Source.Average, tables, LtftVeEditor.Format.Hex)
         }.isFailure)
     }
 
     @Test
     fun flashApplyUpdatesOnlySelectedVeAndFirmwareCrc() {
         val original = managerFlash()
-        val image = codec.parse(original)!!
+        val image = editor.parse(original)!!
         val tables = listOf(List(256) { 10.0f }, List(256) { -20.0f })
 
-        val changed = codec.apply(image, 1, LtftVeImage.Source.Ltft1, tables)
+        val changed = editor.apply(image, 1, LtftVeEditor.Source.Ltft1, tables)
 
         assertEquals(1126, packed12(changed, 120788, 0))
         assertEquals(1126, packed12(changed, 120788, 1))
@@ -122,17 +135,17 @@ class LtftVeImageTest {
         assertOnlyRangesChanged(original, changed, listOf(120788 until 121172, 129022 until 129024))
         assertEquals(crc16(changed, 0, 129022), u16(changed, 129022))
         assertEquals(131072, changed.size)
-        val secondBank = codec.apply(image, 1, LtftVeImage.Source.Ltft2, tables)
+        val secondBank = editor.apply(image, 1, LtftVeEditor.Source.Ltft2, tables)
         assertEquals(819, packed12(secondBank, 120788, 255))
     }
 
     @Test
     fun eepromApplyUsesAverageAndUpdatesOnlyVeAndTableCrc() {
         val original = managerEeprom()
-        val image = codec.parse(original)!!
+        val image = editor.parse(original)!!
         val tables = listOf(List(256) { 10.0f }, List(256) { -20.0f })
 
-        val changed = codec.apply(image, 0, LtftVeImage.Source.Average, tables)
+        val changed = editor.apply(image, 0, LtftVeEditor.Source.Average, tables)
 
         assertEquals(973, packed12(changed, 907, 0))
         assertEquals(973, packed12(changed, 907, 255))
@@ -146,18 +159,18 @@ class LtftVeImageTest {
         setPacked12(source, 117955, 0, 1)
         setPacked12(source, 117955, 1, 4095)
         placeCrc(source, 129022, 0, 129022)
-        val image = codec.parse(source)!!
+        val image = editor.parse(source)!!
         val firstTable = MutableList(256) { 0.0f }.apply {
             this[0] = -1000.0f
             this[1] = 1000.0f
         }
         val tables = listOf(firstTable, List(256) { 0.0f })
 
-        val changed = codec.apply(image, 0, LtftVeImage.Source.Ltft1, tables)
+        val changed = editor.apply(image, 0, LtftVeEditor.Source.Ltft1, tables)
         assertEquals(20, packed12(changed, 117955, 0))
         assertEquals(4076, packed12(changed, 117955, 1))
-        assertTrue(runCatching { codec.apply(image, 4, LtftVeImage.Source.Ltft1, tables) }.isFailure)
-        assertTrue(runCatching { codec.apply(image, 0, LtftVeImage.Source.Ltft1, listOf(emptyList(), emptyList())) }.isFailure)
+        assertTrue(runCatching { editor.apply(image, 4, LtftVeEditor.Source.Ltft1, tables) }.isFailure)
+        assertTrue(runCatching { editor.apply(image, 0, LtftVeEditor.Source.Ltft1, listOf(emptyList(), emptyList())) }.isFailure)
     }
 
     private fun managerFlash(fill: Byte = 0) = ByteArray(131072) { fill }.apply {

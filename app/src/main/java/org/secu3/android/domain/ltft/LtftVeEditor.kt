@@ -1,5 +1,6 @@
 package org.secu3.android.domain.ltft
 
+import org.secu3.android.domain.firmware.FirmwareImage
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -12,7 +13,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-internal class LtftVeImage @Inject constructor() {
+internal class LtftVeEditor @Inject constructor(private val firmware: FirmwareImage) {
     class Image internal constructor(
         val isFlash: Boolean,
         val setNames: List<String>,
@@ -29,31 +30,17 @@ internal class LtftVeImage @Inject constructor() {
         data object Failed : ReadResult
     }
 
-    fun parse(bytes: ByteArray): Image? = parseBinary(bytes) ?: decodeHex(bytes)?.let(::parseBinary)
-
-    private fun parseBinary(bytes: ByteArray): Image? {
-        val flash = bytes.size == FLASH_SIZE
-        if (!flash && bytes.size != EEPROM_SIZE) return null
-        if (!hasMagic(bytes)) return null
-
-        val names: List<String>
-        if (flash) {
-            if (readU16(bytes, FLASH_FW_DATA_SIZE_OFFSET) != FW_DATA_SIZE ||
-                readU16(bytes, FLASH_CODE_DATA_SIZE_OFFSET) != CODE_DATA_SIZE ||
-                readU16(bytes, FLASH_IOREM_SIZE_OFFSET) != IOREM_SIZE ||
-                (bytes[FLASH_IOREM_VERSION_OFFSET].toInt() ushr 4 and 0x0f) != IOREM_MAJOR_VERSION ||
-                (readU32(bytes, FLASH_CONFIG_OFFSET) and (1L shl FUEL_INJECTION_BIT)) == 0L ||
-                (readU32(bytes, FLASH_CONFIG_OFFSET) and (1L shl ATMEGA1284_BIT)) == 0L ||
-                readU16(bytes, FLASH_CRC_OFFSET) != crc16(bytes, 0, FLASH_CRC_OFFSET)
-            ) return null
-            names = (0 until SET_COUNT).map { decodeName(bytes, FLASH_SET_NAME_BASES[it]) }
-        } else {
-            if (readU16(bytes, EEPROM_PARAMS_CRC_OFFSET) != crc16(bytes, EEPROM_PARAMS_START, EEPROM_PARAMS_CRC_OFFSET - EEPROM_PARAMS_START) ||
-                readU16(bytes, EEPROM_TABLES_CRC_OFFSET) != crc16(bytes, EEPROM_TABLES_START, EEPROM_TABLES_CRC_OFFSET - EEPROM_TABLES_START)
-            ) return null
-            names = listOf(decodeName(bytes, EEPROM_TABLES_START))
+    fun parse(bytes: ByteArray): Image? {
+        val flash = firmware.parse(bytes)
+        if (flash != null) {
+            if ((firmware.config(flash) and (1L shl FUEL_INJECTION_BIT)) == 0L) return null
+            return Image(true, (0 until SET_COUNT).map { decodeName(flash, FLASH_SET_NAME_BASES[it]) }, flash)
         }
-        return Image(flash, names, bytes.copyOf())
+        if (bytes.size != EEPROM_SIZE || !hasMagic(bytes)) return null
+        if (readU16(bytes, EEPROM_PARAMS_CRC_OFFSET) != firmware.crc16(bytes, EEPROM_PARAMS_START, EEPROM_PARAMS_CRC_OFFSET - EEPROM_PARAMS_START) ||
+            readU16(bytes, EEPROM_TABLES_CRC_OFFSET) != firmware.crc16(bytes, EEPROM_TABLES_START, EEPROM_TABLES_CRC_OFFSET - EEPROM_TABLES_START)
+        ) return null
+        return Image(false, listOf(decodeName(bytes, EEPROM_TABLES_START)), bytes.copyOf())
     }
 
     fun apply(
@@ -80,9 +67,9 @@ internal class LtftVeImage @Inject constructor() {
             val adjusted = (current + current * trim / 100.0f).coerceIn(VE_MIN, VE_MAX)
             writePacked12(bytes, veStart, i, (adjusted * VE_SCALE + 0.5f).toInt())
         }
-        if (image.isFlash) putU16(bytes, FLASH_CRC_OFFSET, crc16(bytes, 0, FLASH_CRC_OFFSET))
-        else putU16(bytes, EEPROM_TABLES_CRC_OFFSET, crc16(bytes, EEPROM_TABLES_START, EEPROM_TABLES_CRC_OFFSET - EEPROM_TABLES_START))
-        return if (format == Format.Hex) encodeHex(bytes) else bytes
+        if (image.isFlash) firmware.updateCrc(bytes)
+        else putU16(bytes, EEPROM_TABLES_CRC_OFFSET, firmware.crc16(bytes, EEPROM_TABLES_START, EEPROM_TABLES_CRC_OFFSET - EEPROM_TABLES_START))
+        return if (format == Format.Hex) firmware.encodeHex(bytes) else bytes
     }
 
     suspend fun read(resolver: ContentResolver, uri: Uri): ReadResult {
@@ -99,11 +86,11 @@ internal class LtftVeImage @Inject constructor() {
                         if (count == 0) {
                             val next = stream.read()
                             if (next < 0) break
-                            if (++total > MAX_HEX_FILE_SIZE) return@withContext ReadResult.Invalid
+                            if (++total > FirmwareImage.MAX_HEX_FILE_SIZE) return@withContext ReadResult.Invalid
                             output.write(next)
                         } else {
                             total += count
-                            if (total > MAX_HEX_FILE_SIZE) return@withContext ReadResult.Invalid
+                            if (total > FirmwareImage.MAX_HEX_FILE_SIZE) return@withContext ReadResult.Invalid
                             output.write(buffer, 0, count)
                         }
                     }
@@ -164,74 +151,6 @@ internal class LtftVeImage @Inject constructor() {
         }
     }
 
-    private fun decodeHex(bytes: ByteArray): ByteArray? {
-        if (bytes.size > MAX_HEX_FILE_SIZE || bytes.firstOrNull() != ':'.code.toByte()) return null
-        val image = ByteArray(FLASH_SIZE) { 0xff.toByte() }
-        var segmentBase = 0
-        var end = 0
-        var eof = false
-        for (line in String(bytes, Charsets.US_ASCII).lineSequence()) {
-            if (line.isEmpty()) continue
-            if (eof || line.first() != ':' || line.length !in 11..521 || line.length % 2 == 0) return null
-            val record = IntArray(line.length / 2)
-            for (i in record.indices) {
-                val high = line[2 * i + 1].digitToIntOrNull(16) ?: return null
-                val low = line[2 * i + 2].digitToIntOrNull(16) ?: return null
-                record[i] = (high shl 4) or low
-            }
-            val count = record[0]
-            if (record.size != count + 5 || record.sum() and 0xff != 0) return null
-            val address = (record[1] shl 8) or record[2]
-            when (record[3]) {
-                0x00 -> {
-                    val start = segmentBase + address
-                    if (start + count > image.size) return null
-                    for (i in 0 until count) image[start + i] = record[4 + i].toByte()
-                    if (count > 0) end = maxOf(end, start + count)
-                }
-                0x01 -> {
-                    if (count != 0 || address != 0) return null
-                    eof = true
-                }
-                0x02 -> {
-                    if (count != 2 || address != 0 || record[5] and 0x0f != 0) return null
-                    segmentBase = ((record[4] shl 8) or record[5]) shl 4
-                }
-                0x03 -> if (count != 4 || address != 0) return null
-                else -> return null
-            }
-        }
-        return image.takeIf { eof && end == it.size }
-    }
-
-    private fun encodeHex(bytes: ByteArray): ByteArray = buildString {
-        for (offset in bytes.indices step HEX_RECORD_BYTES) {
-            // Manager uses an extended segment address of 0x1000 from byte 0x10000.
-            if (offset == 0x10000) append(":020000021000EC\r\n")
-            val addressHigh = offset ushr 8 and 0xff
-            val addressLow = offset and 0xff
-            append(':')
-            appendHexByte(HEX_RECORD_BYTES)
-            appendHexByte(addressHigh)
-            appendHexByte(addressLow)
-            append("00")
-            var sum = HEX_RECORD_BYTES + addressHigh + addressLow
-            for (i in offset until offset + HEX_RECORD_BYTES) {
-                val byte = bytes[i].toInt() and 0xff
-                appendHexByte(byte)
-                sum += byte
-            }
-            appendHexByte(-sum)
-            append("\r\n")
-        }
-        append(":00000001FF\r\n")
-    }.toByteArray(Charsets.US_ASCII)
-
-    private fun StringBuilder.appendHexByte(value: Int) {
-        append(HEX_DIGITS[value ushr 4 and 0x0f])
-        append(HEX_DIGITS[value and 0x0f])
-    }
-
     private fun hasMagic(bytes: ByteArray) = bytes.copyOfRange(bytes.size - MAGIC.size, bytes.size).contentEquals(MAGIC)
 
     private fun decodeName(bytes: ByteArray, start: Int): String {
@@ -258,27 +177,13 @@ internal class LtftVeImage @Inject constructor() {
         }
     }
 
-    private fun crc16(bytes: ByteArray, start: Int, length: Int): Int {
-        var crc = 0xffff
-        for (index in start until start + length) {
-            crc = crc xor (bytes[index].toInt() and 0xff)
-            repeat(8) { crc = if (crc and 1 != 0) (crc ushr 1) xor 0xa001 else crc ushr 1 }
-        }
-        return crc and 0xffff
-    }
-
     private fun readU16(bytes: ByteArray, offset: Int) = (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
-    private fun readU32(bytes: ByteArray, offset: Int) = (readU16(bytes, offset).toLong() or (readU16(bytes, offset + 2).toLong() shl 16)) and 0xffffffffL
     private fun putU16(bytes: ByteArray, offset: Int, value: Int) {
         bytes[offset] = value.toByte()
         bytes[offset + 1] = (value ushr 8).toByte()
     }
 
     companion object {
-        private const val FLASH_SIZE = 131072
-        private const val MAX_HEX_FILE_SIZE = 524288
-        private const val HEX_RECORD_BYTES = 16
-        private const val HEX_DIGITS = "0123456789ABCDEF"
         private const val EEPROM_SIZE = 4096
         private const val SET_COUNT = 4
         private const val VE_CELL_COUNT = 256
@@ -291,18 +196,7 @@ internal class LtftVeImage @Inject constructor() {
         private const val EEPROM_TABLES_START = 587
         private const val EEPROM_VE_START = 907
         private const val EEPROM_TABLES_CRC_OFFSET = 3418
-        private const val FLASH_CRC_OFFSET = 129022
-        private const val FLASH_FW_DATA_SIZE_OFFSET = 129020
-        private const val FLASH_CODE_DATA_SIZE_OFFSET = 112520
-        private const val FLASH_IOREM_SIZE_OFFSET = 112510
-        private const val FLASH_IOREM_VERSION_OFFSET = 112509
-        private const val FLASH_CONFIG_OFFSET = 112512
-        private const val FW_DATA_SIZE = 16502
-        private const val CODE_DATA_SIZE = 890
-        private const val IOREM_SIZE = 880
-        private const val IOREM_MAJOR_VERSION = 4
         private const val FUEL_INJECTION_BIT = 28
-        private const val ATMEGA1284_BIT = 1
         private val FLASH_SET_NAME_BASES = intArrayOf(117635, 120468, 123301, 126134)
         private val FLASH_VE_BASES = intArrayOf(117955, 120788, 123621, 126454)
         private val MAGIC = byteArrayOf('1'.code.toByte(), '2'.code.toByte(), '8'.code.toByte(), '4'.code.toByte())

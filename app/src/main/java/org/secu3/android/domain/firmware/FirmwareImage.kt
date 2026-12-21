@@ -1,0 +1,134 @@
+package org.secu3.android.domain.firmware
+
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+internal class FirmwareImage @Inject constructor() {
+    fun parse(bytes: ByteArray): ByteArray? {
+        if (bytes.size == FLASH_SIZE && isValid(bytes)) return bytes.copyOf()
+        val binary = decodeHex(bytes) ?: return null
+        return binary.takeIf(::isValid)
+    }
+
+    private fun isValid(binary: ByteArray): Boolean {
+        if (!binary.copyOfRange(FLASH_SIZE - 4, FLASH_SIZE).contentEquals("1284".toByteArray(Charsets.US_ASCII))) return false
+        if (readU16(binary, FW_SIZE_OFFSET) != FW_DATA_SIZE || readU16(binary, CODE_SIZE_OFFSET) != CODE_DATA_SIZE ||
+            readU16(binary, IOREM_SIZE_OFFSET) != IOREM_SIZE || (binary[IOREM_VERSION_OFFSET].toInt() ushr 4 and 15) != IOREM_MAJOR_VERSION ||
+            (config(binary) and (1L shl ATMEGA1284_BIT)) == 0L ||
+            readU16(binary, CRC_OFFSET) != crc16(binary, 0, CRC_OFFSET)
+        ) return false
+        return true
+    }
+
+    fun config(bytes: ByteArray): Long =
+        (0 until 4).fold(0L) { value, index ->
+            value or ((bytes[CONFIG_OFFSET + index].toLong() and 0xff) shl (index * 8))
+        }
+
+    fun updateCrc(bytes: ByteArray) {
+        require(bytes.size == FLASH_SIZE)
+        val crc = crc16(bytes, 0, CRC_OFFSET)
+        bytes[CRC_OFFSET] = crc.toByte()
+        bytes[CRC_OFFSET + 1] = (crc ushr 8).toByte()
+    }
+
+    private fun readU16(bytes: ByteArray, offset: Int) =
+        (bytes[offset].toInt() and 255) or ((bytes[offset + 1].toInt() and 255) shl 8)
+
+    private fun decodeHex(bytes: ByteArray): ByteArray? {
+        if (bytes.size > MAX_HEX_FILE_SIZE || bytes.firstOrNull() != ':'.code.toByte()) return null
+        val image = ByteArray(FLASH_SIZE) { 0xff.toByte() }
+        var segmentBase = 0
+        var end = 0
+        var eof = false
+        for (line in String(bytes, Charsets.US_ASCII).lineSequence()) {
+            if (line.isEmpty()) continue
+            if (eof || line.first() != ':' || line.length !in 11..521 || line.length % 2 == 0) return null
+            val record = IntArray(line.length / 2)
+            for (i in record.indices) {
+                val high = line[2 * i + 1].digitToIntOrNull(16) ?: return null
+                val low = line[2 * i + 2].digitToIntOrNull(16) ?: return null
+                record[i] = (high shl 4) or low
+            }
+            val count = record[0]
+            if (record.size != count + 5 || record.sum() and 0xff != 0) return null
+            val address = (record[1] shl 8) or record[2]
+            when (record[3]) {
+                0x00 -> {
+                    val start = segmentBase + address
+                    if (start + count > image.size) return null
+                    for (i in 0 until count) image[start + i] = record[4 + i].toByte()
+                    if (count > 0) end = maxOf(end, start + count)
+                }
+                0x01 -> {
+                    if (count != 0 || address != 0) return null
+                    eof = true
+                }
+                0x02 -> {
+                    if (count != 2 || address != 0 || record[5] and 0x0f != 0) return null
+                    segmentBase = ((record[4] shl 8) or record[5]) shl 4
+                }
+                0x03 -> if (count != 4 || address != 0) return null
+                else -> return null
+            }
+        }
+        return image.takeIf { eof && end == it.size }
+    }
+
+    fun encodeHex(bytes: ByteArray): ByteArray = buildString {
+        require(bytes.size == FLASH_SIZE)
+        for (offset in bytes.indices step HEX_RECORD_BYTES) {
+            // Manager uses an extended segment address of 0x1000 from byte 0x10000.
+            if (offset == 0x10000) append(":020000021000EC\r\n")
+            val addressHigh = offset ushr 8 and 0xff
+            val addressLow = offset and 0xff
+            append(':')
+            appendHexByte(HEX_RECORD_BYTES)
+            appendHexByte(addressHigh)
+            appendHexByte(addressLow)
+            append("00")
+            var sum = HEX_RECORD_BYTES + addressHigh + addressLow
+            for (i in offset until offset + HEX_RECORD_BYTES) {
+                val byte = bytes[i].toInt() and 0xff
+                appendHexByte(byte)
+                sum += byte
+            }
+            appendHexByte(-sum)
+            append("\r\n")
+        }
+        append(":00000001FF\r\n")
+    }.toByteArray(Charsets.US_ASCII)
+
+    private fun StringBuilder.appendHexByte(value: Int) {
+        append(HEX_DIGITS[value ushr 4 and 0x0f])
+        append(HEX_DIGITS[value and 0x0f])
+    }
+
+    fun crc16(bytes: ByteArray, start: Int, length: Int): Int {
+        var crc = 0xffff
+        for (index in start until start + length) {
+            crc = crc xor (bytes[index].toInt() and 0xff)
+            repeat(8) { crc = if (crc and 1 != 0) (crc ushr 1) xor 0xa001 else crc ushr 1 }
+        }
+        return crc and 0xffff
+    }
+
+    companion object {
+        private const val FW_DATA_SIZE = 16502
+        private const val CODE_DATA_SIZE = 890
+        private const val IOREM_SIZE = 880
+        private const val IOREM_MAJOR_VERSION = 4
+        private const val FLASH_SIZE = 131072
+        private const val FW_SIZE_OFFSET = 129020
+        private const val CODE_SIZE_OFFSET = 112520
+        private const val IOREM_SIZE_OFFSET = 112510
+        private const val IOREM_VERSION_OFFSET = 112509
+        private const val CONFIG_OFFSET = 112512
+        private const val ATMEGA1284_BIT = 1
+        private const val CRC_OFFSET = 129022
+        const val MAX_HEX_FILE_SIZE = 524288
+        private const val HEX_RECORD_BYTES = 16
+        private const val HEX_DIGITS = "0123456789ABCDEF"
+    }
+}
