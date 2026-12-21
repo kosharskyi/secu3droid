@@ -44,6 +44,9 @@ data class OpCompNc(
         )
     }
 
+    val isManualBootLoaderStart: Boolean
+        get() = opCode == 0xC8 && opData == 0x8C
+
     val isBootLoaderConfirmation: Boolean
         get() = opCode == BL_CONFIRM && opData == 0xBC
 

@@ -17,3 +17,11 @@ A full page reply with a valid hex checksum that differs from the page XOR can b
 ## Firmware USB owns the port independently
 
 The connection opens the shared serial transport for the duration of the operation. A watchdog interrupts a stalled open, including on cancellation. The normal ECU connection manager and packet streams are not used. The caller must keep exclusive ownership until the operation returns.
+
+## A manually started loader must remain running
+
+Manager skips both software entry and exit when BL is started manually. A valid BL_MANSTART notification can identify this mode during software bootstrap, but it is sent once at power-on and may be missed. The explicit manual option is required for that case. The loader signature does not identify the MCU.
+
+## Manual reads start directly with the requested operation
+
+Manager can read FLASH without requesting the boot signature. A manual session therefore starts with the page command, even if a signature cannot be read. The information action explicitly requests the signature once. Software sessions verify the MCU platform from the normal firmware response. Both modes request the signature only when the information action is selected. The signature must contain printable text.

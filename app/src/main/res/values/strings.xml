@@ -741,4 +741,10 @@
     <string name="firmware_save_failed">Could not save FLASH</string>
     <string name="firmware_saved">FLASH saved</string>
     <string name="firmware_retry_save">Save again</string>
+    <string name="firmware_manual">Boot loader started manually</string>
+    <string name="firmware_manual_hint">Use when the BL jumper is installed. ATmega1284 only.</string>
+    <string name="firmware_boot_info">Boot loader information</string>
+    <string name="firmware_start_failed">Could not start boot loader</string>
+    <string name="firmware_signature_failed">Could not identify boot loader</string>
+    <string name="firmware_exit_failed">Could not exit boot loader</string>
 </resources>

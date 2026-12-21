@@ -73,6 +73,26 @@ class FirmwareToolsScreenTest {
         }
     }
 
+    @Test fun manualModeAndInfoFailureAreVisible() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var state by mutableStateOf(FirmwareToolsState(usb = listOf("CP2102"), canRead = true))
+        var manual = false
+        var info = 0
+        compose.setContent {
+            SecuComposeTheme {
+                FirmwareToolsScreen(state, {}, {}, {}, onManual = { manual = it }, onInfo = { info++ })
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.firmware_manual)).performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.firmware_boot_info)).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(true, manual)
+            assertEquals(1, info)
+            state = state.copy(flash = FlashReadState.InfoFailed(org.secu3.android.connection.FirmwareFailure.Signature))
+        }
+        compose.onNodeWithText(context.getString(R.string.firmware_signature_failed)).performScrollTo().assertIsDisplayed()
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test fun actionsAndMetadataRemainAccessibleAcrossWindowSizes() {
         var window by mutableStateOf(DpSize(360.dp, 800.dp))

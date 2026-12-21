@@ -1,6 +1,6 @@
 ## A read includes the boot section and preserves every byte
 
-Read pages 0 through 511 on ATmega1284. A dump need not pass the finalized-image CRC checks. BIN preserves the bytes directly, while HEX and A90 encode the same bytes with Manager's segment convention.
+Read pages 0 through 511 on ATmega1284. A dump need not pass the finalized-image CRC checks. BIN preserves the bytes directly, while HEX encodes the same bytes with Manager's segment convention. A90 remains an input format.
 
 ## Close USB before writing the selected document
 
@@ -9,3 +9,7 @@ The document picker runs before the USB request. The session keeps a complete du
 ## An unverified document cannot safely be deleted
 
 A failure can leave an empty or incomplete document. Its provenance cannot be established from the URI alone, so the app does not delete it automatically.
+
+## A manual read does not require a signature
+
+The loader may return invalid signature bytes while still serving FLASH pages. Manual reads issue page requests directly and leave the loader running.

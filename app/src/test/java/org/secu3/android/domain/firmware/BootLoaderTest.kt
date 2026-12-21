@@ -108,7 +108,8 @@ class BootLoaderTest {
             reply.size
         })
         assertEquals("SECU-3 BLDR v2.2.[08.26]", loader("SECU-3 BLDR v2.2.[08.26]").signature())
-        assertTrue(runCatching { loader("X".repeat(24)).signature() }.exceptionOrNull() is java.io.IOException)
+        assertEquals("X".repeat(24), loader("X".repeat(24)).signature())
+        assertTrue(runCatching { loader("\u0000".repeat(24)).signature() }.exceptionOrNull() is java.io.IOException)
     }
 
     @Test fun failedWriteChecksumStopsAfterThreeAttempts() = runBlocking {

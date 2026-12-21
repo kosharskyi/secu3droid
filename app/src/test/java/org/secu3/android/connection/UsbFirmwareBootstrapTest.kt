@@ -1,6 +1,7 @@
 package org.secu3.android.connection
 
 import kotlinx.coroutines.runBlocking
+import org.secu3.android.domain.firmware.BootLoader
 import java.io.IOException
 import org.junit.Assert.*
 import org.junit.Test
@@ -18,6 +19,97 @@ class UsbFirmwareBootstrapTest {
             }
         }
         return (encoded + 0x0d).map(Int::toByte).toByteArray()
+    }
+
+    @Test fun manualInfoPreservesSignatureFailureStage() = runBlocking {
+        val reply = ("<" + "\u00ff".repeat(24)).toByteArray(Charsets.ISO_8859_1)
+        val loader = BootLoader({}, { buffer, _ -> reply.copyInto(buffer); reply.size })
+        val failure = runCatching {
+            UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Manual) {
+                UsbFirmwareConnection.readSignature(it)
+            }
+        }.exceptionOrNull() as FirmwareConnectionException
+        assertEquals(FirmwareFailure.Signature, failure.stage)
+    }
+
+    @Test fun manualFlashReadStartsWithPageCommand() = runBlocking {
+        val sent = mutableListOf<String>()
+        val reply = ("<" + "00".repeat(256) + "00").toByteArray()
+        val loader = BootLoader({ sent += String(it) }, { buffer, _ ->
+            reply.copyInto(buffer)
+            reply.size
+        })
+        val bytes = UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Manual) { it.readPage(0) }
+        assertEquals(256, bytes.size)
+        assertEquals(listOf("!R000"), sent)
+    }
+
+    @Test fun manualCompletionDoesNotExitLoader() = runBlocking {
+        val sent = mutableListOf<String>()
+        val loader = BootLoader({ sent += String(it) }, { _, _ -> error("Unexpected read") })
+        assertEquals(42, UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Manual) { 42 })
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun softwareCompletionExitsOnlyAfterSuccess() = runBlocking {
+        val sent = mutableListOf<String>()
+        var offset = 0
+        val reply = "<@".toByteArray()
+        val loader = BootLoader({ sent += String(it) }, { buffer, _ ->
+            val count = reply.size - offset
+            reply.copyInto(buffer, 0, offset)
+            offset += count
+            count
+        })
+        assertEquals(42, UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) { 42 })
+        assertEquals(listOf("!T"), sent)
+        sent.clear()
+        runCatching {
+            UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) { throw IOException("read") }
+        }
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun startupDrainPreservesManualNotificationAndDiscardsStaleBytes() = runBlocking {
+        val replies = ArrayDeque<ByteArray>().apply {
+            add(byteArrayOf(0x3c, 0x3f, 0x00))
+            add(frame('u', intArrayOf(0x8c, 0xc8)))
+        }
+        val manual = UsbFirmwareConnection.drainStartup { buffer, _ ->
+            val reply = replies.removeFirstOrNull() ?: return@drainStartup 0
+            reply.copyInto(buffer)
+            reply.size
+        }
+        assertTrue(manual)
+        assertTrue(replies.isEmpty())
+    }
+
+    @Test fun startupDrainRejectsInvalidReadLength() = runBlocking {
+        val error = runCatching { UsbFirmwareConnection.drainStartup { _, _ -> -1 } }.exceptionOrNull()
+        assertTrue(error is IOException)
+    }
+
+    @Test fun detectsManualStartBeforeFirmwareInfo() = runBlocking {
+        val sent = mutableListOf<ByteArray>()
+        val reply = frame('u', intArrayOf(0x8c, 0xc8))
+        val mode = UsbFirmwareConnection.bootstrap({ sent += it }, { buffer, _ ->
+            reply.copyInto(buffer)
+            reply.size
+        })
+        assertEquals(BootLoaderStartMode.Manual, mode)
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun detectsManualStartWhileWaitingForConfirmation() = runBlocking {
+        val replies = ArrayDeque<ByteArray>().apply {
+            add(frame('y', IntArray(52) + intArrayOf(0, 0, 0, 2, 0)))
+            add(frame('u', intArrayOf(0x8c, 0xc8)))
+        }
+        assertEquals(BootLoaderStartMode.Manual, UsbFirmwareConnection.bootstrap({}, { buffer, _ ->
+            val reply = replies.removeFirst()
+            reply.copyInto(buffer)
+            reply.size
+        }))
     }
 
     @Test fun entersOnlyAfterMatchingPlatformAndAcknowledgement() = runBlocking {

@@ -10,7 +10,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
-internal enum class FirmwareExportFormat(val extension: String) { Bin("bin"), Hex("hex"), A90("a90") }
+internal enum class FirmwareExportFormat(val extension: String) { Bin("bin"), Hex("hex") }
 
 internal data class FirmwareFileDetails(
     val name: String,

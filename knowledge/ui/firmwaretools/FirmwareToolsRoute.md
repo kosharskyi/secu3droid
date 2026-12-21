@@ -13,3 +13,7 @@ The route-scoped ViewModel retains validated metadata while the system picker is
 ## USB permission belongs to the adapter selected before the document picker
 
 Recheck attachment identity and the platform grant when the picker returns and when permission is delivered. Multiple supported adapters prevent starting a read. The session keeps the complete dump across configuration changes for a retry after a save failure. Leaving the screen discards that in-memory copy. Resume only acts on a confirmed grant because the permission result may arrive later.
+
+## Manual boot entry can outlive the connection
+
+The manual option is retained on the screen after a detected manual startup. The one-time notification may have been sent before Android opened USB, so the option must also be available explicitly.

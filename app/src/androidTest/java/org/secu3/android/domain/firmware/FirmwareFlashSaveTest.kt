@@ -21,8 +21,6 @@ class FirmwareFlashSaveTest {
             assertArrayEquals(bytes, file.readBytes())
             assertTrue(image.save(context.contentResolver, Uri.fromFile(file), bytes, FirmwareExportFormat.Hex))
             assertArrayEquals(image.encodeHex(bytes), file.readBytes())
-            assertTrue(image.save(context.contentResolver, Uri.fromFile(file), bytes, FirmwareExportFormat.A90))
-            assertArrayEquals(image.encodeHex(bytes), file.readBytes())
             val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
             val session = FirmwareFlashSession(UsbFirmwareConnection(transport), image, transport)
             session.saveDump(context.contentResolver, Uri.parse("content://missing.firmware.test/output"),

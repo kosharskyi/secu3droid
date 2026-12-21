@@ -14,7 +14,7 @@ internal class BootLoader(
     suspend fun signature(): String = exchange {
         command("!I")
         val signature = String(read(24), Charsets.US_ASCII)
-        if (!signature.startsWith("SECU-3 BLDR")) throw IOException("Unexpected boot loader signature")
+        if (signature.any { it.code !in 32..126 } || signature.isBlank()) throw IOException("Unexpected boot loader signature")
         signature
     }
 

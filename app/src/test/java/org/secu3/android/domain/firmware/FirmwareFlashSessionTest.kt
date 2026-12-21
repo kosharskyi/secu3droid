@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.IOException
 
 class FirmwareFlashSessionTest {
-    @Test fun readsAllPagesIncludingBootSectionAndExits() = runBlocking {
+    @Test fun readsAllPagesIncludingBootSectionWithoutExiting() = runBlocking {
         var response = ByteArray(0)
         var offset = 0
         val commands = mutableListOf<String>()
@@ -32,7 +32,7 @@ class FirmwareFlashSessionTest {
         assertEquals((1..512).toList(), pages)
         assertEquals("!R000", commands.first())
         assertEquals("!R1FF", commands[511])
-        assertEquals("!T", commands.last())
+        assertEquals("!R1FF", commands.last())
         for (page in 0 until 512) for (i in 0 until 256) assertEquals((i xor page).toByte(), image[page * 256 + i])
     }
 
