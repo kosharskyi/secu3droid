@@ -15,6 +15,23 @@ class LtftVeEditorTest {
     private val editor = LtftVeEditor(firmware)
 
     @Test
+    fun firmwareDescriptionReadsValidatedImageMetadata() {
+        val flash = managerFlash()
+        "ECU test".toByteArray(Charsets.US_ASCII).copyInto(flash, 128967)
+        flash[112519] = 0x52
+        placeCrc(flash, 129022, 0, 129022)
+        val details = firmware.describe(flash, "test.a90")!!
+        assertEquals("ECU test", details.tag)
+        assertEquals("5.2", details.version)
+        assertEquals("BIN", details.format)
+        assertEquals(131072, details.size)
+        val hex = firmware.encodeHex(flash)
+        assertEquals("HEX", firmware.describe(hex, "test.a90")!!.format)
+        flash[0] = 1
+        assertNull(firmware.describe(flash, "bad.bin"))
+    }
+
+    @Test
     fun parseAcceptsOnlyValidatedManagerFlashAndEepromImages() {
         val flash = managerFlash()
         val flashImage = editor.parse(flash)

@@ -1,7 +1,28 @@
 package org.secu3.android.domain.firmware
 
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.OpenableColumns
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+
+internal data class FirmwareFileDetails(
+    val name: String,
+    val format: String,
+    val size: Int,
+    val tag: String,
+    val version: String,
+)
+
+internal sealed interface FirmwareFileResult {
+    data class Valid(val details: FirmwareFileDetails) : FirmwareFileResult
+    data object Invalid : FirmwareFileResult
+    data object Unreadable : FirmwareFileResult
+}
 
 @Singleton
 internal class FirmwareImage @Inject constructor() {
@@ -21,6 +42,61 @@ internal class FirmwareImage @Inject constructor() {
         return true
     }
 
+    suspend fun read(resolver: ContentResolver, uri: Uri): FirmwareFileResult = withContext(Dispatchers.IO) {
+        try {
+            val displayName = try {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    val column = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (column >= 0 && it.moveToFirst()) it.getString(column) else null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: RuntimeException) {
+                null
+            }
+            val name = displayName?.takeIf(String::isNotBlank)
+                ?: if (uri.scheme == ContentResolver.SCHEME_FILE) uri.lastPathSegment ?: "firmware" else "firmware"
+            val input = resolver.openInputStream(uri) ?: throw IOException()
+            val bytes = input.use(::readBounded) ?: return@withContext FirmwareFileResult.Invalid
+            describe(bytes, name)?.let { FirmwareFileResult.Valid(it) } ?: FirmwareFileResult.Invalid
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
+            FirmwareFileResult.Unreadable
+        } catch (_: SecurityException) {
+            FirmwareFileResult.Unreadable
+        } catch (_: IllegalArgumentException) {
+            FirmwareFileResult.Unreadable
+        }
+    }
+
+    fun readBounded(input: java.io.InputStream): ByteArray? {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count == 0) {
+                val next = input.read()
+                if (next < 0) break
+                if (output.size() == MAX_HEX_FILE_SIZE) return null
+                output.write(next)
+            } else {
+                if (count > MAX_HEX_FILE_SIZE - output.size()) return null
+                output.write(buffer, 0, count)
+            }
+        }
+        return output.toByteArray()
+    }
+
+    internal fun describe(bytes: ByteArray, name: String): FirmwareFileDetails? {
+        val image = parse(bytes) ?: return null
+        val version = image[VERSION_OFFSET].toInt() and 255
+        val tag = String(image, TAG_OFFSET, TAG_SIZE, charset("IBM866")).substringBefore('\u0000').trim()
+        return FirmwareFileDetails(name, if (bytes.contentEquals(image)) "BIN" else "HEX",
+            image.size, tag, "${version ushr 4}.${version and 15}")
+    }
+
     fun config(bytes: ByteArray): Long =
         (0 until 4).fold(0L) { value, index ->
             value or ((bytes[CONFIG_OFFSET + index].toLong() and 0xff) shl (index * 8))
@@ -33,7 +109,7 @@ internal class FirmwareImage @Inject constructor() {
         bytes[CRC_OFFSET + 1] = (crc ushr 8).toByte()
     }
 
-    private fun readU16(bytes: ByteArray, offset: Int) =
+    internal fun readU16(bytes: ByteArray, offset: Int) =
         (bytes[offset].toInt() and 255) or ((bytes[offset + 1].toInt() and 255) shl 8)
 
     private fun decodeHex(bytes: ByteArray): ByteArray? {
@@ -115,6 +191,9 @@ internal class FirmwareImage @Inject constructor() {
     }
 
     companion object {
+        private const val VERSION_OFFSET = 112519
+        private const val TAG_OFFSET = 128967
+        private const val TAG_SIZE = 52
         private const val FW_DATA_SIZE = 16502
         private const val CODE_DATA_SIZE = 890
         private const val IOREM_SIZE = 880

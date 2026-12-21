@@ -76,26 +76,7 @@ internal class LtftVeEditor @Inject constructor(private val firmware: FirmwareIm
         return withContext(Dispatchers.IO) {
             try {
                 val input = resolver.openInputStream(uri) ?: return@withContext ReadResult.Failed
-                val bytes = input.use { stream ->
-                    val output = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    var total = 0
-                    while (true) {
-                        val count = stream.read(buffer)
-                        if (count < 0) break
-                        if (count == 0) {
-                            val next = stream.read()
-                            if (next < 0) break
-                            if (++total > FirmwareImage.MAX_HEX_FILE_SIZE) return@withContext ReadResult.Invalid
-                            output.write(next)
-                        } else {
-                            total += count
-                            if (total > FirmwareImage.MAX_HEX_FILE_SIZE) return@withContext ReadResult.Invalid
-                            output.write(buffer, 0, count)
-                        }
-                    }
-                    output.toByteArray()
-                }
+                val bytes = input.use(firmware::readBounded) ?: return@withContext ReadResult.Invalid
                 parse(bytes)?.let(ReadResult::Opened) ?: ReadResult.Invalid
             } catch (e: CancellationException) {
                 throw e

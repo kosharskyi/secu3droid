@@ -1,3 +1,7 @@
+## Stopping a pending attempt must preserve both confirmed sessions and automatic admission
+
+The selection lock alone cannot prevent a transport from publishing `Connected`. Both transports check that state and stop under their own connection lock, with the selection lock acquired first. Drain the resulting outcomes in the manager. A transition to an offline tool must leave the user's existing automatic cancellation choice intact.
+
 ## Transport selection does not identify ECU sessions
 
 `currentConnection` remains selected through automatic retries and is cleared on STOPPED. Outcomes remain in the transport's queue until the manager drains them under its connection-selection lock; the manager has no generation counters or event-owner checks. Select a newly started transport before releasing that lock and consume every queued outcome rather than substituting a latest-state snapshot.

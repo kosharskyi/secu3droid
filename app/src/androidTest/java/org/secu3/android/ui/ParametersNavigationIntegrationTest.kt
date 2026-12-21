@@ -399,6 +399,16 @@ class ParametersNavigationIntegrationTest {
         compose.onNodeWithText(compose.activity.getString(R.string.disconnect_device_msg)).assertDoesNotExist()
     }
 
+    @Test fun firmwareToolsReturnsToStart() {
+        val host = nativeHost()
+        compose.onNodeWithTag("start-firmware").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFullScreenComposeRoute(host, FIRMWARE_TOOLS_ROUTE, START_ROUTE)
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
+        assertNativeHostRestored(host, START_ROUTE)
+    }
+
     @Test fun startAndHomeLogsRoutesRestoreTheirLegacyDestinations() {
         val host = nativeHost()
         compose.onNodeWithTag("start-logs").performClick()

@@ -78,6 +78,7 @@ import org.secu3.android.ui.diagnostics.DiagnosticsRoute
 import org.secu3.android.ui.diagnostics.DiagnosticsViewModel
 import org.secu3.android.ui.diagnostics.DiagnosticAdditionalDialogContent
 
+internal const val FIRMWARE_TOOLS_ROUTE = "firmware-tools"
 internal const val START_ROUTE = "start"
 internal const val HOME_ROUTE = "home"
 internal const val PARAMETERS_ROUTE = "parameters"
@@ -144,6 +145,7 @@ internal fun RootNavigation(activity: MainActivity) {
         activity.applyKeepScreenOnPreference()
         val entryId = currentEntry?.id
         val screen = when (currentEntry?.destination?.route) {
+            FIRMWARE_TOOLS_ROUTE -> "firmware_tools"
             START_ROUTE -> "start"
             HOME_ROUTE -> "home"
             PARAMETERS_ROUTE -> "parameters"
@@ -191,6 +193,9 @@ internal fun RootNavigation(activity: MainActivity) {
         ) {
             composable(START_ROUTE) { entry ->
                 StartRoute(entry, activity)
+            }
+            composable(FIRMWARE_TOOLS_ROUTE) { entry ->
+                org.secu3.android.ui.firmwaretools.FirmwareToolsRoute(entry, activity, onBack = { navController.popBackStack() })
             }
             composable(HOME_ROUTE) { entry ->
                 HomeRoute(

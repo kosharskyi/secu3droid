@@ -43,6 +43,12 @@ class BtConnection @Inject constructor(
     private val prefs: UserPrefs,
     bluetoothManager: BluetoothManager,
 ) : Connection<BluetoothSocket>() {
+    internal fun stopIfPending(): Boolean = synchronized(connectionLock) {
+        if (currentConnectionState == Connected) return false
+        stopConnection()
+        true
+    }
+
     private val bluetoothAdapter: BluetoothAdapter? = bluetoothManager.adapter
     init { observePacketCalibration(prefs) }
 

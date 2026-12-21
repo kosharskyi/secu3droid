@@ -84,6 +84,7 @@ data class StartScreenState(
 data class StartScreenActions(
     val onConnectOrCancel: (currentlyConnecting: Boolean) -> Unit = {},
     val onLogs: () -> Unit = {},
+    val onFirmware: () -> Unit = {},
     val onSettings: () -> Unit = {},
     val onBluetoothDeviceSelected: (id: String) -> Unit = {},
     val onBluetoothSheetDismissed: () -> Unit = {},
@@ -247,12 +248,12 @@ private fun StartTools(actions: StartScreenActions, wide: Boolean, modifier: Mod
         Text(stringResource(R.string.start_tools), style = MaterialTheme.typography.titleMedium)
         if (wide) {
             ToolButton(R.drawable.ic_log_file, R.string.logs_title, actions.onLogs, Modifier.fillMaxWidth().testTag("start-logs"), wide)
-            ToolButton(R.drawable.ic_ecu, R.string.start_firmware, null, Modifier.fillMaxWidth(), wide)
+            ToolButton(R.drawable.ic_ecu, R.string.start_firmware, actions.onFirmware, Modifier.fillMaxWidth().testTag("start-firmware"), wide)
         } else {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val tile = Modifier.weight(1f).fillMaxHeight()
                 ToolButton(R.drawable.ic_log_file, R.string.logs_title, actions.onLogs, tile.testTag("start-logs"), wide)
-                ToolButton(R.drawable.ic_ecu, R.string.start_firmware, null, tile, wide)
+                ToolButton(R.drawable.ic_ecu, R.string.start_firmware, actions.onFirmware, tile.testTag("start-firmware"), wide)
             }
         }
     }

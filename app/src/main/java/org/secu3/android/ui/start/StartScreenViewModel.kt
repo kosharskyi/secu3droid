@@ -346,6 +346,14 @@ internal open class StartScreenViewModel @Inject constructor(
         job.start()
         refreshConnecting()
     }
+    fun prepareFirmwareNavigation(): Boolean {
+        if (!isStartRouteActive || connectionManager.isConnected || connectionManager.isUsbReady) return false
+        cancelStartPreparation(clearPendingBond = true)
+        clearBluetoothPermission()
+        pendingUsbPermission = null
+        return connectionManager.stopPendingConnection()
+    }
+
     fun cancelConnection() {
         if (connectionManager.isUsbReady) return
         clearBluetoothPermission()

@@ -760,6 +760,39 @@ class UsbSessionIntegrationTest {
         assertFalse(open.get())
     }
 
+    @Test fun stoppingBluetoothOnlyStopsPendingAttempts() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.selectBluetoothSessionForTest()
+            assertFalse(fixture.manager.stopPendingConnection())
+            assertEquals(Connected, fixture.manager.currentConnectionState)
+            fixture.btDriver.publish(Connecting)
+            assertTrue(fixture.manager.stopPendingConnection())
+            assertFalse(fixture.manager.automaticConnectionCancelled)
+            fixture.manager.cancelConnection()
+            assertTrue(fixture.manager.stopPendingConnection())
+            assertTrue(fixture.manager.automaticConnectionCancelled)
+        } finally { fixture.close() }
+    }
+
+    @Test fun stoppingPendingConnectionPreservesAutomaticPolicyAndProtectsConfirmedUsb() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.attach(118)
+            fixture.startUsbReader()
+            fixture.await { fixture.usb.isConnected }
+            assertTrue(fixture.manager.stopPendingConnection())
+            assertFalse(fixture.manager.automaticConnectionCancelled)
+            fixture.startUsbReader()
+            fixture.confirmFirmware()
+            assertFalse(fixture.manager.stopPendingConnection())
+            assertTrue(fixture.manager.isConnected)
+            fixture.manager.cancelConnection()
+            assertTrue(fixture.manager.stopPendingConnection())
+            assertTrue(fixture.manager.automaticConnectionCancelled)
+        } finally { fixture.close() }
+    }
+
     @Test fun blockedUsbOpeningCannotOutliveTheFirmwareDeadline() = runBlocking {
         val fixture = Fixture()
         try {

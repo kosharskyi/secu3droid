@@ -43,6 +43,12 @@ open class UsbConnection @Inject constructor(
     private val transport: UsbSerialTransport,
     prefs: UserPrefs,
 ) : Connection<UsbSerialPort>() {
+    internal fun stopIfPending(): Boolean = synchronized(connectionLock) {
+        if (currentConnectionState == Connected) return false
+        stopConnection()
+        true
+    }
+
     private var activeDevice: UsbDevice? = null
 
     init { observePacketCalibration(prefs) }

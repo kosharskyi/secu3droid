@@ -312,7 +312,7 @@ class StartScreenContentTest {
             StartScreenContent(StartScreenState(), StartScreenActions(onLogs = { calls += "logs" }, onSettings = { calls += "settings" }))
         }
         compose.onNodeWithText(context.getString(R.string.start_tools)).assertExists()
-        compose.onNodeWithText(context.getString(R.string.start_firmware)).assertIsNotEnabled()
+        compose.onNodeWithText(context.getString(R.string.start_firmware)).assertIsEnabled()
         compose.onNodeWithTag("start-logs").performScrollTo().performClick()
         compose.onNodeWithTag("start-settings").performScrollTo().performClick()
         assertEquals(listOf("logs", "settings"), calls)
@@ -344,7 +344,7 @@ class StartScreenContentTest {
             val connect = compose.onNodeWithTag("start-connect-button").assertIsDisplayed().getUnclippedBoundsInRoot()
             val logs = compose.onNodeWithTag("start-logs").assertIsDisplayed().getUnclippedBoundsInRoot()
             val firmware = compose.onNodeWithText(context.getString(R.string.start_firmware))
-                .assertIsDisplayed().assertIsNotEnabled().getUnclippedBoundsInRoot()
+                .assertIsDisplayed().assertIsEnabled().getUnclippedBoundsInRoot()
             if (beside) {
                 assertTrue("Tools beside connection at $size", connect.right <= logs.left && logs.bottom <= firmware.top)
             } else {

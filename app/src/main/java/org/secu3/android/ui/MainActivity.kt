@@ -120,6 +120,7 @@ class MainActivity : ComponentActivity() {
         if (!isInsideDiagnosticsGraph(rootNavController?.currentDestination)) navigateTo(DIAGNOSTICS_GRAPH_ROUTE)
     }
     fun openLogs() = navigateTo(LOGS_ROUTE)
+    fun openFirmwareTools() = navigateTo(FIRMWARE_TOOLS_ROUTE)
     fun openFirmware() = navigateTo(FIRMWARE_ROUTE)
     fun openDashboard() = navigateTo(DASHBOARD_ROUTE)
     internal fun leaveStartupDashboard() {
@@ -179,6 +180,7 @@ class MainActivity : ComponentActivity() {
         if (!request.userInitiated && dashboardMode && isDashboardRoute(destination.route)) return
         viewModel.completeNavigation(request)
         if (request.automaticHomeOnlyFromStart && destination.route != START_ROUTE) return
+        if (!request.userInitiated && request.route == START_ROUTE && destination.route == FIRMWARE_TOOLS_ROUTE) return
         val route = request.route
         if (destination.route == route) return
         when (route) {

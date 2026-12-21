@@ -163,6 +163,20 @@ class Secu3ConnectionManager @Inject constructor(
         stopConnection()
     }
 
+    @Synchronized fun stopPendingConnection(): Boolean {
+        val active = currentConnection ?: return true
+        val stopped = when (active) {
+            usbConnection -> usbConnection.stopIfPending()
+            btConnection -> btConnection.stopIfPending()
+            else -> false
+        }
+        if (stopped) {
+            drainPendingEvents(active)
+            if (currentConnection != null || currentConnectionState != Disconnected || _firmwareInfo.value != null) finishConnection()
+        }
+        return stopped
+    }
+
     @Synchronized fun stopConnection() {
         currentConnection?.let { active ->
             active.stopConnection()

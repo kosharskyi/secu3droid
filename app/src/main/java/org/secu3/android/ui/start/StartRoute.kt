@@ -229,6 +229,7 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
                         requestBluetoothPermissions(explain = true)
                     }
                 },
+                onFirmware = { if (vm.prepareFirmwareNavigation()) activity.openFirmwareTools() },
                 onLogs = { activity.openLogs() }, onSettings = { activity.openSettings() },
                 onBluetoothDeviceSelected = { address -> vm.selectBluetoothDevice(address) },
                 onBluetoothSheetDismissed = vm::dismissBluetoothDevices,

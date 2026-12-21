@@ -528,4 +528,21 @@
     <string name="bluetooth_auto_launch">Открывать Secu3Droid и подключаться при обнаружении ЭБУ</string>
     <string name="bluetooth_auto_launch_summary">Требуется ранее выбранный адаптер, который сам устанавливает Bluetooth-соединение или передаёт объявления BLE.</string>
     <string name="bluetooth_setup_failed">Не удалось настроить Bluetooth. Включите Bluetooth и геолокацию и выберите ЭБУ на стартовом экране.</string>
+    <string name="firmware_usb_title">USB-адаптер</string>
+    <string name="firmware_usb_unavailable">Статус USB недоступен</string>
+    <string name="firmware_usb_absent">Последовательный адаптер не найден</string>
+    <string name="firmware_file_details">%1$s · %2$d байт</string>
+    <string name="firmware_valid_platform">ATmega1284 · CRC проверена</string>
+    <string name="firmware_select_file">Выбрать файл</string>
+    <string name="firmware_replace_file">Заменить файл</string>
+    <string name="firmware_clear_file">Сбросить выбор</string>
+    <string name="firmware_read">Считать прошивку</string>
+    <string name="firmware_write">Записать прошивку</string>
+    <string name="firmware_invalid_file">Некорректный или неподдерживаемый файл прошивки</string>
+    <string name="firmware_version">Версия %1$s</string>
+    <string name="firmware_unreadable">Не удалось прочитать выбранный файл</string>
+    <string name="firmware_name">Имя: %1$s</string>
+    <string name="firmware_tag">Метка: %1$s</string>
+    <string name="firmware_read_section">Чтение</string>
+    <string name="firmware_write_section">Запись</string>
 </resources>
