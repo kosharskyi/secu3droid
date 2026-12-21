@@ -26,11 +26,9 @@
 package org.secu3.android.connection
 
 import android.hardware.usb.UsbDevice
-import android.hardware.usb.UsbManager
 import android.os.SystemClock
 import android.util.Log
 import com.hoho.android.usbserial.driver.UsbSerialPort
-import com.hoho.android.usbserial.driver.UsbSerialProber
 import kotlinx.coroutines.*
 import org.secu3.android.models.RawPacket
 import org.secu3.android.utils.prefs.UserPrefs
@@ -42,26 +40,22 @@ internal class UsbEcuResponseTimeoutException : IOException("ECU stopped sending
 
 @Singleton
 open class UsbConnection @Inject constructor(
-    private val usbManager: UsbManager,
+    private val transport: UsbSerialTransport,
     prefs: UserPrefs,
 ) : Connection<UsbSerialPort>() {
     private var activeDevice: UsbDevice? = null
 
     init { observePacketCalibration(prefs) }
 
-    fun attachedDevicesSnapshot(): Result<List<UsbDevice>> = runCatching { usbManager.deviceList.values.toList() }
-    open fun attachedDevice(device: UsbDevice): UsbDevice? = attachedDevicesSnapshot().getOrNull()?.firstOrNull {
-        samePhysicalDevice(it, device)
-    }
-    open fun supportsSerialConnection(device: UsbDevice): Boolean = runCatching {
-        UsbSerialProber.getDefaultProber().probeDevice(device)?.ports?.isNotEmpty() == true
-    }.getOrDefault(false)
+    fun attachedDevicesSnapshot() = transport.attachedDevicesSnapshot()
+    open fun attachedDevice(device: UsbDevice) = transport.attachedDevice(device)
+    open fun supportsSerialConnection(device: UsbDevice) = transport.supportsSerialConnection(device)
 
     fun reconcileAttachments(snapshot: Result<List<UsbDevice>>) {
         synchronized(connectionLock) {
             val devices = snapshot.getOrNull() ?: return
             val active = activeDevice ?: return
-            if (devices.none { samePhysicalDevice(it, active) }) stopConnection()
+            if (devices.none { transport.samePhysicalDevice(it, active) }) stopConnection()
         }
     }
 
@@ -83,7 +77,7 @@ open class UsbConnection @Inject constructor(
     }
 
     protected open fun hasUsbPermission(device: UsbDevice): Boolean =
-        try { usbManager.hasPermission(device) } catch (_: SecurityException) { false }
+        transport.hasUsbPermission(device)
 
     override fun stopConnection() = synchronized(connectionLock) {
         activeDevice = null
@@ -114,7 +108,11 @@ open class UsbConnection @Inject constructor(
             }
             try {
                 try {
-                    val port = connectToDevice(device)
+                    val port = connectToDevice(device) { endpoint ->
+                        synchronized(connectionLock) {
+                            !openingExpired && isCurrent(job) && installEndpoint(endpoint)
+                        }
+                    }
                     currentCoroutineContext().ensureActive()
                     if (!isCurrent(job)) return
                     if (synchronized(connectionLock) { openingExpired || !isCurrentEndpoint(port) }) {
@@ -180,51 +178,19 @@ open class UsbConnection @Inject constructor(
         }
     }
 
-    protected open fun connectToDevice(usbDevice: UsbDevice): UsbSerialPort {
-
-        val device = attachedDevice(usbDevice) ?: throw IllegalStateException("No USB devices found")
-
-        val driver = UsbSerialProber.getDefaultProber().probeDevice(device)
-            ?: throw IllegalStateException("No suitable driver found for device")
-
-        val port = driver.ports.firstOrNull() ?: throw IllegalStateException("No serial ports found for USB device")
-        if (!hasUsbPermission(device)) throw SecurityException("USB permission is no longer granted")
-        val connection = usbManager.openDevice(device)
-            ?: throw IllegalStateException("Could not open connection to USB device")
-
-        val installed = installEndpoint(port)
-        if (!installed) {
-            connection.close()
-            throw IOException("USB connection is no longer current")
-        }
-        try {
-            port.open(connection)
-            port.setParameters(115200, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
-            if (!isCurrentEndpoint(port)) throw IOException("USB connection was stopped while opening")
-            return port
-        } catch (failure: Exception) {
-            discardEndpoint(port)
-            throw failure
-        }
-    }
+    protected open fun connectToDevice(device: UsbDevice, install: (UsbSerialPort) -> Boolean): UsbSerialPort =
+        transport.open(device, install)
 
     override fun isEndpointOpen(endpoint: UsbSerialPort): Boolean = endpoint.isOpen
 
     override fun writeEndpoint(endpoint: UsbSerialPort, bytes: ByteArray) {
-        endpoint.write(bytes, 1000)
+        transport.write(endpoint, bytes)
     }
 
     override fun closeEndpoint(endpoint: UsbSerialPort) {
-        try {
-            endpoint.close()
-        } catch (failure: Exception) {
-            Log.e(javaClass.simpleName, "Error while closing failed USB port: ${failure.message}")
-        }
+        transport.close(endpoint)
     }
 
-    private fun samePhysicalDevice(first: UsbDevice, second: UsbDevice): Boolean =
-        first.deviceId == second.deviceId && first.deviceName == second.deviceName &&
-            first.vendorId == second.vendorId && first.productId == second.productId
     private companion object {
         const val ECU_PACKET_TIMEOUT_MS = 5_000L
         const val RETRY_DELAY_MS = 2_000L

@@ -37,6 +37,7 @@ import org.secu3.android.connection.ServiceManager
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.Disconnected
 import org.secu3.android.connection.Secu3ConnectionManager
+import org.secu3.android.connection.UsbSerialTransport
 import org.secu3.android.connection.UsbConnection
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.models.packets.base.InputPacket
@@ -189,7 +190,7 @@ class SensorConfigurationObservationTest {
         private val context = InstrumentationRegistry.getInstrumentation().targetContext
         private val prefsFixture = IsolatedUserPrefs(context, "sensor-viewmodel-${UUID.randomUUID()}")
         val prefs: UserPrefs = prefsFixture.prefs
-        private val usb = UsbConnection(context.getSystemService(Context.USB_SERVICE) as UsbManager, prefs)
+        private val usb = UsbConnection(UsbSerialTransport(context.getSystemService(Context.USB_SERVICE) as UsbManager), prefs)
         private val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         private val bluetooth = BtConnection(prefs, bluetoothManager)
         private val analytics = org.secu3.android.utils.analytics.UsageAnalytics(context, prefs)

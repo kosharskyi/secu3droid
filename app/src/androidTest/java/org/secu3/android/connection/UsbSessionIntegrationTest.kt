@@ -43,6 +43,8 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -684,6 +686,78 @@ class UsbSessionIntegrationTest {
         } finally {
             fixture.close()
         }
+    }
+
+    @Test fun timedOutDeviceOpenCannotInstallAnEndpoint() = runBlocking {
+        val fixture = Fixture()
+        val resume = CountDownLatch(1)
+        try {
+            fixture.attach(117)
+            fixture.usb.beforeInstall = { check(resume.await(10, TimeUnit.SECONDS)) }
+            fixture.startUsbReader()
+            fixture.await(6_000) { fixture.manager.currentConnectionState == UsbAwaitingEcu }
+            resume.countDown()
+            fixture.await { fixture.usb.installAccepted != null }
+            assertEquals(false, fixture.usb.installAccepted)
+            assertFalse(fixture.usb.isConnected)
+        } finally {
+            resume.countDown()
+            fixture.close()
+        }
+    }
+
+    @Test fun transportReservesPortUntilInterruptedOpenAndCloseBothFinish() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val transport = UsbSerialTransport(context.getSystemService(Context.USB_SERVICE) as UsbManager)
+        val opening = CountDownLatch(1)
+        val closing = CountDownLatch(1)
+        val finishClose = CountDownLatch(1)
+        val closes = AtomicInteger()
+        val open = AtomicBoolean(true)
+        val port = Proxy.newProxyInstance(UsbSerialPort::class.java.classLoader, arrayOf(UsbSerialPort::class.java)) { _, method, _ ->
+            when (method.name) {
+                "isOpen" -> open.get()
+                "close" -> {
+                    closes.incrementAndGet()
+                    closing.countDown()
+                    check(finishClose.await(5, TimeUnit.SECONDS))
+                    open.set(false)
+                    null
+                }
+                else -> null
+            }
+        } as UsbSerialPort
+        val attempt = async(Dispatchers.IO) {
+            runCatching {
+                transport.openPort(port) {
+                    opening.countDown()
+                    check(closing.await(5, TimeUnit.SECONDS))
+                }
+            }
+        }
+        check(opening.await(5, TimeUnit.SECONDS))
+        val close = async(Dispatchers.IO) { transport.close(port) }
+        try {
+            check(closing.await(5, TimeUnit.SECONDS))
+            assertTrue(runCatching { transport.openPort(port) {} }.exceptionOrNull() is IOException)
+        } finally {
+            finishClose.countDown()
+        }
+        close.await()
+        assertTrue(attempt.await().exceptionOrNull() is IOException)
+        assertEquals(1, closes.get())
+        val lateOpen = runCatching {
+            transport.openPort(port) {
+                transport.close(port)
+                assertTrue(runCatching { transport.openPort(port) {} }.exceptionOrNull() is IOException)
+                open.set(true) // Driver returns successfully after the watchdog already closed it.
+            }
+        }
+        assertTrue(lateOpen.exceptionOrNull() is IOException)
+        assertFalse(open.get())
+        transport.openPort(port) { open.set(true) }
+        transport.close(port)
+        assertFalse(open.get())
     }
 
     @Test fun blockedUsbOpeningCannotOutliveTheFirmwareDeadline() = runBlocking {
@@ -2090,9 +2164,11 @@ class UsbSessionIntegrationTest {
         private fun connectionField(name: String) = Connection::class.java.getDeclaredField(name).apply { isAccessible = true }
     }
 
-    private class FakeUsbConnection(manager: UsbManager, prefs: UserPrefs) : UsbConnection(manager, prefs) {
+    private class FakeUsbConnection(manager: UsbManager, prefs: UserPrefs) : UsbConnection(UsbSerialTransport(manager), prefs) {
         var nextPort: (() -> UsbSerialPort)? = null
         var openDelayMillis = 0L
+        var beforeInstall: () -> Unit = {}
+        @Volatile var installAccepted: Boolean? = null
         var testDevice: UsbDevice? = null
         var permissionGranted = true
         var throwSecurityExceptionOnOpen = false
@@ -2103,14 +2179,18 @@ class UsbSessionIntegrationTest {
         }
         override fun supportsSerialConnection(device: UsbDevice) = true
         override fun hasUsbPermission(device: UsbDevice) = permissionGranted
-        override fun connectToDevice(device: UsbDevice): UsbSerialPort {
+        override fun closeEndpoint(endpoint: UsbSerialPort) {
+            endpoint.close()
+        }
+        override fun connectToDevice(device: UsbDevice, install: (UsbSerialPort) -> Boolean): UsbSerialPort {
             openCount++
             if (throwSecurityExceptionOnOpen) {
                 permissionGranted = false
                 throw SecurityException("permission revoked before USB open")
             }
-            val port = nextPort?.invoke() ?: return super.connectToDevice(device)
-            check(installEndpoint(port))
+            val port = nextPort?.invoke() ?: return super.connectToDevice(device, install)
+            beforeInstall()
+            check(install(port).also { installAccepted = it })
             if (openDelayMillis > 0) Thread.sleep(openDelayMillis)
             return port
         }

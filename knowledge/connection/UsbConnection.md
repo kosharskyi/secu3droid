@@ -19,3 +19,7 @@ USB open and ECU failures remain in the USB retry states; the transport does not
 ## An unavailable USB snapshot is not an empty attachment list
 
 Device-list query failure preserves attachment state. A successful snapshot handles a missed detach before Start considers a device for connection. `reconcileAttachments` performs only identity cleanup; only the active connection entry makes a start request. Probe driver support before prompting and choose a serial port before opening the Android USB connection, avoiding a resource that cannot be owned by any port.
+
+## Endpoint installation belongs to the requesting job
+
+Android can return from `openDevice` after a stop and restart, or after the watchdog expired while the same job continues retrying. Check both job identity and the attempt deadline under the connection lock before installing the endpoint. Otherwise a late driver open can block after its watchdog has already finished.
