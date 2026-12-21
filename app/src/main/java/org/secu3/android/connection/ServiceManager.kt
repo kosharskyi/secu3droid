@@ -15,12 +15,14 @@ import org.secu3.android.BuildConfig
 class ServiceManager @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    private var isStarting = false
+    private enum class State { STOPPED, STARTING, RUNNING }
+
+    private var state = State.STOPPED
     private var stopAfterPromotion = false
 
     @Synchronized
     fun startForegroundService() {
-        if (isStarting) {
+        if (state == State.STARTING) {
             if (stopAfterPromotion) {
                 stopAfterPromotion = false
                 log("deferred_stop_cancelled")
@@ -28,7 +30,8 @@ class ServiceManager @Inject constructor(
             return
         }
 
-        isStarting = true
+        if (state == State.RUNNING) return
+        state = State.STARTING
         try {
             val intent = serviceIntent()
             val component = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -39,17 +42,17 @@ class ServiceManager @Inject constructor(
             if (component != null) {
                 log("start_requested")
             } else {
-                isStarting = false
+                state = State.STOPPED
             }
         } catch (failure: Exception) {
-            isStarting = false
+            state = State.STOPPED
             throw failure
         }
     }
 
     @Synchronized
     fun stopService() {
-        if (isStarting) {
+        if (state == State.STARTING) {
             if (!stopAfterPromotion) {
                 stopAfterPromotion = true
                 log("stop_deferred")
@@ -61,8 +64,8 @@ class ServiceManager @Inject constructor(
 
     @Synchronized
     internal fun onForegroundStarted() {
-        if (!isStarting) return
-        isStarting = false
+        if (state != State.STARTING) return
+        state = State.RUNNING
         log("foreground_started")
         if (stopAfterPromotion) {
             stopAfterPromotion = false
@@ -70,11 +73,19 @@ class ServiceManager @Inject constructor(
         }
     }
 
+    @Synchronized
+    internal fun onServiceDestroyed() {
+        // A previous instance can be torn down while its replacement is starting.
+        if (state == State.RUNNING) state = State.STOPPED
+    }
+
     private fun serviceIntent() = Intent(context, SecuConnectionService::class.java)
 
     private fun stopPlatformService() {
         try {
-            if (context.stopService(serviceIntent())) log("stop_requested")
+            val stopped = context.stopService(serviceIntent())
+            state = State.STOPPED
+            if (stopped) log("stop_requested")
         } catch (failure: Exception) {
             Log.e(TAG, "Could not stop connection service", failure)
         }

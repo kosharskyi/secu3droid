@@ -57,6 +57,7 @@ class SecuConnectionService : LifecycleService() {
 
     override fun onDestroy() {
         ServiceCompat.stopForeground(this@SecuConnectionService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        serviceManager.onServiceDestroyed()
         super.onDestroy()
     }
 

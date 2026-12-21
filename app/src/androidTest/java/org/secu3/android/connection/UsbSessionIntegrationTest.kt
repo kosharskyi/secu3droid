@@ -859,8 +859,7 @@ class UsbSessionIntegrationTest {
             fixture.manager.startBtConnection("02:00:00:00:00:01")
             store.releaseInitialRead.complete(Unit)
             preflight.join()
-            fixture.await { fixture.manager.currentConnectionState == Disconnected }
-            assertFalse(fixture.serviceIsStarted())
+            fixture.await { fixture.manager.currentConnectionState == Disconnected && !fixture.serviceIsStarted() }
             assertFalse(fixture.isBluetoothRunning())
             assertFalse(fixture.states.any { it is ConnectionAttempt || it is ConnectionFailed })
         } finally {
@@ -1066,10 +1065,10 @@ class UsbSessionIntegrationTest {
             assertEquals(0, fixture.disconnectionCount())
             assertTrue(fixture.serviceIsStarted())
             assertTrue(fixture.manager.isConnectionRunning)
-            assertTrue(fixture.serviceContext.commandHistory.takeLast(2).all { it })
 
             fixture.btDriver.publish(Connected)
             assertEquals(Connected, fixture.states.last())
+            assertEquals(1, fixture.serviceContext.startedServices.size)
         } finally { fixture.close() }
     }
 
@@ -1394,9 +1393,46 @@ class UsbSessionIntegrationTest {
             assertTrue(fixture.serviceIsStarted())
             val startsBeforeReconcile = fixture.serviceContext.startedServices.size
             fixture.manager.onAppForegrounded()
-            assertTrue(fixture.serviceContext.startedServices.size > startsBeforeReconcile)
+            assertEquals(startsBeforeReconcile, fixture.serviceContext.startedServices.size)
             assertTrue(fixture.serviceIsStarted())
             assertEquals(Connected, fixture.manager.currentConnectionState)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test fun repeatedFirmwareAndConnectedEventsReuseRunningService() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.setWakeLockPreference(true)
+            fixture.selectBluetoothSessionForTest()
+            repeat(5) { fixture.emitBluetoothPacket(firmwarePacket()) }
+            fixture.btDriver.publish(Connected)
+            assertNotNull(fixture.manager.fwInfo)
+            assertEquals(1, fixture.serviceContext.startedServices.size)
+
+            fixture.serviceManager.onServiceDestroyed()
+            fixture.manager.onAppForegrounded()
+            assertEquals(2, fixture.serviceContext.startedServices.size)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test fun oldServiceDestructionPreservesPendingUsbRestart() {
+        val fixture = Fixture(autoPromoteService = false)
+        try {
+            fixture.setWakeLockPreference(true)
+            fixture.usbDriver.select("USB")
+            fixture.usbDriver.publish(Connected)
+            fixture.serviceManager.onForegroundStarted()
+            fixture.usbDriver.fail(UsbReconnecting, ConnectionEvent.End.RETRYING)
+            fixture.serviceManager.onServiceDestroyed()
+            fixture.manager.onAppForegrounded()
+            fixture.serviceManager.onForegroundStarted()
+            fixture.usbDriver.publish(Connected)
+            assertEquals(listOf(true, false, true), fixture.serviceContext.commandHistory.takeLast(3))
+            assertEquals(2, fixture.serviceContext.startedServices.size)
         } finally {
             fixture.close()
         }
