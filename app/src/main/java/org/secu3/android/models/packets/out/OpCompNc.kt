@@ -44,6 +44,9 @@ data class OpCompNc(
         )
     }
 
+    val isBootLoaderConfirmation: Boolean
+        get() = opCode == BL_CONFIRM && opData == 0xBC
+
     val isEepromParamSave: Boolean
         get() = opCode == EEPROM_PARAM_SAVE
 
