@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -60,6 +61,7 @@ import org.secu3.android.domain.dashboard.DashboardAppearance
 import org.secu3.android.domain.dashboard.DashboardBounds
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
+import org.secu3.android.domain.dashboard.DashboardInstrumentColors
 import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardTelemetry
@@ -73,6 +75,81 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 class DashboardContentTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun barAndGraphColorsCanBeEditedAndResetIndependently() {
+        val catalog = SensorPresentationCatalog()
+        val renderer = GaugeDialRenderer()
+        var item by mutableStateOf(DashboardElement(
+            "fuel", DashboardKind.Bar, DashboardBounds(.04f, .1f, .46f, .3f),
+            gauge = GaugeType.FUEL_LEVEL, foreground = 0x8026a69a,
+        ))
+        compose.setContent {
+            SecuComposeTheme(true) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                    DashboardProperties(
+                        item, null, null, false, 1, {}, catalog, renderer,
+                        org.secu3.android.models.InjectionTimingMode.Default, false, { item = it },
+                        {}, {}, {}, {}, {}, {}, {}, {},
+                    )
+                }
+            }
+        }
+        fun click(tag: String) = compose.onNodeWithTag("dashboard-$tag").performScrollTo().performClick()
+        for (kind in listOf(DashboardKind.Bar, DashboardKind.Graph)) {
+            compose.runOnIdle { item = item.copy(kind = kind, foreground = 0x8026a69a, instrumentColors = null) }
+            click("color-value")
+            val hex = compose.onNodeWithTag("dashboard-hex-value")
+            hex.performScrollTo().performTextReplacement("#00000000")
+            hex.performImeAction()
+            compose.runOnIdle {
+                assertEquals(0L, item.readingColor)
+                assertEquals(0x8026a69a, item.foreground)
+            }
+            click("auto-value")
+            compose.runOnIdle { assertEquals(null, item.readingColor) }
+            click("swatch-value-#FFD54F")
+            click("color-value")
+            click("color-scale")
+            click("swatch-scale-#26C6DA")
+            compose.runOnIdle {
+                assertEquals(DashboardInstrumentColors(0xff26c6da, 0xffffd54f), item.instrumentColors)
+                assertEquals(null, item.foreground)
+            }
+            click("auto-scale")
+            compose.runOnIdle { assertEquals(DashboardInstrumentColors(value = 0xffffd54f), item.instrumentColors) }
+            click("color-scale")
+        }
+    }
+
+    @Test
+    fun transparentReadingKeepsTheScaleVisible() {
+        val bar = DashboardElement(
+            "fuel", DashboardKind.Bar, DashboardBounds(.09f, .12f, .36f, .34f), gauge = GaugeType.FUEL_LEVEL,
+            fontSize = 34f, instrumentColors = DashboardInstrumentColors(0xff26c6da, 0xffffd54f),
+        )
+        val graph = bar.copy(id = "graph", kind = DashboardKind.Graph, bounds = bar.bounds.copy(x = .55f))
+        val instruments = listOf(bar, graph)
+        val hidden = instruments.map {
+            it.copy(id = it.id + "-hidden", bounds = it.bounds.copy(y = .57f),
+                instrumentColors = it.instrumentColors!!.copy(value = 0L))
+        }
+        compose.setContent {
+            SecuComposeTheme(true) {
+                DashboardCanvas(
+                    DashboardLayout(instruments + hidden), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), preview = DashboardCondition.Active,
+                )
+            }
+        }
+        for (item in instruments + hidden) {
+            val image = compose.onNodeWithTag("dashboard-element-${item.id}").captureToImage().asAndroidBitmap()
+            val pixels = IntArray(image.width * image.height)
+            image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+            assertTrue(0xff26c6da.toInt() in pixels)
+            assertEquals(item in instruments, 0xffffd54f.toInt() in pixels)
+        }
+    }
 
     @Test
     fun fullTankFillsOnlyTheBarWithTheMatchingScale() {

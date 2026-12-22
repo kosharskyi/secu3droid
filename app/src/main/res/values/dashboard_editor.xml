@@ -50,6 +50,8 @@
     <string name="dashboard_editor_corner">Corner radius (dp)</string>
     <string name="dashboard_editor_padding">Padding (dp)</string>
     <string name="dashboard_editor_alignment">Alignment</string>
+    <string name="dashboard_editor_scale_color">Scale color</string>
+    <string name="dashboard_editor_value_color">Value color</string>
     <string name="dashboard_editor_foreground">Text and line color</string>
     <string name="dashboard_editor_background">Background color</string>
     <string name="dashboard_editor_active">Active</string>

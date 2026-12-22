@@ -33,3 +33,7 @@ Keep the override nullable for older Gson layouts. Null follows the current sens
 ## A scale override belongs to the complete source binding
 
 An absent range follows the current source and injection timing mode. Store both endpoints together and clear them on a source change, including a trip/raw switch. A custom range changes the drawing only. Keep numeric limits and fuel reserve thresholds in sensor units.
+
+## Missing instrument colors differ from an automatic value color
+
+When the whole color pair is absent, bars and graphs use the old foreground for both the scale and the reading. Once the pair exists, a null value color means inheritance from the group or theme, even if the scale still uses the legacy foreground. Zero is an explicit transparent color. Keep the legacy foreground until the scale itself is edited so changing the reading alone preserves old tick and track opacity.

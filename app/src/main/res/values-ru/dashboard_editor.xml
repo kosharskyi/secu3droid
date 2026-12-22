@@ -50,6 +50,8 @@
     <string name="dashboard_editor_corner">Радиус скругления углов (dp)</string>
     <string name="dashboard_editor_padding">Отступ (dp)</string>
     <string name="dashboard_editor_alignment">Выравнивание</string>
+    <string name="dashboard_editor_scale_color">Цвет шкалы</string>
+    <string name="dashboard_editor_value_color">Цвет значения</string>
     <string name="dashboard_editor_foreground">Цвет текста и линий</string>
     <string name="dashboard_editor_background">Цвет фона</string>
     <string name="dashboard_editor_active">Активен</string>

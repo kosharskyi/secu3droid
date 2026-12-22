@@ -63,6 +63,9 @@ data class DashboardScaleRange(val min: Float, val max: Float) {
 }
 
 @Keep
+data class DashboardInstrumentColors(val scale: Long? = null, val value: Long? = null)
+
+@Keep
 data class DashboardElement(
     val id: String,
     val kind: DashboardKind,
@@ -96,7 +99,10 @@ data class DashboardElement(
     val fuelReserveLitres: Float? = null,
     val decimalPlaces: Int? = null,
     val scaleRange: DashboardScaleRange? = null,
+    val instrumentColors: DashboardInstrumentColors? = null,
 ) {
+    val readingColor: Long? get() = if (instrumentColors == null) foreground else instrumentColors.value
+
     val reserveThreshold: Float get() = fuelReserveLitres ?: 5f
 
     val source: DashboardSource? get() = gauge?.let { DashboardSource(it, trip) }
