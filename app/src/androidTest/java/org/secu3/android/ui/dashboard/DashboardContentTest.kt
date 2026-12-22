@@ -65,6 +65,33 @@ class DashboardContentTest {
     val compose = createComposeRule()
 
     @Test
+    fun barsAndGraphsShowOnlyReadingsUnlessACaptionIsAdded() {
+        val catalog = SensorPresentationCatalog()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val rpm = catalog.gauge(GaugeType.RPM)
+        val title = context.getString(rpm.title)
+        val unit = context.getString(rpm.units)
+        val bar = DashboardElement("bar", DashboardKind.Bar, DashboardBounds(.1f, .1f, .8f, .2f), gauge = GaugeType.RPM)
+        val graph = bar.copy(id = "graph", kind = DashboardKind.Graph, bounds = DashboardBounds(.1f, .4f, .8f, .3f))
+        val caption = bar.copy(id = "caption", kind = DashboardKind.Caption, bounds = DashboardBounds(.1f, .8f, .8f, .2f))
+        var preview by mutableStateOf<DashboardCondition?>(null)
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(
+                    DashboardLayout(listOf(bar, graph, caption)), catalog, GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    telemetry = DashboardTelemetry(SensorsPacket(rpm = 0), Connected), preview = preview,
+                )
+            }
+        }
+        for ((condition, value) in listOf(null to 0f, DashboardCondition.Active to 3360f)) {
+            compose.runOnIdle { preview = condition }
+            compose.onAllNodes(hasText(title), useUnmergedTree = true).assertCountEquals(1)
+            val reading = catalog.formatValue(GaugeType.RPM, value)
+            compose.onAllNodes(hasText("$reading $unit".trim()), useUnmergedTree = true).assertCountEquals(2)
+        }
+    }
+
+    @Test
     fun analogDialsExposeReadingsWithoutNumericFootersInBothThemes() {
         var dark by mutableStateOf(false)
         var preview by mutableStateOf(DashboardCondition.Active)

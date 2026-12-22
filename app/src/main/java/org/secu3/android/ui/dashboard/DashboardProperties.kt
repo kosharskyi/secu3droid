@@ -398,9 +398,7 @@ private fun AppearanceProperties(
             onChange(element.copy(fontSize = it))
         }
     }
-    if (element.kind == DashboardKind.Graph || element.kind == DashboardKind.Bar ||
-        element.kind == DashboardKind.Dial && element.showDialTitle != false
-    ) {
+    if (element.kind == DashboardKind.Dial && element.showDialTitle != false) {
         NumberField(R.string.dashboard_editor_label_font_size, "label", element.labelFontSize, 8f..96f, onSliding) {
             onChange(element.copy(labelFontSize = it))
         }

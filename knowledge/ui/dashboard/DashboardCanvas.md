@@ -82,3 +82,7 @@ With no foreground override, resolve each segment from its own position in the s
 ## Dashboard needle dials reserve no footer height
 
 Classic and Thin Needle share the sensor renderer, but only sensor cards reserve space below the face. On Dashboard the unit caption overlays the lower sector and owns the RPM multiplier, so the renderer must skip its separate multiplier. Keep the exact reading in the dial’s accessibility state without scaling it by the label multiplier. The saved numeric font size takes effect again when switching back to a digital style.
+
+## Bar and graph names stay available to screen readers
+
+Use a separate Caption layer for a visible sensor name. Keep the name in the reading's accessibility description even when there is no Caption. Existing layouts may still carry a label font size on bars and graphs. It must not reserve space above the plot.
