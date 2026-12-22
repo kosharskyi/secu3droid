@@ -420,6 +420,8 @@
     <string name="dashboard_warning_oil_hot">Масло горячее</string>
     <string name="dashboard_warning_oil_pressure">Низкое давление масла</string>
     <string name="dashboard_warning_immobilizer">Запуск заблокирован иммобилайзером</string>
+    <string name="dashboard_warning_fuel_reserve">Резерв топлива</string>
+    <string name="dashboard_fuel_reserve_threshold">Порог резерва, л</string>
     <string name="dashboard_warning_knock">Детонация</string>
     <string name="dashboard_indicator_fan">Вентилятор</string>
 

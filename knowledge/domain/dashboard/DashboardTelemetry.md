@@ -13,3 +13,7 @@ The chart snapshot and the sampled dashboard packet can advance at different tim
 ## Dashboard highlights and warning lamps have different owners
 
 The built-in coolant, oil temperature and voltage warnings use the fixed bands even when a numeric layer has custom limits or no limits. Lower thresholds are exclusive and upper thresholds are inclusive to preserve the lamp transitions at the exact boundary. Compare displayed units before rounding, and keep unavailable readings distinct from zero.
+
+## Fuel reserve includes the threshold itself
+
+Unlike a numeric low band, reserve activates at equality. Use the layer's own threshold even when the same layer displays a different gauge. A missing threshold means 5 L, while an explicit zero must survive a save and reload. SECU-3T has no fuel reading. On supported firmware, an unassigned FTLS input sends the same zero as an empty tank (measure.c), so the lamp must remain opt-in.

@@ -16,6 +16,25 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardTelemetryTest {
     @Test
+    fun fuelReserveUsesTheUnroundedReadingAndEachLampsThreshold() {
+        val lamp = DashboardLayout().add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve)
+            .first.elements.single()
+        assertEquals(DashboardIcon.FuelLevel, lamp.icon)
+        assertEquals(0xffffd600L, lamp.active.color)
+        val live = DashboardTelemetry(SensorsPacket(ftls = 5f), Connected)
+        assertEquals(DashboardCondition.Active, live.condition(lamp))
+        assertEquals(DashboardCondition.Inactive, live.copy(packet = SensorsPacket(ftls = 5.01f)).condition(lamp))
+        assertEquals(DashboardCondition.Active, live.copy(packet = SensorsPacket(ftls = 0f)).condition(lamp))
+        assertEquals(DashboardCondition.Inactive, live.condition(lamp.copy(fuelReserveLitres = 4.9f)))
+        assertEquals(DashboardCondition.Active, live.condition(lamp.copy(fuelReserveLitres = 6.5f)))
+        for (missing in listOf(live.copy(packet = null), live.copy(connection = Disconnected),
+            live.copy(firmware = FirmwareInfoPacket(options = 1 shl 17)))) {
+            assertEquals(DashboardCondition.Unavailable, missing.condition(lamp))
+            assertTrue(!lamp.isVisible(missing.condition(lamp)))
+        }
+    }
+
+    @Test
     fun disconnectedAndUnsupportedReadingsAreMissingWhileZeroSpeedIsReal() {
         val packet = SensorsPacket(rpm = 620, speed = 0f, ops = 0f)
         val live = DashboardTelemetry(packet, Connected, firmware = FirmwareInfoPacket(options = 1 shl 17))

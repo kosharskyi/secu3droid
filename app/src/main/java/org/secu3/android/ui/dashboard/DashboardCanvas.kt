@@ -813,7 +813,7 @@ private fun dashboardIndicatorColor(
     return when (element.systemSignal) {
         DashboardSignal.Overheat, DashboardSignal.CriticalVoltage, DashboardSignal.CriticalOilTemperature,
         DashboardSignal.OilPressure, DashboardSignal.Knock -> colors.error
-        DashboardSignal.HotCoolant, DashboardSignal.LowVoltage, DashboardSignal.HotOil -> palette.warning
+        DashboardSignal.HotCoolant, DashboardSignal.LowVoltage, DashboardSignal.HotOil, DashboardSignal.FuelReserve -> palette.warning
         DashboardSignal.Connection -> palette.success
         null -> when (element.indicator) {
             IndicatorType.CHECK_ENGINE, IndicatorType.SYSTEM_LOCKED, IndicatorType.REV_LIM_FUEL_CUT -> colors.error
@@ -976,6 +976,7 @@ internal fun DashboardIconImage(element: DashboardElement, color: Color, alignme
     val contentDescription = element.text.ifBlank {
         stringResource(when {
             custom != null -> R.string.dashboard_custom_icon
+            element.systemSignal == DashboardSignal.FuelReserve -> R.string.dashboard_warning_fuel_reserve
             element.icon == DashboardIcon.FuelLevel -> R.string.sensors_frag_fuel_level_label
             else -> label
         })
@@ -1016,6 +1017,7 @@ private fun dashboardSignalLabel(
         DashboardSignal.CriticalVoltage -> stringResource(R.string.dashboard_warning_critical_voltage)
         DashboardSignal.HotOil -> stringResource(R.string.dashboard_warning_oil_hot)
         DashboardSignal.CriticalOilTemperature -> stringResource(R.string.dashboard_warning_oil_temp)
+        DashboardSignal.FuelReserve -> stringResource(R.string.dashboard_warning_fuel_reserve)
         DashboardSignal.Knock -> stringResource(R.string.dashboard_warning_knock)
         null -> element.indicator?.let { stringResource(catalog.indicatorTitle(it)) }.orEmpty()
     }

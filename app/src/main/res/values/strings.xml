@@ -598,6 +598,8 @@
     <string name="dashboard_warning_oil_hot">Oil hot</string>
     <string name="dashboard_warning_oil_pressure">Low oil pressure</string>
     <string name="dashboard_warning_immobilizer">Start blocked by immobilizer</string>
+    <string name="dashboard_warning_fuel_reserve">Fuel reserve</string>
+    <string name="dashboard_fuel_reserve_threshold">Reserve threshold, L</string>
     <string name="dashboard_warning_knock">Knock</string>
     <string name="dashboard_indicator_fan">Fan</string>
 

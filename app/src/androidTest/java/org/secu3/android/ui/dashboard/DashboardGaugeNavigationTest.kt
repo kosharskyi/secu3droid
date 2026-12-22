@@ -257,6 +257,23 @@ class DashboardGaugeNavigationTest {
     }
 
     @Test
+    fun fuelReserveLampHasAnEditableThreshold() {
+        openEditor()
+        action("add").performClick()
+        composeRule.onNodeWithTag("dashboard-add-Icon").performScrollTo().performClick()
+        val label = composeRule.activity.getString(R.string.dashboard_warning_fuel_reserve)
+        composeRule.onNodeWithTag("dashboard-source-search").performTextReplacement(label)
+        composeRule.onNodeWithTag("dashboard-source-FuelReserve").performClick()
+        composeRule.onNodeWithContentDescription(label).assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        val field = composeRule.onNodeWithTag("dashboard-field-fuel-reserve")
+        field.performScrollTo().assertIsDisplayed().assertTextContains("%.1f".format(5f))
+        field.performTextReplacement("6,5")
+        field.performImeAction()
+        field.assertTextContains("%.1f".format(6.5f))
+    }
+
+    @Test
     fun propertiesFollowSelectionAndKeepCanvasSize() {
         openDialProperties()
         val canvas = composeRule.onNodeWithTag("dashboard-canvas")
