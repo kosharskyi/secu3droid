@@ -75,6 +75,14 @@ Do not put display-state ownership into a connection manager: no latest-packet c
 - Name release version-bump commits `Build #<versionCode>`, using the new Android `versionCode` from `app/build.gradle.kts` (for example, `Build #60` when the new code is `60`).
 - Do not add a formatter unless explicitly requested.
 
+## Reference Implementation Parity
+
+- Before drafting a specification for a major new feature, use `secu_parity` for a read-only comparison with SECU-3 Manager. This step is optional for minor UI changes, localization, behavior-preserving refactors, and Android-only tasks.
+- Trace the complete desktop workflow from user actions through completion and recovery. Cover all modes, prerequisites, operation order, validation, file formats, limits, error handling, and edge cases. For protocol or ECU behavior, also check the official firmware implementation.
+- In the specification, list the desktop capabilities, identify which are included and which are deferred, and explain why. Turn the expected behavior into acceptance criteria and tests. If a reference is unavailable or behavior is unclear, report the gap to the user and resolve it before relying on an assumption.
+- Match Manager's behavior in the first implementation within the approved scope. Adapt presentation and navigation to Android and Material3. Obtain explicit user approval before introducing different business rules, restrictions, checks, or workflows.
+- Before completing the feature, compare the implemented scenarios and validation results with the desktop workflow. Report all differences, including approved deviations, and identify anything still unverified.
+
 ## Agent Collaboration Workflow
 
 The main agent makes final decisions, writes the implementation specification, and presents it for approval. Save it as a project file when the user requests a persistent specification.
@@ -83,7 +91,7 @@ The main agent makes final decisions, writes the implementation specification, a
 - **Bounded non-trivial tasks.** The main agent handles them directly by default. Delegate one focused piece of work if a specific risk or need for specialized expertise justifies it.
 - **Complex or risky tasks.** Use `planner` only for an unresolved architectural decision. Use `simplicity_reviewer` for changes with material risk, such as changes to shared contracts, ECU protocol, connection lifecycle, or persisted data, or changes that introduce an architectural abstraction. Keep any additional delegation tied to a specific risk or expertise need. Follow explicit user requests for review.
 
-If delegating implementation, choose one executor for the approved change. Use `implementer` for general work, `luna_compose` for targeted UI work, `luna_protocol` for packet parsing, serialization, or parameter mapping, or `luna_runtime` for connection or session lifecycle, queues, logging, or file operations. Give the executor the original requirements and the approved specification. Use `secu_mapper` for unresolved ownership or data flow, `secu_android_qa` for targeted Android reproduction or validation, and `secu_reference` for specific Manager or firmware compatibility questions.
+If delegating implementation, choose one executor for the approved change. Use `implementer` for general work, `luna_compose` for targeted UI work, `luna_protocol` for packet parsing, serialization, or parameter mapping, or `luna_runtime` for connection or session lifecycle, queues, logging, or file operations. Give the executor the original requirements and the approved specification. Use `secu_mapper` for unresolved ownership or data flow, `secu_android_qa` for targeted Android reproduction or validation, and `secu_parity` for specific Manager or firmware compatibility questions.
 
 Give each subagent a distinct question or deliverable. Pass along relevant findings and validation results to avoid repeating work. Whoever implements the change checks the diff and runs relevant validation. The main agent reviews the result when the change is complex, risky, or architecturally important, or when validation fails or leaves material uncertainty.
 

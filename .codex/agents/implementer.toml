@@ -1,6 +1,6 @@
 name = "implementer"
 description = "Implements approved Secu3droid specifications with minimal changes and relevant validation."
-model = "gpt-6-luna"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 model_verbosity = "low"
 

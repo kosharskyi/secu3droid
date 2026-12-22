@@ -1,6 +1,6 @@
 name = "planner"
 description = "Investigates unresolved Secu3droid architectural decisions and recommends the simplest viable solution."
-model = "gpt-6-luna"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "medium"
 
 developer_instructions = """
