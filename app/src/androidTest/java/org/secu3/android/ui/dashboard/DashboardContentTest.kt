@@ -77,6 +77,45 @@ class DashboardContentTest {
     val compose = createComposeRule()
 
     @Test
+    fun universalOutputColorsFollowLiveStateWithCustomAndInheritedForeground() {
+        val group = DashboardElement("group", DashboardKind.Group, DashboardBounds(0f, 0f, 1f, 1f))
+        val output = DashboardElement(
+            "output", DashboardKind.Indicator, DashboardBounds(0f, 0f, 1f, 1f),
+            parentId = group.id, indicator = IndicatorType.UNIV_OUT2, text = "Heater", fontSize = 40f,
+        )
+        var parent by mutableStateOf(group)
+        var lamp by mutableStateOf(output)
+        var packet by mutableStateOf<SensorsPacket?>(SensorsPacket(uniOutput = 2))
+        compose.setContent {
+            SecuComposeTheme(false) {
+                DashboardCanvas(
+                    DashboardLayout(listOf(parent, lamp)), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    Modifier.fillMaxSize(), telemetry = DashboardTelemetry(packet, Connected),
+                )
+            }
+        }
+        fun checkColor(expected: Long) {
+            val bitmap = compose.onNodeWithTag("dashboard-element-output").captureToImage().asAndroidBitmap()
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            assertTrue(expected.toInt() in pixels)
+        }
+        checkColor(0xff247447)
+        compose.runOnIdle { parent = group.copy(foreground = 0xffff0000) }
+        checkColor(0xffff0000)
+        compose.runOnIdle { packet = SensorsPacket(uniOutput = 1) }
+        checkColor(0xff526575)
+        compose.runOnIdle { lamp = output.copy(foreground = 0xff0000ff) }
+        checkColor(0xff526575)
+        compose.runOnIdle { packet = SensorsPacket(uniOutput = 2) }
+        checkColor(0xff0000ff)
+        compose.runOnIdle { lamp = lamp.copy(active = DashboardAppearance(color = 0xffff00ff)) }
+        checkColor(0xffff00ff)
+        compose.runOnIdle { packet = null }
+        checkColor(0xff7b8d9b)
+    }
+
+    @Test
     fun barAndGraphColorsCanBeEditedAndResetIndependently() {
         val catalog = SensorPresentationCatalog()
         val renderer = GaugeDialRenderer()

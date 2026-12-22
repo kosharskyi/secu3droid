@@ -94,3 +94,7 @@ Convert the sample path fractions to values on the default scale before plotting
 ## Only explicit scale edits apply alpha to the entire scale
 
 Older foreground and state colors tinted the fill or graph line, with independent opacity for ticks and track. Keep those semantics for old layouts and state overrides. A state override takes precedence on both parts. Numeric alerts take precedence over the reading color alone, even if the user made the reading transparent.
+
+## Universal output foregrounds apply to the active state
+
+A layer or group foreground would otherwise hide ECU transitions. For UNIV_OUT1 through UNIV_OUT6 text indicators, use that color only while active, defaulting to success green. Explicit per-state colors still win in every state, including unavailable. The editor simulates the selected state, so verify transitions with live telemetry and no preview override.

@@ -755,7 +755,7 @@ private fun DashboardLayer(
                             else -> false
                         }
                         val text = element.text.ifBlank { dashboardSignalLabel(element, catalog, condition, connecting) }
-                        val indicatorColor = foreground ?: dashboardIndicatorColor(element, condition, connecting)
+                        val indicatorColor = override ?: dashboardIndicatorColor(element, condition, connecting, foreground)
                         if (text.isEmpty()) {
                             Canvas(Modifier.fillMaxSize()) { drawCircle(indicatorColor, minOf(size.width, size.height) * .33f) }
                         } else {
@@ -806,7 +806,14 @@ private fun dashboardIndicatorColor(
     element: DashboardElement,
     condition: DashboardCondition,
     connecting: Boolean,
+    foreground: Color?,
 ): Color {
+    val universalOutput = when (element.indicator) {
+        IndicatorType.UNIV_OUT1, IndicatorType.UNIV_OUT2, IndicatorType.UNIV_OUT3,
+        IndicatorType.UNIV_OUT4, IndicatorType.UNIV_OUT5, IndicatorType.UNIV_OUT6 -> true
+        else -> false
+    }
+    if (foreground != null && (!universalOutput || condition == DashboardCondition.Active)) return foreground
     val colors = MaterialTheme.colorScheme
     if (condition == DashboardCondition.Unavailable) return colors.outline
     val palette = LocalSecuPalette.current
@@ -817,6 +824,7 @@ private fun dashboardIndicatorColor(
             else -> colors.error
         }
     }
+    if (universalOutput) return palette.success
     if (element.themeSurface != true) return colors.primary
     return when (element.systemSignal) {
         DashboardSignal.Overheat, DashboardSignal.CriticalVoltage, DashboardSignal.CriticalOilTemperature,
