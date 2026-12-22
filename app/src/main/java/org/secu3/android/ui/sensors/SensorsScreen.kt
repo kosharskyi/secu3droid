@@ -44,6 +44,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -103,6 +104,8 @@ internal fun SensorsScreen(
     onAddChartRequest: () -> Unit = {},
     onAddChart: (GaugeType) -> Unit = {},
     onChartChoicesConsumed: (Long) -> Unit = {},
+    onRenameGauge: (Int, String) -> Unit = { _, _ -> },
+    onRenameIndicator: (Int, String) -> Unit = { _, _ -> },
     onDeleteChart: (GaugeType) -> Unit = {},
     chartAvailable: Boolean = true,
     chartEndMillis: Long? = null,
@@ -115,6 +118,7 @@ internal fun SensorsScreen(
     val latestIndicators by rememberUpdatedState(indicators)
     val latestDragging by rememberUpdatedState(dragging)
     var menuFor by remember { mutableStateOf<String?>(null) }
+    var renameKey by rememberSaveable { mutableStateOf<String?>(null) }
     val fabExpanded = menuFor == ADD_MENU
     BackHandler(enabled = fabExpanded) { menuFor = null }
     var gaugeDialog by remember { mutableStateOf<List<GaugeType>?>(null) }
@@ -147,6 +151,26 @@ internal fun SensorsScreen(
     }
     LaunchedEffect(chartChoices?.requestId) {
         chartChoices?.let { request -> chartDialog = request.choices; onChartChoicesConsumed(request.requestId) }
+    }
+
+    renameKey?.let { key ->
+        val gauge = gauges.firstOrNull { it.stableKey == key }?.state
+        val indicator = indicators.firstOrNull { "i:${it.state.indicatorType.name}" == key }?.state
+        val title = when {
+            gauge != null -> presentationCatalog.gauge(gauge.gaugeType).title
+            indicator != null -> presentationCatalog.indicatorTitle(indicator.indicatorType)
+            else -> return@let
+        }
+        RenameCardDialog(
+            defaultName = stringResource(title),
+            customName = gauge?.customName ?: indicator?.customName,
+            onDismiss = { renameKey = null },
+            onSave = { name ->
+                if (gauge != null) onRenameGauge(gauge.id, name)
+                if (indicator != null) onRenameIndicator(indicator.id, name)
+                renameKey = null
+            },
+        )
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -211,6 +235,7 @@ internal fun SensorsScreen(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 ) {
+                                    RenameMenuItem { menuFor = null; renameKey = dragKey }
                                     if (item.state.isChart) {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.sensor_chart_remove)) },
@@ -290,6 +315,7 @@ internal fun SensorsScreen(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 ) {
+                                    RenameMenuItem { menuFor = null; renameKey = dragKey }
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.delete)) },
                                         leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
@@ -451,6 +477,49 @@ private fun <T> SensorAddDialog(
 }
 
 @Composable
+private fun RenameMenuItem(onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.sensor_rename)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun RenameCardDialog(
+    defaultName: String,
+    customName: String?,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var draft by rememberSaveable { mutableStateOf(customName.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.sensor_rename)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(defaultName) },
+                )
+                TextButton(onClick = { draft = "" }, enabled = draft.isNotEmpty()) {
+                    Text(stringResource(R.string.sensor_restore_name))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(draft) }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
 private fun GaugeCard(item: GaugeItem, gaugeStyle: SensorGaugeStyle, injectionTimingMode: InjectionTimingMode, presentationCatalog: SensorPresentationCatalog, renderer: GaugeDialRenderer, dialContentWidth: Dp, modifier: Modifier, onMenu: () -> Unit) {
     val type = item.state.gaugeType
     val value = item.value.toFloatOrNull()?.takeIf(Float::isFinite)
@@ -460,7 +529,8 @@ private fun GaugeCard(item: GaugeItem, gaugeStyle: SensorGaugeStyle, injectionTi
     }
     val progress = rememberGaugeProgress(scale, value, enabled = !item.state.isNumericView)
     val formattedValue = item.value.takeIf { value != null } ?: "—"
-    val dialDescription = "${stringResource(presentation.title)}: $formattedValue ${stringResource(presentation.units)}"
+    val title = item.state.customName ?: stringResource(presentation.title)
+    val dialDescription = "$title: $formattedValue ${stringResource(presentation.units)}"
     val colors = MaterialTheme.colorScheme
     Card(
         modifier = modifier.fillMaxWidth().testTag("gauge-${type.name}"),
@@ -472,7 +542,7 @@ private fun GaugeCard(item: GaugeItem, gaugeStyle: SensorGaugeStyle, injectionTi
     ) {
         Column(Modifier.fillMaxWidth().padding(CARD_CONTENT_INSET), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                stringResource(presentation.title),
+                title,
                 modifier = Modifier.fillMaxWidth(),
                 fontSize = 18.sp,
                 color = colors.onSurface,
@@ -598,7 +668,11 @@ private fun IndicatorCard(item: IndicatorItem, presentationCatalog: SensorPresen
     }, colors = CardDefaults.cardColors(containerColor = cardColor), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, colors.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), onClick = onMenu) {
         Column(Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = 72.dp).padding(CARD_CONTENT_INSET), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(stringResource(presentationCatalog.indicatorTitle(item.state.indicatorType)), fontSize = 16.sp, color = labelColor, style = MaterialTheme.typography.titleSmall)
+            Text(
+                item.state.customName ?: stringResource(presentationCatalog.indicatorTitle(item.state.indicatorType)),
+                fontSize = 16.sp, color = labelColor, style = MaterialTheme.typography.titleSmall,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

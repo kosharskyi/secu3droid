@@ -58,6 +58,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.geometry.Offset
@@ -97,6 +99,50 @@ class SensorsScreenTest {
     private val tickFormattingScale = GaugeScale(GaugeType.ADD1, presentationCatalog.gauge(GaugeType.ADD1))
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test fun renameTargetsTheSelectedCardAndSupportsCancelAndReset() {
+        var cards by mutableStateOf(listOf(
+            GaugeItem(GaugeState(1, GaugeType.RPM, 0, isNumericView = true), "1150"),
+            GaugeItem(GaugeState(2, GaugeType.RPM, 1, isChart = true), "1150"),
+        ))
+        var indicator by mutableStateOf(IndicatorState(1, IndicatorType.UNIV_OUT2, 0))
+        compose.setContent {
+            SecuComposeTheme {
+                SensorsScreen(
+                    cards, listOf(IndicatorItem(indicator, true)), null, null, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                    presentationCatalog = presentationCatalog, renderer = renderer,
+                    onRenameGauge = { id, name ->
+                        cards = cards.map { if (it.state.id == id) it.copy(state = it.state.copy(customName = name)) else it }
+                    },
+                    onRenameIndicator = { id, name ->
+                        assertEquals(indicator.id, id)
+                        indicator = indicator.copy(customName = name.ifEmpty { null })
+                    },
+                )
+            }
+        }
+        fun open(tag: String) {
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.sensor_rename)).performClick()
+        }
+        fun save() = compose.onNodeWithText(context.getString(R.string.save)).performClick()
+        for ((tag, name) in listOf("gauge-RPM" to "Engine", "sensor-chart-card-RPM" to "History", "indicator-UNIV_OUT2" to "Heater")) {
+            open(tag)
+            compose.onNode(hasSetTextAction()).performTextReplacement(name)
+            save()
+            compose.onNodeWithTag(tag).assertTextContains(name)
+        }
+        open("indicator-UNIV_OUT2")
+        compose.onNodeWithText(context.getString(R.string.sensor_restore_name)).performClick()
+        compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+        compose.onNodeWithTag("indicator-UNIV_OUT2").assertTextContains("Heater")
+        open("indicator-UNIV_OUT2")
+        compose.onNodeWithText(context.getString(R.string.sensor_restore_name)).performClick()
+        save()
+        compose.onNodeWithTag("indicator-UNIV_OUT2").assertTextContains(
+            context.getString(presentationCatalog.indicatorTitle(IndicatorType.UNIV_OUT2)),
+        )
+    }
 
     @Test fun modernDialLabelsUseReadableActualTickValuesWithoutClippingOrOverlap() {
         val density = Density(compose.density.density, fontScale = 1f)

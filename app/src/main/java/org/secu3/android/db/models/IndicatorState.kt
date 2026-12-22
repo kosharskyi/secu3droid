@@ -47,4 +47,6 @@ data class IndicatorState(
 
     var idx: Int, // Position in list
 
+    @ColumnInfo("custom_name")
+    val customName: String? = null,
 )

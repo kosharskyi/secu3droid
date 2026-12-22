@@ -62,6 +62,8 @@ internal fun LogPlayerRoute(
             onChartChoicesConsumed = editor::consumeChartChoices,
             onIndicatorChoicesConsumed = editor::consumeIndicatorChoices,
             onDeleteGauge = editor::deleteGauge,
+            onRenameGauge = editor::renameGauge,
+            onRenameIndicator = editor::renameIndicator,
             onDeleteChart = editor::deleteChart,
             onDeleteIndicator = editor::deleteIndicator,
             onUpdateGauge = editor::updateGaugeState,

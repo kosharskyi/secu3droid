@@ -52,7 +52,10 @@ internal class SensorCardEditor(
     fun addChart(gauge: GaugeType) { scope.launch { repository.addChart(gauge) } }
     fun deleteGauge(gauge: GaugeType) { scope.launch { repository.deleteGauge(gauge) } }
     fun deleteChart(gauge: GaugeType) { scope.launch { repository.deleteChart(gauge) } }
-    fun updateGaugeState(gaugeState: GaugeState) { scope.launch { repository.updateGauges(listOf(gaugeState)) } }
+    fun updateGaugeState(gaugeState: GaugeState) { scope.launch { repository.setNumericView(gaugeState.id, gaugeState.isNumericView) } }
+
+    fun renameGauge(id: Int, name: String) { scope.launch { repository.renameGauge(id, name) } }
+    fun renameIndicator(id: Int, name: String) { scope.launch { repository.renameIndicator(id, name) } }
 
     fun addIndicatorClick() {
         scope.launch {
@@ -62,6 +65,6 @@ internal class SensorCardEditor(
 
     fun addIndicator(indicator: IndicatorType) { scope.launch { repository.addIndicator(indicator) } }
     fun deleteIndicator(indicator: IndicatorType) { scope.launch { repository.deleteIndicator(indicator) } }
-    fun gaugesSwiped(swipedList: List<GaugeState>) { scope.launch { repository.updateGauges(swipedList) } }
-    fun indicatorsSwiped(swipedList: List<IndicatorState>) { scope.launch { repository.updateIndicators(swipedList) } }
+    fun gaugesSwiped(swipedList: List<GaugeState>) { scope.launch { repository.reorderGauges(swipedList) } }
+    fun indicatorsSwiped(swipedList: List<IndicatorState>) { scope.launch { repository.reorderIndicators(swipedList) } }
 }

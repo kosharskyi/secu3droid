@@ -52,4 +52,6 @@ data class GaugeState(
     @ColumnInfo("is_chart", defaultValue = "0")
     val isChart: Boolean = false,
 
+    @ColumnInfo("custom_name")
+    val customName: String? = null,
 )

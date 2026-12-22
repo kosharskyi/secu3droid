@@ -34,7 +34,7 @@ import org.secu3.android.db.dao.IndicatorStateDao
 import org.secu3.android.db.models.GaugeState
 import org.secu3.android.db.models.IndicatorState
 
-@Database(entities = [GaugeState::class, IndicatorState::class], version = 2)
+@Database(entities = [GaugeState::class, IndicatorState::class], version = 3)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun gaugeStateDao(): GaugeStateDao
@@ -42,6 +42,13 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun indicatorStateDao(): IndicatorStateDao
 
     companion object {
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE gauge_state ADD COLUMN custom_name TEXT")
+                db.execSQL("ALTER TABLE indicator_state ADD COLUMN custom_name TEXT")
+            }
+        }
+
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("DROP INDEX IF EXISTS index_gauge_state_gauge_type")

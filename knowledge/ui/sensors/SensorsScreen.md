@@ -85,3 +85,7 @@ The log player can leave a short viewport even in a wide window. Three 48 dp act
 ## The add menu takes Back before the fullscreen player
 
 Register the menu handler inside the shared grid, after the player’s fullscreen handler, and enable it only while expanded. Compose dispatches Back to the last enabled handler. The first press should leave fullscreen playback intact when it collapses the menu.
+
+## A custom title belongs to a configured card
+
+Live readings and log playback share the same names. Keep the original localized title in the rename field label and the add picker. Clearing the field restores localization on save. Deleting and re-adding a card drops its name. Keep the card kind in the dialog key because a gauge and its chart can use the same sensor.

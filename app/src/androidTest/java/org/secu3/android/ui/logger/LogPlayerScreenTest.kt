@@ -51,7 +51,7 @@ class LogPlayerScreenTest {
         val last = LogSample(1L, duration, LocalLogRecord(duration, FloatArray(GaugeType.entries.size), 0, 1))
         val events = listOf(LogTimelineEvent(duration, LogEvent.Mark1))
         val gauges = GaugeType.entries.take(4).mapIndexed { index, type ->
-            GaugeItem(GaugeState(gaugeType = type, idx = index, isNumericView = true), "10")
+            GaugeItem(GaugeState(gaugeType = type, idx = index, isNumericView = true, customName = "Channel $index"), "10")
         }
         val renderer = GaugeDialRenderer()
         val catalog = SensorPresentationCatalog()
@@ -87,6 +87,7 @@ class LogPlayerScreenTest {
         fun top(index: Int) =
             compose.onNodeWithTag("gauge-${gauges[index].state.gaugeType.name}").getUnclippedBoundsInRoot().top
 
+        compose.onNodeWithText("Channel 0").assertIsDisplayed()
         assertTrue(top(2) > top(0))
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.onNodeWithContentDescription(context.getString(R.string.log_player_replay)).performClick()

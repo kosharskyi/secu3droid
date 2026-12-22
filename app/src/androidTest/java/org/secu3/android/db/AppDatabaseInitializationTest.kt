@@ -52,6 +52,43 @@ class AppDatabaseInitializationTest {
     }
 
     @Test
+    fun migrationAndReorderingKeepIndependentCardNames() = withDatabaseFile { name ->
+        withOpenedDatabase(openDatabase(name)) { database ->
+            runBlocking {
+                val repository = SensorConfigurationRepository(database)
+                repository.addChart(GaugeType.RPM)
+                val cards = database.gaugeStateDao().getAllOrderByIdx()
+                val indicators = database.indicatorStateDao().getAllOrderByIdx()
+                assertTrue(cards.all { it.customName == null })
+                assertTrue(indicators.all { it.customName == null })
+                repository.renameGauge(cards.first().id, "  Engine  ")
+                repository.renameGauge(cards.last().id, "History")
+                repository.renameIndicator(indicators.first().id, "Gas")
+                repository.setNumericView(cards.first().id, true)
+                repository.reorderGauges(cards.reversed().mapIndexed { idx, card -> card.copy(idx = idx) })
+                repository.reorderIndicators(indicators.reversed().mapIndexed { idx, card -> card.copy(idx = idx) })
+            }
+        }
+        withOpenedDatabase(openDatabase(name)) { database ->
+            runBlocking {
+                val cards = database.gaugeStateDao().getAllOrderByIdx()
+                assertEquals("History", cards.first().customName)
+                assertTrue(cards.first().isChart)
+                assertEquals("Engine", cards.last().customName)
+                assertTrue(cards.last().isNumericView)
+                val indicator = database.indicatorStateDao().getAllOrderByIdx().last()
+                assertEquals("Gas", indicator.customName)
+                val repository = SensorConfigurationRepository(database)
+                repository.renameGauge(cards.last().id, "  ")
+                assertEquals(null, database.gaugeStateDao().getByGaugeType(GaugeType.RPM)?.customName)
+                repository.deleteIndicator(indicator.indicatorType)
+                repository.addIndicator(indicator.indicatorType)
+                assertEquals(null, database.indicatorStateDao().getByIndicatorType(indicator.indicatorType)?.customName)
+            }
+        }
+    }
+
+    @Test
     fun reopeningKeepsConfiguredRowsWithoutReinsertingDefaults() = withDatabaseFile { name ->
         withOpenedDatabase(openDatabase(name)) { database ->
             runBlocking {
@@ -124,7 +161,7 @@ class AppDatabaseInitializationTest {
     private fun openDatabase(name: String): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, name)
             .createFromAsset("database/secu3droid.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .build()
 
     private fun withDatabase(block: (AppDatabase) -> Unit) = withDatabaseFile { name ->

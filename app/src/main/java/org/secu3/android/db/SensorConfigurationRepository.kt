@@ -85,11 +85,23 @@ class SensorConfigurationRepository @Inject constructor(
         db.indicatorStateDao().deleteIndicator(indicatorType)
     }
 
-    suspend fun updateGauges(swipedList: List<GaugeState>) = withContext(Dispatchers.IO) {
-        db.gaugeStateDao().updateAll(swipedList)
+    suspend fun renameGauge(id: Int, name: String) {
+        db.gaugeStateDao().rename(id, name.trim().ifEmpty { null })
     }
 
-    suspend fun updateIndicators(swipedList: List<IndicatorState>) = withContext(Dispatchers.IO) {
-        db.indicatorStateDao().updateAll(swipedList)
+    suspend fun renameIndicator(id: Int, name: String) {
+        db.indicatorStateDao().rename(id, name.trim().ifEmpty { null })
+    }
+
+    suspend fun setNumericView(id: Int, numeric: Boolean) {
+        db.gaugeStateDao().setNumericView(id, numeric)
+    }
+
+    suspend fun reorderGauges(cards: List<GaugeState>) = db.withTransaction {
+        cards.forEach { db.gaugeStateDao().setPosition(it.id, it.idx) }
+    }
+
+    suspend fun reorderIndicators(cards: List<IndicatorState>) = db.withTransaction {
+        cards.forEach { db.indicatorStateDao().setPosition(it.id, it.idx) }
     }
 }

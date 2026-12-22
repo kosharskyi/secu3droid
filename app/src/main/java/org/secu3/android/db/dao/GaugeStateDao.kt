@@ -35,6 +35,15 @@ import org.secu3.android.models.sensors.GaugeType
 @Dao
 interface GaugeStateDao : BaseDao<GaugeState> {
 
+    @Query("UPDATE gauge_state SET custom_name = :name WHERE id = :id")
+    suspend fun rename(id: Int, name: String?)
+
+    @Query("UPDATE gauge_state SET idx = :idx WHERE id = :id")
+    suspend fun setPosition(id: Int, idx: Int)
+
+    @Query("UPDATE gauge_state SET is_numeric_view = :numeric WHERE id = :id")
+    suspend fun setNumericView(id: Int, numeric: Boolean)
+
     @Query("SELECT * FROM gauge_state")
     suspend fun getAll(): List<GaugeState>
 

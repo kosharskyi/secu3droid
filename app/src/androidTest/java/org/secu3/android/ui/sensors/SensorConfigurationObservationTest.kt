@@ -107,7 +107,7 @@ class SensorConfigurationObservationTest {
                 gaugesWithHourlyFuel.single { it.gaugeType == GaugeType.CONSUMED_FUEL }.copy(idx = 2),
                 gaugesWithHourlyFuel.single { it.gaugeType == GaugeType.FUEL_CONSUMPTION_HOURLY }.copy(idx = 3),
             )
-            repository.updateGauges(reordered)
+            repository.reorderGauges(reordered)
             assertEquals(listOf(GaugeType.DISTANCE, GaugeType.MAP, GaugeType.CONSUMED_FUEL, GaugeType.FUEL_CONSUMPTION_HOURLY), gaugeChanges.next().map { it.gaugeType })
 
             repository.addIndicator(IndicatorType.THROTTLE)
@@ -116,7 +116,7 @@ class SensorConfigurationObservationTest {
             repository.addIndicator(IndicatorType.GAS_VALVE)
             val indicators = indicatorChanges.next()
             assertEquals(listOf(IndicatorType.THROTTLE, IndicatorType.GAS_VALVE), indicators.map { it.indicatorType })
-            repository.updateIndicators(listOf(indicators[1].copy(idx = 0), indicators[0].copy(idx = 1)))
+            repository.reorderIndicators(listOf(indicators[1].copy(idx = 0), indicators[0].copy(idx = 1)))
             assertEquals(listOf(IndicatorType.GAS_VALVE, IndicatorType.THROTTLE), indicatorChanges.next().map { it.indicatorType })
 
             repository.deleteGauge(GaugeType.MAP)

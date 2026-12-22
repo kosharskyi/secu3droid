@@ -54,7 +54,7 @@ internal fun SensorChartCard(
 ) {
     val type = item.state.gaugeType
     val gauge = presentationCatalog.gauge(type)
-    val title = stringResource(gauge.title)
+    val title = item.state.customName ?: stringResource(gauge.title)
     val unit = stringResource(gauge.units).trim()
     val displaySamples = remember(available, samples, type, timingMode, presentationCatalog) {
         if (!available) emptyList()

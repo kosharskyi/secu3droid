@@ -95,6 +95,8 @@ internal fun SensorsRoute(
             onChartChoicesConsumed = cardEditor::consumeChartChoices,
             onIndicatorChoicesConsumed = cardEditor::consumeIndicatorChoices,
             onDeleteGauge = cardEditor::deleteGauge,
+            onRenameGauge = cardEditor::renameGauge,
+            onRenameIndicator = cardEditor::renameIndicator,
             onDeleteChart = cardEditor::deleteChart,
             onDeleteIndicator = cardEditor::deleteIndicator,
             onUpdateGauge = cardEditor::updateGaugeState,

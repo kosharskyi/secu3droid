@@ -35,6 +35,12 @@ import org.secu3.android.models.sensors.IndicatorType
 @Dao
 interface IndicatorStateDao : BaseDao<IndicatorState>{
 
+    @Query("UPDATE indicator_state SET custom_name = :name WHERE id = :id")
+    suspend fun rename(id: Int, name: String?)
+
+    @Query("UPDATE indicator_state SET idx = :idx WHERE id = :id")
+    suspend fun setPosition(id: Int, idx: Int)
+
     @Query("SELECT * FROM indicator_state")
     suspend fun getAll(): List<IndicatorState>
 

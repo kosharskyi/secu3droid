@@ -94,6 +94,8 @@ internal fun SensorsTabsScreen(
     onAddChartRequest: () -> Unit = {},
     onAddChart: (GaugeType) -> Unit = {},
     onChartChoicesConsumed: (Long) -> Unit = {},
+    onRenameGauge: (Int, String) -> Unit = { _, _ -> },
+    onRenameIndicator: (Int, String) -> Unit = { _, _ -> },
     onDeleteChart: (GaugeType) -> Unit = {},
 ) {
     val scaffoldWindowInsets = safeDrawingInsets.only(WindowInsetsSides.Vertical)
@@ -183,6 +185,8 @@ internal fun SensorsTabsScreen(
                         onAddChartRequest = onAddChartRequest,
                         onAddChart = onAddChart,
                         onChartChoicesConsumed = onChartChoicesConsumed,
+                        onRenameGauge = onRenameGauge,
+                        onRenameIndicator = onRenameIndicator,
                         onDeleteChart = onDeleteChart,
                         chartAvailable = connectionState == Connected,
                     )
