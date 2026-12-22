@@ -28,6 +28,27 @@ class DashboardTelemetryTest {
         DashboardTelemetry(SensorsPacket(ftls = litres, rpm = 1234), Connected, sampledAtMillis = time)
 
     @Test
+    fun speedThresholdSwitchesFuelGroupsAtTheExactSpeed() {
+        val hidden = DashboardAppearance(visible = false)
+        fun group(gauge: GaugeType) = DashboardLayout().addReadout(DashboardSource(gauge)).first.elements.first()
+            .copy(systemSignal = DashboardSignal.SpeedThreshold, unavailable = hidden)
+        val hourly = group(GaugeType.FUEL_CONSUMPTION_HOURLY).copy(active = hidden)
+        val perDistance = group(GaugeType.FUEL_CONSUMPTION).copy(inactive = hidden)
+        for (speed in listOf(0f, 4.9f, 5f, 5.1f)) {
+            val live = DashboardTelemetry(SensorsPacket(speed = speed), Connected)
+            assertEquals(speed < 5f, hourly.isVisible(live.condition(hourly)))
+            assertEquals(speed >= 5f, perDistance.isVisible(live.condition(perDistance)))
+            assertEquals(DashboardCondition.Inactive, live.condition(perDistance.copy(speedThresholdKmh = 6)))
+        }
+        for (missing in listOf(DashboardTelemetry(connection = Connected),
+            DashboardTelemetry(SensorsPacket(speed = 10f), Disconnected),
+            DashboardTelemetry(SensorsPacket(speed = Float.NaN), Connected))) {
+            assertEquals(DashboardCondition.Unavailable, missing.condition(hourly))
+            assertTrue(listOf(hourly, perDistance).none { it.isVisible(missing.condition(it)) })
+        }
+    }
+
+    @Test
     fun fuelAverageUsesOnlyNewSamplesAndKeepsGraphAndReserveInSync() = runBlocking {
         val fuel = DashboardSource(GaugeType.FUEL_LEVEL)
         val layout = DashboardLayout(fuelAverageSeconds = 5).add(DashboardKind.Graph, null, fuel).first

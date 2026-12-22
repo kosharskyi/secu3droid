@@ -479,6 +479,7 @@ internal fun dashboardSignalLabel(signal: DashboardSignal): String = stringResou
     DashboardSignal.CriticalVoltage -> R.string.dashboard_warning_critical_voltage
     DashboardSignal.HotOil -> R.string.dashboard_warning_oil_hot
     DashboardSignal.CriticalOilTemperature -> R.string.dashboard_warning_oil_temp
+    DashboardSignal.SpeedThreshold -> R.string.dashboard_speed_threshold
     DashboardSignal.FuelReserve -> R.string.dashboard_warning_fuel_reserve
     DashboardSignal.Knock -> R.string.dashboard_warning_knock
 })

@@ -822,6 +822,7 @@ private fun dashboardIndicatorColor(
         DashboardSignal.Overheat, DashboardSignal.CriticalVoltage, DashboardSignal.CriticalOilTemperature,
         DashboardSignal.OilPressure, DashboardSignal.Knock -> colors.error
         DashboardSignal.HotCoolant, DashboardSignal.LowVoltage, DashboardSignal.HotOil, DashboardSignal.FuelReserve -> palette.warning
+        DashboardSignal.SpeedThreshold -> colors.primary
         DashboardSignal.Connection -> palette.success
         null -> when (element.indicator) {
             IndicatorType.CHECK_ENGINE, IndicatorType.SYSTEM_LOCKED, IndicatorType.REV_LIM_FUEL_CUT -> colors.error
@@ -1025,6 +1026,7 @@ private fun dashboardSignalLabel(
         DashboardSignal.CriticalVoltage -> stringResource(R.string.dashboard_warning_critical_voltage)
         DashboardSignal.HotOil -> stringResource(R.string.dashboard_warning_oil_hot)
         DashboardSignal.CriticalOilTemperature -> stringResource(R.string.dashboard_warning_oil_temp)
+        DashboardSignal.SpeedThreshold -> stringResource(R.string.dashboard_speed_threshold)
         DashboardSignal.FuelReserve -> stringResource(R.string.dashboard_warning_fuel_reserve)
         DashboardSignal.Knock -> stringResource(R.string.dashboard_warning_knock)
         null -> element.indicator?.let { stringResource(catalog.indicatorTitle(it)) }.orEmpty()

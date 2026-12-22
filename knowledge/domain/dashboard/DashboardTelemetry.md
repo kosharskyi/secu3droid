@@ -23,3 +23,7 @@ Unlike a numeric low band, reserve activates at equality. Use the layer's own th
 Stamp the packet before combining it with settings, connection, warning and trip-timeout updates. Otherwise those emissions overweight the last reading, and equal consecutive packets can collapse in StateFlow. The moving average uses the dashboard's 100 ms samples in the interval (now − duration, now]. Start with the first available reading and discard the window on loss of data or collection.
 
 When averaging is enabled, the fuel trace records the same averages as the readout and reserve lamp. Its 10-second visible history is independent of the averaging window, which may span 60 seconds. Other graphs still use the full packet stream.
+
+## Speed conditions compare the unrounded vehicle speed in km/h
+
+The active state includes equality. Give overlapping hourly and per-100-km readout groups the same threshold and opposite visibility so the caption, value and unit switch together. Hide both groups for unavailable speed. A stopped vehicle has a valid speed of zero even though instantaneous consumption per 100 km is unavailable.

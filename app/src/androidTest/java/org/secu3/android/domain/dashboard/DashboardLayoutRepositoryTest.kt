@@ -128,6 +128,9 @@ class DashboardLayoutRepositoryTest {
                 ))
                 expected = expected.add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve).first
                 expected = expected.change(expected.elements.last().copy(fuelReserveLitres = 6.5f))
+                expected = expected.addReadout(DashboardSource(GaugeType.FUEL_CONSUMPTION_HOURLY)).first
+                val group = expected.elements.last { it.kind == DashboardKind.Group }
+                expected = expected.change(group.copy(systemSignal = DashboardSignal.SpeedThreshold, speedThresholdKmh = 12))
                 repo.save(DEFAULT_DESIGN_ID, expected)
                 assertFalse(File(directory, "dashboard-icons/$unused.png").exists())
                 assertTrue(File(directory, "dashboard-icons/$retained.png").exists())
