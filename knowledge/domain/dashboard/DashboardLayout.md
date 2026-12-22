@@ -29,3 +29,7 @@ Apply gauge defaults only when building a new template or explicitly restoring l
 ## An absent decimal count and zero mean different things
 
 Keep the override nullable for older Gson layouts. Null follows the current sensor's precision, while zero explicitly rounds to whole units. The override stays with the layer when its source changes and must never affect limit comparisons, graph samples or tick labels.
+
+## A scale override belongs to the complete source binding
+
+An absent range follows the current source and injection timing mode. Store both endpoints together and clear them on a source change, including a trip/raw switch. A custom range changes the drawing only. Keep numeric limits and fuel reserve thresholds in sensor units.

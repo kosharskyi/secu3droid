@@ -1,5 +1,6 @@
 package org.secu3.android.ui.sensors.models
 
+import org.secu3.android.domain.dashboard.DashboardScaleRange
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
 import org.junit.Assert.assertEquals
@@ -15,6 +16,24 @@ import org.secu3.android.models.packets.input.SensorsPacket
 class GaugeScaleTest {
     private val catalog = SensorPresentationCatalog()
     private val tickFormattingScale = GaugeScale(GaugeType.ADD1, catalog.gauge(GaugeType.ADD1))
+    @Test fun customFractionalScaleKeepsDistinctTickLabels() {
+        val type = GaugeType.FUEL_LEVEL
+        val scale = GaugeScale(type, catalog.gauge(type), range = DashboardScaleRange(.1f, .4f))
+        assertEquals(scale.ticks.size, scale.ticks.map(scale::format).distinct().size)
+    }
+
+    @Test fun fuelRangeOnlyChangesTheSelectedInstrument() {
+        val fuel = GaugeType.FUEL_LEVEL
+        val standard = GaugeScale(fuel, catalog.gauge(fuel))
+        val tank = GaugeScale(fuel, catalog.gauge(fuel), range = DashboardScaleRange(0f, 45f))
+        assertEquals(.45f, standard.normalized(45f)!!, EPSILON)
+        assertEquals(45f, tank.ticks.last().value, EPSILON)
+        for ((litres, fraction) in listOf(-1f to 0f, 0f to 0f, 22.5f to .5f, 45f to 1f, 47f to 1f)) {
+            assertEquals(fraction, tank.normalized(litres)!!, EPSILON)
+        }
+        assertNull(tank.normalized(null))
+    }
+
     @Test fun everyGaugeUsesItsConfiguredInclusiveTicksAndSharedAngles() {
         GaugeType.entries.forEach { type ->
             val scale = GaugeScale(type, catalog.gauge(type))

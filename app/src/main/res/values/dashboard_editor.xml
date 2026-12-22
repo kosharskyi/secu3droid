@@ -63,6 +63,10 @@
     <string name="dashboard_editor_visible">Visible in this state</string>
     <string name="dashboard_editor_state_color">State color</string>
     <string name="dashboard_fuel_average">Fuel level averaging</string>
+    <string name="dashboard_scale_range">Scale range</string>
+    <string name="dashboard_scale_min">Minimum</string>
+    <string name="dashboard_scale_max">Maximum</string>
+    <string name="dashboard_scale_error">Enter numbers with a maximum greater than the minimum.</string>
     <string name="dashboard_editor_decimal_places">Decimal places</string>
     <string name="dashboard_editor_auto">Auto</string>
     <string name="dashboard_editor_connection_state">Connection</string>

@@ -119,7 +119,9 @@ class DashboardLayoutRepositoryTest {
                 expected = expected.change(fuel.copy(decimalPlaces = 0, limits = DashboardLimits(
                     listOf(DashboardLimit(DashboardBand.Low, 7.5f, 0xffcc8833)), highlightBackground = true,
                 )))
-                expected = expected.change(factory.elements.first().copy(gaugeStyle = DashboardGaugeStyle.Sport))
+                expected = expected.change(factory.elements.first().copy(
+                    gaugeStyle = DashboardGaugeStyle.Sport, scaleRange = DashboardScaleRange(9.5f, 16f),
+                ))
                 expected = expected.add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve).first
                 expected = expected.change(expected.elements.last().copy(fuelReserveLitres = 6.5f))
                 repo.save(DEFAULT_DESIGN_ID, expected)
@@ -172,6 +174,7 @@ class DashboardLayoutRepositoryTest {
                 repo.save(DEFAULT_DESIGN_ID, earlierLayout)
                 val json = requireNotNull(reopened.data.first()[stringPreferencesKey("dashboard_layout_v1")])
                 assertFalse(json.contains("showDialTitle") || json.contains("themeSurface") || json.contains("shortCaption"))
+                assertFalse(json.contains("scaleRange"))
                 assertFalse(json.contains("packVisibleChildren") || json.contains("limits"))
                 reopened.edit {
                     it[stringPreferencesKey("dashboard_layout_v1")] = json
