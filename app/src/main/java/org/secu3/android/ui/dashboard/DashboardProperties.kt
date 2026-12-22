@@ -234,6 +234,12 @@ private fun DataProperties(
     ) {
         DashboardSourceField(catalog, gauges = true, element, onChange)
         if (element.numeric) element.source?.let { source ->
+            val auto = stringResource(R.string.dashboard_editor_auto)
+            Choice(
+                stringResource(R.string.dashboard_editor_decimal_places),
+                listOf(null) + DashboardElement.DECIMAL_PLACES, element.decimalPlaces,
+                { it?.toString() ?: auto }, emptyLabel = auto,
+            ) { onChange(element.copy(decimalPlaces = it)) }
             DashboardLimitField(element, catalog.gauge(source), cardIcon, onChange)
         }
     }
@@ -280,7 +286,7 @@ private fun DataProperties(
 }
 
 @Composable
-private fun <T : Any> Choice(
+private fun <T> Choice(
     label: String,
     options: List<T>,
     selected: T?,
@@ -451,7 +457,7 @@ private fun StylePicker(
                         CompositionLocalProvider(LocalDensity provides Density(density.density * .4f)) {
                             DashboardDial(
                                 element.copy(gaugeStyle = style, showDialTitle = false, fontSize = 26f, unitFontSize = 12f),
-                                scale, renderer, null, sample, catalog.formatValue(gauge, sample), "",
+                                scale, renderer, null, sample, catalog.formatValue(gauge, sample, element.decimalPlaces), "",
                                 stringResource(presentation.units), 1f, Alignment.CenterHorizontally,
                             )
                         }

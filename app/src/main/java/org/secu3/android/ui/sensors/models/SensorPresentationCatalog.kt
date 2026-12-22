@@ -380,9 +380,9 @@ class SensorPresentationCatalog @Inject constructor() {
     fun displayValue(type: GaugeType, value: Float, timingMode: InjectionTimingMode): Float =
         if (type == GaugeType.BEGIN_INJ_PHASE || type == GaugeType.END_INJ_PHASE) timingMode.transform(value) else value
 
-    fun formatValue(type: GaugeType, value: Float): String {
+    fun formatValue(type: GaugeType, value: Float, decimalPlaces: Int? = null): String {
         if (!value.isFinite()) return "—"
-        return String.format(Locale.US, "%.${decimals(type)}f", value)
+        return String.format(Locale.US, "%.${decimalPlaces ?: decimals(type)}f", value)
     }
 
     fun decimals(type: GaugeType): Int = when (type) {

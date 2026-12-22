@@ -199,6 +199,11 @@ class GaugeScaleTest {
     }
 
     @Test fun gaugeFormattingUsesPerTypePrecisionAndRejectsNonFiniteReadings() {
+        val speed = GaugeType.VEHICLE_SPEED
+        assertEquals(listOf("13", "12.9", "12.88", "12.875"),
+            (0..3).map { catalog.formatValue(speed, 12.875f, it) })
+        assertEquals("12.9", catalog.formatValue(speed, 12.875f))
+        assertEquals("—", catalog.formatValue(speed, Float.NaN, 0))
         assertEquals("0.012", catalog.formatValue(GaugeType.ADD1, .01234f))
         assertEquals("12.9", catalog.formatValue(GaugeType.VEHICLE_SPEED, 12.9f))
         assertEquals("2.34", catalog.formatValue(GaugeType.INJ_PW, 2.34f))

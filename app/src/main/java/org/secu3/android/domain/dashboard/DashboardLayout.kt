@@ -89,6 +89,7 @@ data class DashboardElement(
     val trip: Boolean = false,
     val limits: DashboardLimits? = null,
     val fuelReserveLitres: Float? = null,
+    val decimalPlaces: Int? = null,
 ) {
     val reserveThreshold: Float get() = fuelReserveLitres ?: 5f
 
@@ -152,6 +153,7 @@ data class DashboardElement(
     }
 
     companion object {
+        val DECIMAL_PLACES = 0..3
         val FUEL_RESERVE_RANGE = 0f..100f
 
         fun create(kind: DashboardKind, bounds: DashboardBounds, parentId: String? = null) = DashboardElement(
