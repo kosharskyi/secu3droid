@@ -17,6 +17,22 @@
 - **Modern UI**: Built with Jetpack Compose, Material 3, and Navigation Compose.
 - **Persistent settings**: App settings are stored in Preferences DataStore, with automatic migration of supported settings from older SharedPreferences stores.
 
+## 📸 Screenshots
+
+The screenshots use sample ECU data. Select an image to view it at full size.
+
+| Dashboard |
+|:---:|
+| [![Dashboard screen](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) |
+
+| Home | Sensors | Parameters |
+|:---:|:---:|:---:|
+| [![Home screen](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Sensors screen](docs/screenshots/sensors.png)](docs/screenshots/sensors.png) | [![Parameters screen](docs/screenshots/parameters.png)](docs/screenshots/parameters.png) |
+
+| Diagnostics | Settings |
+|:---:|:---:|
+| [![Diagnostics screen](docs/screenshots/diagnostics.png)](docs/screenshots/diagnostics.png) | [![Settings screen](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
+
 ## 🛠 Tech Stack
 
 - **Language**: [Kotlin](https://kotlinlang.org/)
