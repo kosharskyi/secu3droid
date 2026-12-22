@@ -22,6 +22,23 @@ import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardTelemetryTest {
+    @Test
+    fun universalOutputsFollowTheirOwnPacketBitAndLoseStateOnDisconnect() {
+        val outputs = listOf(
+            IndicatorType.UNIV_OUT1, IndicatorType.UNIV_OUT2, IndicatorType.UNIV_OUT3,
+            IndicatorType.UNIV_OUT4, IndicatorType.UNIV_OUT5, IndicatorType.UNIV_OUT6,
+        )
+        for ((index, type) in outputs.withIndex()) {
+            val element = DashboardElement("out", DashboardKind.Indicator, DashboardBounds(0f, 0f, 1f, 1f), indicator = type)
+            for (mask in 0..63) {
+                val live = DashboardTelemetry(SensorsPacket(uniOutput = mask), Connected)
+                val expected = if (mask and (1 shl index) != 0) DashboardCondition.Active else DashboardCondition.Inactive
+                assertEquals(expected, live.condition(element))
+                assertEquals(DashboardCondition.Unavailable, live.copy(connection = Disconnected).condition(element))
+            }
+        }
+    }
+
     private val unusedCharts = SensorChartSession(emptyFlow(), { error("Unexpected chart subscription") }, System::nanoTime)
 
     private fun fuelSample(time: Long, litres: Float) =
