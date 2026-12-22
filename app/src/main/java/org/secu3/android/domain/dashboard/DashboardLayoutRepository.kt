@@ -207,6 +207,7 @@ class DashboardLayoutRepository @Inject constructor(
     }
 
     private fun validate(layout: DashboardLayout) {
+        require(layout.fuelAverageSeconds in DashboardLayout.FUEL_AVERAGE_SECONDS)
         val elements = layout.elements.associateBy { it.id }
         require(elements.size == layout.elements.size)
         for (element in elements.values) {

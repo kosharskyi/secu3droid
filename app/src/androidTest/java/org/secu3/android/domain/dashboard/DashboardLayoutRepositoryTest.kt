@@ -113,7 +113,7 @@ class DashboardLayoutRepositoryTest {
                 val retained = repo.importIcon(Uri.fromFile(png))
                 assertTrue(png.delete())
                 val lamp = factory.elements.first { it.id == "check-engine" }.copy(customIcon = retained, tintIcon = false)
-                expected = factory.change(lamp).layer(setOf("lock"), forward = false)
+                expected = factory.copy(fuelAverageSeconds = 30).change(lamp).layer(setOf("lock"), forward = false)
                     .addReadout(DashboardSource(GaugeType.CONSUMED_FUEL, trip = true)).first
                 val fuel = expected.elements.single { it.id == "fuel-value" }
                 expected = expected.change(fuel.copy(decimalPlaces = 0, limits = DashboardLimits(
@@ -173,7 +173,10 @@ class DashboardLayoutRepositoryTest {
                 val json = requireNotNull(reopened.data.first()[stringPreferencesKey("dashboard_layout_v1")])
                 assertFalse(json.contains("showDialTitle") || json.contains("themeSurface") || json.contains("shortCaption"))
                 assertFalse(json.contains("packVisibleChildren") || json.contains("limits"))
-                reopened.edit { it[stringPreferencesKey("dashboard_layout_v1")] = json.replace(",\"trip\":false", "") }
+                reopened.edit {
+                    it[stringPreferencesKey("dashboard_layout_v1")] = json
+                        .replace(",\"trip\":false", "").replace(",\"fuelAverageSeconds\":0", "")
+                }
                 assertEquals(earlierLayout, repo.loadForEditing(DEFAULT_DESIGN_ID))
                 assertEquals(trackDesign, repo.designCatalog.first().activeDesign)
                 repo.selectDesign(DEFAULT_DESIGN_ID)

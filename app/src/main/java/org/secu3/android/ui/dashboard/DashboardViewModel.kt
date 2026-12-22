@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
 import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.R
-import org.secu3.android.domain.dashboard.DashboardKind
+import org.secu3.android.domain.dashboard.DashboardTelemetrySession
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository
 import org.secu3.android.domain.dashboard.DashboardTelemetry
@@ -76,14 +76,6 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    internal fun telemetry(layout: DashboardLayout) = layout.elements
-        .filter { it.kind == DashboardKind.Graph }
-        .mapNotNull { it.source }
-        .toSet()
-        .let { sources ->
-            if (sources.isEmpty()) samples
-            else combine(samples, chartSession.observe()) { latest, snapshot ->
-                latest.copy(history = latest.chartReadings(snapshot, sources))
-            }
-        }.onStart { emit(DashboardTelemetry()) }
+    internal fun telemetry(layout: DashboardLayout) =
+        DashboardTelemetrySession(layout).observe(samples, chartSession).onStart { emit(DashboardTelemetry()) }
 }

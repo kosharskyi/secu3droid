@@ -57,6 +57,7 @@
     <string name="dashboard_editor_unavailable">Недоступен</string>
     <string name="dashboard_editor_visible">Показывать в этом состоянии</string>
     <string name="dashboard_editor_state_color">Цвет состояния</string>
+    <string name="dashboard_fuel_average">Усреднение уровня топлива</string>
     <string name="dashboard_editor_decimal_places">Знаков после запятой</string>
     <string name="dashboard_editor_auto">Авто</string>
     <string name="dashboard_editor_connection_state">Соединение</string>

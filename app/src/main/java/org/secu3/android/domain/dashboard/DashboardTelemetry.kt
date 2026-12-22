@@ -17,8 +17,13 @@ internal data class DashboardTelemetry(
     val firmware: FirmwareInfoPacket? = null,
     val history: Map<DashboardSource, List<SensorChartSample>> = emptyMap(),
     val trip: TripState = TripState(),
+    val sampledAtMillis: Long = 0L,
+    val averagedFuelLevel: Float? = null,
 ) {
-    fun value(type: GaugeType): Float? = packet?.takeIf { connection == Connected }?.let { reading(type, it) }
+    fun value(type: GaugeType): Float? {
+        val current = packet?.takeIf { connection == Connected } ?: return null
+        return reading(type, current)?.let { if (type == GaugeType.FUEL_LEVEL) averagedFuelLevel ?: it else it }
+    }
 
     fun value(source: DashboardSource): Float? =
         if (source.trip) trip.value(source.gauge).takeIf { connection == Connected } else value(source.gauge)
