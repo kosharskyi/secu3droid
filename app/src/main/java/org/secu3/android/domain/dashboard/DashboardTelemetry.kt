@@ -37,6 +37,7 @@ internal data class DashboardTelemetry(
             DashboardSignal.CriticalVoltage -> inBand(GaugeType.VOLTAGE, DashboardBand.CriticalLow)
             DashboardSignal.HotOil -> inBand(GaugeType.OTS, DashboardBand.High)
             DashboardSignal.CriticalOilTemperature -> inBand(GaugeType.OTS, DashboardBand.CriticalHigh)
+            DashboardSignal.FuelReserve -> value(GaugeType.FUEL_LEVEL)?.let { it <= element.reserveThreshold }
             DashboardSignal.Knock -> value(GaugeType.KNOCK_RETARD)?.let { it > 0f }
             null -> element.indicator?.let { type -> data?.let { indicator(type, it) } }
         }

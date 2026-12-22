@@ -43,7 +43,7 @@ data class DashboardBounds(val x: Float, val y: Float, val width: Float, val hei
 
 data class DashboardSource(val gauge: GaugeType, val trip: Boolean = false)
 
-@Keep enum class DashboardSignal { OilPressure, Connection, HotCoolant, Overheat, LowVoltage, CriticalVoltage, HotOil, CriticalOilTemperature, Knock }
+@Keep enum class DashboardSignal { OilPressure, Connection, HotCoolant, Overheat, LowVoltage, CriticalVoltage, HotOil, CriticalOilTemperature, Knock, FuelReserve }
 @Keep enum class DashboardIcon {
     CheckEngine, Fan, Fuel, Oil, Lock, Coolant, Voltage, OilTemperature, AirTemperature, Pressure,
     Rpm, Speed, Distance, Trip, Consumption, ConsumedFuel, Gas, Throttle, Injector, Ignition, Knock, Connection, FuelLevel, OilPressure,
@@ -88,7 +88,10 @@ data class DashboardElement(
     val packVisibleChildren: Boolean? = null,
     val trip: Boolean = false,
     val limits: DashboardLimits? = null,
+    val fuelReserveLitres: Float? = null,
 ) {
+    val reserveThreshold: Float get() = fuelReserveLitres ?: 5f
+
     val source: DashboardSource? get() = gauge?.let { DashboardSource(it, trip) }
 
     val numeric: Boolean get() = kind == DashboardKind.Value || kind == DashboardKind.Dial ||
@@ -149,6 +152,8 @@ data class DashboardElement(
     }
 
     companion object {
+        val FUEL_RESERVE_RANGE = 0f..100f
+
         fun create(kind: DashboardKind, bounds: DashboardBounds, parentId: String? = null) = DashboardElement(
             id = UUID.randomUUID().toString(),
             kind = kind,
@@ -187,7 +192,15 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
             indicator = indicator,
             systemSignal = systemSignal,
         )
-        return copy(elements = elements + element) to setOf(element.id)
+        val layer = if (systemSignal == DashboardSignal.FuelReserve && kind == DashboardKind.Icon) {
+            element.copy(
+                icon = DashboardIcon.FuelLevel,
+                active = DashboardAppearance(color = 0xffffd600),
+                inactive = DashboardAppearance(color = 0xff808080),
+                unavailable = DashboardAppearance(visible = false),
+            )
+        } else element
+        return copy(elements = elements + layer) to setOf(layer.id)
     }
 
     fun addReadout(source: DashboardSource): Pair<DashboardLayout, Set<String>> {

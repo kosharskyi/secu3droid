@@ -68,11 +68,13 @@ import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardIcon
 import org.secu3.android.domain.dashboard.DashboardKind
+import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.GaugeScale
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
+import kotlin.math.round
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -250,6 +252,12 @@ private fun DataProperties(
     }
     HorizontalDivider()
     DashboardSourceField(catalog, gauges = false, element, onChange)
+    if (element.systemSignal == DashboardSignal.FuelReserve) {
+        NumberField(R.string.dashboard_fuel_reserve_threshold, "fuel-reserve", element.reserveThreshold,
+            DashboardElement.FUEL_RESERVE_RANGE, onSliding, .1f) {
+            onChange(element.copy(fuelReserveLitres = round(it * 10f) / 10f))
+        }
+    }
     if (element.indicator != null || element.systemSignal != null) {
         DashboardCondition.entries.forEach { condition ->
             val appearance = element.appearance(condition)

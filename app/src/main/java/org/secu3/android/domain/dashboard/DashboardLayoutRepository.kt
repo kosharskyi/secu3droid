@@ -218,6 +218,7 @@ class DashboardLayoutRepository @Inject constructor(
                 element.gauge == GaugeType.CONSUMED_FUEL || element.gauge == GaugeType.FUEL_CONSUMPTION)
             require(element.icon in DashboardIcon.entries && element.alignment in DashboardAlignment.entries)
             require(element.text.length <= 300)
+            element.fuelReserveLitres?.let { require(it in DashboardElement.FUEL_RESERVE_RANGE) }
             element.limits?.let { require(element.numeric && element.gauge != null && it.isValid()) }
             require(element.customIcon == null || uuid.matches(element.customIcon))
             require(element.parentId == null ||
