@@ -116,7 +116,7 @@ class DashboardLayoutRepositoryTest {
                 expected = factory.change(lamp).layer(setOf("lock"), forward = false)
                     .addReadout(DashboardSource(GaugeType.CONSUMED_FUEL, trip = true)).first
                 val fuel = expected.elements.single { it.id == "fuel-value" }
-                expected = expected.change(fuel.copy(limits = DashboardLimits(
+                expected = expected.change(fuel.copy(decimalPlaces = 0, limits = DashboardLimits(
                     listOf(DashboardLimit(DashboardBand.Low, 7.5f, 0xffcc8833)), highlightBackground = true,
                 )))
                 expected = expected.change(factory.elements.first().copy(gaugeStyle = DashboardGaugeStyle.Sport))

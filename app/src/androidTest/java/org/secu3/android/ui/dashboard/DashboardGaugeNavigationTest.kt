@@ -257,6 +257,22 @@ class DashboardGaugeNavigationTest {
     }
 
     @Test
+    fun dialPrecisionCanReturnToAutomatic() {
+        openDialProperties()
+        val label = composeRule.activity.getString(R.string.dashboard_editor_decimal_places)
+        val auto = composeRule.activity.getString(R.string.dashboard_editor_auto)
+        val field = composeRule.onNodeWithText(label)
+        field.performScrollTo().assertTextContains(auto).performClick()
+        composeRule.onNodeWithText("2").performClick()
+        field.assertTextContains("2")
+        composeRule.onNodeWithText("3360.00").assertExists()
+        field.performClick()
+        composeRule.onNodeWithText(auto).performClick()
+        field.assertTextContains(auto)
+        composeRule.onNodeWithText("3360.00").assertDoesNotExist()
+    }
+
+    @Test
     fun fuelReserveLampHasAnEditableThreshold() {
         openEditor()
         action("add").performClick()

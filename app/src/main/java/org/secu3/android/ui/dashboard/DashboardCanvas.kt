@@ -668,7 +668,7 @@ private fun DashboardLayer(
                         (kind == DashboardKind.Dial || kind == DashboardKind.Bar || kind == DashboardKind.Graph)
                     ) GaugeScale(gauge, presentation, timingMode) else null
                 }
-                val formatted = if (value != null && gauge != null) catalog.formatValue(gauge, value) else "—"
+                val formatted = if (value != null && gauge != null) catalog.formatValue(gauge, value, element.decimalPlaces) else "—"
                 val label = presentation?.let { stringResource(it.title) }.orEmpty()
                 val unit = presentation?.let { stringResource(it.units) }.orEmpty()
                 val fontSize = (element.fontSize * fontScale).sp

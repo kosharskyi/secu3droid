@@ -25,3 +25,7 @@ Keep the warning group, packing rules and visibility conditions common to every 
 ## Missing limits mean the numeric layer has no highlighting
 
 Apply gauge defaults only when building a new template or explicitly restoring limits. A missing JSON field also represents an old document or a deliberate opt-out. Replacing a source clears the thresholds, including a change between trip and ECU data for the same gauge. Undo restores the original layer with its thresholds.
+
+## An absent decimal count and zero mean different things
+
+Keep the override nullable for older Gson layouts. Null follows the current sensor's precision, while zero explicitly rounds to whole units. The override stays with the layer when its source changes and must never affect limit comparisons, graph samples or tick labels.
