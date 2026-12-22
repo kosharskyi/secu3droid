@@ -58,6 +58,10 @@
     <string name="dashboard_editor_visible">Показувати в цьому стані</string>
     <string name="dashboard_editor_state_color">Колір стану</string>
     <string name="dashboard_fuel_average">Усереднення рівня пального</string>
+    <string name="dashboard_scale_range">Діапазон шкали</string>
+    <string name="dashboard_scale_min">Мінімум</string>
+    <string name="dashboard_scale_max">Максимум</string>
+    <string name="dashboard_scale_error">Введіть числа. Максимум має бути більшим за мінімум.</string>
     <string name="dashboard_editor_decimal_places">Знаків після коми</string>
     <string name="dashboard_editor_auto">Авто</string>
     <string name="dashboard_editor_connection_state">З’єднання</string>

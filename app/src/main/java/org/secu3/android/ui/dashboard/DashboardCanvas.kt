@@ -663,10 +663,10 @@ private fun DashboardLayer(
                 val source = element.source
                 val gauge = source?.gauge
                 val presentation = source?.let(catalog::gauge)
-                val scale = remember(gauge, presentation, timingMode) {
-                    if (gauge != null && presentation != null &&
-                        (kind == DashboardKind.Dial || kind == DashboardKind.Bar || kind == DashboardKind.Graph)
-                    ) GaugeScale(gauge, presentation, timingMode) else null
+                val scale = remember(element.hasScale, gauge, presentation, timingMode, element.scaleRange) {
+                    if (element.hasScale && gauge != null && presentation != null) {
+                        GaugeScale(gauge, presentation, timingMode, element.scaleRange)
+                    } else null
                 }
                 val formatted = if (value != null && gauge != null) catalog.formatValue(gauge, value, element.decimalPlaces) else "—"
                 val label = presentation?.let { stringResource(it.title) }.orEmpty()
@@ -688,11 +688,15 @@ private fun DashboardLayer(
                                         drawLine(track, Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f))
                                         val path = Path()
                                         if (preview != null && preview != DashboardCondition.Unavailable) {
-                                            path.moveTo(0f, size.height * .74f)
-                                            path.lineTo(size.width * .25f, size.height * .58f)
-                                            path.lineTo(size.width * .5f, size.height * .65f)
-                                            path.lineTo(size.width * .75f, size.height * .39f)
-                                            path.lineTo(size.width, size.height * .58f)
+                                            fun sampleY(fraction: Float): Float {
+                                                val sample = scale.defaultMin + (scale.defaultMax - scale.defaultMin) * fraction
+                                                return size.height * (1f - requireNotNull(scale.normalized(sample)))
+                                            }
+                                            path.moveTo(0f, sampleY(.26f))
+                                            path.lineTo(size.width * .25f, sampleY(.42f))
+                                            path.lineTo(size.width * .5f, sampleY(.35f))
+                                            path.lineTo(size.width * .75f, sampleY(.61f))
+                                            path.lineTo(size.width, sampleY(.42f))
                                         }
                                         var segment = false
                                         for (sample in trace) {

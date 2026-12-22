@@ -1,5 +1,15 @@
 package org.secu3.android.ui.dashboard
 
+import org.secu3.android.domain.dashboard.DashboardScaleRange
+import org.secu3.android.ui.sensors.models.GaugeScale
+import android.content.ContextWrapper
+import androidx.lifecycle.SavedStateHandle
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.secu3.android.domain.dashboard.DashboardLayoutRepository
+import org.secu3.android.utils.prefs.IsolatedUserPrefs
+import java.nio.file.Files
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +73,87 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 class DashboardContentTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun fullTankFillsOnlyTheBarWithTheMatchingScale() {
+        val bar = DashboardElement(
+            "fuel", DashboardKind.Bar, DashboardBounds(.1f, .1f, .8f, .35f),
+            gauge = GaugeType.FUEL_LEVEL, foreground = 0xffff0000,
+        )
+        val tank = bar.copy(id = "tank", bounds = bar.bounds.copy(y = .55f), scaleRange = DashboardScaleRange(0f, 45f))
+        val catalog = SensorPresentationCatalog()
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(
+                    DashboardLayout(listOf(bar, tank)), catalog, GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    telemetry = DashboardTelemetry(SensorsPacket(ftls = 45f), Connected),
+                )
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val unit = context.getString(catalog.gauge(GaugeType.FUEL_LEVEL).units)
+        val reading = catalog.formatValue(GaugeType.FUEL_LEVEL, 45f)
+        compose.onAllNodes(hasText("$reading $unit"), useUnmergedTree = true).assertCountEquals(2)
+        for (item in listOf(bar, tank)) {
+            val image = compose.onNodeWithTag("dashboard-element-${item.id}").captureToImage().asAndroidBitmap()
+            val filled = (0 until image.height).any { image.getPixel(image.width * 9 / 10, it) == android.graphics.Color.RED }
+            assertEquals(item == tank, filled)
+        }
+    }
+
+    @Test
+    fun changingScaleIsOneUndoableEdit() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = Files.createTempDirectory(app.cacheDir.toPath(), "scale-editor").toFile()
+        val context = object : ContextWrapper(app) {
+            override fun getCacheDir() = directory
+            override fun getFilesDir() = directory
+        }
+        val fixture = IsolatedUserPrefs(context, "scale")
+        try {
+            val editor = DashboardEditorViewModel(
+                DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context),
+                SavedStateHandle(mapOf(DASHBOARD_DESIGN_ID_ARGUMENT to DashboardLayoutRepository.DEFAULT_DESIGN_ID)),
+                SensorPresentationCatalog(), GaugeDialRenderer(),
+            )
+            val original = withTimeout(5000) { editor.state.first { it.layout != null }.layout!! }
+            val dial = original.elements.first { it.kind == DashboardKind.Dial }
+            val updated = dial.copy(scaleRange = DashboardScaleRange(0f, 45f))
+            compose.runOnIdle {
+                editor.change(updated)
+                editor.undo()
+                assertEquals(original, editor.state.value.layout)
+                editor.redo()
+                assertEquals(original.change(updated), editor.state.value.layout)
+            }
+        } finally {
+            fixture.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun scaleEditorValidatesAppliesAndRestoresDefaults() {
+        val fuel = GaugeType.FUEL_LEVEL
+        val defaults = GaugeScale(fuel, SensorPresentationCatalog().gauge(fuel))
+        var bar by mutableStateOf(DashboardElement("bar", DashboardKind.Bar, DashboardBounds(0f, 0f, 1f, 1f), gauge = fuel))
+        compose.setContent {
+            SecuComposeTheme { DashboardScaleField(bar, defaults, "L") { bar = it } }
+        }
+        compose.onNodeWithTag("dashboard-scale").performClick()
+        val apply = compose.onNodeWithTag("dashboard-scale-apply")
+        val max = compose.onNodeWithTag("dashboard-scale-max")
+        max.performScrollTo().performTextReplacement("0")
+        apply.assertIsNotEnabled()
+        compose.onNodeWithTag("dashboard-scale-min").performScrollTo().performTextReplacement("-1,5")
+        max.performScrollTo().performTextReplacement("45")
+        apply.performClick()
+        compose.runOnIdle { assertEquals(DashboardScaleRange(-1.5f, 45f), bar.scaleRange) }
+        compose.onNodeWithTag("dashboard-scale").performClick()
+        compose.onNodeWithTag("dashboard-scale-reset").performScrollTo().performClick()
+        apply.performClick()
+        compose.runOnIdle { assertEquals(null, bar.scaleRange) }
+    }
 
     @Test
     fun barsAndGraphsShowOnlyReadingsUnlessACaptionIsAdded() {

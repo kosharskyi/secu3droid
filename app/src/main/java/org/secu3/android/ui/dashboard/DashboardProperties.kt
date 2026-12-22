@@ -37,6 +37,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -68,6 +69,7 @@ import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardIcon
 import org.secu3.android.domain.dashboard.DashboardKind
+import org.secu3.android.domain.dashboard.DashboardScaleRange
 import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.InjectionTimingMode
@@ -152,7 +154,7 @@ internal fun BoxScope.DashboardProperties(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         when (tab) {
-                            0 -> DataProperties(element, catalog, cardIcon, importing, onChange, onImportIcon, onSliding)
+                            0 -> DataProperties(element, catalog, timingMode, cardIcon, importing, onChange, onImportIcon, onSliding)
                             1 -> AppearanceProperties(element, catalog, renderer, timingMode, onChange, onSliding)
                             2 -> PositionProperties(element, packed, onArrange, onChange, onSliding)
                         }
@@ -211,9 +213,69 @@ private fun ElementMenu(
 }
 
 @Composable
+internal fun DashboardScaleField(
+    element: DashboardElement,
+    defaults: GaugeScale,
+    unit: String,
+    onChange: (DashboardElement) -> Unit,
+) {
+    var open by rememberSaveable(element.id) { mutableStateOf(false) }
+    val title = stringResource(R.string.dashboard_scale_range)
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().testTag("dashboard-scale")) {
+        Text(title)
+    }
+    if (!open) return
+
+    fun format(value: Float) = value.toString().removeSuffix(".0")
+    fun parse(input: String) = input.trim().replace(',', '.').toFloatOrNull() ?: Float.NaN
+    var min by rememberSaveable { mutableStateOf(format(element.scaleRange?.min ?: defaults.minValue)) }
+    var max by rememberSaveable { mutableStateOf(format(element.scaleRange?.max ?: defaults.maxValue)) }
+    val range = DashboardScaleRange(parse(min), parse(max))
+    val valid = range.isValid()
+    CatalogWindow(title, wide = false, onDismiss = { open = false }) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    min, { min = it }, Modifier.fillMaxWidth().testTag("dashboard-scale-min"),
+                    label = { Text(stringResource(R.string.dashboard_scale_min)) },
+                    suffix = { Text(unit) }, singleLine = true, isError = !valid,
+                )
+                OutlinedTextField(
+                    max, { max = it }, Modifier.fillMaxWidth().testTag("dashboard-scale-max"),
+                    label = { Text(stringResource(R.string.dashboard_scale_max)) },
+                    suffix = { Text(unit) }, singleLine = true, isError = !valid,
+                )
+                if (!valid) Text(stringResource(R.string.dashboard_scale_error), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = {
+                    min = format(defaults.minValue)
+                    max = format(defaults.maxValue)
+                }, modifier = Modifier.testTag("dashboard-scale-reset")) {
+                    Text(stringResource(R.string.parameter_settings_restore_defaults))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(
+                    onClick = {
+                        val custom = range.takeUnless { it.min == defaults.minValue && it.max == defaults.maxValue }
+                        onChange(element.copy(scaleRange = custom))
+                        open = false
+                    },
+                    enabled = valid, modifier = Modifier.testTag("dashboard-scale-apply"),
+                ) { Text(stringResource(R.string.apply)) }
+            }
+        }
+    }
+}
+
+@Composable
 private fun DataProperties(
     element: DashboardElement,
     catalog: SensorPresentationCatalog,
+    timingMode: InjectionTimingMode,
     cardIcon: DashboardElement?,
     importing: Boolean,
     onChange: (DashboardElement) -> Unit,
@@ -240,7 +302,12 @@ private fun DataProperties(
                 listOf(null) + DashboardElement.DECIMAL_PLACES, element.decimalPlaces,
                 { it?.toString() ?: auto }, emptyLabel = auto,
             ) { onChange(element.copy(decimalPlaces = it)) }
-            DashboardLimitField(element, catalog.gauge(source), cardIcon, onChange)
+            val presentation = catalog.gauge(source)
+            if (element.hasScale) {
+                val defaults = remember(source, timingMode) { GaugeScale(source.gauge, presentation, timingMode) }
+                DashboardScaleField(element, defaults, stringResource(presentation.units), onChange)
+            }
+            DashboardLimitField(element, presentation, cardIcon, onChange)
         }
     }
     if (element.kind == DashboardKind.Icon) {
@@ -424,9 +491,12 @@ private fun StylePicker(
     timingMode: InjectionTimingMode,
     onChange: (DashboardElement) -> Unit,
 ) {
-    val gauge = element.gauge ?: return
-    val presentation = catalog.gauge(gauge)
-    val scale = remember(gauge, timingMode) { GaugeScale(gauge, presentation, timingMode) }
+    val source = element.source ?: return
+    val gauge = source.gauge
+    val presentation = catalog.gauge(source)
+    val scale = remember(gauge, presentation, timingMode, element.scaleRange) {
+        GaugeScale(gauge, presentation, timingMode, element.scaleRange)
+    }
     val sample = catalog.displayValue(gauge, presentation.minValue + (presentation.maxValue - presentation.minValue) * .42f, timingMode)
     val colors = MaterialTheme.colorScheme
     val styles = DashboardGaugeStyle.entries

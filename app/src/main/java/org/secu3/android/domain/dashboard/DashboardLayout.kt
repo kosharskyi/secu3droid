@@ -58,6 +58,11 @@ enum class DashboardArrangement {
 data class DashboardAppearance(val visible: Boolean = true, val color: Long? = null)
 
 @Keep
+data class DashboardScaleRange(val min: Float, val max: Float) {
+    fun isValid(): Boolean = min < max && (max - min).isFinite()
+}
+
+@Keep
 data class DashboardElement(
     val id: String,
     val kind: DashboardKind,
@@ -90,13 +95,15 @@ data class DashboardElement(
     val limits: DashboardLimits? = null,
     val fuelReserveLitres: Float? = null,
     val decimalPlaces: Int? = null,
+    val scaleRange: DashboardScaleRange? = null,
 ) {
     val reserveThreshold: Float get() = fuelReserveLitres ?: 5f
 
     val source: DashboardSource? get() = gauge?.let { DashboardSource(it, trip) }
 
-    val numeric: Boolean get() = kind == DashboardKind.Value || kind == DashboardKind.Dial ||
-        kind == DashboardKind.Bar || kind == DashboardKind.Graph
+    val hasScale: Boolean get() = kind == DashboardKind.Dial || kind == DashboardKind.Bar || kind == DashboardKind.Graph
+
+    val numeric: Boolean get() = kind == DashboardKind.Value || hasScale
 
     val canHighlightIcon: Boolean get() = kind == DashboardKind.Icon && tintIcon && indicator == null && systemSignal == null
 
@@ -233,6 +240,7 @@ data class DashboardLayout(
                 corner = element.corner.takeIf(Float::isFinite)?.coerceIn(0f, 100f) ?: it.corner,
                 padding = element.padding.takeIf(Float::isFinite)?.coerceIn(0f, 100f) ?: it.padding,
                 text = element.text.take(300),
+                scaleRange = if (element.hasScale && element.source == it.source) element.scaleRange else null,
                 limits = if (element.numeric && element.source == it.source) element.limits else null,
             ) else it
         })

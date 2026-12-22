@@ -1,7 +1,11 @@
 package org.secu3.android.ui.sensors.models
 
+import org.secu3.android.domain.dashboard.DashboardScaleRange
 import org.secu3.android.models.sensors.GaugeType
+import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.log10
 import kotlin.math.roundToInt
 import org.secu3.android.models.InjectionTimingMode
 
@@ -14,7 +18,7 @@ internal data class GaugeTick(
 )
 
 /**
- * Shared scale semantics derived only from [GaugeType]. Sensors renderers use these configured tick
+ * Shared scale semantics with optional Dashboard bounds. Sensors renderers use these configured tick
  * values, angles, sections, and normalization. Dashboard's FilledArc and TriangularNeedle styles
  * retain eleven unlabeled decorative marks; the borrowed Classic, PreciseArc, and ThinNeedle styles
  * use configured ticks while sharing this scale's range and section semantics.
@@ -23,16 +27,21 @@ internal class GaugeScale(
     val type: GaugeType,
     private val presentation: GaugePresentation,
     val injectionTimingMode: InjectionTimingMode = InjectionTimingMode.Default,
+    range: DashboardScaleRange? = null,
 ) {
-    val minValue: Float = if (type == GaugeType.BEGIN_INJ_PHASE || type == GaugeType.END_INJ_PHASE) {
-        injectionTimingMode.minValue
-    } else {
-        presentation.minValue
-    }
-    val maxValue: Float = if (type == GaugeType.BEGIN_INJ_PHASE || type == GaugeType.END_INJ_PHASE) {
-        injectionTimingMode.maxValue
-    } else {
-        presentation.maxValue
+    private val phase = type == GaugeType.BEGIN_INJ_PHASE || type == GaugeType.END_INJ_PHASE
+    val defaultMin = if (phase) injectionTimingMode.minValue else presentation.minValue
+    val defaultMax = if (phase) injectionTimingMode.maxValue else presentation.maxValue
+    val minValue = range?.min ?: defaultMin
+    val maxValue = range?.max ?: defaultMax
+    private val labelDivisor = if (type == GaugeType.RPM) RPM_TICK_DIVISOR else 1f
+    private val customLabelDigits = range?.let {
+        val step = (maxValue.toDouble() - minValue) / (presentation.tickCount - 1).coerceAtLeast(1) / labelDivisor
+        maxOf(
+            ceil(-log10(step)).toInt(),
+            (minValue / labelDivisor).toBigDecimal().stripTrailingZeros().scale(),
+            (maxValue / labelDivisor).toBigDecimal().stripTrailingZeros().scale(),
+        ).coerceAtLeast(0)
     }
     val sections: List<GaugeSection> = presentation.sections
     val ticks: List<GaugeTick> = (0 until presentation.tickCount).map { index ->
@@ -40,7 +49,7 @@ internal class GaugeScale(
         GaugeTick(
             index = index,
             fraction = fraction,
-            value = minValue + (maxValue - minValue) * fraction,
+            value = if (fraction == 1f) maxValue else minValue + (maxValue - minValue) * fraction,
             angleDegrees = START_ANGLE_DEGREES + SWEEP_ANGLE_DEGREES * fraction,
         )
     }
@@ -65,16 +74,18 @@ internal class GaugeScale(
 
     fun sweepFor(fraction: Float): Float = SWEEP_ANGLE_DEGREES * fraction
 
-    fun format(tick: GaugeTick): String = if (type == GaugeType.RPM) {
-        formatValue(tick.value / RPM_TICK_DIVISOR)
-    } else {
-        formatValue(tick.value)
-    }
+    fun format(tick: GaugeTick): String = formatValue(tick.value / labelDivisor)
 
     val multiplierLabel: String? get() = if (type == GaugeType.RPM) RPM_MULTIPLIER_LABEL else null
 
     fun formatValue(value: Float): String {
         if (!value.isFinite()) return "—"
+        if (customLabelDigits != null) {
+            return NumberFormat.getNumberInstance().apply {
+                isGroupingUsed = false
+                maximumFractionDigits = customLabelDigits
+            }.format(value)
+        }
         return String.format(Locale.getDefault(), "%d", value.roundToInt())
     }
 

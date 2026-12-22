@@ -86,3 +86,7 @@ Classic and Thin Needle share the sensor renderer, but only sensor cards reserve
 ## Bar and graph names stay available to screen readers
 
 Use a separate Caption layer for a visible sensor name. Keep the name in the reading's accessibility description even when there is no Caption. Existing layouts may still carry a label font size on bars and graphs. It must not reserve space above the plot.
+
+## Demo graphs use the original scale as their data source
+
+Convert the sample path fractions to values on the default scale before plotting on the selected range. Generating samples from the edited range would make a range change invisible in preview. The style picker must also resolve the full source because trip fuel and total fuel have different maxima.

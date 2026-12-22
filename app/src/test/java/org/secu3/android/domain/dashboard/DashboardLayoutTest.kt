@@ -11,6 +11,24 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardLayoutTest {
     @Test
+    fun scaleRangeFollowsAnInstrumentUntilItsSourceChanges() {
+        val range = DashboardScaleRange(-1.5f, 45f)
+        assertTrue(range.isValid())
+        for (max in listOf(-2f, -1.5f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            assertFalse(range.copy(max = max).isValid())
+        }
+        for (kind in listOf(DashboardKind.Dial, DashboardKind.Bar, DashboardKind.Graph)) {
+            val item = DashboardElement("a", kind, DashboardBounds(0f, 0f, .5f, .5f), gauge = GaugeType.CONSUMED_FUEL)
+            val layout = DashboardLayout(listOf(item, item.copy(id = "b"))).change(item.copy(scaleRange = range))
+            val edited = layout.elements.first()
+            assertEquals(range, edited.scaleRange)
+            assertEquals(null, layout.elements.last().scaleRange)
+            assertEquals(null, layout.change(edited.copy(trip = true)).elements.first().scaleRange)
+            assertEquals(null, layout.change(edited.copy(gauge = GaugeType.VOLTAGE)).elements.first().scaleRange)
+        }
+    }
+
+    @Test
     fun templatesKeepAllWarningsAndHaveNonOverlappingEditableLayers() {
         assertEquals(DashboardLayout.factory(), DashboardTemplate.Classic.layout())
         assertEquals(DashboardLayout(), DashboardTemplate.Empty.layout())
