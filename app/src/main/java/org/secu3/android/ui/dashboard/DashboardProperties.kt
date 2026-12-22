@@ -78,6 +78,7 @@ import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.GaugeScale
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -326,6 +327,13 @@ private fun DataProperties(
     }
     HorizontalDivider()
     DashboardSourceField(catalog, gauges = false, element, onChange)
+    if (element.systemSignal == DashboardSignal.SpeedThreshold) {
+        val range = DashboardElement.SPEED_THRESHOLD_RANGE
+        NumberField(R.string.dashboard_speed_threshold_kmh, "speed-threshold", element.speedThreshold.toFloat(),
+            range.first.toFloat()..range.last.toFloat(), onSliding) {
+            onChange(element.copy(speedThresholdKmh = it.roundToInt()))
+        }
+    }
     if (element.systemSignal == DashboardSignal.FuelReserve) {
         NumberField(R.string.dashboard_fuel_reserve_threshold, "fuel-reserve", element.reserveThreshold,
             DashboardElement.FUEL_RESERVE_RANGE, onSliding, .1f) {

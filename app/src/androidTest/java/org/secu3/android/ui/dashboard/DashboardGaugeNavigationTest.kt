@@ -304,6 +304,28 @@ class DashboardGaugeNavigationTest {
     }
 
     @Test
+    fun speedThresholdCanBeEditedAndUndone() {
+        openDialProperties()
+        composeRule.onNodeWithTag("dashboard-source-condition").performScrollTo().performClick()
+        val search = composeRule.onNodeWithTag("dashboard-source-search")
+        search.performTextReplacement(composeRule.activity.getString(R.string.dashboard_speed_threshold))
+        search.performImeAction()
+        composeRule.onNodeWithTag("dashboard-source-SpeedThreshold").performClick()
+        val field = composeRule.onNodeWithTag("dashboard-field-speed-threshold")
+        field.performScrollTo().assertIsDisplayed().assertTextContains("%.1f".format(5f))
+        composeRule.onNodeWithTag("dashboard-plus-speed-threshold").performScrollTo().performClick()
+        field.assertTextContains("%.1f".format(6f))
+        composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+        action("undo").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        field.assertTextContains("%.1f".format(5f))
+        composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+        action("redo").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        field.assertTextContains("%.1f".format(6f))
+    }
+
+    @Test
     fun fuelReserveLampHasAnEditableThreshold() {
         openEditor()
         action("add").performClick()

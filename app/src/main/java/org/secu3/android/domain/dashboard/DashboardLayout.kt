@@ -43,7 +43,7 @@ data class DashboardBounds(val x: Float, val y: Float, val width: Float, val hei
 
 data class DashboardSource(val gauge: GaugeType, val trip: Boolean = false)
 
-@Keep enum class DashboardSignal { OilPressure, Connection, HotCoolant, Overheat, LowVoltage, CriticalVoltage, HotOil, CriticalOilTemperature, Knock, FuelReserve }
+@Keep enum class DashboardSignal { OilPressure, Connection, HotCoolant, Overheat, LowVoltage, CriticalVoltage, HotOil, CriticalOilTemperature, Knock, FuelReserve, SpeedThreshold }
 @Keep enum class DashboardIcon {
     CheckEngine, Fan, Fuel, Oil, Lock, Coolant, Voltage, OilTemperature, AirTemperature, Pressure,
     Rpm, Speed, Distance, Trip, Consumption, ConsumedFuel, Gas, Throttle, Injector, Ignition, Knock, Connection, FuelLevel, OilPressure,
@@ -97,12 +97,14 @@ data class DashboardElement(
     val trip: Boolean = false,
     val limits: DashboardLimits? = null,
     val fuelReserveLitres: Float? = null,
+    val speedThresholdKmh: Int? = null,
     val decimalPlaces: Int? = null,
     val scaleRange: DashboardScaleRange? = null,
     val instrumentColors: DashboardInstrumentColors? = null,
 ) {
     val readingColor: Long? get() = if (instrumentColors == null) foreground else instrumentColors.value
 
+    val speedThreshold: Int get() = speedThresholdKmh ?: 5
     val reserveThreshold: Float get() = fuelReserveLitres ?: 5f
 
     val source: DashboardSource? get() = gauge?.let { DashboardSource(it, trip) }
@@ -167,6 +169,7 @@ data class DashboardElement(
 
     companion object {
         val DECIMAL_PLACES = 0..3
+        val SPEED_THRESHOLD_RANGE = 1..250
         val FUEL_RESERVE_RANGE = 0f..100f
 
         fun create(kind: DashboardKind, bounds: DashboardBounds, parentId: String? = null) = DashboardElement(
