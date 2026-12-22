@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -52,6 +54,7 @@ import org.secu3.android.domain.dashboard.DashboardBounds
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardKind
+import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.domain.dashboard.DashboardSource
@@ -88,6 +91,7 @@ internal fun DashboardEditorScreen(
     onToggleSnap: () -> Unit,
     onToggleGuides: () -> Unit,
     onPreview: (DashboardCondition) -> Unit,
+    onFuelAverage: (Int) -> Unit,
     onNew: () -> Unit,
     onReset: () -> Unit,
     onImportIcon: () -> Unit,
@@ -107,6 +111,7 @@ internal fun DashboardEditorScreen(
         showArrange = false
     }
     var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
+    var showFuelAverage by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     val selected = state.layout?.elements?.singleOrNull { it.id in state.selection }
     val editing = showProperties && selected != null
@@ -283,6 +288,12 @@ internal fun DashboardEditorScreen(
                         )
                         HorizontalDivider()
                         DropdownMenuItem(
+                            text = { Text(stringResource(R.string.dashboard_fuel_average)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_fuel_outline), null, Modifier.size(24.dp)) },
+                            onClick = { dismiss(); showFuelAverage = true },
+                            modifier = Modifier.testTag("dashboard-editor-fuel-average"),
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.dashboard_editor_empty)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_empty), null, Modifier.size(24.dp)) },
                             onClick = { dismiss(); onNew() },
@@ -322,6 +333,31 @@ internal fun DashboardEditorScreen(
                 }
             },
             onAddReadout = { showAddDialog = false; onAddReadout(it) },
+        )
+    }
+    if (showFuelAverage && state.layout != null) {
+        AlertDialog(
+            onDismissRequest = { showFuelAverage = false },
+            title = { Text(stringResource(R.string.dashboard_fuel_average)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    DashboardLayout.FUEL_AVERAGE_SECONDS.forEach { seconds ->
+                        val checked = state.layout.fuelAverageSeconds == seconds
+                        DropdownMenuItem(
+                            text = {
+                                Text(if (seconds == 0) stringResource(R.string.sensors_status_accessibility_off)
+                                    else "$seconds ${stringResource(R.string.units_sec)}")
+                            },
+                            leadingIcon = { RadioButton(selected = checked, onClick = null) },
+                            onClick = { showFuelAverage = false; onFuelAverage(seconds) },
+                            modifier = Modifier.testTag("dashboard-fuel-average-$seconds").semantics { this.selected = checked },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showFuelAverage = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
         )
     }
     if (showLeaveDialog) {

@@ -1,5 +1,11 @@
 package org.secu3.android.domain.dashboard
 
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -8,6 +14,7 @@ import org.secu3.android.connection.Connected
 import org.secu3.android.connection.Disconnected
 import org.secu3.android.domain.sensors.DashboardWarnings
 import org.secu3.android.domain.sensors.SensorChartPacketSample
+import org.secu3.android.domain.sensors.SensorChartSession
 import org.secu3.android.domain.sensors.SensorChartSnapshot
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.input.SensorsPacket
@@ -15,6 +22,66 @@ import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardTelemetryTest {
+    private val unusedCharts = SensorChartSession(emptyFlow(), { error("Unexpected chart subscription") }, System::nanoTime)
+
+    private fun fuelSample(time: Long, litres: Float) =
+        DashboardTelemetry(SensorsPacket(ftls = litres, rpm = 1234), Connected, sampledAtMillis = time)
+
+    @Test
+    fun fuelAverageUsesOnlyNewSamplesAndKeepsGraphAndReserveInSync() = runBlocking {
+        val fuel = DashboardSource(GaugeType.FUEL_LEVEL)
+        val layout = DashboardLayout(fuelAverageSeconds = 5).add(DashboardKind.Graph, null, fuel).first
+            .add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve).first
+        val lamp = layout.elements.last()
+        val first = fuelSample(0, 8f)
+        val second = fuelSample(1000, 2f)
+        val samples = flowOf(first, second, second.copy(warnings = DashboardWarnings(lowOilPressure = true)),
+            fuelSample(4999, 8f), fuelSample(5000, 0f), fuelSample(16000, 7f))
+        val readings = DashboardTelemetrySession(layout).observe(samples, unusedCharts).toList()
+        assertEquals(listOf(8f, 5f, 5f, 6f, 10f / 3f, 7f), readings.map { it.value(fuel) })
+        assertEquals(DashboardCondition.Active, readings[1].condition(lamp))
+        assertEquals(DashboardCondition.Inactive, readings[3].condition(lamp))
+        assertEquals(2f, readings[1].packet?.ftls)
+        for (reading in readings) {
+            assertEquals(1234f, reading.value(GaugeType.RPM))
+            assertEquals(reading.value(fuel), reading.history.getValue(fuel).last().value)
+        }
+        assertEquals(2, readings[2].history.getValue(fuel).size)
+        assertEquals(1, readings.last().history.getValue(fuel).size)
+    }
+
+    @Test
+    fun averagedFuelGraphAndRawRpmGraphKeepIndependentTraces() = runBlocking {
+        val fuel = DashboardSource(GaugeType.FUEL_LEVEL)
+        val rpm = DashboardSource(GaugeType.RPM)
+        val layout = DashboardLayout(fuelAverageSeconds = 10).add(DashboardKind.Graph, null, fuel).first
+            .add(DashboardKind.Graph, null, rpm).first
+        val charts = SensorChartSession(flowOf(Connected), { flowOf(SensorsPacket(ftls = 99f, rpm = 2500)) }, System::nanoTime)
+        val samples = flowOf(fuelSample(0, 10f), fuelSample(100, 6f))
+        val reading = withTimeout(2000) {
+            DashboardTelemetrySession(layout).observe(samples, charts).first { !it.history[rpm].isNullOrEmpty() }
+        }
+        assertEquals(listOf(10f, 8f), reading.history.getValue(fuel).map { it.value })
+        assertEquals(2500f, reading.history.getValue(rpm).single().value)
+    }
+
+    @Test
+    fun fuelAverageResetsAcrossMissingDataAndHonorsEachInterval() = runBlocking {
+        val start = fuelSample(0, 0f)
+        val next = fuelSample(100, 12f)
+        val raw = flowOf(start, next)
+        assertEquals(listOf(start, next), DashboardTelemetrySession(DashboardLayout()).observe(raw, unusedCharts).toList())
+        for (seconds in listOf(5, 10, 30, 60)) {
+            val session = DashboardTelemetrySession(DashboardLayout(fuelAverageSeconds = seconds))
+            val stream = flowOf(start, next, fuelSample(seconds * 1000L, 12f),
+                next.copy(connection = Disconnected), fuelSample(61000, 4f),
+                next.copy(firmware = FirmwareInfoPacket(options = 1 shl 17)), fuelSample(62000, 10f),
+                DashboardTelemetry(), fuelSample(63000, 0f))
+            assertEquals(listOf(0f, 6f, 12f, null, 4f, null, 10f, null, 0f),
+                session.observe(stream, unusedCharts).toList().map { it.value(GaugeType.FUEL_LEVEL) })
+        }
+    }
+
     @Test
     fun fuelReserveUsesTheUnroundedReadingAndEachLampsThreshold() {
         val lamp = DashboardLayout().add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve)

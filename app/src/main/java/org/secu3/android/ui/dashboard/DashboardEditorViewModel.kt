@@ -137,6 +137,10 @@ class DashboardEditorViewModel @Inject constructor(
     fun delete() = edit { layout, selection -> layout.delete(selection) to emptySet() }
     fun layer(forward: Boolean) = edit { layout, selection -> layout.layer(selection, forward) to selection }
     fun moveLayer(id: String, targetId: String) = edit { layout, _ -> layout.moveLayer(id, targetId) to setOf(id) }
+    fun setFuelAverage(seconds: Int) = edit { layout, selection ->
+        layout.copy(fuelAverageSeconds = seconds) to selection
+    }
+
     fun newLayout() = edit { _, _ -> DashboardLayout() to emptySet() }
     fun reset() = edit { _, _ -> DashboardLayout.factory() to emptySet() }
 

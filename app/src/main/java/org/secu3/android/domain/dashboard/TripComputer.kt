@@ -91,16 +91,17 @@ class TripComputer @Inject constructor(
         firmware: Flow<FirmwareInfoPacket?>,
     ): Flow<DashboardTelemetry> {
         val fresh = packets.transformLatest { packet ->
-            emit(packet to true)
+            val sample = DashboardTelemetry(packet, sampledAtMillis = System.nanoTime() / 1_000_000L)
+            emit(sample to true)
             if (packet != null) {
                 delay(2000)
-                emit(packet to false)
+                emit(sample to false)
             }
         }
-        return combine(fresh, connections, firmware, settings) { (packet, valid), connection, info, prefs ->
+        return combine(fresh, connections, firmware, settings) { (sample, valid), connection, info, prefs ->
             val trip = if (prefs == null) TripState(storageError = true)
-                else prefs.at(packet.takeIf { valid && connection == Connected }, info)
-            DashboardTelemetry(packet, connection, firmware = info, trip = trip)
+                else prefs.at(sample.packet.takeIf { valid && connection == Connected }, info)
+            sample.copy(connection = connection, firmware = info, trip = trip)
         }
     }
 

@@ -25,6 +25,7 @@
 
 package org.secu3.android.ui.dashboard
 
+import android.graphics.Bitmap
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
@@ -51,6 +52,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,6 +65,7 @@ import org.secu3.android.ui.DASHBOARD_SETTINGS_ROUTE
 import org.secu3.android.ui.HOME_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.SETTINGS_ROUTE
+import java.io.File
 
 class DashboardGaugeNavigationTest {
     @get:Rule
@@ -254,6 +257,34 @@ class DashboardGaugeNavigationTest {
         action("redo").performClick()
         composeRule.onNodeWithTag("dashboard-edit-element").assertIsDisplayed()
         action("redo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun fuelAveragingBelongsToTheDesignAndSupportsUndo() {
+        openEditor()
+        val menuItem = action("fuel-average").assertIsDisplayed()
+        captureDashboard("fuel-average-menu")
+        menuItem.performClick()
+        composeRule.onNodeWithTag("dashboard-fuel-average-0").assertIsSelected()
+        composeRule.onNodeWithTag("dashboard-fuel-average-60").performScrollTo().performClick()
+        action("undo").performClick()
+        action("fuel-average").performClick()
+        composeRule.onNodeWithTag("dashboard-fuel-average-0").assertIsSelected().performScrollTo().performClick()
+        action("redo").performClick()
+        action("fuel-average").performClick()
+        composeRule.onNodeWithTag("dashboard-fuel-average-60").performScrollTo().assertIsSelected().assertIsDisplayed()
+        captureDashboard("fuel-average")
+    }
+
+    private fun captureDashboard(name: String) {
+        if (InstrumentationRegistry.getArguments().getString("captureDesignScreenshots") == "true") {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.waitForIdle(500, 5000)
+            val image = instrumentation.uiAutomation.takeScreenshot()
+            File(instrumentation.targetContext.cacheDir, "$name.png").outputStream().use {
+                image.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
     }
 
     @Test

@@ -166,7 +166,10 @@ data class DashboardElement(
 }
 
 @Keep
-data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
+data class DashboardLayout(
+    val elements: List<DashboardElement> = emptyList(),
+    val fuelAverageSeconds: Int = 0,
+) {
     fun add(
         kind: DashboardKind,
         selectedId: String?,
@@ -407,6 +410,7 @@ data class DashboardLayout(val elements: List<DashboardElement> = emptyList()) {
     }
 
     companion object {
+        val FUEL_AVERAGE_SECONDS = listOf(0, 5, 10, 30, 60)
         const val ASPECT_RATIO = 16f / 9f
         const val REFERENCE_WIDTH = 640f
         const val GRID_STEPS = 20

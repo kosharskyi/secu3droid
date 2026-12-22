@@ -68,6 +68,7 @@ internal fun DashboardEditorRoute(
             onToggleSnap = viewModel::toggleSnap,
             onToggleGuides = viewModel::toggleGuides,
             onPreview = viewModel::preview,
+            onFuelAverage = viewModel::setFuelAverage,
             onNew = viewModel::newLayout,
             onReset = viewModel::reset,
             onImportIcon = {
