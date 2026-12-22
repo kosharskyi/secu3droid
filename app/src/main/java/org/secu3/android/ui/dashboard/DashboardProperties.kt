@@ -68,6 +68,7 @@ import org.secu3.android.domain.dashboard.DashboardBounds
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardIcon
+import org.secu3.android.domain.dashboard.DashboardInstrumentColors
 import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardScaleRange
 import org.secu3.android.domain.dashboard.DashboardSignal
@@ -444,7 +445,18 @@ private fun AppearanceProperties(
         }
         else -> Unit
     }
-    if (element.kind != DashboardKind.Icon || element.tintIcon) {
+    if (element.kind == DashboardKind.Bar || element.kind == DashboardKind.Graph) {
+        val colors = element.instrumentColors ?: DashboardInstrumentColors(value = element.foreground)
+        ColorField(
+            stringResource(R.string.dashboard_editor_scale_color), colors.scale ?: element.foreground, "scale", onSliding,
+            defaultColor = MaterialTheme.colorScheme.primary,
+        ) {
+            onChange(element.copy(foreground = null, instrumentColors = colors.copy(scale = it)))
+        }
+        ColorField(stringResource(R.string.dashboard_editor_value_color), colors.value, "value", onSliding) {
+            onChange(element.copy(instrumentColors = colors.copy(value = it)))
+        }
+    } else if (element.kind != DashboardKind.Icon || element.tintIcon) {
         ColorField(stringResource(R.string.dashboard_editor_foreground), element.foreground, "foreground", onSliding) {
             onChange(element.copy(foreground = it))
         }

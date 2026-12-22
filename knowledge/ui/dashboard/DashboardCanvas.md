@@ -90,3 +90,7 @@ Use a separate Caption layer for a visible sensor name. Keep the name in the rea
 ## Demo graphs use the original scale as their data source
 
 Convert the sample path fractions to values on the default scale before plotting on the selected range. Generating samples from the edited range would make a range change invisible in preview. The style picker must also resolve the full source because trip fuel and total fuel have different maxima.
+
+## Only explicit scale edits apply alpha to the entire scale
+
+Older foreground and state colors tinted the fill or graph line, with independent opacity for ticks and track. Keep those semantics for old layouts and state overrides. A state override takes precedence on both parts. Numeric alerts take precedence over the reading color alone, even if the user made the reading transparent.

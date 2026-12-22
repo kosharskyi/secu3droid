@@ -122,6 +122,10 @@ class DashboardLayoutRepositoryTest {
                 expected = expected.change(factory.elements.first().copy(
                     gaugeStyle = DashboardGaugeStyle.Sport, scaleRange = DashboardScaleRange(9.5f, 16f),
                 ))
+                expected = expected.add(DashboardKind.Bar, null, DashboardSource(GaugeType.FUEL_LEVEL)).first
+                expected = expected.change(expected.elements.last().copy(
+                    instrumentColors = DashboardInstrumentColors(scale = 0xff26a69a, value = 0L),
+                ))
                 expected = expected.add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve).first
                 expected = expected.change(expected.elements.last().copy(fuelReserveLitres = 6.5f))
                 repo.save(DEFAULT_DESIGN_ID, expected)

@@ -680,8 +680,11 @@ private fun DashboardLayer(
                         val trace = source?.let { telemetry.history[it] }.orEmpty()
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = align) {
                             if (scale != null) {
-                                val track = MaterialTheme.colorScheme.surfaceVariant
-                                val accent = foreground ?: MaterialTheme.colorScheme.primary
+                                val scaleColor = element.instrumentColors?.scale?.takeIf { override == null }?.let(::Color)
+                                val accent = scaleColor ?: foreground ?: MaterialTheme.colorScheme.primary
+                                val opacity = scaleColor?.alpha ?: 1f
+                                val track = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = opacity)
+                                val tickColor = (scaleColor ?: color).copy(alpha = .65f * opacity)
                                 Canvas(Modifier.weight(1f).fillMaxWidth()) {
                                     if (kind == DashboardKind.Graph) {
                                         val right = trace.lastOrNull()?.elapsedMillis ?: 0L
@@ -730,7 +733,7 @@ private fun DashboardLayer(
                                         repeat(11) { i ->
                                             val x = size.width * i / 10f
                                             val length = height * (if (i % 5 == 0) .54f else .28f)
-                                            drawLine(color.copy(alpha = .65f), Offset(x, y), Offset(x, y + length), 1.dp.toPx())
+                                            drawLine(tickColor, Offset(x, y), Offset(x, y + length), 1.dp.toPx())
                                         }
                                     }
                                 }
@@ -738,7 +741,9 @@ private fun DashboardLayer(
                             Text(
                                 "$formatted $unit".trim(),
                                 modifier = Modifier.semantics { contentDescription = "$label $formatted $unit".trim() },
-                                color = override ?: highlight ?: color, fontSize = fontSize, lineHeight = fontSize,
+                                color = override ?: highlight ?: element.readingColor?.let(::Color)
+                                    ?: inherited ?: MaterialTheme.colorScheme.onSurface,
+                                fontSize = fontSize, lineHeight = fontSize,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }

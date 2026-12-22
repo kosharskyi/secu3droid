@@ -55,6 +55,8 @@
     <string name="dashboard_editor_corner">Заокруглення кутів (dp)</string>
     <string name="dashboard_editor_padding">Відступ (dp)</string>
     <string name="dashboard_editor_alignment">Вирівнювання</string>
+    <string name="dashboard_editor_scale_color">Колір шкали</string>
+    <string name="dashboard_editor_value_color">Колір значення</string>
     <string name="dashboard_editor_foreground">Колір тексту й ліній</string>
     <string name="dashboard_editor_background">Колір тла</string>
     <string name="dashboard_editor_active">Активний</string>
