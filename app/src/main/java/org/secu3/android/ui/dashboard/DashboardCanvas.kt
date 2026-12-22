@@ -679,10 +679,6 @@ private fun DashboardLayer(
                     DashboardKind.Bar, DashboardKind.Graph -> {
                         val trace = source?.let { telemetry.history[it] }.orEmpty()
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = align) {
-                            Text(
-                                label, color = color, fontSize = (element.labelFontSize * fontScale).sp,
-                                lineHeight = (element.labelFontSize * fontScale).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
                             if (scale != null) {
                                 val track = MaterialTheme.colorScheme.surfaceVariant
                                 val accent = foreground ?: MaterialTheme.colorScheme.primary
@@ -735,7 +731,10 @@ private fun DashboardLayer(
                                     }
                                 }
                             }
-                            Text("$formatted $unit".trim(), color = override ?: highlight ?: color, fontSize = fontSize, lineHeight = fontSize,
+                            Text(
+                                "$formatted $unit".trim(),
+                                modifier = Modifier.semantics { contentDescription = "$label $formatted $unit".trim() },
+                                color = override ?: highlight ?: color, fontSize = fontSize, lineHeight = fontSize,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
