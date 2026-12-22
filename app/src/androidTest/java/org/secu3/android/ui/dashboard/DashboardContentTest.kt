@@ -23,6 +23,8 @@ import android.view.KeyEvent
 import android.view.View
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +41,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasAnyAncestor
@@ -75,6 +78,51 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 class DashboardContentTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun sourcePickerShowsTheCurrentOutputAndIgnoresAnImmediateSecondTap() {
+        val catalog = SensorPresentationCatalog()
+        val element = DashboardElement(
+            "output", DashboardKind.Indicator, DashboardBounds(0f, 0f, 1f, 1f),
+            indicator = IndicatorType.UNIV_OUT2,
+        )
+        var changed: DashboardElement? = null
+        var fieldOffset by mutableStateOf(IntOffset.Zero)
+        compose.setContent {
+            SecuComposeTheme {
+                Box(Modifier.offset { fieldOffset }) {
+                    DashboardSourceField(catalog, false, element) { changed = it }
+                }
+            }
+        }
+        val field = compose.onNodeWithTag("dashboard-source-condition")
+        field.performClick()
+        val selected = compose.onNodeWithTag("dashboard-source-UNIV_OUT2")
+        selected.assertIsDisplayed().assertIsSelected()
+        val other = compose.onNodeWithTag("dashboard-source-UNIV_OUT3")
+        // Position the field under the next row, as in the compact landscape editor.
+        val row = other.fetchSemanticsNode()
+        val center = compose.runOnIdle { row.layoutInfo.coordinates.localToScreen(row.size.let { Offset(it.width / 2f, it.height / 2f) }) }
+        compose.onNodeWithTag("dashboard-catalog-close").performClick()
+        val anchor = field.fetchSemanticsNode()
+        compose.runOnIdle {
+            val origin = anchor.layoutInfo.coordinates.localToScreen(Offset.Zero)
+            fieldOffset = IntOffset(0, (center.y - origin.y - anchor.size.height / 2).toInt())
+        }
+        field.performTouchInput { click() }
+        other.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(null, changed) }
+        selected.assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-source-search").performTextReplacement("OilPressure")
+        compose.onNodeWithTag("dashboard-source-OilPressure").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-source-clear").performClick()
+        selected.assertIsDisplayed().assertIsSelected()
+        other.performTouchInput {
+            advanceEventTime(android.view.ViewConfiguration.getDoubleTapTimeout().toLong() + 1)
+            click()
+        }
+        compose.runOnIdle { assertEquals(IndicatorType.UNIV_OUT3, changed?.indicator) }
+    }
 
     @Test
     fun universalOutputColorsFollowLiveStateWithCustomAndInheritedForeground() {
