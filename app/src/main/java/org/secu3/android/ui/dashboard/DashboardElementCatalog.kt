@@ -3,6 +3,9 @@ package org.secu3.android.ui.dashboard
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,6 +51,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
@@ -276,6 +284,8 @@ internal fun DashboardSourceField(
     onChange: (DashboardElement) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    var fieldOrigin by remember { mutableStateOf(Offset.Zero) }
+    var openingTap by remember { mutableStateOf<Pair<Long, Offset>?>(null) }
     val title = stringResource(if (gauges) R.string.dashboard_editor_sensor else R.string.dashboard_catalog_condition)
     val binding = when {
         gauges -> element.source?.let { stringResource(catalog.gauge(it).title) }
@@ -286,7 +296,16 @@ internal fun DashboardSourceField(
     Surface(
         onClick = { open = true }, shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.testTag(if (gauges) "dashboard-source-gauge" else "dashboard-source-condition"),
+        modifier = Modifier.testTag(if (gauges) "dashboard-source-gauge" else "dashboard-source-condition")
+            .onGloballyPositioned { fieldOrigin = it.positionOnScreen() }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(pass = PointerEventPass.Initial)
+                    openingTap = waitForUpOrCancellation(PointerEventPass.Initial)?.let {
+                        it.uptimeMillis to (fieldOrigin + it.position)
+                    }
+                }
+            },
     ) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -298,7 +317,7 @@ internal fun DashboardSourceField(
     }
     if (open) {
         CatalogWindow(title, wide = false, onDismiss = { open = false }) {
-            SourcePicker(catalog, gauges, element) { source, indicator, signal ->
+            SourcePicker(catalog, gauges, element, openingTap) { source, indicator, signal ->
                 open = false
                 if (gauges) {
                     requireNotNull(source)
@@ -338,6 +357,7 @@ private fun SourcePicker(
     catalog: SensorPresentationCatalog,
     gauges: Boolean,
     current: DashboardElement? = null,
+    openingTap: Pair<Long, Offset>? = null,
     onPick: (DashboardSource?, IndicatorType?, DashboardSignal?) -> Unit,
 ) {
     val resources = LocalResources.current
@@ -380,7 +400,15 @@ private fun SourcePicker(
         }
     }
     var query by rememberSaveable { mutableStateOf("") }
+    val selectedOption = current?.let { element ->
+        options.firstOrNull { option ->
+            if (gauges) option.source == element.source
+            else option.indicator == element.indicator && option.signal == element.systemSignal
+        }
+    }
     val filtered = remember(options, query) { options.filter { it.matches(query.trim()) }.groupBy { it.category } }
+    var listOrigin by remember { mutableStateOf(Offset.Zero) }
+    val slop = android.view.ViewConfiguration.get(LocalView.current.context).scaledDoubleTapSlop
     val focus = LocalFocusManager.current
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -402,15 +430,45 @@ private fun SourcePicker(
                 Text(stringResource(R.string.dashboard_catalog_empty), textAlign = TextAlign.Center)
             }
         } else key(query) {
-            LazyColumn(Modifier.fillMaxSize().testTag("dashboard-source-list")) {
+            val initialIndex = remember(selectedOption) {
+                var index = 0
+                if (selectedOption != null && query.isEmpty()) {
+                    for ((category, entries) in filtered) {
+                        if (category != null) index++
+                        if (category == selectedOption.category) {
+                            index += entries.indexOf(selectedOption)
+                            break
+                        }
+                        index += entries.size
+                    }
+                }
+                index
+            }
+            val guard = if (openingTap == null || query.isNotEmpty()) Modifier else Modifier
+                .onGloballyPositioned { listOrigin = it.positionOnScreen() }
+                .pointerInput(openingTap) {
+                    awaitPointerEventScope {
+                        val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                        val (time, position) = openingTap
+                        if (down.uptimeMillis - time in 0 until viewConfiguration.doubleTapTimeoutMillis &&
+                            (listOrigin + down.position - position).getDistance() <= slop
+                        ) {
+                            // Consume the release only, so a drag still scrolls the list.
+                            waitForUpOrCancellation(PointerEventPass.Initial)?.consume()
+                        }
+                    }
+                }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().testTag("dashboard-source-list").then(guard),
+                state = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex),
+            ) {
                 filtered.forEach { (category, entries) ->
                     if (category != null) item {
                         Text(stringResource(category), modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp),
                             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     }
                     items(entries, key = { it.code }) { option ->
-                        val chosen = current != null && if (gauges) option.source == current.source
-                            else option.indicator == current.indicator && option.signal == current.systemSignal
+                        val chosen = option == selectedOption
                         Surface(
                             onClick = { onPick(option.source, option.indicator, option.signal) },
                             modifier = Modifier.fillMaxWidth().testTag("dashboard-source-${option.code.ifEmpty { "none" }}")
