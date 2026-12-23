@@ -71,6 +71,7 @@ import org.secu3.android.ui.dashboard.DASHBOARD_DESIGN_ID_ARGUMENT
 import org.secu3.android.ui.dashboard.DashboardRoute
 import org.secu3.android.ui.dashboard.DashboardSettingsRoute
 import org.secu3.android.ui.dashboard.DashboardTripRoute
+import org.secu3.android.ui.dashboard.DashboardSystemBars
 import org.secu3.android.ui.dashboard.DashboardWindowEffect
 import org.secu3.android.ui.dashboard.DashboardEditorRoute
 import org.secu3.android.ui.sensors.SensorsRoute
@@ -182,6 +183,10 @@ internal fun RootNavigation(activity: MainActivity) {
     SideEffect { activity.applyAppearance(dark) }
     if (activity.isDashboardRoute(currentEntry?.destination?.route)) {
         DashboardWindowEffect(activity)
+        val route = currentEntry?.destination?.route
+        if (route != DASHBOARD_EDITOR_ROUTE) {
+            DashboardSystemBars(activity.window, fullscreen = route == DASHBOARD_ROUTE)
+        }
     }
     SecuComposeTheme(darkTheme = dark) {
       Box(Modifier.fillMaxSize()) {

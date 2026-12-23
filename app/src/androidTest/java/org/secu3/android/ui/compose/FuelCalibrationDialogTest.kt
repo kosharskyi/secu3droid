@@ -35,9 +35,13 @@ class FuelCalibrationDialogTest {
         val litres = mutableStateOf<Float?>(36.04f)
         val open = mutableStateOf(true)
         compose.setContent {
-            if (open.value) FuelCalibrationDialog(computer, 1f, litres.value) { open.value = false }
+            if (open.value) FuelCalibrationDialog(computer, 1f, litres.value, manageKeyboard = true) { open.value = false }
         }
-        compose.onNodeWithTag("calibration-factor").performTextReplacement("1.4")
+        val factor = compose.onNodeWithTag("calibration-factor")
+        factor.assertIsNotFocused()
+        factor.performTextReplacement("1.4")
+        factor.performImeAction()
+        factor.assertIsNotFocused().assertTextContains("1.4")
         compose.onNodeWithTag("calibration-restore").performScrollTo().performClick()
         compose.onNodeWithTag("calibration-factor").assertTextContains("%.3f".format(1f))
         compose.onNodeWithTag("calibration-refill").performScrollTo().performClick()

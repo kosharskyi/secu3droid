@@ -4,7 +4,7 @@ Gallery cards use the same canvas as the running dashboard with a simulated cond
 
 ## Keep the name field composed when the keyboard opens
 
-In short landscape windows the keyboard can leave room for a single text field. Apply IME insets to the dialog window and hide the surrounding controls while typing. Recreating the field on the size change loses the keyboard focus.
+In short landscape windows the keyboard can leave room for a single text field. Apply safe drawing insets to the dialog window and remove the preview grid first. Keep the name and actions in one row when height is limited. Recreating the field on the size change loses the keyboard focus.
 
 ## Only the resumed trip destination subscribes to live readings in settings
 

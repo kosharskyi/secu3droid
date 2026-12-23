@@ -1,8 +1,11 @@
 package org.secu3.android.ui.dashboard
 
+import android.os.Build
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,9 +42,23 @@ internal fun DashboardEditorRoute(
     LaunchedEffect(state.saved, entry) {
         if (state.saved) onNavigateUp()
     }
+    var previewing by rememberSaveable { mutableStateOf(false) }
+    DashboardSystemBars(activity.window, fullscreen = previewing)
+    // Android 15 can resize a letterboxed activity even with edge-to-edge enabled.
+    // On older Android versions adjustResize is needed to deliver IME insets.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        DisposableEffect(activity.window) {
+            val window = activity.window
+            val original = window.attributes.softInputMode
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+            onDispose { window.setSoftInputMode(original) }
+        }
+    }
     DashboardTheme(darkTheme) {
         DashboardEditorScreen(
             state = state,
+            previewing = previewing,
+            onPreviewingChange = { previewing = it },
             timingMode = timingMode,
             presentationCatalog = viewModel.presentationCatalog,
             gaugeDialRenderer = viewModel.gaugeDialRenderer,

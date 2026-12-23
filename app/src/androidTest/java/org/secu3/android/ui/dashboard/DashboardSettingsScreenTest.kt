@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
@@ -70,8 +72,10 @@ class DashboardSettingsScreenTest {
 
     private fun enterName(name: String) {
         val field = compose.onNodeWithTag("dashboard-design-name")
+        field.assertIsNotFocused().performClick().assertIsFocused()
         field.performTextReplacement(name)
         field.performImeAction()
+        field.assertIsNotFocused()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("dashboard-create-design").fetchSemanticsNodes().isNotEmpty()
         }

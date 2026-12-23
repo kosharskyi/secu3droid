@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -73,9 +73,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardKind
@@ -83,6 +80,7 @@ import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.domain.dashboard.DashboardSource
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
+import org.secu3.android.ui.compose.clearFocusOnBackgroundTap
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 
 @Composable
@@ -100,9 +98,11 @@ internal fun DashboardElementCatalog(
     val title = if (!wide && active != null) catalogLabel(active) else stringResource(R.string.dashboard_editor_add)
     val back: (() -> Unit)? = if (!wide && active != null) ({ picked = null }) else null
     CatalogWindow(title, wide, onDismiss, back) {
+        val focus = LocalFocusManager.current
         Row(Modifier.fillMaxSize()) {
             if (wide || active == null) {
                 ElementGrid(active, gridScroll, Modifier.weight(1f)) { kind ->
+                    focus.clearFocus()
                     if (kind == DashboardKind.Text) onAdd(kind, null, null, null) else picked = kind
                 }
             }
@@ -110,7 +110,7 @@ internal fun DashboardElementCatalog(
             if (active != null) {
                 Column(Modifier.weight(1.15f).testTag("dashboard-source-pane")) {
                     val gauges = active != DashboardKind.Indicator && active != DashboardKind.Icon
-                    if (wide) {
+                    if (wide && !WindowInsets.isImeVisible) {
                         Text(
                             catalogLabel(active), modifier = Modifier.padding(start = 16.dp, top = 12.dp),
                             style = MaterialTheme.typography.titleMedium,
@@ -136,18 +136,12 @@ internal fun CatalogWindow(
     onBack: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val parentFocus = LocalFocusManager.current
+    LaunchedEffect(parentFocus) { parentFocus.clearFocus() }
     Dialog(onDismissRequest = onBack ?: onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val view = LocalView.current
-        LaunchedEffect(view) {
-            val window = (view.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
-            WindowInsetsControllerCompat(window, view).apply {
-                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                hide(WindowInsetsCompat.Type.systemBars())
-            }
-        }
         BoxWithConstraints(
-            Modifier.windowInsetsPadding(WindowInsets.displayCutout).imePadding().padding(8.dp)
+            Modifier.clearFocusOnBackgroundTap().windowInsetsPadding(WindowInsets.safeDrawing).padding(8.dp)
                 .widthIn(max = if (wide) 960.dp else 640.dp).heightIn(max = 640.dp),
         ) {
             val showHeader = maxHeight >= 160.dp
@@ -417,7 +411,7 @@ private fun SourcePicker(
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
             placeholder = { Text(stringResource(R.string.dashboard_catalog_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailingIcon = {
-                if (query.isNotEmpty()) IconButton(onClick = { query = "" }, modifier = Modifier.testTag("dashboard-source-clear")) {
+                if (query.isNotEmpty()) IconButton(onClick = { focus.clearFocus(); query = "" }, modifier = Modifier.testTag("dashboard-source-clear")) {
                     Icon(painterResource(R.drawable.ic_close), stringResource(R.string.dashboard_catalog_clear))
                 }
             },

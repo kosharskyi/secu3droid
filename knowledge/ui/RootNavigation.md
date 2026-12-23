@@ -50,7 +50,7 @@ Wait for the first settings snapshot and save the start destination independentl
 
 ## All dashboard routes share the same landscape window policy
 
-Dashboard Settings sits over the retained Dashboard entry, and the editor and trip counter each open from Dashboard Settings. Request landscape and hide system bars while any dashboard destination is current. Capture the normal window state once when entering the flow and restore it after leaving the flow, so transitioning between destinations does not briefly restore bars, rotate the window, or shift the gear.
+Dashboard Settings sits over the retained Dashboard entry, and the editor and trip counter each open from Dashboard Settings. Capture the original window policy once for the whole flow. Keep the landscape request and screen-on flag across navigation. Only the live dashboard and read-only preview hide the bars. The editor entry owns its own bar visibility because preview is local to that route. Run its effect against the resumed entry so an outgoing editor cannot override the next screen.
 
 Only dashboard mode defers automatic connection navigation across all dashboard destinations. When disabled, a disconnect or terminal timeout returns to Start even from the editor, so an unsaved draft can be lost. Bluetooth retry progress alone keeps the current destination in either mode.
 

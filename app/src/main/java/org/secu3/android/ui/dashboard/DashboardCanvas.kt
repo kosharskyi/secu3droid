@@ -118,7 +118,7 @@ internal fun DashboardCanvas(
     snap: Boolean = false,
     guides: Boolean = false,
     onEditElement: ((String) -> Unit)? = null,
-    protectControls: Boolean = false,
+    protectedControl: DashboardControlPosition? = null,
     showBounds: Boolean = false,
     selectionOverlay: (@Composable BoxScope.(DashboardBounds?) -> Unit)? = null,
 ) {
@@ -141,7 +141,7 @@ internal fun DashboardCanvas(
         val width = maxWidth
         val height = maxHeight
         val fontScale = minOf(width, height * DashboardLayout.ASPECT_RATIO).value / DashboardLayout.REFERENCE_WIDTH
-        val controls = if (protectControls) dashboardControlPosition().bounds(width, height) else null
+        val controls = protectedControl?.bounds(width, height)
         val reserved by rememberUpdatedState(controls)
         val gestures = if (onSelect == null) Modifier else Modifier.pointerInput(Unit) {
             awaitEachGesture {

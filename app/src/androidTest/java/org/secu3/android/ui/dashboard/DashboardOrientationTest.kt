@@ -24,6 +24,7 @@ import org.secu3.android.ui.DASHBOARD_ROUTE
 import org.secu3.android.ui.DASHBOARD_EDITOR_ROUTE
 import org.secu3.android.ui.DASHBOARD_EDITOR_PATH
 import org.secu3.android.ui.DASHBOARD_SETTINGS_ROUTE
+import org.secu3.android.ui.DASHBOARD_TRIP_ROUTE
 import org.secu3.android.ui.HOME_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.utils.prefs.UserPrefs
@@ -63,7 +64,7 @@ class DashboardOrientationTest {
     }
 
     @Test
-    fun settingsAndEditorKeepDashboardImmersiveUntilLeavingTheFlow() {
+    fun settingsAndEditorShowBarsWithoutReleasingLandscapeOrKeepScreenOn() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitNavigationReady(scenario)
             var keepScreenOnPreference = false
@@ -105,6 +106,11 @@ class DashboardOrientationTest {
             awaitDashboardUiState(scenario, DASHBOARD_SETTINGS_ROUTE)
             assertDashboardActive(scenario, DASHBOARD_SETTINGS_ROUTE)
 
+            scenario.onActivity { requireNotNull(it.rootNavigationController).navigate(DASHBOARD_TRIP_ROUTE) }
+            awaitDashboardUiState(scenario, DASHBOARD_TRIP_ROUTE)
+            assertDashboardActive(scenario, DASHBOARD_TRIP_ROUTE)
+            scenario.onActivity { requireNotNull(it.rootNavigationController).popBackStack() }
+            awaitDashboardUiState(scenario, DASHBOARD_SETTINGS_ROUTE)
             scenario.onActivity {
                 requireNotNull(it.rootNavigationController).navigate("$DASHBOARD_EDITOR_PATH/$DEFAULT_DESIGN_ID")
             }
@@ -213,9 +219,11 @@ class DashboardOrientationTest {
         scenario.onActivity { activity ->
             assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, activity.requestedOrientation)
             assertEquals(route, activity.rootNavigationController?.currentDestination?.route)
-            assertEquals(0, systemBarsVisibilityMask(activity) and primarySystemBarsMask)
+            val expectedBars = if (route == DASHBOARD_ROUTE) 0 else primarySystemBarsMask
+            assertEquals(expectedBars, systemBarsVisibilityMask(activity) and primarySystemBarsMask)
             assertEquals(
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE,
+                if (route == DASHBOARD_ROUTE) WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                else WindowInsetsControllerCompat.BEHAVIOR_DEFAULT,
                 WindowInsetsControllerCompat(activity.window, activity.window.decorView).systemBarsBehavior,
             )
             assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
@@ -223,10 +231,10 @@ class DashboardOrientationTest {
     }
 
     private fun systemBarsVisibilityMask(activity: MainActivity): Int {
+        // Android can remove its desktop window handle when leaving letterbox mode.
         val types = listOf(
             WindowInsetsCompat.Type.statusBars(),
             WindowInsetsCompat.Type.navigationBars(),
-            WindowInsetsCompat.Type.captionBar(),
             WindowInsetsCompat.Type.systemOverlays(),
         )
         val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
@@ -240,12 +248,13 @@ class DashboardOrientationTest {
 
     private fun awaitDashboardUiState(scenario: ActivityScenario<MainActivity>, route: String = DASHBOARD_ROUTE) {
         val timeoutAt = SystemClock.elapsedRealtime() + 10_000L
+        val expectedBars = if (route == DASHBOARD_ROUTE) 0 else primarySystemBarsMask
         var ready = false
         do {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             scenario.onActivity { activity ->
                 ready = activity.rootNavigationController?.currentDestination?.route == route &&
-                    (systemBarsVisibilityMask(activity) and primarySystemBarsMask) == 0 &&
+                    (systemBarsVisibilityMask(activity) and primarySystemBarsMask) == expectedBars &&
                     activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
             }
             if (ready) return

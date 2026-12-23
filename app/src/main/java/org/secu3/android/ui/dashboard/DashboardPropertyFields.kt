@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import org.secu3.android.R
+import org.secu3.android.ui.compose.scrollFieldAboveKeyboard
 
 @Composable
 private fun PropertySlider(
@@ -100,10 +101,8 @@ internal fun NumberField(
     val parsed = draft?.replace(',', '.')?.toFloatOrNull()?.takeIf { it in range }
     val error = draft != null && parsed == null
     fun commit() {
-        if (parsed != null) {
-            onChange(parsed)
-            focus.clearFocus()
-        }
+        if (parsed != null) onChange(parsed)
+        focus.clearFocus()
     }
     fun adjust(amount: Float) {
         focus.clearFocus()
@@ -119,7 +118,7 @@ internal fun NumberField(
                 value = draft ?: formatted,
                 onValueChange = { draft = it },
                 isError = error, singleLine = true,
-                modifier = Modifier.weight(1f).testTag("dashboard-field-$tag")
+                modifier = Modifier.weight(1f).scrollFieldAboveKeyboard().testTag("dashboard-field-$tag")
                     .onFocusChanged { if (!it.isFocused) draft = null }
                     .semantics { contentDescription = label },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
@@ -163,7 +162,7 @@ internal fun ColorField(
     val hex = color?.let { "%08X".format(it) }
     val argb = color ?: (defaultColor.toArgb().toLong() and 0xffffffffL)
     Surface(
-        onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth().testTag("dashboard-color-$tag"),
+        onClick = { focus.clearFocus(); expanded = !expanded }, modifier = Modifier.fillMaxWidth().testTag("dashboard-color-$tag"),
         color = colors.surfaceContainerHigh, shape = MaterialTheme.shapes.medium,
     ) {
         Row(
@@ -217,11 +216,11 @@ internal fun ColorField(
     val raw = draft?.removePrefix("#")
     val valid = raw != null && (raw.length == 6 || raw.length == 8) && raw.all { it in "0123456789ABCDEFabcdef" }
     fun commit() {
-        if (valid) apply(raw.toLong(16) or if (raw.length == 6) 0xff000000 else 0L)
+        if (valid) apply(raw.toLong(16) or if (raw.length == 6) 0xff000000 else 0L) else focus.clearFocus()
     }
     OutlinedTextField(
         value = draft ?: hex.orEmpty(), onValueChange = { draft = it },
-        modifier = Modifier.fillMaxWidth().testTag("dashboard-hex-$tag"),
+        modifier = Modifier.fillMaxWidth().scrollFieldAboveKeyboard().testTag("dashboard-hex-$tag"),
         label = { Text("RRGGBB / AARRGGBB") }, singleLine = true,
         isError = draft != null && !valid,
         trailingIcon = {

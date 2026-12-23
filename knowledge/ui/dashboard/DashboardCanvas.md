@@ -1,6 +1,6 @@
 ## A padded group uses the same coordinate frame for drawing and editing
 
-The whole window is the coordinate frame in both routes. Project saved bounds independently onto window width and height. Fit round dials using their shorter side and scale reference typography against the aspect-ratio fit, so an unusually wide window keeps dials round and legible. Child bounds are fractions of the group’s padded content bounds; use `DashboardElement.contentBounds()` for rendering, hit testing, and ungrouping.
+The live dashboard and preview use the whole window. Fit the editor to the same aspect ratio inside system bars and cutouts. Keep drawing, hit testing, and overlays in this one fitted frame. A letterboxed activity can already exclude both bars. Project saved bounds independently onto window width and height. Fit round dials using their shorter side and scale reference typography against the aspect-ratio fit, so an unusually wide window keeps dials round and legible. Child bounds are fractions of the group’s padded content bounds; use `DashboardElement.contentBounds()` for rendering, hit testing, and ungrouping.
 
 ## Edge drags snap the moving edge within the parent frame
 
@@ -14,13 +14,13 @@ Match corresponding edges and centers of visible siblings and the local parent f
 
 The editor renders the candidate layout with an overlay and no selection callback. Use the original draft for every candidate so switching tools cannot accumulate edits. Android Back and panel dismissal must discard the candidate without changing history.
 
-## The controls use the same screen corner on both routes
+## Apply the cutout once to the corner control
 
-Place the live gear and the collapsed editor control 12 dp from the top-right corner, adding display cutout insets. A top gesture inset can be deeper in immersive mode, so using it as padding would move the control down. Its 40 dp surface has a 48 dp touch target. Only this footprint is reserved during a drag. The expanded toolbar overlays the same full-window canvas and can be collapsed to reach elements underneath it. Leave room above the expanded row for Android's centered window handle, which can persist even in a short landscape window.
+Place the live gear 12 dp inside the display cutout. The editor frame already excludes the cutout, so use the same 12 dp position within that frame for the collapsed control and its reserved area. A top gesture inset can be deeper in immersive mode, so using it as padding would move the control down. Its 40 dp surface has a 48 dp touch target. Only this footprint is reserved during a drag. The expanded toolbar overlays the same full-window canvas and can be collapsed to reach elements underneath it. Leave room above the expanded row for Android's centered window handle, which can persist even in a short landscape window.
 
 ## Position the inspector from the projected selection only when the selection changes
 
-Use the same absolute bounds as the selection outline. A child's saved X coordinate is relative to its group and can be unrelated to its position after packing. Keep the chosen side while dragging across the center. Render the inspector beside the gesture target in the same full-window box so touches on the panel cannot move an underlying layer. Apply keyboard insets only to the inspector and keep the focused field in the same scroll container when hiding its header.
+Use the same absolute bounds as the selection outline. A child's saved X coordinate is relative to its group and can be unrelated to its position after packing. Keep the chosen side while dragging across the center. Render the inspector beside the gesture target in the same fitted frame so touches on the panel cannot move an underlying layer. Apply keyboard insets only to the inspector and keep the focused field in the same scroll container when hiding its header. On Android 15 a letterboxed activity can shrink with adjustResize even when drawing edge to edge. Use adjustNothing during editing on API 30+ and restore the original mode on exit. Older Android versions need adjustResize for IME inset delivery.
 
 ## Slider drags share the canvas undo transaction
 
@@ -36,7 +36,7 @@ The historical `IAC_VALVE` enum reads the throttle position and `CHOKE_POSITION`
 
 ## The catalog dialog has its own window
 
-The dashboard's immersive settings apply to the activity window. Apply the same hidden-bar behavior to the dialog, or the bars can leave less height than the search field needs above a landscape keyboard. Keep the field in place when hiding the dialog header so that input focus survives the inset change.
+Clear the inspector's focus before interacting with the dialog. Clearing focus inside the dialog alone can reopen the keyboard on return. Respect the dialog window's own safe drawing insets, including the keyboard. Keep the field in place when hiding the dialog header so that input focus survives the inset change.
 
 ## Preview data and read-only interaction are independent
 

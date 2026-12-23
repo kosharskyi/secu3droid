@@ -128,7 +128,10 @@ internal fun DashboardTripRoute(
             onSave = dashboard::setTripResetKey,
         )
         if (calibrating) {
-            FuelCalibrationDialog(dashboard.tripComputer, trip.correction.takeUnless { trip.storageError }, trip.fuel) {
+            FuelCalibrationDialog(
+                dashboard.tripComputer, trip.correction.takeUnless { trip.storageError }, trip.fuel,
+                manageKeyboard = true,
+            ) {
                 calibrating = false
             }
         }

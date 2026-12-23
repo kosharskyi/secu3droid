@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardBounds
 
-internal data class DashboardControlPosition(val right: Dp, val top: Dp) {
+internal data class DashboardControlPosition(val right: Dp = 12.dp, val top: Dp = 12.dp) {
     val size: Dp get() = 40.dp
 
     fun bounds(width: Dp, height: Dp): DashboardBounds {
@@ -83,8 +83,8 @@ internal fun BoxScope.DashboardControls(
     onClick: () -> Unit,
     @StringRes label: Int = R.string.dashboard_controls,
     @DrawableRes icon: Int = R.drawable.ic_settings,
+    position: DashboardControlPosition = dashboardControlPosition(),
 ) {
-    val position = dashboardControlPosition()
     SmallFloatingActionButton(
         onClick = onClick,
         modifier = Modifier.align(AbsoluteAlignment.TopRight)

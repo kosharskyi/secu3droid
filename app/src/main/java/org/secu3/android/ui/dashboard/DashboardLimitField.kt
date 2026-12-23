@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,9 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardBand
@@ -37,6 +40,8 @@ import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardLimit
 import org.secu3.android.domain.dashboard.DashboardLimits
 import org.secu3.android.ui.compose.LocalSecuPalette
+import org.secu3.android.ui.compose.clearFocusOnDone
+import org.secu3.android.ui.compose.scrollFieldAboveKeyboard
 import org.secu3.android.ui.sensors.models.GaugePresentation
 
 @Composable
@@ -91,6 +96,7 @@ internal fun DashboardLimitField(
     val limits = if (rules.isEmpty()) null else DashboardLimits(rules, value, icon, background)
     val valid = limits == null || limits.isValid()
     CatalogWindow(stringResource(R.string.dashboard_limits), wide = false, onDismiss = { open = false }) {
+        val focus = LocalFocusManager.current
         Column(Modifier.padding(horizontal = 16.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -100,8 +106,10 @@ internal fun DashboardLimitField(
                     val low = band == DashboardBand.Low || band == DashboardBand.CriticalLow
                     OutlinedTextField(
                         fields[i], { fields = fields.toMutableList().apply { set(i, it) } },
-                        Modifier.fillMaxWidth().testTag("dashboard-limit-$band"),
+                        Modifier.fillMaxWidth().scrollFieldAboveKeyboard().testTag("dashboard-limit-$band"),
                         label = { Text(limitLabel(band)) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = clearFocusOnDone(),
                         prefix = { Text(if (low) "< " else "≥ ") }, suffix = { Text(unit) },
                         isError = fields[i].isNotBlank() && parse(fields[i]) == null,
                     )
@@ -119,8 +127,10 @@ internal fun DashboardLimitField(
                     Text(stringResource(if (!value && !icon && !background) R.string.dashboard_limits_target
                         else R.string.dashboard_limits_order), color = MaterialTheme.colorScheme.error)
                 } else if (limits != null) {
-                    OutlinedTextField(sample, { sample = it }, Modifier.fillMaxWidth().testTag("dashboard-limit-sample"),
+                    OutlinedTextField(sample, { sample = it }, Modifier.fillMaxWidth().scrollFieldAboveKeyboard().testTag("dashboard-limit-sample"),
                         label = { Text(stringResource(R.string.dashboard_limits_sample)) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = clearFocusOnDone(),
                         suffix = { Text(unit) }, singleLine = true)
                     parse(sample)?.let { reading ->
                         val match = limits.match(reading)
@@ -141,13 +151,14 @@ internal fun DashboardLimitField(
                     }
                 }
                 TextButton(onClick = {
+                    focus.clearFocus()
                     fields = initialFields(DashboardLimits.defaults(requireNotNull(element.gauge)))
                     colors = bands.map { null }
                     value = true
                     icon = hasIcon
                     background = false
                 }) { Text(stringResource(R.string.parameter_settings_restore_defaults)) }
-                TextButton(onClick = { fields = initialFields(null) }) { Text(stringResource(R.string.dashboard_limits_off)) }
+                TextButton(onClick = { focus.clearFocus(); fields = initialFields(null) }) { Text(stringResource(R.string.dashboard_limits_off)) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }

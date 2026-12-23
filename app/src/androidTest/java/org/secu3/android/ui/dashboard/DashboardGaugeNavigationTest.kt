@@ -29,11 +29,14 @@ import android.graphics.Bitmap
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performImeAction
@@ -124,6 +127,29 @@ class DashboardGaugeNavigationTest {
     }
 
     @Test
+    fun designNameWaitsForTapAndDoneKeepsDialogOpen() {
+        composeRule.waitUntil(10_000L) { composeRule.activity.rootNavigationController?.currentDestination != null }
+        openDashboard()
+        composeRule.onNodeWithTag("dashboard-controls").performClick()
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+        val add = composeRule.onNodeWithTag("dashboard-add-design")
+        if (!add.isDisplayed()) add.performScrollTo()
+        add.performClick()
+        val name = composeRule.onNodeWithTag("dashboard-design-name")
+        name.assertIsNotFocused()
+        captureDashboard("design-dialog")
+        name.performTouchInput { click() }
+        name.assertIsFocused()
+        name.performTextReplacement("City")
+        name.assertTextContains("City")
+        captureDashboard("design-typing")
+        composeRule.onNodeWithTag("dashboard-create-design").assertIsDisplayed()
+        name.performImeAction()
+        name.assertIsNotFocused().assertTextContains("City")
+        composeRule.onNodeWithTag("dashboard-design-source").assertIsDisplayed()
+    }
+
+    @Test
     fun dashboardThemeOverrideSurvivesEditorRoundTrip() {
         composeRule.waitUntil(10_000L) {
             composeRule.activity.rootNavigationController?.currentDestination != null
@@ -156,16 +182,33 @@ class DashboardGaugeNavigationTest {
         composeRule.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
         waitForRoute(DASHBOARD_EDITOR_ROUTE)
         composeRule.onNodeWithTag("dashboard-editor-toolbar").assertIsDisplayed()
-        assertEquals(liveCanvasBounds, composeRule.onNodeWithTag("dashboard-canvas").fetchSemanticsNode().boundsInRoot)
+        val canvas = composeRule.onNodeWithTag("dashboard-canvas")
+        captureDashboard("editor-bars")
+        // Compose can be idle while Android is still animating the system bars.
+        composeRule.waitUntil(5_000) {
+            val bounds = canvas.fetchSemanticsNode().boundsInRoot
+            val bars = ViewCompat.getRootWindowInsets(composeRule.activity.window.decorView) ?: return@waitUntil false
+            val insets = bars.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            bars.isVisible(WindowInsetsCompat.Type.statusBars()) &&
+                bounds.top >= insets.top && bounds.left >= insets.left &&
+                bounds.bottom <= liveCanvasBounds.bottom - insets.bottom &&
+                bounds.right <= liveCanvasBounds.right - insets.right
+        }
+        val editorBounds = canvas.fetchSemanticsNode().boundsInRoot
+        assertEquals(liveCanvasBounds.width / liveCanvasBounds.height, editorBounds.width / editorBounds.height, .01f)
         composeRule.onNodeWithTag("dashboard-editor-collapse").performClick()
-        assertEquals(liveGearBounds, controls.fetchSemanticsNode().boundsInRoot)
+        val gear = controls.fetchSemanticsNode().boundsInRoot
+        assertTrue(editorBounds.contains(gear.center))
         controls.performClick()
-        composeRule.onNodeWithTag("dashboard-editor-toolbar").assertIsDisplayed()
-        assertEquals(liveCanvasBounds, composeRule.onNodeWithTag("dashboard-canvas").fetchSemanticsNode().boundsInRoot)
-        assertEquals(
-            composeRule.onNodeWithTag("dashboard-editor-screen").fetchSemanticsNode().boundsInRoot,
-            composeRule.onNodeWithTag("dashboard-canvas").fetchSemanticsNode().boundsInRoot,
-        )
+        action("preview").performClick()
+        composeRule.waitUntil(5_000) {
+            val bars = ViewCompat.getRootWindowInsets(composeRule.activity.window.decorView)
+            bars?.isVisible(WindowInsetsCompat.Type.statusBars()) == false &&
+                canvas.fetchSemanticsNode().boundsInRoot == liveCanvasBounds
+        }
+        composeRule.onNodeWithTag("dashboard-preview-controls").performClick()
+        composeRule.onNodeWithTag("dashboard-preview-edit").performClick()
+        composeRule.waitUntil(5_000) { canvas.fetchSemanticsNode().boundsInRoot == editorBounds }
         composeRule.activity.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
         composeRule.onNodeWithContentDescription(nextSwitch).assertIsDisplayed()
@@ -253,13 +296,16 @@ class DashboardGaugeNavigationTest {
         action("preview").performClick()
         composeRule.onNodeWithTag("dashboard-editor-toolbar").assertDoesNotExist()
         composeRule.onNodeWithTag("dashboard-edit-element").assertDoesNotExist()
-        assertEquals(frame, canvas.fetchSemanticsNode().boundsInRoot)
+        val previewFrame = composeRule.onNodeWithTag("dashboard-editor-screen").fetchSemanticsNode().boundsInRoot
+        assertEquals(previewFrame, canvas.fetchSemanticsNode().boundsInRoot)
+        val previewLeft = left.fetchSemanticsNode().boundsInRoot
         drag()
-        assertEquals(moved, left.fetchSemanticsNode().boundsInRoot)
+        assertEquals(previewLeft, left.fetchSemanticsNode().boundsInRoot)
         composeRule.onNodeWithTag("dashboard-preview-controls").performClick()
         composeRule.onNodeWithTag("dashboard-preview-Unavailable").performScrollTo().performClick()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_status_no_data)).assertExists()
         composeRule.activity.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitUntil(5_000) { canvas.fetchSemanticsNode().boundsInRoot == frame }
         composeRule.onNodeWithTag("dashboard-edit-element").assertIsDisplayed()
         assertEquals(moved, left.fetchSemanticsNode().boundsInRoot)
         action("undo").performClick()
@@ -294,6 +340,7 @@ class DashboardGaugeNavigationTest {
         if (InstrumentationRegistry.getArguments().getString("captureDesignScreenshots") == "true") {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             instrumentation.uiAutomation.waitForIdle(500, 5000)
+            composeRule.waitForIdle()
             val image = instrumentation.uiAutomation.takeScreenshot()
             File(instrumentation.targetContext.cacheDir, "$name.png").outputStream().use {
                 image.compress(Bitmap.CompressFormat.PNG, 100, it)
@@ -421,6 +468,8 @@ class DashboardGaugeNavigationTest {
         composeRule.onNodeWithTag("dashboard-field-width").performScrollTo().performTextReplacement("101")
         val error = composeRule.activity.getString(R.string.dashboard_editor_range, 1.5f, 100f)
         composeRule.onNodeWithText(error).assertExists()
+        captureDashboard("width-typing")
+        composeRule.onNodeWithTag("dashboard-field-width").assertIsDisplayed()
         assertEquals(resized, dial.fetchSemanticsNode().boundsInRoot)
         composeRule.onNodeWithTag("dashboard-field-width").performTextReplacement("40,5")
         composeRule.onNodeWithTag("dashboard-field-width").performImeAction()

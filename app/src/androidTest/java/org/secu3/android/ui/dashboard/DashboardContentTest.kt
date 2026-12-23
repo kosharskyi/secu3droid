@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -136,7 +138,9 @@ class DashboardContentTest {
             }
             val fuel = compose.onNodeWithText(context.getString(R.string.sensors_frag_consumed_fuel_label))
                 .assertIsDisplayed().getUnclippedBoundsInRoot()
-            assertEquals(size.width >= 640.dp, distance.top == fuel.top)
+            // ForcedSize can fit an 800 x 1280 dp request into only 500 dp on a short host.
+            val measuredWidth = bounds.right - bounds.left
+            assertEquals("requested=$size measured=$bounds", measuredWidth >= 640.dp, distance.top == fuel.top)
             compose.onNodeWithText(context.getString(R.string.trip_reset)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.title_activity_settings)).performClick()
             compose.onNodeWithTag("trip-calibration").performScrollTo().assertIsDisplayed()
@@ -184,7 +188,11 @@ class DashboardContentTest {
         other.performTouchInput { click() }
         compose.runOnIdle { assertEquals(null, changed) }
         selected.assertIsDisplayed()
-        compose.onNodeWithTag("dashboard-source-search").performTextReplacement("OilPressure")
+        val search = compose.onNodeWithTag("dashboard-source-search")
+        search.assertIsNotFocused().performClick().assertIsFocused()
+        search.performTextReplacement("OilPressure")
+        search.performImeAction()
+        search.assertIsNotFocused()
         compose.onNodeWithTag("dashboard-source-OilPressure").assertIsDisplayed()
         compose.onNodeWithTag("dashboard-source-clear").performClick()
         selected.assertIsDisplayed().assertIsSelected()
@@ -797,7 +805,7 @@ class DashboardContentTest {
                 Box(Modifier.fillMaxSize()) {
                     DashboardCanvas(
                         layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
-                        onSelect = {}, protectControls = true,
+                        onSelect = {}, protectedControl = dashboardControlPosition(),
                         onTransform = { _, bounds -> layout = layout.change(element.copy(bounds = bounds)) },
                     )
                     DashboardControls(onClick = {})

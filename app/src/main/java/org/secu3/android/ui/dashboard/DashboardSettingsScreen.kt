@@ -20,21 +20,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -43,6 +42,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -52,7 +52,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -90,6 +90,8 @@ import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardTemplate
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.compose.SecuTopAppBar
+import org.secu3.android.ui.compose.clearFocusOnBackgroundTap
+import org.secu3.android.ui.compose.clearFocusOnDone
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 
@@ -385,23 +387,39 @@ private fun DesignNameDialog(
         onDismissRequest = { onShowDialog(null) },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        val focus = LocalFocusManager.current
         BoxWithConstraints(
-            Modifier.imePadding().windowInsetsPadding(WindowInsets.safeDrawing)
+            Modifier.clearFocusOnBackgroundTap().windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 10.dp, vertical = 4.dp).widthIn(max = if (source == null) 420.dp else 1000.dp),
         ) {
             val typing = maxHeight < 150.dp && WindowInsets.ime.getBottom(LocalDensity.current) > 0
             val compact = source != null && maxHeight < 400.dp
-            val inline = source != null && maxWidth >= 380.dp
+            val iconActions = typing && maxWidth < 480.dp
+            val inline = typing || source != null && maxWidth >= 380.dp
+            val canSave = !state.saving && isValidDesignName(name) && (rename == null || name.trim() != initialName)
+            val saveLabel = if (rename == null) R.string.dashboard_create_design else R.string.save
             val actions: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { onShowDialog(null) }, enabled = !state.saving) {
-                        Text(stringResource(android.R.string.cancel))
+                    if (iconActions) {
+                        IconButton(onClick = { onShowDialog(null) }, enabled = !state.saving) {
+                            Icon(painterResource(R.drawable.ic_close), stringResource(android.R.string.cancel))
+                        }
+                        IconButton(
+                            onClick = { onSave(name) }, enabled = canSave,
+                            modifier = Modifier.testTag("dashboard-create-design"),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_done), stringResource(saveLabel))
+                        }
+                    } else {
+                        TextButton(onClick = { onShowDialog(null) }, enabled = !state.saving) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
+                        Button(
+                            onClick = { onSave(name) },
+                            enabled = canSave,
+                            modifier = Modifier.testTag("dashboard-create-design"),
+                        ) { Text(stringResource(saveLabel)) }
                     }
-                    Button(
-                        onClick = { onSave(name) },
-                        enabled = !state.saving && isValidDesignName(name) && (rename == null || name.trim() != initialName),
-                        modifier = Modifier.testTag("dashboard-create-design"),
-                    ) { Text(stringResource(if (rename == null) R.string.dashboard_create_design else R.string.save)) }
                 }
             }
             Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -422,16 +440,17 @@ private fun DesignNameDialog(
                             label = { Text(stringResource(R.string.dashboard_design_name)) },
                             singleLine = true, enabled = !state.saving,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = clearFocusOnDone(),
                             modifier = Modifier.weight(1f).testTag("dashboard-design-name"),
                         )
-                        if (inline && !typing) actions()
+                        if (inline) actions()
                     }
                     if (!typing) {
                         if (state.saveFailed) DashboardSettingsStorageError()
                         if (source != null) {
                             DesignSourcePicker(
                                 source, gallery, grid, state.saving, compact, Modifier.weight(1f),
-                                onSelect = { onShowDialog(DashboardSettingsDialog.AddDesign(it)) },
+                                onSelect = { focus.clearFocus(); onShowDialog(DashboardSettingsDialog.AddDesign(it)) },
                                 thumbnail = thumbnail,
                             )
                         }

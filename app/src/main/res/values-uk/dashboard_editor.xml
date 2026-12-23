@@ -1,4 +1,5 @@
 <resources>
+    <string name="dashboard_hide_keyboard">Сховати клавіатуру</string>
     <string name="dashboard_editor_save_error">Не вдалося зберегти макет панелі.</string>
     <string name="dashboard_editor_load_error">Не вдалося завантажити макет панелі.</string>
     <string name="dashboard_editor_import_error">Не вдалося імпортувати це зображення.</string>

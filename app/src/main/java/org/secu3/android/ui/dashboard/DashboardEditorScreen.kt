@@ -4,49 +4,56 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardArrangement
@@ -56,8 +63,8 @@ import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardSignal
-import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.domain.dashboard.DashboardSource
+import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
@@ -65,6 +72,8 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 @Composable
 internal fun DashboardEditorScreen(
     state: DashboardEditorState,
+    previewing: Boolean,
+    onPreviewingChange: (Boolean) -> Unit,
     timingMode: InjectionTimingMode,
     presentationCatalog: SensorPresentationCatalog,
     gaugeDialRenderer: GaugeDialRenderer,
@@ -97,7 +106,6 @@ internal fun DashboardEditorScreen(
     onImportIcon: () -> Unit,
 ) {
     var collapsed by rememberSaveable { mutableStateOf(false) }
-    var previewing by rememberSaveable { mutableStateOf(false) }
     var showBounds by rememberSaveable { mutableStateOf(false) }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showLayers by rememberSaveable { mutableStateOf(false) }
@@ -152,12 +160,12 @@ internal fun DashboardEditorScreen(
             editing -> showProperties = false
             multi -> clearSelection()
             showLayers -> closeLayers()
-            previewing -> previewing = false
+            previewing -> onPreviewingChange(false)
             else -> leave()
         }
     }
 
-    Box(Modifier.fillMaxSize().testTag("dashboard-editor-screen")) {
+    DashboardEditorFrame(previewing) {
         val layout = state.layout
         when {
             layout != null -> {
@@ -167,6 +175,7 @@ internal fun DashboardEditorScreen(
                         .filterValues { it != layout }
                     else emptyMap()
                 }
+                val control = DashboardControlPosition()
                 DashboardCanvas(
                     layout = choices[pending] ?: layout,
                     presentationCatalog = presentationCatalog,
@@ -189,7 +198,7 @@ internal fun DashboardEditorScreen(
                         onSelect(id, false)
                         showProperties = true
                     },
-                    protectControls = true,
+                    protectedControl = control,
                     onTransformStart = onTransformStart,
                     onTransform = if (multi || arranging) null else onTransform,
                     onTransformEnd = onTransformEnd,
@@ -258,8 +267,9 @@ internal fun DashboardEditorScreen(
                 )
                 when {
                     editing || showLayers -> Unit
-                    previewing -> PreviewControls(state.preview, onPreview, onEdit = { previewing = false })
+                    previewing -> PreviewControls(state.preview, onPreview, onEdit = { onPreviewingChange(false) })
                     collapsed -> DashboardControls(
+                        position = control,
                         onClick = { collapsed = false },
                         label = R.string.dashboard_editor_expand,
                         icon = R.drawable.ic_expand_more,
@@ -271,7 +281,7 @@ internal fun DashboardEditorScreen(
                         onRedo = onRedo,
                         onAdd = { showAddDialog = true },
                         onLayers = { showLayers = true },
-                        onPreview = { previewing = true },
+                        onPreview = { onPreviewingChange(true) },
                         onSave = onSave,
                         onCollapse = { collapsed = true },
                     ) { dismiss ->
@@ -400,6 +410,19 @@ internal fun DashboardEditorScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun DashboardEditorFrame(previewing: Boolean, content: @Composable BoxScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("dashboard-editor-screen"), contentAlignment = Alignment.Center) {
+        val frame = if (previewing || constraints.maxHeight == 0 || constraints.maxWidth == 0) {
+            Modifier.fillMaxSize()
+        } else {
+            Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                .aspectRatio(constraints.maxWidth.toFloat() / constraints.maxHeight)
+        }
+        Box(frame, content = content)
     }
 }
 

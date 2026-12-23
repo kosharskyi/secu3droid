@@ -2,26 +2,30 @@ package org.secu3.android.ui.compose
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import java.io.IOException
 import kotlinx.coroutines.launch
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.TripComputer
-import java.io.IOException
 
 @Composable
 internal fun FuelCalibrationDialog(
     computer: TripComputer,
     current: Float?,
     tripLitres: Float? = null,
+    manageKeyboard: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val initial = rememberSaveable { mutableStateOf(current) }.value ?: return
@@ -48,7 +52,9 @@ internal fun FuelCalibrationDialog(
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            val focus = LocalFocusManager.current
+            val form = if (manageKeyboard) Modifier.clearFocusOnBackgroundTap() else Modifier
+            Column(form.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(if (refuelling) R.string.fuel_calibration_refill else R.string.fuel_calibration_title),
                     style = MaterialTheme.typography.titleLarge)
@@ -56,15 +62,15 @@ internal fun FuelCalibrationDialog(
                 if (refuelling) {
                     Text(stringResource(R.string.fuel_calibration_hint))
                     val litres = editedLitres ?: snapshot?.let { "%.3f".format(it) }.orEmpty()
-                    CalibrationField(R.string.fuel_calibration_used, litres, "calibration-used",
+                    CalibrationField(manageKeyboard, R.string.fuel_calibration_used, litres, "calibration-used",
                         litres.isNotEmpty() && displayed == null, !saving) { editedLitres = it }
-                    CalibrationField(R.string.fuel_calibration_filled, filled, "calibration-filled",
+                    CalibrationField(manageKeyboard, R.string.fuel_calibration_filled, filled, "calibration-filled",
                         filled.isNotEmpty() && amount == null, !saving) { filled = it }
                     if (displayed != null && amount != null && factor == null) {
                         Text(stringResource(R.string.fuel_calibration_range), color = MaterialTheme.colorScheme.error)
                     }
                 } else {
-                    CalibrationField(R.string.fuel_calibration_factor, manual, "calibration-factor",
+                    CalibrationField(manageKeyboard, R.string.fuel_calibration_factor, manual, "calibration-factor",
                         manual.isNotEmpty() && factor == null, !saving, R.string.fuel_calibration_range) { manual = it }
                 }
                 if (factor != null) {
@@ -73,13 +79,17 @@ internal fun FuelCalibrationDialog(
                 }
                 if (!refuelling) {
                     OutlinedButton(onClick = {
+                        if (manageKeyboard) focus.clearFocus()
                         snapshot = tripLitres
                         refuelling = true
                         error = null
                     }, enabled = !saving && current == initial, modifier = Modifier.testTag("calibration-refill")) {
                         Text(stringResource(R.string.fuel_calibration_refill))
                     }
-                    TextButton(onClick = { manual = "%.3f".format(1f) }, enabled = !saving,
+                    TextButton(onClick = {
+                        if (manageKeyboard) focus.clearFocus()
+                        manual = "%.3f".format(1f)
+                    }, enabled = !saving,
                         modifier = Modifier.testTag("calibration-restore")) {
                         Text(stringResource(R.string.fuel_calibration_restore, 1f))
                     }
@@ -115,6 +125,7 @@ internal fun FuelCalibrationDialog(
 
 @Composable
 private fun CalibrationField(
+    manageKeyboard: Boolean,
     label: Int,
     value: String,
     tag: String,
@@ -126,11 +137,15 @@ private fun CalibrationField(
     OutlinedTextField(
         value = value, onValueChange = onChange, enabled = enabled, singleLine = true,
         label = { Text(stringResource(label)) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        keyboardOptions = if (manageKeyboard) {
+            KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
+        } else KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        keyboardActions = if (manageKeyboard) clearFocusOnDone() else KeyboardActions.Default,
         isError = invalid,
         supportingText = if (invalid || hint == R.string.fuel_calibration_range) {
             { Text(stringResource(hint)) }
         } else null,
-        modifier = Modifier.fillMaxWidth().testTag(tag),
+        modifier = Modifier.fillMaxWidth().testTag(tag)
+            .then(if (manageKeyboard) Modifier.scrollFieldAboveKeyboard() else Modifier),
     )
 }

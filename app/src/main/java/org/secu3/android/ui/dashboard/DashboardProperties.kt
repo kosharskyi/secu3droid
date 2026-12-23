@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -51,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -58,10 +60,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import kotlin.math.round
+import kotlin.math.roundToInt
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardAlignment
 import org.secu3.android.domain.dashboard.DashboardBounds
@@ -74,11 +79,12 @@ import org.secu3.android.domain.dashboard.DashboardScaleRange
 import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.InjectionTimingMode
+import org.secu3.android.ui.compose.clearFocusOnBackgroundTap
+import org.secu3.android.ui.compose.clearFocusOnDone
+import org.secu3.android.ui.compose.scrollFieldAboveKeyboard
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.GaugeScale
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
-import kotlin.math.round
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,7 +115,7 @@ internal fun BoxScope.DashboardProperties(
     val focus = LocalFocusManager.current
     BoxWithConstraints(
         Modifier.align(if (left) AbsoluteAlignment.TopLeft else AbsoluteAlignment.TopRight)
-            .windowInsetsPadding(WindowInsets.displayCutout).imePadding().padding(8.dp),
+            .clearFocusOnBackgroundTap().windowInsetsPadding(WindowInsets.displayCutout).imePadding().padding(8.dp),
     ) {
         val width = (maxWidth * .44f).coerceIn(248.dp, 376.dp).coerceAtMost(maxWidth)
         val compactInput = maxHeight < 220.dp && WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -129,7 +135,7 @@ internal fun BoxScope.DashboardProperties(
                             elementLabel(element, catalog), modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        IconButton(onClick = { left = !left }, modifier = Modifier.testTag("dashboard-properties-side")) {
+                        IconButton(onClick = { focus.clearFocus(); left = !left }, modifier = Modifier.testTag("dashboard-properties-side")) {
                             Icon(painterResource(R.drawable.ic_swap_horiz), stringResource(R.string.dashboard_editor_switch_side))
                         }
                         ElementMenu(element, packed, onDuplicate, onDelete, onUngroup, onLayer)
@@ -150,15 +156,23 @@ internal fun BoxScope.DashboardProperties(
                             }
                     }
                 }
-                key(element.id, tab) {
-                    Column(
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()).fillMaxWidth().padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        when (tab) {
-                            0 -> DataProperties(element, catalog, timingMode, cardIcon, importing, onChange, onImportIcon, onSliding)
-                            1 -> AppearanceProperties(element, catalog, renderer, timingMode, onChange, onSliding)
-                            2 -> PositionProperties(element, packed, onArrange, onChange, onSliding)
+                Row(Modifier.weight(1f)) {
+                    key(element.id, tab) {
+                        Column(
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()).fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            when (tab) {
+                                0 -> DataProperties(element, catalog, timingMode, cardIcon, importing, onChange, onImportIcon, onSliding)
+                                1 -> AppearanceProperties(element, catalog, renderer, timingMode, onChange, onSliding)
+                                2 -> PositionProperties(element, packed, onArrange, onChange, onSliding)
+                            }
+                        }
+                    }
+                    if (compactInput) {
+                        val keyboard = LocalSoftwareKeyboardController.current
+                        IconButton(onClick = { keyboard?.hide() }, modifier = Modifier.testTag("dashboard-hide-keyboard")) {
+                            Icon(painterResource(R.drawable.ic_expand_more), stringResource(R.string.dashboard_hide_keyboard))
                         }
                     }
                 }
@@ -177,8 +191,9 @@ private fun ElementMenu(
     onLayer: (Boolean) -> Unit,
 ) {
     var open by remember(element.id) { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.testTag("dashboard-properties-actions")) {
+        IconButton(onClick = { focus.clearFocus(); open = true }, modifier = Modifier.testTag("dashboard-properties-actions")) {
             Icon(painterResource(R.drawable.ic_more), stringResource(R.string.dashboard_element_actions))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -235,23 +250,29 @@ internal fun DashboardScaleField(
     val range = DashboardScaleRange(parse(min), parse(max))
     val valid = range.isValid()
     CatalogWindow(title, wide = false, onDismiss = { open = false }) {
+        val focus = LocalFocusManager.current
         Column(Modifier.padding(horizontal = 16.dp)) {
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedTextField(
-                    min, { min = it }, Modifier.fillMaxWidth().testTag("dashboard-scale-min"),
+                    min, { min = it }, Modifier.fillMaxWidth().scrollFieldAboveKeyboard().testTag("dashboard-scale-min"),
                     label = { Text(stringResource(R.string.dashboard_scale_min)) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = clearFocusOnDone(),
                     suffix = { Text(unit) }, singleLine = true, isError = !valid,
                 )
                 OutlinedTextField(
-                    max, { max = it }, Modifier.fillMaxWidth().testTag("dashboard-scale-max"),
+                    max, { max = it }, Modifier.fillMaxWidth().scrollFieldAboveKeyboard().testTag("dashboard-scale-max"),
                     label = { Text(stringResource(R.string.dashboard_scale_max)) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = clearFocusOnDone(),
                     suffix = { Text(unit) }, singleLine = true, isError = !valid,
                 )
                 if (!valid) Text(stringResource(R.string.dashboard_scale_error), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = {
+                    focus.clearFocus()
                     min = format(defaults.minValue)
                     max = format(defaults.maxValue)
                 }, modifier = Modifier.testTag("dashboard-scale-reset")) {
@@ -289,7 +310,7 @@ private fun DataProperties(
             OutlinedTextField(
                 value = element.text, onValueChange = { onChange(element.copy(text = it)) },
                 label = { Text(stringResource(R.string.dashboard_editor_text)) },
-                modifier = Modifier.fillMaxWidth().testTag("dashboard-property-text"),
+                modifier = Modifier.fillMaxWidth().scrollFieldAboveKeyboard().testTag("dashboard-property-text"),
             )
         else -> Unit
     }
@@ -386,8 +407,9 @@ private fun <T> Choice(
     onSelected: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     Box {
-        Surface(onClick = { expanded = true }, shape = MaterialTheme.shapes.medium,
+        Surface(onClick = { focus.clearFocus(); expanded = true }, shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (selected != null && optionIcon != null) {
@@ -417,8 +439,12 @@ private fun <T> Choice(
 
 @Composable
 internal fun BooleanField(label: String, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    val focus = LocalFocusManager.current
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Checkbox) {
+            focus.clearFocus()
+            onChange(it)
+        },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Checkbox(checked, onCheckedChange = null)
@@ -525,6 +551,7 @@ private fun StylePicker(
     timingMode: InjectionTimingMode,
     onChange: (DashboardElement) -> Unit,
 ) {
+    val focus = LocalFocusManager.current
     val source = element.source ?: return
     val gauge = source.gauge
     val presentation = catalog.gauge(source)
@@ -546,7 +573,7 @@ private fun StylePicker(
         styles.forEach { style ->
             val chosen = style == element.gaugeStyle
             Surface(
-                onClick = { onChange(element.copy(gaugeStyle = style)) },
+                onClick = { focus.clearFocus(); onChange(element.copy(gaugeStyle = style)) },
                 modifier = Modifier.width(tileWidth).testTag("dashboard-style-${style.name}").semantics { selected = chosen },
                 shape = MaterialTheme.shapes.medium,
                 color = if (chosen) colors.primaryContainer else colors.surfaceContainerHigh,

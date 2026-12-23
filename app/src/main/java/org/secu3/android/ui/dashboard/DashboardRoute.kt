@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.core.view.ViewCompat
@@ -156,16 +157,29 @@ internal fun DashboardWindowEffect(activity: MainActivity) {
     }
 }
 
+@Composable
+internal fun DashboardSystemBars(window: Window, fullscreen: Boolean) {
+    LifecycleResumeEffect(window, fullscreen) {
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            if (fullscreen) {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+                show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        // DashboardWindowEffect restores the original window only when leaving the flow.
+        onPauseOrDispose {}
+    }
+}
+
 private data class DashboardWindowState(
     val systemBarsBehavior: Int,
     val visibleSystemBarsMask: Int,
 ) {
     fun enterDashboard(window: Window) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
