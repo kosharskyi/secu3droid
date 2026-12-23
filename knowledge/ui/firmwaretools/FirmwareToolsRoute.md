@@ -8,7 +8,7 @@ The USB status counts only supported serial adapters. A single adapter enables r
 
 ## The selected image survives activity recreation
 
-The route-scoped ViewModel retains validated metadata while the system picker is open and across configuration changes. A new process starts with no selected image.
+The route-scoped ViewModel retains the preview across configuration changes. The firmware session retains the corresponding prepared bytes, independently of changes to the selected document. Starting a replacement clears the previous image even if the new file fails validation. A new process starts with no selected image.
 
 ## USB permission belongs to the adapter selected before the document picker
 

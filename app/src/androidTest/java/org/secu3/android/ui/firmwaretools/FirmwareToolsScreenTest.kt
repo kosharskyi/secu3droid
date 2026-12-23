@@ -55,7 +55,7 @@ class FirmwareToolsScreenTest {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("firmware-screen")) {
                         FirmwareToolsScreen(
                             FirmwareToolsState(usbDeviceCount = 1, file = FirmwareFileDetails(
-                                "secu3_1284.hex", "HEX", 131072, "SECU-3", "5.2")),
+                                "secu3_1284.hex", "HEX", 131072, "SECU-3", "5.2", crcVerified = false)),
                             {}, {}, {},
                         )
                     }
@@ -130,7 +130,14 @@ class FirmwareToolsScreenTest {
             compose.onNodeWithText(context.getString(R.string.firmware_retry_save)).performScrollTo().assertIsEnabled()
             compose.onNodeWithText(context.getString(R.string.firmware_select_file)).performScrollTo().performClick()
             compose.runOnIdle {
-                state = FirmwareToolsState(file = FirmwareFileDetails("test.bin", "BIN", 131072, "SECU", "5.0"))
+                state = FirmwareToolsState(
+                    file = FirmwareFileDetails("test.bin", "BIN", 131072, "SECU", "5.0", crcVerified = false)
+                )
+            }
+            compose.onNodeWithText(context.getString(R.string.firmware_crc_recalculated)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).assertDoesNotExist()
+            compose.runOnIdle {
+                state = state.copy(file = state.file?.copy(crcVerified = true))
             }
             compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_write)).performScrollTo().assertIsNotEnabled()

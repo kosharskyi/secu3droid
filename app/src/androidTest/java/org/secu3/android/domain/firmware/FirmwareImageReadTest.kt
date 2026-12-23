@@ -1,14 +1,17 @@
 package org.secu3.android.domain.firmware
 
+import android.hardware.usb.UsbManager
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import org.secu3.android.connection.UsbFirmwareConnection
+import org.secu3.android.connection.UsbSerialTransport
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
 class FirmwareImageReadTest {
-    @Test fun readsValidRejectsCorruptAndReportsUnavailableFile() = runBlocking {
+    @Test fun preparesSelectedFileAndClearsFailedReplacement() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val image = FirmwareImage()
         val bytes = ByteArray(131072)
@@ -27,18 +30,36 @@ class FirmwareImageReadTest {
         image.updateCrc(bytes)
         val file = File.createTempFile("firmware-read-", ".bin", context.cacheDir)
         try {
+            val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
+            val session = FirmwareFlashSession(UsbFirmwareConnection(transport), image, transport)
+            val uri = Uri.fromFile(file)
             file.writeBytes(bytes)
-            val valid = image.read(context.contentResolver, Uri.fromFile(file)) as FirmwareFileResult.Valid
+            val valid = session.selectFile(context.contentResolver, uri) as FirmwareFileResult.Valid
             assertEquals(file.name, valid.details.name)
             assertEquals("Test ECU", valid.details.tag)
             assertEquals("5.2", valid.details.version)
             assertEquals("BIN", valid.details.format)
+            assertTrue(valid.details.crcVerified)
             bytes[0] = 1
             file.writeBytes(bytes)
-            assertEquals(FirmwareFileResult.Invalid, image.read(context.contentResolver, Uri.fromFile(file)))
+            assertEquals(0, session.selectedFile!!.preparedBytes()[0].toInt())
+            val replacement = session.selectFile(context.contentResolver, uri) as FirmwareFileResult.Valid
+            assertFalse(replacement.details.crcVerified)
+            assertArrayEquals(bytes.copyOf().also(image::updateCrc), replacement.preparedBytes())
+            assertArrayEquals(bytes, file.readBytes())
+            file.writeBytes(byteArrayOf(1))
+            assertEquals(FirmwareFileResult.Invalid, session.selectFile(context.contentResolver, uri))
+            assertNull(session.selectedFile)
+
+            file.writeBytes(bytes)
+            session.selectFile(context.contentResolver, uri)
+            assertNotNull(session.selectedFile)
+            session.clearSelectedFile()
+            assertNull(session.selectedFile)
             file.delete()
-            assertEquals(FirmwareFileResult.Unreadable, image.read(context.contentResolver, Uri.fromFile(file)))
-            assertEquals(FirmwareFileResult.Unreadable, image.read(context.contentResolver, Uri.parse("content://missing.firmware.test/private")))
+            assertEquals(FirmwareFileResult.Unreadable, session.selectFile(context.contentResolver, uri))
+            assertEquals(FirmwareFileResult.Unreadable, session.selectFile(context.contentResolver, Uri.parse("content://missing.firmware.test/private")))
+            assertNull(session.selectedFile)
         } finally { file.delete() }
     }
 }

@@ -224,9 +224,9 @@ private fun FileCard(state: FirmwareToolsState, onSelect: () -> Unit, onClear: (
             state.file?.let {
                 Text(stringResource(R.string.firmware_name, it.name))
                 Text(stringResource(R.string.firmware_file_details, it.format, it.size))
-                Text(stringResource(R.string.firmware_crc_verified))
+                Text(stringResource(if (it.crcVerified) R.string.firmware_crc_verified else R.string.firmware_crc_recalculated))
                 if (it.tag.isNotBlank()) Text(stringResource(R.string.firmware_tag, it.tag))
-                Text(stringResource(R.string.firmware_version, it.version))
+                it.version?.let { version -> Text(stringResource(R.string.firmware_version, version)) }
             }
             state.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             Button(onClick = onSelect, enabled = !state.busy) {

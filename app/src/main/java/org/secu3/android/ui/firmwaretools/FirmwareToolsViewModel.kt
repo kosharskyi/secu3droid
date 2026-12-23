@@ -35,7 +35,6 @@ internal data class FirmwareToolsState(
 @HiltViewModel
 internal class FirmwareToolsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val reader: FirmwareImage,
     private val usb: UsbSerialTransport,
     private val session: FirmwareFlashSession,
 ) : ViewModel() {
@@ -181,6 +180,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun clearFile() {
         selection?.cancel()
+        session.clearSelectedFile()
         mutableState.value = mutableState.value.copy(file = null, error = null, loading = false)
     }
 
@@ -188,7 +188,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
         selection?.cancel()
         mutableState.value = mutableState.value.copy(file = null, error = null, loading = true)
         selection = viewModelScope.launch {
-            val result = reader.read(resolver, uri)
+            val result = session.selectFile(resolver, uri)
             mutableState.value = mutableState.value.copy(
                 file = (result as? FirmwareFileResult.Valid)?.details,
                 loading = false,

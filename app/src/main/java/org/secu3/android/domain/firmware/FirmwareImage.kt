@@ -17,11 +17,14 @@ internal data class FirmwareFileDetails(
     val format: String,
     val size: Int,
     val tag: String,
-    val version: String,
+    val version: String?,
+    val crcVerified: Boolean,
 )
 
 internal sealed interface FirmwareFileResult {
-    data class Valid(val details: FirmwareFileDetails) : FirmwareFileResult
+    class Valid(val details: FirmwareFileDetails, private val image: ByteArray) : FirmwareFileResult {
+        fun preparedBytes(): ByteArray = image.copyOf()
+    }
     data object Invalid : FirmwareFileResult
     data object Unreadable : FirmwareFileResult
 }
@@ -35,16 +38,21 @@ internal class FirmwareImage @Inject constructor() {
     }
 
     private fun isValid(binary: ByteArray): Boolean {
-        if (!binary.copyOfRange(FLASH_SIZE - 4, FLASH_SIZE).contentEquals("1284".toByteArray(Charsets.US_ASCII))) return false
-        if (readU16(binary, FW_SIZE_OFFSET) != FW_DATA_SIZE || readU16(binary, CODE_SIZE_OFFSET) != CODE_DATA_SIZE ||
-            readU16(binary, IOREM_SIZE_OFFSET) != IOREM_SIZE || (binary[IOREM_VERSION_OFFSET].toInt() ushr 4 and 15) != IOREM_MAJOR_VERSION ||
-            (config(binary) and (1L shl ATMEGA1284_BIT)) == 0L ||
-            readU16(binary, CRC_OFFSET) != crc16(binary, 0, CRC_OFFSET)
-        ) return false
-        return true
+        return hasPlatformMarker(binary) && hasKnownLayout(binary) && hasPlatformOption(binary) &&
+            readU16(binary, CRC_OFFSET) == crc16(binary, 0, CRC_OFFSET)
     }
 
-    suspend fun read(resolver: ContentResolver, uri: Uri): FirmwareFileResult = withContext(Dispatchers.IO) {
+    private fun hasPlatformMarker(bytes: ByteArray): Boolean =
+        bytes.copyOfRange(FLASH_SIZE - 4, FLASH_SIZE).contentEquals("1284".toByteArray(Charsets.US_ASCII))
+
+    private fun hasKnownLayout(bytes: ByteArray): Boolean =
+        readU16(bytes, FW_SIZE_OFFSET) == FW_DATA_SIZE && readU16(bytes, CODE_SIZE_OFFSET) == CODE_DATA_SIZE &&
+            readU16(bytes, IOREM_SIZE_OFFSET) == IOREM_SIZE &&
+            (bytes[IOREM_VERSION_OFFSET].toInt() ushr 4 and 15) == IOREM_MAJOR_VERSION
+
+    private fun hasPlatformOption(bytes: ByteArray): Boolean = config(bytes) and (1L shl ATMEGA1284_BIT) != 0L
+
+    suspend fun readForWrite(resolver: ContentResolver, uri: Uri): FirmwareFileResult = withContext(Dispatchers.IO) {
         try {
             val displayName = try {
                 resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -60,7 +68,7 @@ internal class FirmwareImage @Inject constructor() {
                 ?: if (uri.scheme == ContentResolver.SCHEME_FILE) uri.lastPathSegment ?: "firmware" else "firmware"
             val input = resolver.openInputStream(uri) ?: throw IOException()
             val bytes = input.use(::readBounded) ?: return@withContext FirmwareFileResult.Invalid
-            describe(bytes, name)?.let { FirmwareFileResult.Valid(it) } ?: FirmwareFileResult.Invalid
+            prepareForWrite(bytes, name)
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
@@ -108,12 +116,32 @@ internal class FirmwareImage @Inject constructor() {
         return output.toByteArray()
     }
 
-    internal fun describe(bytes: ByteArray, name: String): FirmwareFileDetails? {
-        val image = parse(bytes) ?: return null
-        val version = image[VERSION_OFFSET].toInt() and 255
-        val tag = String(image, TAG_OFFSET, TAG_SIZE, charset("IBM866")).substringBefore('\u0000').trim()
-        return FirmwareFileDetails(name, if (bytes.contentEquals(image)) "BIN" else "HEX",
-            image.size, tag, "${version ushr 4}.${version and 15}")
+    internal fun prepareForWrite(bytes: ByteArray, name: String): FirmwareFileResult {
+        val isBinary = when {
+            name.endsWith(".bin", ignoreCase = true) -> true
+            name.endsWith(".hex", ignoreCase = true) || name.endsWith(".a90", ignoreCase = true) -> false
+            else -> bytes.size == FLASH_SIZE && hasPlatformMarker(bytes)
+        }
+        if (isBinary && bytes.size != FLASH_SIZE) return FirmwareFileResult.Invalid
+        val image = if (isBinary) bytes.copyOf() else decodeHex(bytes) ?: return FirmwareFileResult.Invalid
+        if (!hasPlatformMarker(image)) return FirmwareFileResult.Invalid
+        val knownLayout = hasKnownLayout(image)
+        if (knownLayout && !hasPlatformOption(image)) return FirmwareFileResult.Invalid
+
+        val storedCrc = readU16(image, CRC_OFFSET)
+        updateCrc(image)
+        val tag = if (knownLayout) {
+            String(image, TAG_OFFSET, TAG_SIZE, charset("IBM866")).substringBefore('\u0000').trim()
+        } else ""
+        val version = if (knownLayout) {
+            val packed = image[VERSION_OFFSET].toInt() and 255
+            "${packed ushr 4}.${packed and 15}"
+        } else null
+        val details = FirmwareFileDetails(
+            name, if (isBinary) "BIN" else "HEX", image.size, tag, version,
+            crcVerified = storedCrc == readU16(image, CRC_OFFSET),
+        )
+        return FirmwareFileResult.Valid(details, image)
     }
 
     fun config(bytes: ByteArray): Long =

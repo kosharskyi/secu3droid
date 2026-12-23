@@ -78,6 +78,7 @@ Do not put display-state ownership into a connection manager: no latest-packet c
 ## Reference Implementation Parity
 
 - Before drafting a specification for a major new feature, use `secu_parity` for a read-only comparison with SECU-3 Manager. This step is optional for minor UI changes, localization, behavior-preserving refactors, and Android-only tasks.
+- Verify that each capability is reachable in the current Manager configuration. Check enabled platforms, build options, settings, and UI entry points. Distinguish active features and supported legacy file formats from disabled or historical code. A platform definition alone does not establish current support.
 - Trace the complete desktop workflow from user actions through completion and recovery. Cover all modes, prerequisites, operation order, validation, file formats, limits, error handling, and edge cases. For protocol or ECU behavior, also check the official firmware implementation.
 - In the specification, list the desktop capabilities, identify which are included and which are deferred, and explain why. Turn the expected behavior into acceptance criteria and tests. If a reference is unavailable or behavior is unclear, report the gap to the user and resolve it before relying on an assumption.
 - Match Manager's behavior in the first implementation within the approved scope. Adapt presentation and navigation to Android and Material3. Obtain explicit user approval before introducing different business rules, restrictions, checks, or workflows.

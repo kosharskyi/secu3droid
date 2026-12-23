@@ -36,6 +36,21 @@ internal class FirmwareFlashSession @Inject constructor(
     private val files: FirmwareImage,
     private val usb: UsbSerialTransport,
 ) {
+    var selectedFile: FirmwareFileResult.Valid? = null
+        private set
+
+    suspend fun selectFile(resolver: ContentResolver, uri: Uri): FirmwareFileResult {
+        clearSelectedFile()
+        val result = files.readForWrite(resolver, uri)
+        currentCoroutineContext().ensureActive()
+        selectedFile = result as? FirmwareFileResult.Valid
+        return result
+    }
+
+    fun clearSelectedFile() {
+        selectedFile = null
+    }
+
     private var unsavedImage: ByteArray? = null
     private var readingDevice: UsbDevice? = null
     private var readJob: Job? = null

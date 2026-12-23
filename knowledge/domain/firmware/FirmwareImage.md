@@ -6,10 +6,14 @@ LTFT and firmware selection share the HEX input limit. Probe a zero-length strea
 
 For ATmega1284 the 52-byte tag at offset 128967 uses IBM866 and ends at the first NUL. The firmware version at 112519 stores major and minor in the high and low nibbles. Byte 129019 identifies the structure version.
 
-## Finalized images must retain the platform marker and CRC
+## LTFT requires a finalized image and a recognized layout
 
-The trailing `1284` marker and bit 1 of the little-endian configuration must agree. Only finalized images with matching layout and CRC are accepted. A build artifact with a placeholder CRC is rejected.
+LTFT reads fixed offsets. It requires the known layout, matching `1284` marker and configuration bit 1, and a matching application CRC.
+
+## Preparing a file for writing recalculates its application CRC
+
+Direct firmware selection requires the trailing `1284` marker and checks configuration bit 1 when the layout identifies its offset. When the layout is unknown, fixed-offset tag and version metadata are unavailable. A build artifact can contain a placeholder CRC. Keep the input intact and calculate the little-endian CRC at `0x1F7FE` in the prepared image, covering the preceding bytes and excluding the boot section. The CRC preview reflects the original bytes.
 
 ## HEX and A90 use the same Manager segment convention
 
-Manager reads Intel HEX record types 00 through 03, interprets 02 as a segment address shifted left by four bits, and fills omitted flash bytes with FF. Validate record checksums and EOF before applying the same binary image checks. Manager writes 16-byte uppercase records with CRLF and switches to segment 1000 at byte 10000 (hex). The final address must reach the end of the image.
+Manager reads Intel HEX record types 00 through 03, interprets 02 as a segment address shifted left by four bits, and fills omitted flash bytes with FF. Validate record checksums and EOF before applying the operation's image checks. For firmware selection, a named HEX or A90 file must pass the text decoder even if its length equals a BIN image. Manager writes 16-byte uppercase records with CRLF and switches to segment 1000 at byte 10000 (hex). The final address must reach the end of the image.
