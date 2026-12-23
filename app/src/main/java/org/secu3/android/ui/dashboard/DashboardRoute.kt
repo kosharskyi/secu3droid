@@ -54,6 +54,7 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 @Composable
 internal fun DashboardRoute(
     entry: NavBackStackEntry,
+    isCurrent: Boolean,
     activity: MainActivity,
     darkTheme: Boolean?,
     onOpenSettings: () -> Unit,
@@ -68,8 +69,9 @@ internal fun DashboardRoute(
     val layout = saved?.getOrNull()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var telemetry by remember(layout) { mutableStateOf(DashboardTelemetry()) }
-    LaunchedEffect(lifecycle, layout, viewModel) {
-        if (layout != null) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+    LaunchedEffect(lifecycle, layout, viewModel, isCurrent) {
+        if (!isCurrent || layout == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
                 viewModel.telemetry(layout).collect { telemetry = it }
             } finally {

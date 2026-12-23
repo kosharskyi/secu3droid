@@ -302,6 +302,7 @@ internal fun RootNavigation(activity: MainActivity) {
                     .collectAsStateWithLifecycle()
                 DashboardRoute(
                     entry = entry,
+                    isCurrent = currentEntry === entry,
                     activity = activity,
                     darkTheme = darkTheme,
                     onOpenSettings = { navController.navigate(DASHBOARD_SETTINGS_ROUTE) { launchSingleTop = true } },

@@ -61,3 +61,7 @@ Log only fixed route names when a Navigation Compose back-stack entry becomes cu
 ## Parameter settings stays above the retained parameter destination
 
 Open Parameter Settings as a regular destination from the Parameters toolbar and pop it to return to the same pager entry and selected tab. The route remains available while disconnected because it edits local fuel-density preferences only.
+
+## A visible dashboard can be paused while it still needs live readings
+
+A system overlay can pause the Activity during screen capture. Collect at STARTED so the dashboard keeps its telemetry session and averaging windows until the Activity stops. Navigation transitions can leave an outgoing entry STARTED too, so gate collection on the current back stack entry as well. Keep connection navigation and window effects on their existing lifecycle rules.

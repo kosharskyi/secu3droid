@@ -58,6 +58,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+import kotlinx.coroutines.runBlocking
+import org.secu3.android.connection.BtConnection
+import org.secu3.android.connection.Connected
+import org.secu3.android.connection.ConnectionTestDriver
+import org.secu3.android.connection.Disconnected
+import org.secu3.android.models.packets.input.SensorsPacket
+import org.secu3.android.ui.MainActivityViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,6 +88,66 @@ import java.io.File
 class DashboardGaugeNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun visibleDashboardKeepsReceivingPacketsDuringPause() {
+        composeRule.waitUntil(10_000L) { composeRule.activity.rootNavigationController?.currentDestination != null }
+        openDashboard()
+        composeRule.onNodeWithTag("dashboard-element-left").assertIsDisplayed()
+        val manager = composeRule.runOnIdle {
+            ViewModelProvider(composeRule.activity)[MainActivityViewModel::class.java].connectionManager
+        }
+        val bluetooth = manager.javaClass.getDeclaredField("btConnection").apply { isAccessible = true }
+        val driver = ConnectionTestDriver(manager, bluetooth.get(manager) as BtConnection)
+        val scenario = composeRule.activityRule.scenario
+        // The Compose test rule only searches resumed roots. Keep the visible window during onPause.
+        val root = composeRule.onNodeWithTag("dashboard-element-left").fetchSemanticsNode().root as ViewRootForTest
+        fun hasReading(value: String) = composeRule.runOnUiThread {
+            root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == value } == true
+            }
+        }
+        fun sendReading(rpm: Int) {
+            composeRule.waitUntil(5_000L) {
+                runBlocking { driver.packets.emit(SensorsPacket(rpm = rpm)) }
+                hasReading(rpm.toString())
+            }
+        }
+        try {
+            driver.select("BLUETOOTH")
+            sendReading(1234)
+            val subscribers = driver.packets.subscriptionCount.value
+            scenario.moveToState(Lifecycle.State.STARTED)
+            assertTrue(hasReading("1234"))
+            assertEquals(subscribers, driver.packets.subscriptionCount.value)
+            captureDashboard("dashboard-paused")
+            sendReading(2345)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            composeRule.onNodeWithText("2345").assertIsDisplayed()
+            assertEquals(subscribers, driver.packets.subscriptionCount.value)
+
+            composeRule.onNodeWithTag("dashboard-controls").performClick()
+            waitForRoute(DASHBOARD_SETTINGS_ROUTE)
+            composeRule.waitUntil(5_000L) { driver.packets.subscriptionCount.value < subscribers }
+            scenario.onActivity { it.rootNavigationController!!.popBackStack() }
+            waitForRoute(DASHBOARD_ROUTE)
+            composeRule.waitUntil(5_000L) { driver.packets.subscriptionCount.value == subscribers }
+            composeRule.onNodeWithText("2345").assertDoesNotExist()
+            sendReading(3456)
+            scenario.moveToState(Lifecycle.State.STARTED)
+            driver.publish(Disconnected)
+            composeRule.waitUntil(5_000L) { !hasReading("3456") && hasReading("—") }
+            driver.publish(Connected)
+            composeRule.waitUntil(5_000L) { driver.packets.subscriptionCount.value == subscribers }
+            assertTrue(!hasReading("3456"))
+            sendReading(4567)
+            scenario.moveToState(Lifecycle.State.CREATED)
+            composeRule.waitUntil(5_000L) { driver.packets.subscriptionCount.value < subscribers }
+        } finally {
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            manager.stopConnection()
+        }
+    }
 
     @Test
     fun tripSettingsDisableOfflineResetAndCaptureVolumeKey() {
