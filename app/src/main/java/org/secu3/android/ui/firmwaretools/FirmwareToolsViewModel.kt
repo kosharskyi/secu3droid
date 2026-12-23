@@ -25,11 +25,13 @@ internal data class FirmwareToolsState(
     val file: FirmwareFileDetails? = null,
     val error: Int? = null,
     val loading: Boolean = false,
-    val flash: FlashReadState = FlashReadState.Idle,
+    val flash: FlashState = FlashState.Idle,
     val busy: Boolean = false,
     val readError: Int? = null,
+    val writeConfirmation: String? = null,
 ) {
-    val canRead: Boolean get() = usbDeviceCount == 1
+    val canOperate: Boolean get() = usbDeviceCount == 1 && !busy && !loading && flash != FlashState.SaveFailed
+    val mode get() = if (manual) BootLoaderStartMode.Manual else BootLoaderStartMode.Software
 }
 
 @HiltViewModel
@@ -44,67 +46,87 @@ internal class FirmwareToolsViewModel @Inject constructor(
     val flash = session.state
     val signature = session.signature
     private var selection: Job? = null
-    private data class Request(val device: UsbDevice, val token: String, val format: FirmwareExportFormat, var uri: Uri? = null, val info: Boolean = false)
+    private class Request(
+        val device: UsbDevice,
+        val mode: BootLoaderStartMode,
+        val format: FirmwareExportFormat?,
+        val file: FirmwareFileResult.Valid?,
+        val token: String = UUID.randomUUID().toString(),
+        var uri: Uri? = null,
+    )
     private var pending: Request? = null
+    private val permissionRequest get() = pending?.takeIf {
+        mutableState.value.writeConfirmation == null && (it.format == null || it.uri != null)
+    }
 
     fun setManual(value: Boolean) {
         if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(manual = value)
     }
 
+    private fun devices() = usb.attachedDevicesSnapshot().getOrNull()?.filter(usb::supportsSerialConnection)
+
     fun refreshUsb() {
-        val snapshot = usb.attachedDevicesSnapshot()
-        val devices = snapshot.getOrNull()?.filter(usb::supportsSerialConnection)
+        val devices = devices()
         if (devices != null) {
             if (devices.isEmpty()) session.clearSignature()
             val request = pending
-            if (request != null && devices.none { usb.samePhysicalDevice(it, request.device) }) {
-                pending = null
-                mutableState.value = mutableState.value.copy(busy = false, readError = R.string.firmware_read_device_error)
+            if (request != null && (devices.size != 1 || !usb.samePhysicalDevice(devices.single(), request.device))) {
+                finishRequest()
             }
             session.reconcileAttachments(devices)
         }
-        mutableState.value = mutableState.value.copy(
-            usbDeviceCount = devices?.size,
+        mutableState.value = mutableState.value.copy(usbDeviceCount = devices?.size)
+    }
+
+    private fun beginRequest(format: FirmwareExportFormat? = null, file: FirmwareFileResult.Valid? = null): Request? {
+        val current = mutableState.value
+        if (current.busy || current.loading || flash.value == FlashState.SaveFailed) return null
+        if (file != null) session.clearWriteResult()
+        val device = devices()?.singleOrNull()
+        if (device == null) {
+            finishRequest(writing = file != null)
+            return null
+        }
+        val request = Request(device, current.mode, format, file)
+        pending = request
+        mutableState.value = current.copy(
+            busy = true, readError = null, error = current.error.takeIf { current.file == null },
+            writeConfirmation = request.token.takeIf { file != null },
         )
+        return request
     }
 
     fun beginInfo(): String? {
-        if (mutableState.value.busy) return null
-        val device = usb.attachedDevicesSnapshot().getOrNull()?.filter(usb::supportsSerialConnection)?.singleOrNull()
-        if (device == null) {
-            mutableState.value = mutableState.value.copy(readError = R.string.firmware_read_device_error)
-            return null
-        }
+        val request = beginRequest() ?: return null
         session.clearSignature()
-        val token = UUID.randomUUID().toString()
-        pending = Request(device, token, FirmwareExportFormat.Bin, info = true)
-        mutableState.value = mutableState.value.copy(busy = true, readError = null)
-        return token
+        return checkPermission(request)
     }
 
-    fun infoReady(token: String): Boolean {
-        val request = pending?.takeIf { it.token == token && it.info } ?: return false
-        val device = usb.attachedDevice(request.device) ?: run { finishRequest(); return false }
-        if (usb.hasUsbPermission(device)) {
-            completePermission(token, device, true)
-            return false
-        }
-        return true
+    fun beginWrite() {
+        val file = session.selectedFile ?: return
+        beginRequest(file = file)
+    }
+
+    fun answerWrite(token: String, confirmed: Boolean): String? {
+        val request = pending ?: return null
+        if (request.token != token || mutableState.value.writeConfirmation != token) return null
+        if (!confirmed) pending = null
+        mutableState.value = mutableState.value.copy(writeConfirmation = null, busy = confirmed)
+        if (!confirmed) return null
+        return checkPermission(request)
     }
 
     fun beginDestination(format: FirmwareExportFormat, retry: Boolean): Boolean {
-        if (mutableState.value.busy) return false
-        val device = if (retry) null else usb.attachedDevicesSnapshot().getOrNull()?.filter(usb::supportsSerialConnection)?.singleOrNull()
-        if (!retry && device == null) {
-            mutableState.value = mutableState.value.copy(readError = R.string.firmware_read_device_error)
-            return false
-        }
-        pending = device?.let { Request(it, UUID.randomUUID().toString(), format) }
+        if (!retry) return beginRequest(format = format) != null
+        if (mutableState.value.busy || flash.value != FlashState.SaveFailed) return false
         mutableState.value = mutableState.value.copy(busy = true, readError = null)
         return true
     }
 
     fun destinationResult(uri: Uri?, format: FirmwareExportFormat, retry: Boolean): String? {
+        if (retry) {
+            if (pending != null || flash.value != FlashState.SaveFailed) return null
+        } else if (pending?.format != format) return null
         if (uri == null) {
             pending = null
             mutableState.value = mutableState.value.copy(busy = false)
@@ -117,20 +139,26 @@ internal class FirmwareToolsViewModel @Inject constructor(
             }
             return null
         }
-        val request = pending ?: return finishRequest()
-        val device = usb.attachedDevice(request.device) ?: return finishRequest()
+        val request = pending ?: return null
         request.uri = uri
-        if (usb.hasUsbPermission(device)) {
-            completePermission(request.token, device, true)
-            return null
-        }
-        return request.token
+        return checkPermission(request)
+    }
+
+    private fun currentDevice(request: Request): UsbDevice? {
+        if (request.mode != mutableState.value.mode || (request.file != null && request.file !== session.selectedFile)) return null
+        return devices()?.singleOrNull()?.takeIf { usb.samePhysicalDevice(it, request.device) }
+    }
+
+    private fun checkPermission(request: Request): String? {
+        val device = currentDevice(request) ?: run { finishRequest(); return null }
+        if (!usb.hasUsbPermission(device)) return request.token
+        completePermission(request.token, device, true)
+        return null
     }
 
     fun resumePermission() {
-        val request = pending ?: return
-        if (request.uri == null && !request.info) return
-        val attached = usb.attachedDevice(request.device)
+        val request = permissionRequest ?: return
+        val attached = currentDevice(request)
         if (attached != null && usb.hasUsbPermission(attached)) completePermission(request.token, attached, true)
     }
 
@@ -139,14 +167,12 @@ internal class FirmwareToolsViewModel @Inject constructor(
         mutableState.value = mutableState.value.copy(busy = false, readError = R.string.firmware_save_failed)
     }
 
-    fun permissionDevice(token: String): UsbDevice? = pending?.takeIf { it.token == token }?.device
+    fun permissionDevice(token: String): UsbDevice? = permissionRequest?.takeIf { it.token == token }?.device
 
     fun completePermission(token: String, device: UsbDevice?, granted: Boolean) {
-        val request = pending ?: return
-        if (request.token != token) return
+        val request = permissionRequest?.takeIf { it.token == token } ?: return
         val uri = request.uri
-        if (!request.info && uri == null) return
-        val attached = usb.attachedDevice(request.device)
+        val attached = currentDevice(request)
         if (!granted || device == null || !usb.samePhysicalDevice(device, request.device) ||
             attached == null || !usb.hasUsbPermission(attached)) {
             finishRequest()
@@ -155,9 +181,11 @@ internal class FirmwareToolsViewModel @Inject constructor(
         pending = null
         viewModelScope.launch {
             try {
-                val mode = if (mutableState.value.manual) BootLoaderStartMode.Manual else BootLoaderStartMode.Software
-                if (request.info) session.readSignature(attached, mode)
-                else if (uri != null) session.readAndSave(attached, resolver, uri, request.format, mode)
+                when {
+                    request.file != null -> session.write(attached, request.mode, request.file)
+                    request.format != null -> session.readAndSave(attached, resolver, requireNotNull(uri), request.format, request.mode)
+                    else -> session.readSignature(attached, request.mode)
+                }
             } finally {
                 if (session.mode.value == BootLoaderStartMode.Manual) mutableState.value = mutableState.value.copy(manual = true)
                 mutableState.value = mutableState.value.copy(busy = false)
@@ -165,26 +193,33 @@ internal class FirmwareToolsViewModel @Inject constructor(
         }
     }
 
-    private fun finishRequest(): String? {
+    private fun finishRequest(writing: Boolean = pending?.file != null) {
         pending = null
-        mutableState.value = mutableState.value.copy(busy = false, readError = R.string.firmware_read_device_error)
-        return null
+        val error = R.string.firmware_read_device_error
+        mutableState.value = if (writing) mutableState.value.copy(busy = false, error = error, readError = null, writeConfirmation = null)
+            else mutableState.value.copy(busy = false, readError = error)
     }
 
     fun canLeave(): Boolean {
-        if (flash.value is FlashReadState.Reading || flash.value == FlashReadState.ReadingInfo || flash.value == FlashReadState.Saving) return false
+        if (flash.value is FlashState.Active) return false
+        mutableState.value.writeConfirmation?.let {
+            answerWrite(it, false)
+            return false
+        }
         pending = null
         mutableState.value = mutableState.value.copy(busy = false)
         return true
     }
 
     fun clearFile() {
+        if (mutableState.value.busy) return
         selection?.cancel()
         session.clearSelectedFile()
         mutableState.value = mutableState.value.copy(file = null, error = null, loading = false)
     }
 
     fun selectFile(uri: Uri) {
+        if (mutableState.value.busy) return
         selection?.cancel()
         mutableState.value = mutableState.value.copy(file = null, error = null, loading = true)
         selection = viewModelScope.launch {

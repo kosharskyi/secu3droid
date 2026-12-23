@@ -15,6 +15,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -41,7 +43,7 @@ import org.secu3.android.connection.FirmwareFailure
 import org.secu3.android.R
 import org.secu3.android.domain.firmware.BootLoader
 import org.secu3.android.domain.firmware.FirmwareExportFormat
-import org.secu3.android.domain.firmware.FlashReadState
+import org.secu3.android.domain.firmware.FlashState
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.compose.LocalSecuPalette
 import org.secu3.android.ui.compose.SecuTopAppBar
@@ -58,7 +60,7 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
     val signature by vm.signature.collectAsStateWithLifecycle()
     val state = baseState.copy(flash = flash, signature = signature)
     val back = { if (vm.canLeave()) onBack() }
-    BackHandler(enabled = state.busy, onBack = back)
+    BackHandler(onBack = back)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.selectFile(uri)
     }
@@ -119,9 +121,10 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
     }
     FirmwareToolsScreen(state, back, { picker.launch(arrayOf("*/*")) }, vm::clearFile,
         onRead = { retry = false; choosing = true },
-        onRetry = { retry = true; choosing = true }, onManual = vm::setManual, onInfo = {
-            vm.beginInfo()?.let { if (vm.infoReady(it)) requestPermission(it) }
-        })
+        onRetry = { retry = true; choosing = true }, onManual = vm::setManual,
+        onInfo = { vm.beginInfo()?.let(::requestPermission) },
+        onWrite = vm::beginWrite,
+        onWriteAnswer = { token, confirmed -> vm.answerWrite(token, confirmed)?.let(::requestPermission) })
     if (choosing) {
         AlertDialog(onDismissRequest = { choosing = false },
             title = { Text(stringResource(R.string.firmware_export_format)) },
@@ -153,9 +156,14 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FirmwareToolsScreen(state: FirmwareToolsState, onBack: () -> Unit, onSelect: () -> Unit, onClear: () -> Unit, onRead: () -> Unit = {}, onRetry: () -> Unit = {}, onManual: (Boolean) -> Unit = {}, onInfo: () -> Unit = {}) {
+internal fun FirmwareToolsScreen(
+    state: FirmwareToolsState, onBack: () -> Unit, onSelect: () -> Unit, onClear: () -> Unit,
+    onRead: () -> Unit = {}, onRetry: () -> Unit = {}, onManual: (Boolean) -> Unit = {},
+    onInfo: () -> Unit = {}, onWrite: () -> Unit = {},
+    onWriteAnswer: (String, Boolean) -> Unit = { _, _ -> },
+) {
     Scaffold(topBar = {
-        SecuTopAppBar(title = stringResource(R.string.start_firmware), onNavigateUp = onBack)
+        SecuTopAppBar(title = stringResource(R.string.start_firmware), onNavigateUp = onBack.takeUnless { state.flash is FlashState.Active })
     }) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= 600.dp
@@ -167,17 +175,38 @@ internal fun FirmwareToolsScreen(state: FirmwareToolsState, onBack: () -> Unit, 
                         ReadCard(state, onRead, onRetry)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FileCard(state, onSelect, onClear)
+                        FileCard(state, onSelect, onClear, onWrite)
                     }
                 }
             } else {
                 Column(content, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     UsbCard(state, onManual, onInfo)
                     ReadCard(state, onRead, onRetry)
-                    FileCard(state, onSelect, onClear)
+                    FileCard(state, onSelect, onClear, onWrite)
                 }
             }
         }
+    }
+    val token = state.writeConfirmation
+    val file = state.file
+    if (token != null && file != null) {
+        AlertDialog(
+            onDismissRequest = { onWriteAnswer(token, false) },
+            title = { Text(stringResource(R.string.firmware_write_question)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.firmware_name, file.name))
+                    file.version?.let { Text(stringResource(R.string.firmware_version, it)) }
+                    Text(stringResource(R.string.firmware_full_write))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onWriteAnswer(token, true) }) { Text(stringResource(R.string.firmware_confirm_write)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { onWriteAnswer(token, false) }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
     }
 }
 
@@ -187,7 +216,7 @@ private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onIn
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.firmware_usb_title), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (state.canRead) {
+                if (state.usbDeviceCount == 1) {
                     Box(Modifier.size(10.dp).background(LocalSecuPalette.current.success, CircleShape))
                 }
                 Text(stringResource(when (state.usbDeviceCount) {
@@ -203,11 +232,11 @@ private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onIn
             }
             Text(stringResource(R.string.firmware_manual_hint), style = MaterialTheme.typography.bodySmall)
             state.signature?.let { Text(it) }
-            if (state.flash == FlashReadState.ReadingInfo) LinearProgressIndicator(Modifier.fillMaxWidth())
-            (state.flash as? FlashReadState.InfoFailed)?.let {
+            if (state.flash == FlashState.ReadingInfo) LinearProgressIndicator(Modifier.fillMaxWidth())
+            (state.flash as? FlashState.InfoFailed)?.let {
                 FirmwareFailureText(it.stage)
             }
-            OutlinedButton(onClick = onInfo, enabled = state.canRead && !state.busy && !state.loading && state.flash != FlashReadState.SaveFailed) {
+            OutlinedButton(onClick = onInfo, enabled = state.canOperate) {
                 Text(stringResource(R.string.firmware_boot_info))
             }
         }
@@ -215,7 +244,7 @@ private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onIn
 }
 
 @Composable
-private fun FileCard(state: FirmwareToolsState, onSelect: () -> Unit, onClear: () -> Unit) {
+private fun FileCard(state: FirmwareToolsState, onSelect: () -> Unit, onClear: () -> Unit, onWrite: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.firmware_write_section), style = MaterialTheme.typography.titleMedium)
@@ -228,15 +257,51 @@ private fun FileCard(state: FirmwareToolsState, onSelect: () -> Unit, onClear: (
                 if (it.tag.isNotBlank()) Text(stringResource(R.string.firmware_tag, it.tag))
                 it.version?.let { version -> Text(stringResource(R.string.firmware_version, version)) }
             }
-            state.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            if (state.file == null) state.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             Button(onClick = onSelect, enabled = !state.busy) {
                 Text(stringResource(if (state.file == null) R.string.firmware_select_file else R.string.firmware_replace_file))
             }
             if (state.file != null || state.error != null || state.loading) {
                 TextButton(onClick = onClear, enabled = !state.busy) { Text(stringResource(R.string.firmware_clear_file)) }
             }
-            OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
+            if (state.file != null) WriteStatus(state.flash, state.error)
+            OutlinedButton(onClick = onWrite, enabled = state.canOperate && state.file != null, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.firmware_write))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WriteStatus(flash: FlashState, error: Int?) {
+    if (error == null && flash !is FlashState.WriteInProgress && flash !is FlashState.WriteFailed && flash != FlashState.Written) return
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(flash::class, error) { requester.bringIntoView() }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            error != null -> Text(stringResource(error), color = MaterialTheme.colorScheme.error)
+            flash is FlashState.WriteInProgress -> {
+                if (flash is FlashState.Writing || flash == FlashState.Exiting) {
+                    val pages = (flash as? FlashState.Writing)?.pages ?: BootLoader.APPLICATION_PAGES
+                    LinearProgressIndicator(progress = { pages.toFloat() / BootLoader.APPLICATION_PAGES }, modifier = Modifier.fillMaxWidth())
+                    Text("$pages / ${BootLoader.APPLICATION_PAGES}")
+                } else LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(stringResource(when (flash) {
+                    FlashState.Opening -> R.string.firmware_opening
+                    FlashState.Starting -> R.string.firmware_starting
+                    is FlashState.Writing -> R.string.firmware_writing
+                    FlashState.Exiting -> R.string.firmware_exiting
+                }))
+                Text(stringResource(R.string.firmware_read_warning))
+            }
+            flash == FlashState.Written -> Text(stringResource(R.string.firmware_written), color = LocalSecuPalette.current.success)
+            flash is FlashState.WriteFailed -> when (flash.stage) {
+                FirmwareFailure.Operation -> Text(
+                    stringResource(R.string.firmware_write_partial, flash.pages, BootLoader.APPLICATION_PAGES),
+                    color = MaterialTheme.colorScheme.error,
+                )
+                FirmwareFailure.Exit -> Text(stringResource(R.string.firmware_write_exit_failed), color = MaterialTheme.colorScheme.error)
+                else -> FirmwareFailureText(flash.stage)
             }
         }
     }
@@ -247,26 +312,26 @@ private fun ReadCard(state: FirmwareToolsState, onRead: () -> Unit, onRetry: () 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.firmware_read_section), style = MaterialTheme.typography.titleMedium)
-            (state.flash as? FlashReadState.Reading)?.let {
+            (state.flash as? FlashState.Reading)?.let {
                 LinearProgressIndicator(progress = { it.pages.toFloat() / BootLoader.PAGE_COUNT }, modifier = Modifier.fillMaxWidth())
                 Text("${it.pages} / ${BootLoader.PAGE_COUNT}")
                 Text(stringResource(R.string.firmware_read_warning))
             }
-            if (state.flash == FlashReadState.Saving) {
+            if (state.flash == FlashState.Saving) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text(stringResource(R.string.firmware_saving))
             }
-            if (state.flash == FlashReadState.Saved && state.readError == null && !state.busy) Text(stringResource(R.string.firmware_saved))
-            (state.flash as? FlashReadState.ConnectionFailed)?.let {
+            if (state.flash == FlashState.Saved && state.readError == null && !state.busy) Text(stringResource(R.string.firmware_saved))
+            (state.flash as? FlashState.ConnectionFailed)?.let {
                 FirmwareFailureText(it.stage)
             }
-            if (state.flash == FlashReadState.ReadFailed) Text(stringResource(R.string.firmware_read_failed), color = MaterialTheme.colorScheme.error)
-            if (state.flash == FlashReadState.SaveFailed) {
+            if (state.flash == FlashState.ReadFailed) Text(stringResource(R.string.firmware_read_failed), color = MaterialTheme.colorScheme.error)
+            if (state.flash == FlashState.SaveFailed) {
                 Text(stringResource(R.string.firmware_save_failed), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = onRetry, enabled = !state.busy && !state.loading) { Text(stringResource(R.string.firmware_retry_save)) }
             }
             state.readError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-            OutlinedButton(onClick = onRead, enabled = state.canRead && !state.busy && !state.loading && state.flash != FlashReadState.SaveFailed, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onRead, enabled = state.canOperate, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.firmware_read))
             }
         }

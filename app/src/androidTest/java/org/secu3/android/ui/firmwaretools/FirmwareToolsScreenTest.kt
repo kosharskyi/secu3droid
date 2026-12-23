@@ -15,12 +15,85 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
-import org.secu3.android.domain.firmware.FlashReadState
+import org.secu3.android.connection.FirmwareFailure
+import org.secu3.android.domain.firmware.FlashState
 import org.secu3.android.domain.firmware.FirmwareFileDetails
 import org.secu3.android.ui.compose.SecuComposeTheme
 
 class FirmwareToolsScreenTest {
     @get:Rule val compose = createComposeRule()
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun writeProgressAndErrorsStayVisibleAcrossWindowSizes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val ready = FirmwareToolsState(usbDeviceCount = 1, file = FirmwareFileDetails(
+            "secu3_1284.hex", "HEX", 131072, "SECU-3", "5.2", crcVerified = false))
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        var state by mutableStateOf(ready)
+        var writes = 0
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                SecuComposeTheme {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("write-screen")) {
+                        FirmwareToolsScreen(state, {}, {}, {}, onWrite = {
+                            state = ready.copy(writeConfirmation = "pending", busy = true)
+                        }, onWriteAnswer = { token, confirmed ->
+                            assertEquals("pending", token)
+                            if (confirmed) writes++
+                            state = if (confirmed) ready.copy(flash = FlashState.Writing(308), busy = true) else ready
+                        })
+                    }
+                }
+            }
+        }
+        val write = compose.onNodeWithText(context.getString(R.string.firmware_write))
+        for ((size, name) in listOf(
+            DpSize(360.dp, 800.dp) to "phone", DpSize(800.dp, 360.dp) to "phone-landscape",
+            DpSize(800.dp, 1280.dp) to "tablet", DpSize(1280.dp, 800.dp) to "tablet-landscape",
+        )) {
+            compose.runOnIdle { window = size; state = ready.copy(usbDeviceCount = 2) }
+            write.assertIsNotEnabled()
+            compose.runOnIdle { state = ready.copy(flash = FlashState.SaveFailed) }
+            write.assertIsNotEnabled()
+            compose.runOnIdle { state = ready.copy(loading = true) }
+            write.assertIsNotEnabled()
+            compose.runOnIdle { state = ready }
+            write.performScrollTo().assertIsEnabled().performClick()
+            compose.onNodeWithText(context.getString(R.string.firmware_write_question)).assertIsDisplayed()
+            for (text in listOf(context.getString(R.string.firmware_name, "secu3_1284.hex"),
+                context.getString(R.string.firmware_version, "5.2"), context.getString(R.string.firmware_full_write))) {
+                compose.onNode(hasText(text) and hasAnyAncestor(isDialog())).performScrollTo().assertIsDisplayed()
+            }
+            compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+            write.assertIsEnabled()
+            write.performClick()
+            compose.onNodeWithText(context.getString(R.string.firmware_confirm_write)).assertIsDisplayed().performClick()
+            write.assertIsNotEnabled()
+            compose.onNodeWithContentDescription(context.getString(R.string.back)).assertDoesNotExist()
+            compose.onNodeWithText("308 / 504").assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_read_warning)).assertIsDisplayed()
+            for (id in listOf(R.string.firmware_replace_file, R.string.firmware_clear_file,
+                R.string.firmware_boot_info, R.string.firmware_read, R.string.firmware_manual)) {
+                compose.onNodeWithText(context.getString(id)).assertIsNotEnabled()
+            }
+            if (InstrumentationRegistry.getArguments().getString("captureFirmwareScreenshots") == "true") {
+                val bitmap = compose.onNodeWithTag("write-screen").captureToImage().asAndroidBitmap()
+                File(context.getExternalFilesDir(null) ?: context.cacheDir, "firmware-write-$name.png").outputStream().use {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+            compose.runOnIdle { state = ready.copy(flash = FlashState.WriteFailed(FirmwareFailure.Operation, 308)) }
+            compose.onNodeWithText(context.getString(R.string.firmware_write_partial, 308, 504)).assertIsDisplayed()
+            compose.runOnIdle { state = ready.copy(flash = FlashState.WriteFailed(FirmwareFailure.Exit, 504)) }
+            compose.onNodeWithText(context.getString(R.string.firmware_write_exit_failed)).assertIsDisplayed()
+            compose.runOnIdle { state = ready.copy(flash = FlashState.Written) }
+            compose.onNodeWithText(context.getString(R.string.firmware_written)).assertIsDisplayed()
+            compose.runOnIdle { state = ready.copy(error = R.string.firmware_read_device_error) }
+            compose.onNodeWithText(context.getString(R.string.firmware_read_device_error)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_written)).assertDoesNotExist()
+        }
+        compose.runOnIdle { assertEquals(4, writes) }
+    }
 
     @Test fun captureReadingScreen() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -30,7 +103,7 @@ class FirmwareToolsScreenTest {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("reading-screen")) {
                     FirmwareToolsScreen(
                         FirmwareToolsState(usbDeviceCount = 1, busy = true,
-                            flash = FlashReadState.Reading(328)),
+                            flash = FlashState.Reading(328)),
                         {}, {}, {},
                     )
                 }
@@ -88,7 +161,7 @@ class FirmwareToolsScreenTest {
         compose.runOnIdle {
             assertEquals(true, manual)
             assertEquals(1, info)
-            state = state.copy(flash = FlashReadState.InfoFailed(org.secu3.android.connection.FirmwareFailure.Signature))
+            state = state.copy(flash = FlashState.InfoFailed(org.secu3.android.connection.FirmwareFailure.Signature))
         }
         compose.onNodeWithText(context.getString(R.string.firmware_signature_failed)).performScrollTo().assertIsDisplayed()
     }
@@ -122,11 +195,11 @@ class FirmwareToolsScreenTest {
             compose.runOnIdle { state = FirmwareToolsState(usbDeviceCount = 1) }
             compose.onNodeWithText(context.getString(R.string.firmware_usb_detected)).performScrollTo().assertIsDisplayed()
             read.performScrollTo().assertIsEnabled()
-            compose.runOnIdle { state = state.copy(busy = true, flash = FlashReadState.Reading(328)) }
+            compose.runOnIdle { state = state.copy(busy = true, flash = FlashState.Reading(328)) }
             compose.onNodeWithText("328 / 512").performScrollTo().assertIsDisplayed()
             read.assertIsNotEnabled()
             compose.onNodeWithText(context.getString(R.string.firmware_select_file)).assertIsNotEnabled()
-            compose.runOnIdle { state = FirmwareToolsState(flash = FlashReadState.SaveFailed) }
+            compose.runOnIdle { state = FirmwareToolsState(flash = FlashState.SaveFailed) }
             compose.onNodeWithText(context.getString(R.string.firmware_retry_save)).performScrollTo().assertIsEnabled()
             compose.onNodeWithText(context.getString(R.string.firmware_select_file)).performScrollTo().performClick()
             compose.runOnIdle {

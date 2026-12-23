@@ -732,6 +732,16 @@
     <string name="firmware_clear_file">Clear selection</string>
     <string name="firmware_read">Read firmware</string>
     <string name="firmware_write">Write firmware</string>
+    <string name="firmware_write_question">Write firmware?</string>
+    <string name="firmware_confirm_write">Write</string>
+    <string name="firmware_full_write">Full write replaces the firmware code and all calibrations in FLASH.</string>
+    <string name="firmware_opening">Opening USB connection…</string>
+    <string name="firmware_starting">Preparing boot loader…</string>
+    <string name="firmware_writing">Writing FLASH…</string>
+    <string name="firmware_exiting">Exiting boot loader…</string>
+    <string name="firmware_written">FLASH written</string>
+    <string name="firmware_write_partial">Write interrupted. The boot loader confirmed %1$d of %2$d pages. Firmware may be incomplete. Do not start the engine.</string>
+    <string name="firmware_write_exit_failed">All pages confirmed. Could not confirm boot loader exit. No need to rewrite FLASH.</string>
     <string name="firmware_invalid_file">Invalid or unsupported firmware file</string>
     <string name="firmware_version">Version %1$s</string>
     <string name="firmware_unreadable">Unable to read the selected file</string>

@@ -18,16 +18,24 @@ import org.secu3.android.connection.BootLoaderStartMode
 import org.secu3.android.connection.UsbFirmwareConnection
 import org.secu3.android.connection.UsbSerialTransport
 
-internal sealed interface FlashReadState {
-    data object Idle : FlashReadState
-    data class Reading(val pages: Int) : FlashReadState
-    data object ReadingInfo : FlashReadState
-    data class InfoFailed(val stage: FirmwareFailure) : FlashReadState
-    data object Saving : FlashReadState
-    data object Saved : FlashReadState
-    data class ConnectionFailed(val stage: FirmwareFailure) : FlashReadState
-    data object ReadFailed : FlashReadState
-    data object SaveFailed : FlashReadState
+internal sealed interface FlashState {
+    data object Idle : FlashState
+    sealed interface Active : FlashState
+    data class Reading(val pages: Int) : Active
+    data object ReadingInfo : Active
+    data class InfoFailed(val stage: FirmwareFailure) : FlashState
+    data object Saving : Active
+    data object Saved : FlashState
+    data class ConnectionFailed(val stage: FirmwareFailure) : FlashState
+    data object ReadFailed : FlashState
+    data object SaveFailed : FlashState
+    sealed interface WriteInProgress : Active
+    data object Opening : WriteInProgress
+    data object Starting : WriteInProgress
+    data class Writing(val pages: Int) : WriteInProgress
+    data object Exiting : WriteInProgress
+    data object Written : FlashState
+    data class WriteFailed(val stage: FirmwareFailure, val pages: Int = 0) : FlashState
 }
 
 @ViewModelScoped
@@ -49,12 +57,19 @@ internal class FirmwareFlashSession @Inject constructor(
 
     fun clearSelectedFile() {
         selectedFile = null
+        clearWriteResult()
+    }
+
+    fun clearWriteResult() {
+        if (mutableState.value == FlashState.Written || mutableState.value is FlashState.WriteFailed) {
+            mutableState.value = FlashState.Idle
+        }
     }
 
     private var unsavedImage: ByteArray? = null
-    private var readingDevice: UsbDevice? = null
-    private var readJob: Job? = null
-    private val mutableState = MutableStateFlow<FlashReadState>(FlashReadState.Idle)
+    private var activeDevice: UsbDevice? = null
+    private var activeJob: Job? = null
+    private val mutableState = MutableStateFlow<FlashState>(FlashState.Idle)
     val state = mutableState.asStateFlow()
 
     private val mutableSignature = MutableStateFlow<String?>(null)
@@ -63,58 +78,79 @@ internal class FirmwareFlashSession @Inject constructor(
     private val mutableMode = MutableStateFlow(BootLoaderStartMode.Software)
     val mode = mutableMode.asStateFlow()
 
-    suspend fun readSignature(device: UsbDevice, mode: BootLoaderStartMode) {
+    private suspend fun <T> withLoader(
+        device: UsbDevice,
+        mode: BootLoaderStartMode,
+        initial: FlashState.Active,
+        operation: suspend (BootLoader) -> T,
+    ): T {
+        check(activeJob == null)
         mutableMode.value = mode
-        readingDevice = device
-        readJob = currentCoroutineContext().job
-        mutableState.value = FlashReadState.ReadingInfo
+        activeDevice = device
+        activeJob = currentCoroutineContext().job
+        mutableState.value = initial
+        return try {
+            connection.withBootLoader(device, mode, onMode = { mutableMode.value = it }, onOpened = {
+                if (initial == FlashState.Opening) mutableState.value = FlashState.Starting
+            }, operation = operation)
+        } finally {
+            activeDevice = null
+            activeJob = null
+        }
+    }
+
+    suspend fun readSignature(device: UsbDevice, mode: BootLoaderStartMode) {
         try {
-            val signature = connection.withBootLoader(device, mode, { mutableMode.value = it }) { loader ->
+            val signature = withLoader(device, mode, FlashState.ReadingInfo) { loader ->
                 UsbFirmwareConnection.readSignature(loader)
             }
             mutableSignature.value = signature
-            mutableState.value = FlashReadState.Idle
+            mutableState.value = FlashState.Idle
         } catch (e: CancellationException) {
-            mutableState.value = FlashReadState.InfoFailed(FirmwareFailure.Operation)
+            mutableState.value = FlashState.InfoFailed(FirmwareFailure.Operation)
             throw e
         } catch (e: FirmwareConnectionException) {
-            mutableState.value = FlashReadState.InfoFailed(e.stage)
+            mutableState.value = FlashState.InfoFailed(e.stage)
         } catch (_: Exception) {
-            mutableState.value = FlashReadState.InfoFailed(FirmwareFailure.Operation)
-        } finally {
-            readingDevice = null
-            readJob = null
+            mutableState.value = FlashState.InfoFailed(FirmwareFailure.Operation)
         }
     }
 
     fun reconcileAttachments(devices: List<UsbDevice>) {
-        val device = readingDevice ?: return
-        if (devices.none { usb.samePhysicalDevice(it, device) }) readJob?.cancel()
+        val device = activeDevice ?: return
+        if (devices.none { usb.samePhysicalDevice(it, device) }) activeJob?.cancel()
     }
 
     suspend fun readAndSave(device: UsbDevice, resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat, mode: BootLoaderStartMode = BootLoaderStartMode.Software) {
-        mutableMode.value = mode
-        readingDevice = device
-        readJob = currentCoroutineContext().job
-        mutableState.value = FlashReadState.Reading(0)
         val image = try {
-            connection.withBootLoader(device, mode, { mutableMode.value = it }) { loader ->
+            withLoader(device, mode, FlashState.Reading(0)) { loader ->
                 readPages(loader) { mutableState.value = it }
             }
         } catch (e: CancellationException) {
-            mutableState.value = FlashReadState.ReadFailed
+            mutableState.value = FlashState.ReadFailed
             throw e
         } catch (e: FirmwareConnectionException) {
-            mutableState.value = FlashReadState.ConnectionFailed(e.stage)
+            mutableState.value = FlashState.ConnectionFailed(e.stage)
             return
         } catch (_: Exception) {
-            mutableState.value = FlashReadState.ReadFailed
+            mutableState.value = FlashState.ReadFailed
             return
-        } finally {
-            readingDevice = null
-            readJob = null
         }
         saveDump(resolver, uri, format, image)
+    }
+
+    suspend fun write(device: UsbDevice, mode: BootLoaderStartMode, file: FirmwareFileResult.Valid) {
+        if (file !== selectedFile || unsavedImage != null || mutableState.value is FlashState.Active) return
+        try {
+            withLoader(device, mode, FlashState.Opening) { loader ->
+                writePages(loader, file) { mutableState.value = FlashState.Writing(it) }
+                if (mutableMode.value == BootLoaderStartMode.Software) mutableState.value = FlashState.Exiting
+            }
+            mutableState.value = FlashState.Written
+        } catch (e: Exception) {
+            mutableState.value = interruptedWrite(mutableState.value)
+            if (e is CancellationException) throw e
+        }
     }
 
     suspend fun retrySave(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat) {
@@ -123,23 +159,46 @@ internal class FirmwareFlashSession @Inject constructor(
     }
 
     internal suspend fun saveDump(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat, image: ByteArray) {
-        mutableState.value = FlashReadState.Saving
+        mutableState.value = FlashState.Saving
         if (files.save(resolver, uri, image, format)) {
             unsavedImage = null
-            mutableState.value = FlashReadState.Saved
+            mutableState.value = FlashState.Saved
         } else {
             unsavedImage = image
-            mutableState.value = FlashReadState.SaveFailed
+            mutableState.value = FlashState.SaveFailed
         }
     }
 
     companion object {
-        internal suspend fun readPages(loader: BootLoader, progress: (FlashReadState) -> Unit): ByteArray {
+        internal fun interruptedWrite(state: FlashState): FlashState = when (state) {
+            FlashState.Opening -> FlashState.WriteFailed(FirmwareFailure.Open)
+            FlashState.Starting -> FlashState.WriteFailed(FirmwareFailure.Start)
+            FlashState.Exiting -> FlashState.WriteFailed(FirmwareFailure.Exit, BootLoader.APPLICATION_PAGES)
+            is FlashState.Writing -> if (state.pages == BootLoader.APPLICATION_PAGES) FlashState.Written
+                else FlashState.WriteFailed(FirmwareFailure.Operation, state.pages)
+            else -> state
+        }
+
+        internal suspend fun writePages(loader: BootLoader, file: FirmwareFileResult.Valid, progress: (Int) -> Unit) {
+            val bytes = file.preparedBytes()
+            require(bytes.size == BootLoader.PAGE_SIZE * BootLoader.PAGE_COUNT)
+            currentCoroutineContext().ensureActive()
+            // !P erases the page before the loader receives the payload or acknowledges it.
+            progress(0)
+            for (page in 0 until BootLoader.APPLICATION_PAGES) {
+                currentCoroutineContext().ensureActive()
+                val offset = page * BootLoader.PAGE_SIZE
+                loader.writePage(page, bytes.copyOfRange(offset, offset + BootLoader.PAGE_SIZE))
+                progress(page + 1)
+            }
+        }
+
+        internal suspend fun readPages(loader: BootLoader, progress: (FlashState) -> Unit): ByteArray {
             val bytes = ByteArray(BootLoader.PAGE_SIZE * BootLoader.PAGE_COUNT)
             for (page in 0 until BootLoader.PAGE_COUNT) {
                 currentCoroutineContext().ensureActive()
                 loader.readPage(page).copyInto(bytes, page * BootLoader.PAGE_SIZE)
-                progress(FlashReadState.Reading(page + 1))
+                progress(FlashState.Reading(page + 1))
             }
             return bytes
         }

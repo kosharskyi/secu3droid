@@ -28,8 +28,15 @@ internal class FirmwareConnectionException(val stage: FirmwareFailure, cause: Ex
 @Singleton
 internal class UsbFirmwareConnection @Inject constructor(private val transport: UsbSerialTransport) {
     /** The caller owns the operation until the block returns. No implicit ECU restart on failure. */
-    suspend fun <T> withBootLoader(device: UsbDevice, mode: BootLoaderStartMode = BootLoaderStartMode.Software, onMode: (BootLoaderStartMode) -> Unit = {}, operation: suspend (BootLoader) -> T): T =
+    suspend fun <T> withBootLoader(
+        device: UsbDevice,
+        mode: BootLoaderStartMode,
+        onMode: (BootLoaderStartMode) -> Unit,
+        onOpened: () -> Unit = {},
+        operation: suspend (BootLoader) -> T,
+    ): T =
         withPort({ install -> transport.open(device, install) }, transport::close) { port ->
+            onOpened()
             val read: (ByteArray, Int) -> Int = { buffer, timeout -> port.read(buffer, timeout) }
             fun send(bytes: ByteArray) = transport.write(port, bytes)
             val actualMode = firmwareStage(FirmwareFailure.Start) {
@@ -151,8 +158,8 @@ internal class UsbFirmwareConnection @Inject constructor(private val transport: 
                 val encoded = PacketReceiver.escapeTx(frame + crc[1] + crc[0]) + 0x0d
                 send(encoded.map(Int::toByte).toByteArray())
             }
-            suspend fun awaitPacket(match: (InputPacket) -> Boolean): InputPacket {
-                val deadline = System.nanoTime() + 5_000_000_000L
+            suspend fun awaitPacket(seconds: Long, match: (InputPacket) -> Boolean): InputPacket {
+                val deadline = System.nanoTime() + seconds * 1_000_000_000L
                 val buffer = ByteArray(1024)
                 while (System.nanoTime() < deadline) {
                     currentCoroutineContext().ensureActive()
@@ -171,12 +178,13 @@ internal class UsbFirmwareConnection @Inject constructor(private val transport: 
             }
             currentCoroutineContext().ensureActive()
             packet(ChangeModePacket.getPacket(Task.Secu3ReadFirmwareInfo).pack())
-            val firmware = awaitPacket { it is FirmwareInfoPacket }
+            val firmware = awaitPacket(5) { it is FirmwareInfoPacket }
             if (firmware is OpCompNc) return BootLoaderStartMode.Manual
             if (!(firmware as FirmwareInfoPacket).isATMEGA1284) throw IOException("Unsupported ECU platform")
             currentCoroutineContext().ensureActive()
             packet(intArrayOf('i'.code, 'l'.code))
-            val confirmation = awaitPacket { it is OpCompNc && it.isBootLoaderConfirmation }
+            delay(100)
+            val confirmation = awaitPacket(8) { it is OpCompNc && it.isBootLoaderConfirmation }
             if (confirmation is OpCompNc && confirmation.isManualBootLoaderStart) {
                 return BootLoaderStartMode.Manual
             }

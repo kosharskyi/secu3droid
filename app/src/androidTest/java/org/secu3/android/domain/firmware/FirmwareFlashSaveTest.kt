@@ -25,9 +25,9 @@ class FirmwareFlashSaveTest {
             val session = FirmwareFlashSession(UsbFirmwareConnection(transport), image, transport)
             session.saveDump(context.contentResolver, Uri.parse("content://missing.firmware.test/output"),
                 FirmwareExportFormat.Hex, bytes)
-            assertEquals(FlashReadState.SaveFailed, session.state.value)
+            assertEquals(FlashState.SaveFailed, session.state.value)
             session.retrySave(context.contentResolver, Uri.fromFile(file), FirmwareExportFormat.Bin)
-            assertEquals(FlashReadState.Saved, session.state.value)
+            assertEquals(FlashState.Saved, session.state.value)
             assertArrayEquals(bytes, file.readBytes())
             assertFalse(image.save(context.contentResolver, Uri.fromFile(file), bytes.copyOf(256), FirmwareExportFormat.Bin))
             assertArrayEquals(bytes, file.readBytes())

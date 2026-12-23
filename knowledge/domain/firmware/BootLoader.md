@@ -4,7 +4,7 @@ For ATmega1284 the loader reads 512 pages of 256 bytes and writes only pages 0 t
 
 ## Exiting the loader starts the application
 
-Send the exit command only on an explicit successful operation. Closing the USB port after an error leaves the loader running. The caller must verify written pages before requesting exit.
+Send the exit command only on an explicit successful operation. Closing the USB port after an error leaves the loader running. Each written page must receive a matching XOR reply before the one software exit request. A manual session always leaves the loader running.
 
 ## The loader has a separate byte protocol
 
@@ -25,3 +25,7 @@ Manager skips both software entry and exit when BL is started manually. A valid 
 ## Manual reads start directly with the requested operation
 
 Manager can read FLASH without requesting the boot signature. A manual session therefore starts with the page command, even if a signature cannot be read. The information action explicitly requests the signature once. Software sessions verify the MCU platform from the normal firmware response. Both modes request the signature only when the information action is selected. The signature must contain printable text.
+
+## The software entry acknowledgement can take eight seconds
+
+The firmware-info wait and boot confirmation have different deadlines. Manager waits 100 ms after the entry command, allows eight seconds for confirmation and waits another 100 ms after confirmation.

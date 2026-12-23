@@ -13,3 +13,7 @@ A failure can leave an empty or incomplete document. Its provenance cannot be es
 ## A manual read does not require a signature
 
 The loader may return invalid signature bytes while still serving FLASH pages. Manual reads issue page requests directly and leave the loader running.
+
+## Zero acknowledged pages can still mean erased FLASH
+
+The loader starts erasing on `!P` before receiving the payload. Once programming starts, cancellation or disconnect can leave incomplete FLASH even with zero acknowledged pages. Progress counts only verified XOR replies, including all-FF pages. There is no separate readback. The final application page at `!P1F7` includes the prepared CRC. All 504 acknowledgements followed by a missing software exit confirmation must be reported separately from partial programming.

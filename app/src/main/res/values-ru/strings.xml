@@ -546,6 +546,16 @@
     <string name="firmware_clear_file">Сбросить выбор</string>
     <string name="firmware_read">Считать прошивку</string>
     <string name="firmware_write">Записать прошивку</string>
+    <string name="firmware_write_question">Записать прошивку?</string>
+    <string name="firmware_confirm_write">Записать</string>
+    <string name="firmware_full_write">Полная запись заменит программный код и все калибровки во FLASH.</string>
+    <string name="firmware_opening">Открываем USB-соединение…</string>
+    <string name="firmware_starting">Подготовка загрузчика…</string>
+    <string name="firmware_writing">Запись FLASH…</string>
+    <string name="firmware_exiting">Выход из загрузчика…</string>
+    <string name="firmware_written">FLASH записана</string>
+    <string name="firmware_write_partial">Запись прервана. Загрузчик подтвердил %1$d из %2$d страниц. Прошивка может быть неполной. Не запускайте двигатель.</string>
+    <string name="firmware_write_exit_failed">Все страницы подтверждены. Выход из загрузчика не подтверждён. Повторная запись FLASH не требуется.</string>
     <string name="firmware_invalid_file">Некорректный или неподдерживаемый файл прошивки</string>
     <string name="firmware_version">Версия %1$s</string>
     <string name="firmware_unreadable">Не удалось прочитать выбранный файл</string>
