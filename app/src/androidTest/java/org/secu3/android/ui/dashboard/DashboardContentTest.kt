@@ -1,5 +1,8 @@
 package org.secu3.android.ui.dashboard
 
+import org.secu3.android.domain.dashboard.DashboardBand
+import org.secu3.android.domain.dashboard.DashboardLimit
+import org.secu3.android.domain.dashboard.DashboardLimits
 import org.secu3.android.domain.dashboard.DashboardScaleRange
 import org.secu3.android.ui.sensors.models.GaugeScale
 import android.content.ContextWrapper
@@ -718,6 +721,95 @@ class DashboardContentTest {
         high.performTextReplacement("97,5")
         compose.onNodeWithTag("dashboard-limits-apply").performClick()
         compose.runOnIdle { assertEquals(97.5f, changes.single().limits?.rules?.first()?.threshold) }
+    }
+
+    @Test
+    fun dialLimitsReplaceFactoryZonesAndResetAcrossStyles() {
+        val warning = 0xffff00ffL
+        val critical = 0xff00ffffL
+        val normal = 0xff247447L
+        val limits = DashboardLimits(listOf(
+            DashboardLimit(DashboardBand.High, 100f, warning),
+            DashboardLimit(DashboardBand.CriticalHigh, 140f, critical),
+        ), highlightValue = false, highlightBackground = true)
+        val speed = DashboardLayout.factory().elements.single { it.id == "right" }.copy(
+            bounds = DashboardBounds(0f, 0f, 1f, 1f), limits = limits,
+        )
+        var dial by mutableStateOf(speed)
+        var packet by mutableStateOf(SensorsPacket(speed = 60f))
+        compose.setContent {
+            SecuComposeTheme(false) {
+                DashboardCanvas(
+                    DashboardLayout(listOf(dial)), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    Modifier.fillMaxSize(), telemetry = DashboardTelemetry(packet, Connected),
+                )
+            }
+        }
+        fun image() = compose.onNodeWithTag("dashboard-element-right").captureToImage().asAndroidBitmap()
+        fun contains(color: Long): Boolean {
+            val bitmap = image()
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            return color.toInt() in pixels
+        }
+        assertTrue(contains(normal))
+        compose.runOnIdle { packet = SensorsPacket(speed = 99.9f) }
+        assertFalse(contains(warning))
+        compose.runOnIdle { packet = SensorsPacket(speed = 100f) }
+        for (style in DashboardGaugeStyle.entries) {
+            compose.runOnIdle { dial = speed.copy(gaugeStyle = style) }
+            if (style == DashboardGaugeStyle.Classic) {
+                val bitmap = image()
+                assertEquals(warning.toInt(), bitmap.getPixel(bitmap.width / 2, bitmap.height / 2))
+            } else {
+                assertTrue(style.name, contains(warning))
+            }
+        }
+        compose.runOnIdle {
+            dial = speed
+            packet = SensorsPacket(speed = 140f)
+        }
+        assertTrue(contains(critical))
+        compose.runOnIdle {
+            dial = speed.copy(limits = null)
+            packet = SensorsPacket(speed = 60f)
+        }
+        assertFalse(contains(normal))
+        compose.runOnIdle {
+            dial = speed.copy(gauge = GaugeType.RPM, limits = DashboardLimits(listOf(
+                DashboardLimit(DashboardBand.High, 5000f, warning),
+            )))
+            packet = SensorsPacket(rpm = 4000)
+        }
+        assertTrue(contains(normal))
+        compose.runOnIdle { packet = SensorsPacket(rpm = 5000) }
+        assertTrue(contains(warning))
+    }
+
+    @Test
+    fun selectedCardMovesAsAGroupUntilATapSelectsItsValue() {
+        val layout = DashboardLayout.factory()
+        var selection by mutableStateOf(setOf("coolant"))
+        var moved: String? = null
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(
+                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    selection = selection, onSelect = { selection = setOfNotNull(it) },
+                    onTransform = { id, _ -> moved = id },
+                )
+            }
+        }
+        val canvas = compose.onNodeWithTag("dashboard-canvas")
+        fun drag() = canvas.performTouchInput {
+            swipe(Offset(width * .186f, height * .897f), Offset(width * .186f, height * .75f))
+        }
+        drag()
+        compose.runOnIdle { assertEquals("coolant", moved) }
+        canvas.performTouchInput { click(Offset(width * .186f, height * .897f)) }
+        compose.runOnIdle { assertEquals(setOf("coolant-value"), selection) }
+        drag()
+        compose.runOnIdle { assertEquals("coolant-value", moved) }
     }
 
     @Test

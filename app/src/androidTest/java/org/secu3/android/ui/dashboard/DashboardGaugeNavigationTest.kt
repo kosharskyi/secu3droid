@@ -367,6 +367,29 @@ class DashboardGaugeNavigationTest {
     }
 
     @Test
+    fun factoryCardFontsCanBeReducedWithoutUngrouping() {
+        openEditor()
+        val canvas = composeRule.onNodeWithTag("dashboard-canvas")
+        val font = composeRule.onNodeWithTag("dashboard-field-font")
+        for (id in listOf("coolant", "voltage", "fuel")) {
+            val value = composeRule.onNodeWithTag("dashboard-element-$id-value")
+            val point = value.fetchSemanticsNode().boundsInRoot.center - canvas.fetchSemanticsNode().boundsInRoot.topLeft
+            repeat(2) { canvas.performTouchInput { click(point) } }
+            composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+            composeRule.onNodeWithTag("dashboard-properties-tab-1").performClick()
+            font.performScrollTo().assertTextContains("%.1f".format(27f))
+            composeRule.onNodeWithTag("dashboard-minus-font").performScrollTo().performClick()
+            font.assertTextContains("%.1f".format(26f))
+            composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+        }
+        action("undo").performClick()
+        action("redo").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        composeRule.onNodeWithTag("dashboard-properties-tab-1").performClick()
+        font.performScrollTo().assertTextContains("%.1f".format(26f))
+    }
+
+    @Test
     fun sliderDragIsOneUndoAndInvalidWidthLeavesBoundsIntact() {
         openDialProperties()
         composeRule.onNodeWithTag("dashboard-properties-tab-2").performClick()

@@ -115,6 +115,9 @@ class DashboardLayoutRepositoryTest {
                 val lamp = factory.elements.first { it.id == "check-engine" }.copy(customIcon = retained, tintIcon = false)
                 expected = factory.copy(fuelAverageSeconds = 30).change(lamp).layer(setOf("lock"), forward = false)
                     .addReadout(DashboardSource(GaugeType.CONSUMED_FUEL, trip = true)).first
+                for (id in listOf("coolant-value", "voltage-value", "fuel-value")) {
+                    expected = expected.change(expected.elements.single { it.id == id }.copy(fontSize = 12f))
+                }
                 val fuel = expected.elements.single { it.id == "fuel-value" }
                 expected = expected.change(fuel.copy(decimalPlaces = 0, limits = DashboardLimits(
                     listOf(DashboardLimit(DashboardBand.Low, 7.5f, 0xffcc8833)), highlightBackground = true,
