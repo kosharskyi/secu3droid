@@ -624,9 +624,12 @@ private fun DashboardLayer(
     val override = rule.color?.takeIf { hasCondition }?.let(::Color)
     val card = children.singleOrNull { it.numeric }?.takeIf { it.limits != null && it.isVisible(preview ?: telemetry.condition(it)) }
     val target = card ?: element
-    val value = if (target.numeric) dashboardReading(target, catalog, telemetry, timingMode, preview) else null
+    val actual = if (target.numeric) dashboardReading(target, catalog, telemetry, timingMode, preview) else null
     val limits = target.limits
-    val match = limits?.match(value)
+    val match = limits?.match(actual)
+    val value = if (preview == null && target.window != null) {
+        telemetry.value(target)?.let { catalog.displayValue(requireNotNull(target.gauge), it, timingMode) }
+    } else actual
     val alert = match?.let { dashboardLimitColor(it.band, it.color) }
     val severity = if (element.numeric && match != null) limitLabel(match.band) else null
     val highlight = alert?.takeIf { limits.highlightValue || (!hasIcon && !limits.highlightBackground) }
@@ -682,16 +685,16 @@ private fun DashboardLayer(
                         GaugeScale(gauge, presentation, timingMode, element.scaleRange)
                     } else null
                 }
-                val formatted = if (value != null && gauge != null) catalog.formatValue(gauge, value, element.decimalPlaces) else "—"
+                val formatted = if (value != null && gauge != null) catalog.formatValue(gauge, element.rounded(value), element.decimalPlaces) else "—"
                 val label = presentation?.let { stringResource(it.title) }.orEmpty()
                 val unit = presentation?.let { stringResource(it.units) }.orEmpty()
                 val fontSize = (element.fontSize * fontScale).sp
                 when (kind) {
                     DashboardKind.Dial -> if (scale != null) DashboardDial(
-                        element, scale, renderer, foreground, value, formatted, label, unit, fontScale, align, override ?: highlight,
+                        element, scale, renderer, foreground, value, formatted, label, unit, fontScale, align, override ?: highlight, actual,
                     )
                     DashboardKind.Bar, DashboardKind.Graph -> {
-                        val trace = source?.let { telemetry.history[it] }.orEmpty()
+                        val trace = telemetry.trace(element)
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = align) {
                             if (scale != null) {
                                 val scaleColor = element.instrumentColors?.scale?.takeIf { override == null }?.let(::Color)
@@ -913,6 +916,7 @@ internal fun DashboardDial(
     fontScale: Float,
     textAlignment: Alignment.Horizontal,
     highlight: Color? = null,
+    actual: Float? = value,
 ) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -925,13 +929,13 @@ internal fun DashboardDial(
     if (limits != null) {
         val normal = foreground ?: LocalSecuPalette.current.success
         ranges = rememberLimitRanges(scale, limits, normal)
-        active = limits.match(value)?.let { dashboardLimitColor(it.band, it.color) } ?: normal
+        active = limits.match(actual)?.let { dashboardLimitColor(it.band, it.color) } ?: normal
     } else {
         val sections = rememberGaugeRanges(scale)
         ranges = if (element.gaugeStyle == DashboardGaugeStyle.Sport && foreground != null) emptyList() else sections
         active = when (element.gaugeStyle) {
             DashboardGaugeStyle.Classic, DashboardGaugeStyle.ThinNeedle, DashboardGaugeStyle.PreciseArc -> colors.primary
-            else -> foreground ?: scale.sectionFor(value)?.let { sections[scale.sections.indexOf(it)].color } ?: colors.primary
+            else -> foreground ?: scale.sectionFor(actual)?.let { sections[scale.sections.indexOf(it)].color } ?: colors.primary
         }
     }
     val outsideLabels = element.gaugeStyle.hasOuterLabels

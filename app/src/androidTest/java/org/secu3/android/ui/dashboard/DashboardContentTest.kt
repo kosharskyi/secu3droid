@@ -269,6 +269,52 @@ class DashboardContentTest {
     }
 
     @Test
+    fun numericPropertiesSelectAverageAndRoundingIndependently() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val catalog = SensorPresentationCatalog()
+        val renderer = GaugeDialRenderer()
+        var item by mutableStateOf(DashboardElement("rpm", DashboardKind.Value, DashboardBounds(0f, 0f, 1f, 1f),
+            gauge = GaugeType.RPM))
+        compose.setContent {
+            SecuComposeTheme {
+                Box(Modifier.fillMaxSize()) {
+                    DashboardProperties(
+                        item, null, null, false, 0, {}, catalog, renderer,
+                        org.secu3.android.models.InjectionTimingMode.Default, false, { item = it },
+                        {}, {}, {}, {}, {}, {}, {}, {},
+                    )
+                }
+            }
+        }
+        fun choose(label: Int, option: String) {
+            compose.onNodeWithText(context.getString(label)).performScrollTo().performClick()
+            compose.onNodeWithText(option).performScrollTo().assertIsDisplayed().performClick()
+        }
+        choose(org.secu3.android.R.string.dashboard_editor_average, "2 " + context.getString(org.secu3.android.R.string.units_sec))
+        choose(org.secu3.android.R.string.dashboard_editor_rounding_step, "50")
+        compose.runOnIdle {
+            assertEquals(2000, item.averageMillis)
+            assertEquals(50f, item.roundingStep)
+        }
+    }
+
+    @Test
+    fun rpmReadoutsUseIndependentProcessingOnTheSameCanvas() {
+        val raw = DashboardElement("rpm", DashboardKind.Value, DashboardBounds(0f, 0f, .5f, .5f), gauge = GaugeType.RPM)
+        val processed = raw.copy(id = "average", bounds = raw.bounds.copy(x = .5f), averageMillis = 300, roundingStep = 50f)
+        val layout = DashboardLayout(listOf(raw, processed))
+        val telemetry = DashboardTelemetry(SensorsPacket(rpm = 941), Connected,
+            averages = mapOf(requireNotNull(processed.window) to org.secu3.android.domain.dashboard.DashboardAverage(823f, emptyList())))
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(), telemetry = telemetry)
+            }
+        }
+        compose.onNodeWithText("941").assertIsDisplayed()
+        compose.onNodeWithText("800").assertIsDisplayed()
+    }
+
+    @Test
     fun changingScaleIsOneUndoableEdit() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = Files.createTempDirectory(app.cacheDir.toPath(), "scale-editor").toFile()
@@ -285,7 +331,7 @@ class DashboardContentTest {
             )
             val original = withTimeout(5000) { editor.state.first { it.layout != null }.layout!! }
             val dial = original.elements.first { it.kind == DashboardKind.Dial }
-            val updated = dial.copy(scaleRange = DashboardScaleRange(0f, 45f))
+            val updated = dial.copy(scaleRange = DashboardScaleRange(0f, 45f), averageMillis = 300, roundingStep = 5f)
             compose.runOnIdle {
                 editor.change(updated)
                 editor.undo()

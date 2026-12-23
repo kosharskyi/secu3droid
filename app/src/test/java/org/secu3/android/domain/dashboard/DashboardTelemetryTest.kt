@@ -3,6 +3,8 @@ package org.secu3.android.domain.dashboard
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -65,10 +67,90 @@ class DashboardTelemetryTest {
         }
     }
 
+    private fun graph(gauge: GaugeType, millis: Int) = DashboardElement(
+        "$gauge-$millis", DashboardKind.Graph, DashboardBounds(0f, 0f, 1f, 1f), gauge = gauge, averageMillis = millis,
+    )
+
+    @Test
+    fun independentWindowsShareOnlyIdenticalSourcesAndKeepRawReadings() = runBlocking {
+        val fast = graph(GaugeType.RPM, 300)
+        val slow = graph(GaugeType.RPM, 1000)
+        val number = slow.copy(id = "number", kind = DashboardKind.Value, roundingStep = 50f)
+        val layout = DashboardLayout(listOf(fast, slow, number))
+        fun sample(time: Long, rpm: Int) = DashboardTelemetry(SensorsPacket(rpm = rpm), Connected, sampledAtMillis = time)
+        val samples = flowOf(sample(0, 600), sample(100, 900), sample(300, 970), sample(300, 970))
+        val last = DashboardTelemetrySession(layout).observe(samples, unusedCharts).toList().last()
+        assertEquals(2, last.averages.size)
+        assertEquals(970f, last.value(GaugeType.RPM))
+        assertEquals(935f, last.value(fast))
+        assertEquals(2470f / 3, last.value(number))
+        assertEquals(800f, number.rounded(requireNotNull(last.value(number))))
+        assertEquals(listOf(600f, 750f, 935f), last.trace(fast).map { it.value })
+        assertEquals(last.value(number), last.trace(slow).last().value)
+    }
+
+    @Test
+    fun stoppedCarBreaksOnlyPerDistanceTraceAndTripResetDropsPriorSamples() = runBlocking {
+        val perKm = graph(GaugeType.FUEL_CONSUMPTION, 1000)
+        val hourly = graph(GaugeType.FUEL_CONSUMPTION_HOURLY, 1000)
+        val trip = graph(GaugeType.DISTANCE, 1000).copy(trip = true)
+        fun sample(time: Long, speed: Float, flow: Float, start: Float): DashboardTelemetry {
+            val packet = SensorsPacket(speed = speed, distance = 10f).apply { inj_ffd = flow; inj_ffh = flow }
+            return DashboardTelemetry(packet, Connected, sampledAtMillis = time, trip = TripState(startKm = start).at(packet, null))
+        }
+        val samples = flowOf(sample(0, 20f, 9f, 0f), sample(100, 0f, 0f, 0f), sample(200, 5f, 3f, 10f))
+        val last = DashboardTelemetrySession(DashboardLayout(listOf(perKm, hourly, trip)))
+            .observe(samples, unusedCharts).toList().last()
+        assertEquals(listOf(9f, Float.NaN, 3f), last.trace(perKm).map { it.value })
+        assertEquals(4f, last.value(hourly))
+        assertEquals(0f, last.trace(trip).single().value)
+    }
+
+    @Test
+    fun thirtyLongWindowsExpireOldSamplesWithoutChartSubscriptions() = runBlocking {
+        val items = GaugeType.entries.take(30).map { graph(it, 60000).copy(kind = DashboardKind.Value) }
+        val samples = flow {
+            for (i in 0..600) emit(DashboardTelemetry(SensorsPacket(rpm = i), Connected, sampledAtMillis = i * 100L))
+        }
+        val last = DashboardTelemetrySession(DashboardLayout(items)).observe(samples, unusedCharts).last()
+        assertEquals(30, last.averages.size)
+        assertTrue(last.averages.values.all { it.trace.isEmpty() })
+        assertEquals(300.5f, last.value(items.first()))
+    }
+
+    @Test
+    fun constantPhaseKeepsTheUpperDialEndpoint() = runBlocking {
+        val item = graph(GaugeType.END_INJ_PHASE, 300)
+        val first = DashboardTelemetry(SensorsPacket(injTimEnd = 720f), Connected)
+        val samples = flowOf(first, first.copy(sampledAtMillis = 100))
+        val last = DashboardTelemetrySession(DashboardLayout(listOf(item))).observe(samples, unusedCharts).last()
+        assertEquals(720f, last.value(item))
+    }
+
+    @Test
+    fun injectionPhaseAveragesAcrossTheCycleBoundary() = runBlocking {
+        val item = graph(GaugeType.BEGIN_INJ_PHASE, 300)
+        val samples = flowOf(DashboardTelemetry(SensorsPacket(injTimBegin = 719f), Connected),
+            DashboardTelemetry(SensorsPacket(injTimBegin = 1f), Connected, sampledAtMillis = 100))
+        val result = DashboardTelemetrySession(DashboardLayout(listOf(item))).observe(samples, unusedCharts).toList().last()
+        assertEquals(0f, requireNotNull(result.value(item)), .001f)
+    }
+
+    @Test
+    fun reserveKeepsItsOwnWindowWhenTheGaugeRespondsFaster() = runBlocking {
+        val fuel = graph(GaugeType.FUEL_LEVEL, 300)
+        val layout = DashboardLayout(listOf(fuel), fuelAverageSeconds = 5)
+            .add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve).first
+        val last = DashboardTelemetrySession(layout)
+            .observe(flowOf(fuelSample(0, 12f), fuelSample(500, 2f)), unusedCharts).last()
+        assertEquals(2f, last.value(fuel))
+        assertEquals(DashboardCondition.Inactive, last.condition(layout.elements.last()))
+    }
+
     @Test
     fun fuelAverageUsesOnlyNewSamplesAndKeepsGraphAndReserveInSync() = runBlocking {
-        val fuel = DashboardSource(GaugeType.FUEL_LEVEL)
-        val layout = DashboardLayout(fuelAverageSeconds = 5).add(DashboardKind.Graph, null, fuel).first
+        val fuel = graph(GaugeType.FUEL_LEVEL, 5000)
+        val layout = DashboardLayout(listOf(fuel), fuelAverageSeconds = 5)
             .add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve).first
         val lamp = layout.elements.last()
         val first = fuelSample(0, 8f)
@@ -79,27 +161,28 @@ class DashboardTelemetryTest {
         assertEquals(listOf(8f, 5f, 5f, 6f, 10f / 3f, 7f), readings.map { it.value(fuel) })
         assertEquals(DashboardCondition.Active, readings[1].condition(lamp))
         assertEquals(DashboardCondition.Inactive, readings[3].condition(lamp))
-        assertEquals(2f, readings[1].packet?.ftls)
+        assertEquals(2f, readings[1].value(GaugeType.FUEL_LEVEL))
+        assertEquals(1, readings[1].averages.size)
         for (reading in readings) {
             assertEquals(1234f, reading.value(GaugeType.RPM))
-            assertEquals(reading.value(fuel), reading.history.getValue(fuel).last().value)
+            assertEquals(reading.value(fuel), reading.trace(fuel).last().value)
         }
-        assertEquals(2, readings[2].history.getValue(fuel).size)
-        assertEquals(1, readings.last().history.getValue(fuel).size)
+        assertEquals(2, readings[2].trace(fuel).size)
+        assertEquals(1, readings.last().trace(fuel).size)
     }
 
     @Test
     fun averagedFuelGraphAndRawRpmGraphKeepIndependentTraces() = runBlocking {
-        val fuel = DashboardSource(GaugeType.FUEL_LEVEL)
+        val fuel = graph(GaugeType.FUEL_LEVEL, 10000)
         val rpm = DashboardSource(GaugeType.RPM)
-        val layout = DashboardLayout(fuelAverageSeconds = 10).add(DashboardKind.Graph, null, fuel).first
+        val layout = DashboardLayout(listOf(fuel), fuelAverageSeconds = 10)
             .add(DashboardKind.Graph, null, rpm).first
         val charts = SensorChartSession(flowOf(Connected), { flowOf(SensorsPacket(ftls = 99f, rpm = 2500)) }, System::nanoTime)
         val samples = flowOf(fuelSample(0, 10f), fuelSample(100, 6f))
         val reading = withTimeout(2000) {
             DashboardTelemetrySession(layout).observe(samples, charts).first { !it.history[rpm].isNullOrEmpty() }
         }
-        assertEquals(listOf(10f, 8f), reading.history.getValue(fuel).map { it.value })
+        assertEquals(listOf(10f, 8f), reading.trace(fuel).map { it.value })
         assertEquals(2500f, reading.history.getValue(rpm).single().value)
     }
 
@@ -110,13 +193,14 @@ class DashboardTelemetryTest {
         val raw = flowOf(start, next)
         assertEquals(listOf(start, next), DashboardTelemetrySession(DashboardLayout()).observe(raw, unusedCharts).toList())
         for (seconds in listOf(5, 10, 30, 60)) {
-            val session = DashboardTelemetrySession(DashboardLayout(fuelAverageSeconds = seconds))
+            val fuel = graph(GaugeType.FUEL_LEVEL, seconds * 1000)
+            val session = DashboardTelemetrySession(DashboardLayout(listOf(fuel)))
             val stream = flowOf(start, next, fuelSample(seconds * 1000L, 12f),
                 next.copy(connection = Disconnected), fuelSample(61000, 4f),
                 next.copy(firmware = FirmwareInfoPacket(options = 1 shl 17)), fuelSample(62000, 10f),
                 DashboardTelemetry(), fuelSample(63000, 0f))
             assertEquals(listOf(0f, 6f, 12f, null, 4f, null, 10f, null, 0f),
-                session.observe(stream, unusedCharts).toList().map { it.value(GaugeType.FUEL_LEVEL) })
+                session.observe(stream, unusedCharts).toList().map { it.value(fuel) })
         }
     }
 

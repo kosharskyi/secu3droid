@@ -18,11 +18,17 @@ The built-in coolant, oil temperature and voltage warnings use the fixed bands e
 
 Unlike a numeric low band, reserve activates at equality. Use the layer's own threshold even when the same layer displays a different gauge. A missing threshold means 5 L, while an explicit zero must survive a save and reload. SECU-3T has no fuel reading. On supported firmware, an unassigned FTLS input sends the same zero as an empty tank (measure.c), so the lamp must remain opt-in.
 
-## Count each dashboard fuel sample once
+## Count each dashboard sample once per source and averaging interval
 
 Stamp the packet before combining it with settings, connection, warning and trip-timeout updates. Otherwise those emissions overweight the last reading, and equal consecutive packets can collapse in StateFlow. The moving average uses the dashboard's 100 ms samples in the interval (now − duration, now]. Start with the first available reading and discard the window on loss of data or collection.
 
-When averaging is enabled, the fuel trace records the same averages as the readout and reserve lamp. Its 10-second visible history is independent of the averaging window, which may span 60 seconds. Other graphs still use the full packet stream.
+Include the trip flag in the source. Reset only trip windows when the baseline changes, even if the packet timestamp has stayed the same. A reserve lamp can be the only consumer of a fuel window. It shares the numeric reading only when both intervals match.
+
+Averaged graphs use the same 100 ms samples as their readouts. Their 10-second visible history is independent of the averaging interval, which may span 60 seconds. Unfiltered graphs still use the full packet stream, including when another graph averages that source.
+
+## Injection timing wraps once per 720 degrees
+
+Average the unit vectors in ECU coordinates before applying the selected display convention. At opposite phases use the latest sample because the mean direction is undefined. A steady 720° must stay at the upper endpoint of the dial even though it represents the same direction as zero.
 
 ## Speed conditions compare the unrounded vehicle speed in km/h
 

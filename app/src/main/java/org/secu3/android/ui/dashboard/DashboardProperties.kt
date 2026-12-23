@@ -298,6 +298,20 @@ private fun DataProperties(
     ) {
         DashboardSourceField(catalog, gauges = true, element, onChange)
         if (element.numeric) element.source?.let { source ->
+            val off = stringResource(R.string.sensors_status_accessibility_off)
+            val seconds = stringResource(R.string.units_sec)
+            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+            val numbers = remember(locale) { java.text.NumberFormat.getNumberInstance(locale) }
+            Choice(
+                stringResource(R.string.dashboard_editor_average),
+                DashboardElement.AVERAGE_MILLIS, element.averageMillis,
+                { if (it == 0) off else "${numbers.format(it / 1000.0)} $seconds" }, emptyLabel = off,
+            ) { onChange(element.copy(averageMillis = it)) }
+            Choice(
+                stringResource(R.string.dashboard_editor_rounding_step),
+                listOf(null) + DashboardElement.ROUNDING_STEPS, element.roundingStep,
+                { it?.let { step -> numbers.format(step) } ?: off }, emptyLabel = off,
+            ) { onChange(element.copy(roundingStep = it)) }
             val auto = stringResource(R.string.dashboard_editor_auto)
             Choice(
                 stringResource(R.string.dashboard_editor_decimal_places),
@@ -545,7 +559,7 @@ private fun StylePicker(
                         CompositionLocalProvider(LocalDensity provides Density(density.density * .4f)) {
                             DashboardDial(
                                 element.copy(gaugeStyle = style, showDialTitle = false, fontSize = 26f, unitFontSize = 12f),
-                                scale, renderer, null, sample, catalog.formatValue(gauge, sample, element.decimalPlaces), "",
+                                scale, renderer, null, sample, catalog.formatValue(gauge, element.rounded(sample), element.decimalPlaces), "",
                                 stringResource(presentation.units), 1f, Alignment.CenterHorizontally,
                             )
                         }

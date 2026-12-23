@@ -4,6 +4,7 @@ import androidx.annotation.Keep
 import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
+import java.math.RoundingMode
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.round
@@ -99,9 +100,23 @@ data class DashboardElement(
     val fuelReserveLitres: Float? = null,
     val speedThresholdKmh: Int? = null,
     val decimalPlaces: Int? = null,
+    val averageMillis: Int? = 0,
+    val roundingStep: Float? = null,
     val scaleRange: DashboardScaleRange? = null,
     val instrumentColors: DashboardInstrumentColors? = null,
 ) {
+    internal val window: DashboardWindow?
+        get() {
+            val millis = averageMillis ?: return null
+            if (!numeric || millis == 0) return null
+            return source?.let { DashboardWindow(it, millis) }
+        }
+
+    fun rounded(value: Float): Float {
+        val step = roundingStep?.toBigDecimal() ?: return value
+        return value.toBigDecimal().divide(step, 0, RoundingMode.HALF_UP).multiply(step).toFloat()
+    }
+
     val readingColor: Long? get() = if (instrumentColors == null) foreground else instrumentColors.value
 
     val speedThreshold: Int get() = speedThresholdKmh ?: 5
@@ -168,6 +183,8 @@ data class DashboardElement(
     }
 
     companion object {
+        val AVERAGE_MILLIS = listOf(0, 300, 500, 1000, 2000, 3000, 5000, 10000, 30000, 60000)
+        val ROUNDING_STEPS = listOf(.001f, .005f, .01f, .05f, .1f, .5f, 1f, 5f, 10f, 25f, 50f, 100f)
         val DECIMAL_PLACES = 0..3
         val SPEED_THRESHOLD_RANGE = 1..250
         val FUEL_RESERVE_RANGE = 0f..100f
@@ -249,6 +266,8 @@ data class DashboardLayout(
                 corner = element.corner.takeIf(Float::isFinite)?.coerceIn(0f, 100f) ?: it.corner,
                 padding = element.padding.takeIf(Float::isFinite)?.coerceIn(0f, 100f) ?: it.padding,
                 text = element.text.take(300),
+                averageMillis = if (element.numeric && element.source == it.source) element.averageMillis else 0,
+                roundingStep = if (element.numeric && element.source == it.source) element.roundingStep else null,
                 scaleRange = if (element.hasScale && element.source == it.source) element.scaleRange else null,
                 limits = if (element.numeric && element.source == it.source) element.limits else null,
             ) else it

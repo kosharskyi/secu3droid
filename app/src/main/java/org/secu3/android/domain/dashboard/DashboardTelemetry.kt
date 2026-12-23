@@ -10,6 +10,10 @@ import org.secu3.android.models.packets.input.SensorsPacket
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
 
+internal data class DashboardWindow(val source: DashboardSource, val millis: Int)
+
+internal data class DashboardAverage(val value: Float?, val trace: List<SensorChartSample>)
+
 internal data class DashboardTelemetry(
     val packet: SensorsPacket? = null,
     val connection: ConnectionState? = null,
@@ -18,15 +22,26 @@ internal data class DashboardTelemetry(
     val history: Map<DashboardSource, List<SensorChartSample>> = emptyMap(),
     val trip: TripState = TripState(),
     val sampledAtMillis: Long = 0L,
-    val averagedFuelLevel: Float? = null,
+    val averages: Map<DashboardWindow, DashboardAverage> = emptyMap(),
+    val reserveWindow: DashboardWindow? = null,
 ) {
     fun value(type: GaugeType): Float? {
         val current = packet?.takeIf { connection == Connected } ?: return null
-        return reading(type, current)?.let { if (type == GaugeType.FUEL_LEVEL) averagedFuelLevel ?: it else it }
+        return reading(type, current)
     }
 
     fun value(source: DashboardSource): Float? =
         if (source.trip) trip.value(source.gauge).takeIf { connection == Connected } else value(source.gauge)
+
+    fun value(element: DashboardElement): Float? {
+        val window = element.window ?: return element.source?.let(::value)
+        return averages[window]?.value
+    }
+
+    fun trace(element: DashboardElement): List<SensorChartSample> {
+        val window = element.window ?: return history[element.source].orEmpty()
+        return averages[window]?.trace.orEmpty()
+    }
 
     private fun inBand(gauge: GaugeType, band: DashboardBand): Boolean? =
         value(gauge)?.let { DashboardLimits.defaults(gauge)?.match(it)?.band == band }
@@ -43,7 +58,10 @@ internal data class DashboardTelemetry(
             DashboardSignal.HotOil -> inBand(GaugeType.OTS, DashboardBand.High)
             DashboardSignal.CriticalOilTemperature -> inBand(GaugeType.OTS, DashboardBand.CriticalHigh)
             DashboardSignal.SpeedThreshold -> value(GaugeType.VEHICLE_SPEED)?.let { it >= element.speedThreshold }
-            DashboardSignal.FuelReserve -> value(GaugeType.FUEL_LEVEL)?.let { it <= element.reserveThreshold }
+            DashboardSignal.FuelReserve -> {
+                val level = if (reserveWindow == null) value(GaugeType.FUEL_LEVEL) else averages[reserveWindow]?.value
+                level?.let { it <= element.reserveThreshold }
+            }
             DashboardSignal.Knock -> value(GaugeType.KNOCK_RETARD)?.let { it > 0f }
             null -> element.indicator?.let { type -> data?.let { indicator(type, it) } }
         }

@@ -59,7 +59,9 @@
     <string name="dashboard_editor_unavailable">Недоступний</string>
     <string name="dashboard_editor_visible">Показувати в цьому стані</string>
     <string name="dashboard_editor_state_color">Колір стану</string>
-    <string name="dashboard_fuel_average">Усереднення рівня пального</string>
+    <string name="dashboard_fuel_average">Усереднення для індикатора резерву пального</string>
+    <string name="dashboard_editor_average">Усереднення</string>
+    <string name="dashboard_editor_rounding_step">Крок округлення</string>
     <string name="dashboard_scale_range">Діапазон шкали</string>
     <string name="dashboard_scale_min">Мінімум</string>
     <string name="dashboard_scale_max">Максимум</string>

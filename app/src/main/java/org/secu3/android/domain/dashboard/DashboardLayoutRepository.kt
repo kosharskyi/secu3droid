@@ -201,7 +201,14 @@ class DashboardLayoutRepository @Inject constructor(
     }
 
     private fun decode(json: String): DashboardLayout = try {
-        gson.fromJson(json, DashboardLayout::class.java).also(::validate)
+        val layout = gson.fromJson(json, DashboardLayout::class.java)
+        // Gson skips DashboardElement's constructor for older documents. Explicit zero must survive reload.
+        layout.copy(elements = layout.elements.map { element ->
+            if (element.averageMillis != null) element else element.copy(
+                averageMillis = if (element.numeric && element.gauge == GaugeType.FUEL_LEVEL)
+                    layout.fuelAverageSeconds * 1000 else 0,
+            )
+        }).also(::validate)
     } catch (failure: RuntimeException) {
         throw InvalidDashboardLayout(failure)
     }
@@ -219,6 +226,9 @@ class DashboardLayoutRepository @Inject constructor(
                 element.gauge == GaugeType.CONSUMED_FUEL || element.gauge == GaugeType.FUEL_CONSUMPTION)
             require(element.icon in DashboardIcon.entries && element.alignment in DashboardAlignment.entries)
             require(element.text.length <= 300)
+            require(element.averageMillis == 0 || (element.numeric && element.source != null &&
+                element.averageMillis in DashboardElement.AVERAGE_MILLIS))
+            element.roundingStep?.let { require(element.numeric && element.source != null && it in DashboardElement.ROUNDING_STEPS) }
             element.decimalPlaces?.let { require(element.numeric && it in DashboardElement.DECIMAL_PLACES) }
             element.speedThresholdKmh?.let { require(it in DashboardElement.SPEED_THRESHOLD_RANGE) }
             element.fuelReserveLitres?.let { require(it in DashboardElement.FUEL_RESERVE_RANGE) }

@@ -59,7 +59,9 @@
     <string name="dashboard_editor_unavailable">Недоступен</string>
     <string name="dashboard_editor_visible">Показывать в этом состоянии</string>
     <string name="dashboard_editor_state_color">Цвет состояния</string>
-    <string name="dashboard_fuel_average">Усреднение уровня топлива</string>
+    <string name="dashboard_fuel_average">Усреднение для индикатора резерва топлива</string>
+    <string name="dashboard_editor_average">Усреднение</string>
+    <string name="dashboard_editor_rounding_step">Шаг округления</string>
     <string name="dashboard_scale_range">Диапазон шкалы</string>
     <string name="dashboard_scale_min">Минимум</string>
     <string name="dashboard_scale_max">Максимум</string>

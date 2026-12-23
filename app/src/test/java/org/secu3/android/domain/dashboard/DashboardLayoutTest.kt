@@ -11,6 +11,28 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardLayoutTest {
     @Test
+    fun roundingUsesDecimalStepsAndTiesAwayFromZero() {
+        val item = DashboardElement("rpm", DashboardKind.Value, DashboardBounds(0f, 0f, .5f, .5f), gauge = GaugeType.RPM)
+        assertEquals(825f, item.rounded(825f))
+        assertEquals(850f, item.copy(roundingStep = 50f).rounded(825f))
+        assertEquals(-15f, item.copy(roundingStep = 5f).rounded(-12.5f))
+        assertEquals(14.4f, item.copy(roundingStep = .1f).rounded(14.35f))
+        assertEquals(0f, item.copy(roundingStep = .1f).rounded(-.01f))
+        assertEquals(.015f, item.copy(roundingStep = .005f).rounded(.0125f))
+    }
+
+    @Test
+    fun processingFollowsCopiesButResetsOnTripSourceChange() {
+        val item = DashboardElement("fuel", DashboardKind.Dial, DashboardBounds(0f, 0f, .5f, .5f),
+            gauge = GaugeType.FUEL_CONSUMPTION, averageMillis = 500, roundingStep = .1f)
+        val layout = DashboardLayout(listOf(item)).duplicate(setOf(item.id)).first
+        assertTrue(layout.elements.all { it.averageMillis == 500 && it.roundingStep == .1f })
+        val changed = layout.change(item.copy(trip = true)).elements.single { it.id == item.id }
+        assertEquals(0, changed.averageMillis)
+        assertEquals(null, changed.roundingStep)
+    }
+
+    @Test
     fun scaleRangeFollowsAnInstrumentUntilItsSourceChanges() {
         val range = DashboardScaleRange(-1.5f, 45f)
         assertTrue(range.isValid())

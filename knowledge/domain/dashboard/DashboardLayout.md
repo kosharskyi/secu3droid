@@ -37,3 +37,7 @@ An absent range follows the current source and injection timing mode. Store both
 ## Missing instrument colors differ from an automatic value color
 
 When the whole color pair is absent, bars and graphs use the old foreground for both the scale and the reading. Once the pair exists, a null value color means inheritance from the group or theme, even if the scale still uses the legacy foreground. Zero is an explicit transparent color. Keep the legacy foreground until the scale itself is edited so changing the reading alone preserves old tick and track opacity.
+
+## Signal processing belongs to the complete source
+
+Keep averaging and rounding when duplicating or restyling a layer. Clear both when switching between trip and ECU readings, even if the gauge enum did not change. Decimal precision remains independent.

@@ -37,3 +37,7 @@ A missing `packVisibleChildren` keeps a group in free positioning. Packed groups
 ## Template selection ends at creation
 
 The template used for the preview supplies a complete layout in the existing design creation transaction. Persist only the ordinary editable document. A future template revision must leave previously created designs untouched. Creating one also leaves the current design active.
+
+## Missing averaging intervals inherit legacy fuel settings only once
+
+Gson leaves a missing boxed `averageMillis` null on a layer. Normalize this on decode to the old design interval for numeric fuel level layers and zero elsewhere. Explicit zero must be saved even when the reserve lamp still uses a nonzero `fuelAverageSeconds`. New layers start at zero.

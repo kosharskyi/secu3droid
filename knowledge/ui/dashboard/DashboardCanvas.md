@@ -106,3 +106,7 @@ Older foreground and state colors tinted the fill or graph line, with independen
 ## Universal output foregrounds apply to the active state
 
 A layer or group foreground would otherwise hide ECU transitions. For UNIV_OUT1 through UNIV_OUT6 text indicators, use that color only while active, defaulting to success green. Explicit per-state colors still win in every state, including unavailable. The editor simulates the selected state, so verify transitions with live telemetry and no preview override.
+
+## Averaging moves the pointer while rounding only changes digits
+
+Use the current unfiltered reading in display units for threshold colors, including the group and the dial's active segment. Use the processed reading for progress and round only before formatting the text. A highlighted value can therefore still read below a threshold during a fast transition.

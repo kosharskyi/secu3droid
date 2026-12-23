@@ -195,6 +195,18 @@ class DashboardLayoutRepositoryTest {
                 repo.selectDesign(DEFAULT_DESIGN_ID)
                 assertEquals(earlierLayout, repo.activeLayout.first())
 
+                val key = stringPreferencesKey("dashboard_layout_v1")
+                val fuel = earlierLayout.elements.first().copy(gauge = GaugeType.FUEL_LEVEL)
+                val old = DashboardLayout(listOf(fuel, fuel.copy(id = "graph", kind = DashboardKind.Graph)), fuelAverageSeconds = 30)
+                repo.save(DEFAULT_DESIGN_ID, old)
+                reopened.edit { it[key] = requireNotNull(it[key]).replace(",\"averageMillis\":0", "") }
+                val migrated = repo.activeLayout.first()
+                assertEquals(listOf(30000, 30000), migrated.elements.map { it.averageMillis })
+                val edited = migrated.change(fuel.copy(averageMillis = 0, roundingStep = .05f))
+                repo.save(DEFAULT_DESIGN_ID, edited)
+                assertEquals(edited, repo.loadForEditing(DEFAULT_DESIGN_ID))
+                assertEquals(30, edited.fuelAverageSeconds)
+
                 repo.save(DEFAULT_DESIGN_ID, DashboardLayout())
                 assertEquals(DashboardLayout(), repo.activeLayout.first())
                 assertTrue(File(directory, "dashboard-icons").listFiles().orEmpty().isEmpty())
