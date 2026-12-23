@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import org.secu3.android.ui.compose.FuelCalibrationDialog
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -170,8 +171,13 @@ internal fun SettingsRoute(
     }
 
     SecuComposeTheme {
+        var calibrating by rememberSaveable { mutableStateOf(false) }
+        if (calibrating) FuelCalibrationDialog(viewModel.tripComputer, loadedState.tripCorrection) {
+            calibrating = false
+        }
         SettingsContent(
             state = loadedState,
+            onEditCalibration = { if (loadedState.tripCorrection != null) calibrating = true },
             dialog = dialog,
             onNavigateUp = onNavigateUp,
             onToggle = { key, value ->

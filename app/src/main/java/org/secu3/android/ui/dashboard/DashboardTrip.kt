@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import org.secu3.android.R
+import org.secu3.android.ui.compose.FuelCalibrationDialog
 import org.secu3.android.domain.dashboard.TripState
 
 internal class TripResetKey {
@@ -100,10 +101,17 @@ internal fun TripSettingsAction(viewModel: DashboardViewModel) {
         Icon(painterResource(R.drawable.ic_trip), stringResource(R.string.trip_title))
     }
     if (!open) return
-    val trip by viewModel.trip.collectAsStateWithLifecycle(TripState(), minActiveState = Lifecycle.State.RESUMED)
+    val trip by viewModel.trip.collectAsStateWithLifecycle(TripState(storageError = true), minActiveState = Lifecycle.State.RESUMED)
+    var calibrating by rememberSaveable { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     var key by rememberSaveable(trip.resetKey) { mutableStateOf(trip.resetKey) }
     var listening by remember { mutableStateOf(false) }
+    if (calibrating) {
+        FuelCalibrationDialog(viewModel.tripComputer, trip.correction.takeUnless { trip.storageError }, trip.fuel) {
+            calibrating = false
+        }
+        return
+    }
     if (confirm) {
         TripResetDialog(trip, viewModel::resetTrip) { confirm = false }
         return
@@ -152,6 +160,13 @@ internal fun TripSettingsAction(viewModel: DashboardViewModel) {
                         else -> null
                     }
                     if (hint != null) Text(stringResource(hint), style = MaterialTheme.typography.bodySmall)
+                    if (!trip.storageError) {
+                        Text(stringResource(R.string.fuel_calibration_current, trip.correction))
+                        OutlinedButton(onClick = { calibrating = true }, enabled = !listening,
+                            modifier = Modifier.testTag("trip-calibration")) {
+                            Text(stringResource(R.string.fuel_calibration_action))
+                        }
+                    }
                     OutlinedButton(onClick = { confirm = true }, enabled = trip.odometer != null) {
                         Icon(painterResource(R.drawable.ic_reset), null, Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))

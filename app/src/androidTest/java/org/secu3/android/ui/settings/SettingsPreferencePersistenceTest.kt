@@ -55,6 +55,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
+import org.secu3.android.domain.dashboard.TripComputer
 import android.bluetooth.BluetoothManager
 import org.secu3.android.connection.BluetoothDeviceSetup
 import org.secu3.android.connection.BluetoothPermissionPolicy
@@ -276,6 +277,44 @@ class SettingsPreferencePersistenceTest {
         }
     }
 
+    @Test fun tripCalibrationKeepsDraftAndCalculatesFromRefuelling() {
+        compose.onNodeWithTag("start-settings").performClick()
+        val row = compose.onNodeWithTag("settings-fuel-calibration-row")
+        row.performScrollTo().performClick()
+        val input = compose.onNodeWithTag("calibration-factor")
+        val original = input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        val apply = compose.onNodeWithTag("calibration-apply")
+        fun save() {
+            apply.performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("calibration-apply").fetchSemanticsNodes().isEmpty() }
+        }
+        input.performTextReplacement("1.51")
+        apply.assertIsNotEnabled()
+        input.performTextReplacement("1,000")
+        save()
+        try {
+            row.performScrollTo().performClick()
+            compose.onNodeWithTag("calibration-refill").performScrollTo().performClick()
+            compose.onNodeWithTag("calibration-used").performScrollTo().performTextReplacement("36,04")
+            compose.onNodeWithTag("calibration-filled").performScrollTo().performTextReplacement("40.00")
+            compose.activityRule.scenario.recreate()
+            compose.waitForIdle()
+            val formatted = compose.activity.getString(R.string.fuel_calibration_result, 1.11f, 11f)
+            compose.onNodeWithTag("calibration-result").performScrollTo().assertTextEquals(formatted)
+            save()
+            compose.activityRule.scenario.recreate()
+            compose.waitForIdle()
+            row.performScrollTo().assertTextContains(compose.activity.getString(R.string.fuel_calibration_summary, 1.11f, 11f))
+        } finally {
+            if (compose.onAllNodesWithTag("calibration-apply").fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithText(compose.activity.getString(android.R.string.cancel)).performClick()
+            }
+            row.performScrollTo().performClick()
+            input.performTextReplacement(original)
+            save()
+        }
+    }
+
     @Test fun fuelFlowCalibrationSavesThroughSettingsAndSurvivesActivityRecreation() {
         val initial = runBlocking { compose.activity.userPrefs.settings.first().fuelFlowPulsesPerLitre }
         val saved = if (initial == 8_000) 16_000 else 8_000
@@ -335,7 +374,7 @@ class SettingsPreferencePersistenceTest {
                 val prefs = UserPrefs(base, failingStore)
                 val analytics = org.secu3.android.utils.analytics.UsageAnalytics(base, prefs)
                 val setup = BluetoothDeviceSetup(base, base.getSystemService(BluetoothManager::class.java), prefs)
-                viewModel = SettingsViewModel(prefs, messages, analytics, compose.activity.autoLaunch, setup, BluetoothPermissionPolicy())
+                viewModel = SettingsViewModel(prefs, messages, analytics, compose.activity.autoLaunch, setup, BluetoothPermissionPolicy(), TripComputer(failingStore))
                 store.put("fuel-flow-failure", viewModel)
                 viewModel.showDialog(SettingsDialog.FuelFlowPulsesPerLitre)
             }

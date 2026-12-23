@@ -59,4 +59,18 @@
     <string name="trip_hold">Щоб скинути лічильник поїздки, утримуйте призначену кнопку 2 секунди й відпустіть. На екрані приладової панелі звичайна дія кнопки вимкнена.</string>
     <string name="trip_saved">Налаштування поїздки збережено</string>
     <string name="trip_failed">Не вдалося зберегти поїздку. Перевірте зв’язок і повторіть спробу.</string>
+    <string name="fuel_calibration_title">Коефіцієнт корекції витраченого пального</string>
+    <string name="fuel_calibration_summary">%1$.3f (%2$+.1f%%)</string>
+    <string name="fuel_calibration_current">Поточний коефіцієнт — %1$.3f</string>
+    <string name="fuel_calibration_action">Калібрувати витрату за поїздку</string>
+    <string name="fuel_calibration_factor">Коефіцієнт корекції</string>
+    <string name="fuel_calibration_result">Новий коефіцієнт — %1$.3f (%2$+.1f%%)</string>
+    <string name="fuel_calibration_restore">Відновити %1$.3f</string>
+    <string name="fuel_calibration_refill">Розрахувати за заправкою</string>
+    <string name="fuel_calibration_hint">Після повної заправки скиньте поїздку. Під час наступної повної заправки введіть показник БК та суму всіх заправлених літрів від скидання. Зміняться лише літри й середня витрата за поїздку.</string>
+    <string name="fuel_calibration_used">Витрачено за даними БК (л)</string>
+    <string name="fuel_calibration_filled">Фактично заправлено (л)</string>
+    <string name="fuel_calibration_positive">Введіть об’єм, більший за нуль.</string>
+    <string name="fuel_calibration_range">Допустимий діапазон — 0,500–1,500</string>
+    <string name="fuel_calibration_changed">Коефіцієнт змінився. Відкрийте калібрування ще раз і повторіть розрахунок.</string>
 </resources>

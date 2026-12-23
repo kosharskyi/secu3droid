@@ -59,4 +59,18 @@
     <string name="trip_hold">On the dashboard, hold the assigned button for 2 seconds, then release it to reset the trip meter. Its usual action is disabled on this screen.</string>
     <string name="trip_saved">Trip settings saved</string>
     <string name="trip_failed">Unable to save trip. Check the connection and try again.</string>
+    <string name="fuel_calibration_title">Trip fuel correction factor</string>
+    <string name="fuel_calibration_summary">%1$.3f (%2$+.1f%%)</string>
+    <string name="fuel_calibration_current">Current factor: %1$.3f</string>
+    <string name="fuel_calibration_action">Calibrate trip fuel</string>
+    <string name="fuel_calibration_factor">Correction factor</string>
+    <string name="fuel_calibration_result">New factor: %1$.3f (%2$+.1f%%)</string>
+    <string name="fuel_calibration_restore">Restore %1$.3f</string>
+    <string name="fuel_calibration_refill">Calculate from refuelling</string>
+    <string name="fuel_calibration_hint">Reset the trip after filling the tank. At the next full tank, enter the trip reading and all litres added since the reset, including any partial fills. Only trip litres and trip average change.</string>
+    <string name="fuel_calibration_used">Trip fuel used (L)</string>
+    <string name="fuel_calibration_filled">Fuel added (L)</string>
+    <string name="fuel_calibration_positive">Enter a volume greater than zero.</string>
+    <string name="fuel_calibration_range">Allowed range: 0.500–1.500</string>
+    <string name="fuel_calibration_changed">The factor changed. Reopen calibration and try again.</string>
 </resources>

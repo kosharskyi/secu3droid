@@ -33,3 +33,7 @@ Average the unit vectors in ECU coordinates before applying the selected display
 ## Speed conditions compare the unrounded vehicle speed in km/h
 
 The active state includes equality. Give overlapping hourly and per-100-km readout groups the same threshold and opposite visibility so the caption, value and unit switch together. Hide both groups for unavailable speed. A stopped vehicle has a valid speed of zero even though instantaneous consumption per 100 km is unavailable.
+
+## Trip calibration scales the window snapshot only
+
+The same gauge can represent instantaneous or trip consumption. Only trip litres and trip average carry the factor. Keep their samples and trace uncorrected so a settings emission with the same timestamp can immediately rescale the full window and its history. Unfiltered traces already use TripState with the current factor. Applying the factor again in the renderer would double the correction.

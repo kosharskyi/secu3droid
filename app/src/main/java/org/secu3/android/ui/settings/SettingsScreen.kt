@@ -60,6 +60,7 @@ data class SettingsUiState(
     val bluetoothAutoLaunch: Boolean = false,
     val autoConnect: Boolean = false,
     val dashboardMode: Boolean = false,
+    val tripCorrection: Float? = null,
 )
 
 @Composable
@@ -83,6 +84,7 @@ internal fun SettingsContent(
     onSelectInjectionTimingMode: (InjectionTimingMode) -> Unit = {},
     autoLaunchPermissionGranted: Boolean = true,
     onAutoLaunchPermission: () -> Unit = {},
+    onEditCalibration: () -> Unit = {},
 ) {
     val appearanceLabel: (AppearanceMode) -> Int = { mode ->
         when (mode) {
@@ -151,6 +153,14 @@ internal fun SettingsContent(
                     ),
                     onClick = onEditFuelFlowPulsesPerLitre,
                     testTag = "settings-fuel-flow-pulses-per-litre",
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsActionRow(
+                    title = stringResource(R.string.fuel_calibration_title),
+                    summary = state.tripCorrection?.let { stringResource(R.string.fuel_calibration_summary, it, (it - 1) * 100) }
+                        ?: stringResource(R.string.preferences_storage_error),
+                    testTag = "settings-fuel-calibration",
+                    onClick = onEditCalibration,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsActionRow(

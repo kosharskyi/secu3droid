@@ -1,6 +1,6 @@
 ## Reset snapshots belong to the app, across all designs and connections
 
-The two raw totals share a single UserPrefs edit. Both trip litres and average consumption use the raw ECU difference. Existing snapshots remain valid even if an earlier build stored a fuel correction preference. There is no ECU identifier in the snapshot, so a driver switching cars needs a fresh reset. The initial reset is explicit, and an unavailable fuel counter at that time leaves fuel and average unavailable until another reset.
+The two raw totals share a single UserPrefs edit. Apply the current correction once to the raw litre difference, then derive trip average from those litres. Never store adjusted counters. Ignore the retired trip_fuel_correction key so an old installation cannot silently reactivate a correction. There is no ECU identifier in the snapshot, so a driver switching cars needs a fresh reset. The initial reset is explicit, and an unavailable fuel counter at that time leaves fuel and average unavailable until another reset.
 
 ## A backwards jump is ambiguous
 
@@ -13,3 +13,7 @@ Expire the trip before combining with firmware, preferences and warnings. Change
 ## Accumulated and instantaneous fuel use different calibration paths
 
 Firmware injector.c encodes accumulated litres at 1024 ticks/L, matching SensorsPacket and Secu3Man. The ECU uses its own pulses-per-litre constant for the total. The Android instantaneous flow calculation uses the app setting.
+
+## Refuelling compares against the already corrected trip
+
+Freeze the factor and the unformatted trip litres together. A second calibration multiplies the saved factor by the ratio of filled to displayed litres. Reading a new factor with the old volume would compound a concurrent edit, so check the expected factor inside the DataStore transaction. Saving calibration and assigning a reset key are independent operations.

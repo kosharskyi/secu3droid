@@ -19,6 +19,9 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
     private val windows = layout.elements.mapNotNull { it.window }.toSet() + listOfNotNull(reserve)
     private val graphs = layout.elements.filter { it.kind == DashboardKind.Graph }
     private val averagedGraphs = graphs.mapNotNull { it.window }.toSet()
+    private val calibratedWindows = windows.filterTo(mutableSetOf()) {
+        it.source.trip && (it.source.gauge == GaugeType.CONSUMED_FUEL || it.source.gauge == GaugeType.FUEL_CONSUMPTION)
+    }
     private val rawGraphs = graphs.filter { it.window == null }.mapNotNull { it.source }.toSet()
 
     fun observe(samples: Flow<DashboardTelemetry>, charts: SensorChartSession): Flow<DashboardTelemetry> {
@@ -36,11 +39,17 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
             val trip = sample.trip
             val reset = previous?.startKm != trip.startKm || previous?.startLitres != trip.startLitres
             previous = trip
+            // Keep the window and trace in ECU units so a calibration edit can rescale old points.
+            val rawTrip = if (calibratedWindows.isEmpty() || trip.correction == 1f) trip else trip.copy(correction = 1f)
             val averages = buffers.mapValues { (window, buffer) ->
                 if (sample.connection != Connected || sample.packet == null || (reset && window.source.trip)) {
                     buffer.clear()
                 }
-                buffer.update(sample.sampledAtMillis, sample.value(window.source)?.takeIf(Float::isFinite))
+                val source = window.source
+                val calibrated = window in calibratedWindows
+                val value = if (calibrated) rawTrip.value(source.gauge).takeIf { sample.connection == Connected }
+                    else sample.value(source)
+                buffer.update(sample.sampledAtMillis, value?.takeIf(Float::isFinite), if (calibrated) trip.correction else 1f)
             }
             emit(sample.copy(averages = averages, reserveWindow = reserve))
         }
@@ -72,7 +81,7 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
             } else sum += sign * value.toDouble()
         }
 
-        fun update(now: Long, value: Float?): DashboardAverage {
+        fun update(now: Long, value: Float?, factor: Float): DashboardAverage {
             if (value == null) {
                 clearSamples()
             } else if (samples.lastOrNull()?.elapsedMillis != now) {
@@ -103,7 +112,12 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
                     trace.addLast(SensorChartSample(now, mean ?: Float.NaN))
                 }
             }
-            return DashboardAverage(mean, trace?.toList().orEmpty())
+            val history = when {
+                trace == null -> emptyList()
+                factor == 1f -> trace.toList()
+                else -> trace.map { it.copy(value = it.value * factor) }
+            }
+            return DashboardAverage(mean?.times(factor), history)
         }
     }
 }

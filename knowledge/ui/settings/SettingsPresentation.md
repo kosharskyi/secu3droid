@@ -37,3 +37,7 @@ Read the current permission after returning from Android settings. First-time op
 ## Existing Bluetooth selections may need an association
 
 A working Classic bond can predate companion setup. Enabling ECU detection offers a system association filtered to the saved device before observation starts. Direct auto-connect needs only a previously bonded, saved adapter. Dashboard mode displays the effective automatic choice and disables editing it until the mode is turned off.
+
+## Trip calibration does not require a sensor subscription
+
+Main Settings observes the saved factor independently of the ECU. Only the trip dialog can offer a live fill-in value. Never parse the rounded field back into the calculation until the user edits it. Keep the frozen volume and factor across recreation, including while storage reconnects.

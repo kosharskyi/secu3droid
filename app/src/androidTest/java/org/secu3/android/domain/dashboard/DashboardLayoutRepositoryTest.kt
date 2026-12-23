@@ -78,6 +78,19 @@ class DashboardLayoutRepositoryTest {
             assertEquals(3000f, wrapped.distance)
             assertEquals(300f, wrapped.fuel)
             assertNull(wrapped.resetKey)
+            assertTrue(computer.saveCorrection(1f, 1.1f))
+            assertFalse(computer.saveCorrection(1f, 1.2f))
+            fixture.close()
+            fixture = IsolatedUserPrefs(context, name)
+            computer = TripComputer(fixture.dataStore)
+            assertEquals(1.1f, computer.correction.first())
+            assertEquals(330f, read(1000f, 100f).fuel)
+            computer.reset(read(1000f, 100f))
+            val next = read(1050f, 104f)
+            assertEquals(4.4f, next.fuel)
+            assertEquals(8.8f, next.average)
+            fixture.dataStore.edit { it[floatPreferencesKey("fuel_consumption_correction")] = Float.NaN }
+            assertEquals(1f, computer.correction.first())
         } finally {
             fixture.close()
         }

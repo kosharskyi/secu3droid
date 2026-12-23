@@ -39,7 +39,7 @@ class DashboardViewModel @Inject constructor(
     private val chartSession: SensorChartSession,
     repository: DashboardLayoutRepository,
     userPrefs: UserPrefs,
-    private val tripComputer: TripComputer,
+    internal val tripComputer: TripComputer,
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
 ) : ViewModel() {

@@ -20,8 +20,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.secu3.android.R
+import org.secu3.android.domain.dashboard.TripComputer
 import org.secu3.android.connection.BluetoothDeviceSetup
 import org.secu3.android.connection.BluetoothPermissionPolicy
 import org.secu3.android.autolaunch.AutoLaunchController
@@ -40,6 +42,7 @@ class SettingsViewModel @Inject constructor(
     private val autoLaunch: AutoLaunchController,
     val bluetoothSetup: BluetoothDeviceSetup,
     val bluetoothPermissions: BluetoothPermissionPolicy,
+    internal val tripComputer: TripComputer,
 ) : ViewModel() {
     private val _state = MutableStateFlow<SettingsUiState?>(null)
     val state: StateFlow<SettingsUiState?> = _state.asStateFlow()
@@ -51,7 +54,8 @@ class SettingsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             userPrefs.observeSettings { uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG) }
-                .collect { settings -> _state.value = readSettings(settings) }
+                .combine(tripComputer.correction, ::readSettings)
+                .collect { _state.value = it }
         }
     }
 
@@ -130,12 +134,13 @@ class SettingsViewModel @Inject constructor(
         _dialog.value = null
     }
 
-    private fun readSettings(settings: UserPrefs.Settings): SettingsUiState =
+    private fun readSettings(settings: UserPrefs.Settings, correction: Float?): SettingsUiState =
         SettingsUiState(
             connectionRetries = settings.connectionRetriesText,
             keepScreenOn = settings.isKeepScreenAliveActive,
             wakeLock = settings.isWakeLockEnabled,
             appearanceMode = settings.appearanceMode,
+            tripCorrection = correction,
             fuelFlowPulsesPerLitre = settings.fuelFlowPulsesPerLitre.toString(),
             injectionTimingMode = settings.injectionTimingMode,
             usageAnalyticsEnabled = settings.isUsageAnalyticsEnabled,

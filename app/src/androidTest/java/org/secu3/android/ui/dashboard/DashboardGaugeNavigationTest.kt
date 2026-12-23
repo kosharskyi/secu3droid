@@ -88,6 +88,11 @@ class DashboardGaugeNavigationTest {
             composeRule.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }
         assignKey(KeyEvent.KEYCODE_VOLUME_UP, "VOLUME_UP")
+        composeRule.onNodeWithTag("trip-calibration").performScrollTo().performClick()
+        composeRule.onNodeWithTag("calibration-refill").performScrollTo().performClick()
+        composeRule.onNodeWithTag("calibration-apply").assertIsNotEnabled()
+        composeRule.onNodeWithText(composeRule.activity.getString(android.R.string.cancel)).performClick()
+        composeRule.onNodeWithText("VOLUME_UP").performScrollTo().assertIsDisplayed()
         assignKey(KeyEvent.KEYCODE_F8, "F8")
         composeRule.onNodeWithText(composeRule.activity.getString(android.R.string.cancel)).performClick()
     }

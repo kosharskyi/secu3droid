@@ -23,6 +23,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 
 internal data class TripState(
     val startKm: Float? = null,
@@ -31,13 +32,14 @@ internal data class TripState(
     val storageError: Boolean = false,
     val odometer: Float? = null,
     val fuelCounter: Float? = null,
+    val correction: Float = 1f,
 ) {
     private val km = delta(odometer, startKm, 100000f)
     private val litres = delta(fuelCounter, startLitres, 10000f)
     val needsReset = startKm == null || (odometer != null && km == null) ||
         (fuelCounter != null && startLitres != null && litres == null)
     val distance = km.takeUnless { needsReset }
-    val fuel = litres.takeUnless { needsReset }
+    val fuel = litres?.times(correction)?.takeUnless { needsReset }
     val average = if (distance != null && distance > 0f && fuel != null) fuel * 100f / distance else null
 
     fun value(type: GaugeType): Float? = when (type) {
@@ -50,7 +52,7 @@ internal data class TripState(
     fun historyValue(type: GaugeType, end: TripState): Float? {
         // A pre-reset packet from before a wrap can look like a nearly full counter.
         if (distance == null || end.distance == null || distance > end.distance) return null
-        if (fuel != null && end.fuel != null && fuel > end.fuel) return null
+        if (litres != null && end.litres != null && litres > end.litres) return null
         return value(type)
     }
 
@@ -75,13 +77,51 @@ class TripComputer @Inject constructor(
     private val fuelKey = floatPreferencesKey("trip_start_litres")
     private val buttonKey = intPreferencesKey("trip_reset_button")
 
+    private val correctionKey = floatPreferencesKey("fuel_consumption_correction")
+    private val decimal = Regex("""(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)""")
+
+    private fun storedCorrection(prefs: Preferences) =
+        prefs[correctionKey]?.takeIf { it in 0.5f..1.5f } ?: 1f
+
     private val settings = store.data.map<Preferences, TripState?> {
-        TripState(it[distanceKey], it[fuelKey], it[buttonKey])
+        TripState(it[distanceKey], it[fuelKey], it[buttonKey], correction = storedCorrection(it))
     }.distinctUntilChanged().retryWhen { failure, _ ->
         if (failure !is IOException) return@retryWhen false
         emit(null)
         delay(1000)
         true
+    }
+
+    internal val correction = settings.map { it?.correction }.distinctUntilChanged()
+
+    internal fun positiveAmount(text: String): Double? = text.trim().takeIf(decimal::matches)
+        ?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
+
+    internal fun displayedAmount(edited: String?, snapshot: Float?): Double? =
+        if (edited == null) snapshot?.toDouble()?.takeIf { it.isFinite() && it > 0 } else positiveAmount(edited)
+
+    private fun roundedCorrection(value: Double): Float? =
+        value.takeIf { it in 0.5..1.5 }?.let { (it * 1000).roundToInt() / 1000f }
+
+    internal fun parseCorrection(text: String): Float? = positiveAmount(text)?.let(::roundedCorrection)
+
+    internal fun calculateCorrection(current: Float, displayed: Double, filled: Double): Float? {
+        if (displayed <= 0 || filled <= 0) return null
+        // Restore the three-decimal factor before doing the ratio in Double.
+        val factor = (current * 1000).roundToInt() / 1000.0
+        return roundedCorrection(factor * (filled / displayed))
+    }
+
+    internal suspend fun saveCorrection(expected: Float, value: Float): Boolean {
+        val rounded = requireNotNull(roundedCorrection(value.toDouble()))
+        var saved = false
+        store.edit { prefs ->
+            if (storedCorrection(prefs) == expected) {
+                prefs[correctionKey] = rounded
+                saved = true
+            }
+        }
+        return saved
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

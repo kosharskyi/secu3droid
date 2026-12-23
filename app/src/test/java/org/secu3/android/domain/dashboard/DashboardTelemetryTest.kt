@@ -90,6 +90,60 @@ class DashboardTelemetryTest {
     }
 
     @Test
+    fun recalibrationRescalesOnlyTripFuelIncludingBufferedPointsWithoutNewPackets() = runBlocking {
+        val perKm = graph(GaugeType.FUEL_CONSUMPTION, 1000)
+        val hourly = graph(GaugeType.FUEL_CONSUMPTION_HOURLY, 1000)
+        val total = graph(GaugeType.CONSUMED_FUEL, 1000)
+        val used = total.copy(trip = true, id = "used")
+        val average = perKm.copy(trip = true, id = "average")
+        val fast = average.copy(averageMillis = 300, id = "fast")
+        val items = listOf(perKm, hourly, total, used, average, fast)
+        fun sample(time: Long, km: Float, litres: Float, factor: Float): DashboardTelemetry {
+            val packet = SensorsPacket(distance = km, cons_fuel = litres, speed = 50f).apply {
+                inj_ffd = 6f
+                inj_ffh = 3f
+            }
+            val trip = TripState(startKm = 0f, startLitres = 30f, correction = factor).at(packet, null)
+            return DashboardTelemetry(packet, Connected, sampledAtMillis = time, trip = trip)
+        }
+        val first = sample(0, 100f, 36f, 1f)
+        val second = sample(100, 200f, 50f, 1f)
+        val changed = sample(100, 200f, 50f, 1.1f)
+        val results = DashboardTelemetrySession(DashboardLayout(items))
+            .observe(flowOf(first, second, changed, second), unusedCharts).toList()
+        val live = results[2]
+        assertEquals(11f, live.value(requireNotNull(average.source)))
+        assertEquals(8.8f, live.value(average))
+        assertEquals(14.3f, live.value(used))
+        assertEquals(22f, live.trip.fuel)
+        assertEquals(200f, live.trip.distance)
+        assertEquals(2, live.trace(average).size)
+        assertEquals(6.6f, live.trace(average).first().value, 0.00001f)
+        assertEquals(live.trace(average), live.trace(fast))
+        for (element in listOf(perKm, hourly, total)) {
+            assertEquals(results[1].trace(element), live.trace(element))
+            assertEquals(results[1].value(element), live.value(element))
+        }
+        assertEquals(results[1].averages, results.last().averages)
+        val snapshot = SensorChartSnapshot(Connected, listOf(
+            SensorChartPacketSample(0, requireNotNull(first.packet)),
+            SensorChartPacketSample(100, requireNotNull(second.packet)),
+        ))
+        val chart = live.chartReadings(snapshot, items.mapNotNull { it.source }.toSet())
+        for ((source, points) in chart) assertEquals(live.value(source), points.last().value)
+    }
+
+    @Test
+    fun tripCorrectionAppliesOnceAfterCounterWrap() {
+        val trip = TripState(startKm = 99998f, startLitres = 9998f, odometer = 498f,
+            fuelCounter = 38f, correction = 1.13f)
+        assertEquals(45.2f, requireNotNull(trip.fuel), 0.00001f)
+        assertEquals(9.04f, requireNotNull(trip.average), 0.00001f)
+        assertNull(trip.copy(odometer = trip.startKm).average)
+        assertNull(trip.copy(fuelCounter = null).fuel)
+    }
+
+    @Test
     fun stoppedCarBreaksOnlyPerDistanceTraceAndTripResetDropsPriorSamples() = runBlocking {
         val perKm = graph(GaugeType.FUEL_CONSUMPTION, 1000)
         val hourly = graph(GaugeType.FUEL_CONSUMPTION_HOURLY, 1000)
