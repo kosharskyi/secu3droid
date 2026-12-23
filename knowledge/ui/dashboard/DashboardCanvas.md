@@ -75,9 +75,17 @@ An assigned key can replace normal volume controls. Keep interception scoped to 
 
 Sibling icons have no source binding. Exclude conditional icons and images with tint disabled from the numeric highlight. If grouping changes leave an icon-only rule without a suitable icon, show the alert on the number instead. Keep the original Fuel and Oil assets for saved documents. New cards use the separate FuelLevel and OilPressure outlines.
 
-## Sport uses the layer color only when explicitly supplied
+## Dial limits replace sensor zones only on Dashboard
 
-With no foreground override, resolve each segment from its own position in the sensor range. Using the current reading's section for the whole arc would recolor earlier segments whenever the value crosses a threshold. An explicit or inherited layer color takes priority over the section palette.
+With limits, split the visible scale at thresholds in displayed units. Match the start of each interval because low limits are exclusive and high limits inclusive. Match the actual reading separately from clamped or animated progress, even when it lies outside the scale. The numeric highlight switches control text, icon and background independently of the dial. Without limits, use the original sensor zones.
+
+## Sport keeps the earlier segments in their own zones
+
+The leading filled segment can straddle a threshold. Use the actual reading's color there when limits exist. An explicit or inherited foreground supplies the normal color and replaces the whole Sport palette only when limits are absent.
+
+## Select a free group's child on tap release
+
+A second tap on the selected group targets its frontmost visible child in the padded frame. Keep the original hit for a drag, pinch or long press so the group remains editable even when children cover its entire area. Multi-selection still targets the group.
 
 ## Dashboard needle dials reserve no footer height
 

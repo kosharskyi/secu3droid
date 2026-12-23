@@ -41,20 +41,21 @@ class GaugeDialRenderer @Inject constructor() {
         tickLabels: List<String>,
         dialMeasure: NewGaugeDialMeasure?,
         inlineUnits: Boolean = false,
+        highlightLastSegment: Boolean = false,
     ) {
         if (size.minDimension <= 0f) return
         when (style) {
-            DashboardGaugeStyle.Classic -> drawClassicGauge(scale, colors, sections, tickLabels, progress, inlineUnits)
+            DashboardGaugeStyle.Classic -> drawClassicGauge(scale, colors, activeColor, sections, tickLabels, progress, inlineUnits)
             DashboardGaugeStyle.PreciseArc, DashboardGaugeStyle.ThinNeedle -> {
                 val measure = requireNotNull(dialMeasure)
                 drawGaugeCanvas(
-                    scale, colors, sections, progress, style, measure.faceRadius.toPx(),
+                    scale, colors, activeColor, sections, progress, style, measure.faceRadius.toPx(),
                     measure.centerY.toPx(), measure.labelTextSizePx, measure.labels, inlineUnits,
                 )
             }
             DashboardGaugeStyle.FilledArc, DashboardGaugeStyle.TriangularNeedle, DashboardGaugeStyle.Sport -> drawDigitalGauge(
                 style, scale, sections, progress, activeColor, colors.onSurfaceVariant,
-                lerp(colors.surface, colors.onSurface, .16f),
+                lerp(colors.surface, colors.onSurface, .16f), highlightLastSegment,
             )
         }
     }
@@ -67,6 +68,7 @@ class GaugeDialRenderer @Inject constructor() {
         active: Color,
         ink: Color,
         track: Color,
+        highlightLastSegment: Boolean,
     ) {
         val radius = size.minDimension * .445f
         val sport = style == DashboardGaugeStyle.Sport
@@ -87,7 +89,10 @@ class GaugeDialRenderer @Inject constructor() {
                 val zone = sections.firstOrNull { fraction >= it.start && fraction < it.end }?.color
                 val fill = ((progress ?: 0f) * segments - i).coerceIn(0f, 1f)
                 drawArc(zone?.let { lerp(track, it, .22f) } ?: track, start, step * .8f, false, rect.topLeft, rect.size, style = stroke)
-                if (fill > 0f) drawArc(zone ?: active, start, step * .8f * fill, false, rect.topLeft, rect.size, style = stroke)
+                if (fill > 0f) {
+                    val last = highlightLastSegment && (progress ?: 0f) * segments <= i + 1
+                    drawArc(if (last) active else zone ?: active, start, step * .8f * fill, false, rect.topLeft, rect.size, style = stroke)
+                }
             }
         } else {
             val stroke = Stroke(width, cap = StrokeCap.Round)
@@ -251,6 +256,7 @@ class GaugeDialRenderer @Inject constructor() {
     private fun DrawScope.drawGaugeCanvas(
         scale: GaugeScale,
         colors: androidx.compose.material3.ColorScheme,
+        activeColor: Color,
         sections: List<GaugeRange>,
         normalized: Float?,
         style: DashboardGaugeStyle,
@@ -278,7 +284,7 @@ class GaugeDialRenderer @Inject constructor() {
         )
         sections.forEach { section ->
             drawArc(
-                color = section.color.copy(alpha = .84f),
+                color = section.color.copy(alpha = section.color.alpha * .84f),
                 startAngle = scale.angleAt(section.start),
                 sweepAngle = scale.sweepFor(section.end - section.start),
                 useCenter = false,
@@ -294,7 +300,7 @@ class GaugeDialRenderer @Inject constructor() {
                 val innerRadius = radius - (outerStrokeWidth + blueStrokeWidth) / 2f - 3.dp.toPx()
                 val innerRect = Rect(centerX - innerRadius, arcCenterY - innerRadius, centerX + innerRadius, arcCenterY + innerRadius)
                 if (innerRadius > 0f && progress > 0f) drawArc(
-                    color = colors.primary,
+                    color = activeColor,
                     startAngle = GaugeScale.START_ANGLE_DEGREES,
                     sweepAngle = scale.sweepFor(progress),
                     useCenter = false,
@@ -311,14 +317,14 @@ class GaugeDialRenderer @Inject constructor() {
                 val angle = Math.toRadians(scale.angleAt(progress).toDouble())
                 val needleLength = minOf(radius * .8f, radius - 14.dp.toPx()).coerceAtLeast(0f)
                 drawLine(
-                    color = colors.primary,
+                    color = activeColor,
                     start = Offset(centerX, arcCenterY),
                     end = Offset(centerX + cos(angle).toFloat() * needleLength, arcCenterY + sin(angle).toFloat() * needleLength),
                     strokeWidth = (radius * .032f).coerceAtLeast(2.25.dp.toPx()).coerceAtMost(radius * .05f),
                     cap = StrokeCap.Round,
                 )
                 val hub = Offset(centerX, arcCenterY)
-                drawCircle(colors.primary, radius * .105f, hub)
+                drawCircle(activeColor, radius * .105f, hub)
                 drawCircle(colors.surface, radius * .049f, hub)
             }
             drawDialLabels(labels, colors.onSurfaceVariant, centerX, arcCenterY, labelTextSize)
@@ -399,7 +405,7 @@ class GaugeDialRenderer @Inject constructor() {
     }
 
     private fun DrawScope.drawClassicGauge(
-        scale: GaugeScale, colors: androidx.compose.material3.ColorScheme, sections: List<GaugeRange>,
+        scale: GaugeScale, colors: androidx.compose.material3.ColorScheme, activeColor: Color, sections: List<GaugeRange>,
         tickLabels: List<String>, normalized: Float?, inlineUnits: Boolean,
     ) {
         val cx = size.width / 2f
@@ -431,10 +437,10 @@ class GaugeDialRenderer @Inject constructor() {
                 lineTo(base.x - side.x, base.y - side.y)
                 close()
             }
-            drawPath(needle, colors.primary)
+            drawPath(needle, activeColor)
             drawCircle(colors.onSurface, radius * .135f)
             drawCircle(colors.surface, radius * .085f)
-            drawCircle(colors.primary, radius * .05f)
+            drawCircle(activeColor, radius * .05f)
         }
         if (dialSize < 76.dp.toPx()) return
         drawIntoCanvas { canvas ->

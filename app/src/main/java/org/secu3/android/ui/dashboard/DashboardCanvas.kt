@@ -82,6 +82,7 @@ import org.secu3.android.domain.dashboard.DashboardIcon
 import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository
+import org.secu3.android.domain.dashboard.DashboardLimits
 import org.secu3.android.domain.dashboard.DashboardSignal
 import org.secu3.android.domain.dashboard.DashboardSource
 import org.secu3.android.domain.dashboard.DashboardTelemetry
@@ -93,6 +94,7 @@ import org.secu3.android.models.sensors.IndicatorType
 import org.secu3.android.ui.compose.LocalSecuPalette
 import org.secu3.android.ui.compose.rememberAnimatedGaugeProgress
 import org.secu3.android.ui.sensors.GaugeDialRenderer
+import org.secu3.android.ui.sensors.GaugeRange
 import org.secu3.android.ui.sensors.rememberGaugeRanges
 import org.secu3.android.ui.sensors.models.GaugeScale
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
@@ -214,10 +216,16 @@ internal fun DashboardCanvas(
                     if (target == null && (longPress || event.changes.none { it.pressed }) &&
                         event.changes.none { it.isConsumed }
                     ) {
-                        val id = hit?.element?.id
-                        select?.invoke(id)
                         val pressDuration = event.changes.first().uptimeMillis - down.uptimeMillis
-                        if (id != null && (longPress || pressDuration >= viewConfiguration.longPressTimeoutMillis)) {
+                        val edit = longPress || pressDuration >= viewConfiguration.longPressTimeoutMillis
+                        val element = hit?.element
+                        val id = if (!edit && transform != null && element?.kind == DashboardKind.Group &&
+                            element.id == currentSelection.singleOrNull() && element.packVisibleChildren != true
+                        ) {
+                            activeLayers.childAt(element, position)?.id ?: element.id
+                        } else element?.id
+                        select?.invoke(id)
+                        if (id != null && edit) {
                             event.changes.forEach { it.consume() }
                             editElement?.invoke(id)
                         }
@@ -471,12 +479,18 @@ private class DashboardLayers(layout: DashboardLayout, private val hidden: Set<S
             else -> {
                 val root = children[null].orEmpty().lastOrNull { contains(it.bounds, position) }
                 if (root?.packVisibleChildren == true) {
-                    val frame = root.contentBounds()
-                    children[root.id].orEmpty().lastOrNull { contains(it.bounds.inside(frame), position) } ?: root
+                    childAt(root, position) ?: root
                 } else root
             }
         } ?: return null
         return Hit(target, coordinateFrame(target.id))
+    }
+
+    fun childAt(group: DashboardElement, position: Offset): DashboardElement? {
+        val frame = group.contentBounds()
+        return children[group.id].orEmpty().lastOrNull {
+            it.id !in hidden && contains(it.bounds.inside(frame), position)
+        }
     }
 
     fun transformTarget(hit: Hit): Hit {
@@ -862,6 +876,31 @@ private fun shortDashboardCaption(source: DashboardSource?, full: String): Strin
 }
 
 @Composable
+private fun rememberLimitRanges(scale: GaugeScale, limits: DashboardLimits, normal: Color): List<GaugeRange> {
+    val warning = LocalSecuPalette.current.warning
+    val critical = MaterialTheme.colorScheme.error
+    return remember(scale, limits, normal, warning, critical) {
+        val boundaries = buildList {
+            add(scale.minValue)
+            for (rule in limits.rules) {
+                if (rule.threshold > scale.minValue && rule.threshold < scale.maxValue) add(rule.threshold)
+            }
+            add(scale.maxValue)
+        }
+        boundaries.zipWithNext { start, end ->
+            val rule = limits.match(start)
+            val color = when {
+                rule == null -> normal
+                rule.color != null -> Color(rule.color)
+                rule.band.critical -> critical
+                else -> warning
+            }
+            GaugeRange(requireNotNull(scale.normalized(start)), requireNotNull(scale.normalized(end)), color)
+        }
+    }
+}
+
+@Composable
 internal fun DashboardDial(
     element: DashboardElement,
     scale: GaugeScale,
@@ -877,12 +916,24 @@ internal fun DashboardDial(
 ) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    val sections = rememberGaugeRanges(scale)
     val tickLabels = remember(scale, androidx.compose.ui.platform.LocalConfiguration.current) { scale.ticks.map(scale::format) }
     val progress = scale.normalized(value)
     val animated = rememberAnimatedGaugeProgress(progress ?: 0f)
-    val active = foreground ?: scale.sectionFor(value)?.let { sections[scale.sections.indexOf(it)].color } ?: colors.primary
-    val ranges = if (element.gaugeStyle == DashboardGaugeStyle.Sport && foreground != null) emptyList() else sections
+    val limits = element.limits
+    val ranges: List<GaugeRange>
+    val active: Color
+    if (limits != null) {
+        val normal = foreground ?: LocalSecuPalette.current.success
+        ranges = rememberLimitRanges(scale, limits, normal)
+        active = limits.match(value)?.let { dashboardLimitColor(it.band, it.color) } ?: normal
+    } else {
+        val sections = rememberGaugeRanges(scale)
+        ranges = if (element.gaugeStyle == DashboardGaugeStyle.Sport && foreground != null) emptyList() else sections
+        active = when (element.gaugeStyle) {
+            DashboardGaugeStyle.Classic, DashboardGaugeStyle.ThinNeedle, DashboardGaugeStyle.PreciseArc -> colors.primary
+            else -> foreground ?: scale.sectionFor(value)?.let { sections[scale.sections.indexOf(it)].color } ?: colors.primary
+        }
+    }
     val outsideLabels = element.gaugeStyle.hasOuterLabels
     val readoutColor = highlight ?: foreground ?: colors.onSurface
     val analog = element.gaugeStyle.hasFooter
@@ -911,7 +962,7 @@ internal fun DashboardDial(
                 with(renderer) {
                     drawGauge(
                         element.gaugeStyle, scale, colors, ranges, animated().takeIf { progress != null },
-                        active, tickLabels, measure, inlineUnits = analog,
+                        active, tickLabels, measure, inlineUnits = analog, highlightLastSegment = limits != null,
                     )
                 }
             }
