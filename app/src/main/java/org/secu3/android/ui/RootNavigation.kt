@@ -70,6 +70,7 @@ import org.secu3.android.ui.settings.SettingsRoute
 import org.secu3.android.ui.dashboard.DASHBOARD_DESIGN_ID_ARGUMENT
 import org.secu3.android.ui.dashboard.DashboardRoute
 import org.secu3.android.ui.dashboard.DashboardSettingsRoute
+import org.secu3.android.ui.dashboard.DashboardTripRoute
 import org.secu3.android.ui.dashboard.DashboardWindowEffect
 import org.secu3.android.ui.dashboard.DashboardEditorRoute
 import org.secu3.android.ui.sensors.SensorsRoute
@@ -93,6 +94,7 @@ internal const val LOG_PLAYER_ROUTE = "$LOG_PLAYER_PATH/{$LOG_FILENAME_ARGUMENT}
 internal const val LOG_SETTINGS_ROUTE = "log-settings"
 internal const val FIRMWARE_ROUTE = "firmware"
 internal const val DASHBOARD_ROUTE = "dashboard"
+internal const val DASHBOARD_TRIP_ROUTE = "dashboard-trip"
 internal const val DASHBOARD_SETTINGS_ROUTE = "dashboard-settings"
 internal const val DASHBOARD_EDITOR_PATH = "dashboard-editor"
 internal const val DASHBOARD_EDITOR_ROUTE = "$DASHBOARD_EDITOR_PATH/{$DASHBOARD_DESIGN_ID_ARGUMENT}"
@@ -159,6 +161,7 @@ internal fun RootNavigation(activity: MainActivity) {
             FIRMWARE_ROUTE -> "firmware"
             DASHBOARD_ROUTE -> "dashboard"
             DASHBOARD_SETTINGS_ROUTE -> "dashboard_settings"
+            DASHBOARD_TRIP_ROUTE -> "dashboard_trip"
             DASHBOARD_EDITOR_ROUTE -> "dashboard_editor"
             SENSORS_ROUTE -> "sensors"
             SENSOR_SETTINGS_ROUTE -> "sensor_settings"
@@ -307,7 +310,7 @@ internal fun RootNavigation(activity: MainActivity) {
                     .collectAsStateWithLifecycle()
                 DashboardSettingsRoute(
                     entry = entry,
-                    dashboardEntry = dashboardEntry,
+                    onOpenTrip = { navController.navigate(DASHBOARD_TRIP_ROUTE) { launchSingleTop = true } },
                     activity = activity,
                     darkTheme = darkTheme,
                     timingMode = settings!!.injectionTimingMode,
@@ -317,6 +320,13 @@ internal fun RootNavigation(activity: MainActivity) {
                     },
                     onNavigateUp = { navController.popBackStack() },
                 )
+            }
+            composable(DASHBOARD_TRIP_ROUTE) { entry ->
+                val dashboardEntry = remember(entry) { navController.getBackStackEntry(DASHBOARD_ROUTE) }
+                val darkTheme by dashboardEntry.savedStateHandle
+                    .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)
+                    .collectAsStateWithLifecycle()
+                DashboardTripRoute(dashboardEntry, activity, darkTheme, onNavigateUp = { navController.popBackStack() })
             }
             composable(
                 route = DASHBOARD_EDITOR_ROUTE,

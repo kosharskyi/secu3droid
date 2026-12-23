@@ -38,6 +38,17 @@ import org.secu3.android.domain.dashboard.TripState
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.WindowInsets
+import androidx.compose.ui.platform.testTag
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import org.secu3.android.R
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performClick
@@ -81,6 +92,63 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 class DashboardContentTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun tripTabsAdaptToPhoneAndTabletWindows() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val catalog = SensorPresentationCatalog()
+        val trip = TripState(
+            startKm = 1000f, startLitres = 90f, odometer = 1124.6f, fuelCounter = 100.42f,
+            resetKey = KeyEvent.KEYCODE_F8,
+        )
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        var saved: Int? = trip.resetKey
+        val cutout = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(48, 0, 0, 0))
+            .build()
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(cutout)) {
+                    Box(Modifier.fillMaxSize().testTag("trip-window")) {
+                        DashboardTheme(false) {
+                            DashboardTripScreen(trip, catalog, {}, {}, {}, onSave = { saved = it })
+                        }
+                    }
+                }
+            }
+        }
+        val sizes = listOf(
+            DpSize(360.dp, 800.dp), DpSize(800.dp, 360.dp),
+            DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp),
+        )
+        for (size in sizes) {
+            compose.runOnIdle { window = size }
+            val bounds = compose.onNodeWithTag("trip-window").getUnclippedBoundsInRoot()
+            val tabs = compose.onNodeWithTag("trip-tabs").getUnclippedBoundsInRoot()
+            assertEquals(bounds.left, tabs.left)
+            assertEquals(bounds.right, tabs.right)
+            val distance = compose.onNodeWithText(context.getString(R.string.sensors_frag_distance_label))
+                .assertIsDisplayed().getUnclippedBoundsInRoot()
+            if (size.width == 360.dp) {
+                // The cutout adds space beyond the page and card padding (16 dp each).
+                assertTrue(distance.left - bounds.left > 32.dp)
+            }
+            val fuel = compose.onNodeWithText(context.getString(R.string.sensors_frag_consumed_fuel_label))
+                .assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals(size.width >= 640.dp, distance.top == fuel.top)
+            compose.onNodeWithText(context.getString(R.string.trip_reset)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.title_activity_settings)).performClick()
+            compose.onNodeWithTag("trip-calibration").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("F8").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.save)).performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText(context.getString(R.string.trip_tab)).performClick()
+        }
+        compose.onNodeWithText(context.getString(R.string.title_activity_settings)).performClick()
+        compose.onNodeWithText(context.getString(R.string.trip_clear)).performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.save)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(null, saved) }
+    }
 
     @Test
     fun sourcePickerShowsTheCurrentOutputAndIgnoresAnImmediateSecondTap() {

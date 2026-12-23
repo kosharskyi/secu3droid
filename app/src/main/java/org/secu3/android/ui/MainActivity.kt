@@ -356,7 +356,7 @@ class MainActivity : ComponentActivity() {
     }
 
     internal fun isDashboardRoute(route: String?): Boolean = when (route) {
-        DASHBOARD_ROUTE, DASHBOARD_SETTINGS_ROUTE, DASHBOARD_EDITOR_ROUTE -> true
+        DASHBOARD_ROUTE, DASHBOARD_SETTINGS_ROUTE, DASHBOARD_TRIP_ROUTE, DASHBOARD_EDITOR_ROUTE -> true
         else -> false
     }
 

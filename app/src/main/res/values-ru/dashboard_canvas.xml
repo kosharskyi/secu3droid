@@ -44,6 +44,7 @@
     <string name="dashboard_odometer">Общий пробег (одометр)</string>
     <string name="dashboard_total_fuel">Всего израсходовано топлива</string>
     <string name="dashboard_hourly_fuel">Мгновенный расход</string>
+    <string name="trip_tab">Поездка</string>
     <string name="trip_title">Счётчик поездки</string>
     <string name="trip_distance">Пробег за поездку</string>
     <string name="trip_fuel">Израсходовано за поездку</string>

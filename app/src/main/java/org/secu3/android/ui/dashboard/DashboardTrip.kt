@@ -4,6 +4,8 @@ import android.view.KeyEvent
 import android.widget.Toast
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -15,20 +17,27 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import kotlinx.coroutines.launch
 import org.secu3.android.R
-import org.secu3.android.ui.compose.FuelCalibrationDialog
 import org.secu3.android.domain.dashboard.TripState
+import org.secu3.android.models.sensors.GaugeType
+import org.secu3.android.ui.MainActivity
+import org.secu3.android.ui.compose.FuelCalibrationDialog
+import org.secu3.android.ui.compose.SecuTabRow
+import org.secu3.android.ui.compose.SecuTopAppBar
+import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 
 internal class TripResetKey {
     private var downTime: Long? = null
@@ -94,102 +103,193 @@ internal fun TripResetDialog(trip: TripState, onReset: () -> Unit, onDismiss: ()
 }
 
 @Composable
-internal fun TripSettingsAction(viewModel: DashboardViewModel) {
-    TripMessages(viewModel)
-    var open by rememberSaveable { mutableStateOf(false) }
-    IconButton(onClick = { open = true }, modifier = Modifier.testTag("dashboard-trip")) {
-        Icon(painterResource(R.drawable.ic_trip), stringResource(R.string.trip_title))
-    }
-    if (!open) return
-    val trip by viewModel.trip.collectAsStateWithLifecycle(TripState(storageError = true), minActiveState = Lifecycle.State.RESUMED)
+internal fun DashboardTripRoute(
+    dashboardEntry: NavBackStackEntry,
+    activity: MainActivity,
+    darkTheme: Boolean?,
+    onNavigateUp: () -> Unit,
+) {
+    val dashboard: DashboardViewModel = viewModel(
+        viewModelStoreOwner = dashboardEntry,
+        factory = activity.defaultViewModelProviderFactory,
+        extras = dashboardEntry.defaultViewModelCreationExtras,
+    )
+    TripMessages(dashboard)
+    val trip by dashboard.trip.collectAsStateWithLifecycle(
+        TripState(storageError = true), minActiveState = Lifecycle.State.RESUMED,
+    )
     var calibrating by rememberSaveable { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf(false) }
-    var key by rememberSaveable(trip.resetKey) { mutableStateOf(trip.resetKey) }
-    var listening by remember { mutableStateOf(false) }
-    if (calibrating) {
-        FuelCalibrationDialog(viewModel.tripComputer, trip.correction.takeUnless { trip.storageError }, trip.fuel) {
-            calibrating = false
+    DashboardTheme(darkTheme) {
+        DashboardTripScreen(
+            trip, dashboard.presentationCatalog, onNavigateUp,
+            onReset = { confirm = true },
+            onCalibrate = { calibrating = true },
+            onSave = dashboard::setTripResetKey,
+        )
+        if (calibrating) {
+            FuelCalibrationDialog(dashboard.tripComputer, trip.correction.takeUnless { trip.storageError }, trip.fuel) {
+                calibrating = false
+            }
         }
-        return
+        if (confirm) TripResetDialog(trip, dashboard::resetTrip) { confirm = false }
     }
-    if (confirm) {
-        TripResetDialog(trip, viewModel::resetTrip) { confirm = false }
-        return
-    }
-    Dialog(
-        onDismissRequest = { open = false },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(listening) { if (listening) focus.requestFocus() }
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            modifier = Modifier.systemBarsPadding().padding(4.dp).widthIn(max = 480.dp).fillMaxWidth()
-                .onPreviewKeyEvent {
-                    val event = it.nativeKeyEvent
-                    val code = event.keyCode
-                    if (!listening || code == KeyEvent.KEYCODE_UNKNOWN || KeyEvent.isModifierKey(code) ||
-                        event.isSystem && code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN &&
-                        code !in KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE..KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
-                    ) return@onPreviewKeyEvent false
-                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                        key = code
-                        listening = false
-                    }
-                    true
-                }.focusRequester(focus).focusable(),
-        ) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.trip_title), style = MaterialTheme.typography.headlineSmall)
-                    val catalog = viewModel.presentationCatalog
-                    for ((source, presentation) in catalog.tripGauges) {
-                        val value = trip.value(source.gauge)
-                        val text = if (value == null) "—" else
-                            catalog.formatValue(source.gauge, value) + " " + stringResource(presentation.units)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(presentation.title), Modifier.weight(1f))
-                            Text(text, style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+internal fun DashboardTripScreen(
+    trip: TripState,
+    catalog: SensorPresentationCatalog,
+    onNavigateUp: () -> Unit,
+    onReset: () -> Unit,
+    onCalibrate: () -> Unit,
+    onSave: (Int?) -> Unit,
+) {
+    val pager = rememberPagerState { 2 }
+    val scope = rememberCoroutineScope()
+    var draft by rememberSaveable { mutableStateOf<Int?>(null) }
+    var edited by rememberSaveable { mutableStateOf(false) }
+    val key = if (edited) draft else trip.resetKey
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column {
+            SecuTopAppBar(title = stringResource(R.string.trip_title), onNavigateUp = onNavigateUp)
+            SecuTabRow(
+                titles = listOf(stringResource(R.string.trip_tab), stringResource(R.string.title_activity_settings)),
+                selectedIndex = pager.currentPage,
+                selectionPosition = { pager.currentPage + pager.currentPageOffsetFraction },
+                onSelected = { scope.launch { pager.animateScrollToPage(it) } },
+                scrollable = false,
+                testTag = "trip-tabs",
+            )
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                ),
+                verticalAlignment = Alignment.Top,
+            ) { page ->
+                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    val wide = maxWidth >= 640.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                    val padding = if (wide && maxHeight >= 320.dp) 24.dp else 16.dp
+                    val short = maxHeight < 200.dp
+                    Column(
+                        Modifier.widthIn(max = if (wide) 1080.dp else 520.dp).fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = padding, vertical = if (short) 8.dp else padding),
+                        verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (page == 0) {
+                            TripReadings(trip, catalog, wide, onReset)
+                        } else {
+                            TripSettings(
+                                trip, wide, key, pager.currentPage == page, onCalibrate,
+                                onKeyChange = { draft = it; edited = true },
+                                onSave = { onSave(key) },
+                            )
                         }
                     }
-                    val hint = when {
-                        trip.storageError -> R.string.trip_failed
-                        trip.odometer == null -> R.string.trip_waiting
-                        trip.needsReset -> R.string.trip_start
-                        else -> null
-                    }
-                    if (hint != null) Text(stringResource(hint), style = MaterialTheme.typography.bodySmall)
-                    if (!trip.storageError) {
-                        Text(stringResource(R.string.fuel_calibration_current, trip.correction))
-                        OutlinedButton(onClick = { calibrating = true }, enabled = !listening,
-                            modifier = Modifier.testTag("trip-calibration")) {
-                            Text(stringResource(R.string.fuel_calibration_action))
-                        }
-                    }
-                    OutlinedButton(onClick = { confirm = true }, enabled = trip.odometer != null) {
-                        Icon(painterResource(R.drawable.ic_reset), null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.trip_reset))
-                    }
-                    HorizontalDivider()
-                    TextButton(onClick = { listening = !listening }) {
-                        Text(stringResource(if (listening) R.string.trip_listen else R.string.trip_assign))
-                    }
-                    key?.let {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(KeyEvent.keyCodeToString(it).removePrefix("KEYCODE_"), Modifier.weight(1f))
-                            TextButton(onClick = { key = null; listening = false }) { Text(stringResource(R.string.trip_clear)) }
-                        }
-                    }
-                    Text(stringResource(R.string.trip_hold), style = MaterialTheme.typography.bodySmall)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
-                    Button(enabled = !trip.storageError && !listening, onClick = {
-                        viewModel.setTripResetKey(key)
-                        open = false
-                    }) { Text(stringResource(R.string.save)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripReadings(trip: TripState, catalog: SensorPresentationCatalog, wide: Boolean, onReset: () -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        maxItemsInEachRow = if (wide) 3 else 1,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        for ((source, presentation) in catalog.tripGauges) {
+            val value = trip.value(source.gauge)
+            ElevatedCard(Modifier.weight(1f)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val title = if (source.gauge == GaugeType.FUEL_CONSUMPTION) {
+                        R.string.dashboard_caption_average
+                    } else {
+                        catalog.gauge(source.gauge).title
+                    }
+                    Text(stringResource(title), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val reading = if (value == null) "—" else
+                        catalog.formatValue(source.gauge, value) + " " + stringResource(presentation.units)
+                    Text(reading, style = MaterialTheme.typography.headlineMedium)
+                }
+            }
+        }
+    }
+    val hint = when {
+        trip.storageError -> R.string.trip_failed
+        trip.odometer == null -> R.string.trip_waiting
+        trip.needsReset -> R.string.trip_start
+        else -> null
+    }
+    if (hint != null) Text(stringResource(hint))
+    OutlinedButton(onClick = onReset, enabled = trip.odometer != null, modifier = Modifier.heightIn(min = 48.dp)) {
+        Icon(painterResource(R.drawable.ic_reset), null, Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.trip_reset))
+    }
+}
+
+@Composable
+private fun TripSettings(
+    trip: TripState,
+    wide: Boolean,
+    key: Int?,
+    active: Boolean,
+    onCalibrate: () -> Unit,
+    onKeyChange: (Int?) -> Unit,
+    onSave: () -> Unit,
+) {
+    var listening by remember(active) { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(listening) { if (listening) focus.requestFocus() }
+    FlowRow(
+        Modifier.fillMaxWidth()
+            .onPreviewKeyEvent {
+                val event = it.nativeKeyEvent
+                val code = event.keyCode
+                if (!listening || code == KeyEvent.KEYCODE_UNKNOWN || KeyEvent.isModifierKey(code) ||
+                    event.isSystem && code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN &&
+                    code !in KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE..KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+                ) return@onPreviewKeyEvent false
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    onKeyChange(code)
+                    listening = false
+                }
+                true
+            }.focusRequester(focus).focusable(),
+        maxItemsInEachRow = if (wide) 2 else 1,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (trip.storageError) {
+            Text(stringResource(R.string.trip_failed), Modifier.weight(1f))
+        } else {
+            ElevatedCard(Modifier.weight(1f)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(stringResource(R.string.fuel_calibration_current, trip.correction), style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = onCalibrate, enabled = !listening, modifier = Modifier.testTag("trip-calibration")) {
+                        Text(stringResource(R.string.fuel_calibration_action))
+                    }
+                }
+            }
+        }
+        ElevatedCard(Modifier.weight(1f)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { listening = !listening }) {
+                    Text(stringResource(if (listening) R.string.trip_listen else R.string.trip_assign))
+                }
+                if (key != null) {
+                    Text(KeyEvent.keyCodeToString(key).removePrefix("KEYCODE_"), style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { onKeyChange(null); listening = false }) { Text(stringResource(R.string.trip_clear)) }
+                }
+                Text(stringResource(R.string.trip_hold), style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = onSave, enabled = !trip.storageError && !listening && key != trip.resetKey) {
+                    Text(stringResource(R.string.save))
                 }
             }
         }

@@ -64,6 +64,7 @@ import org.secu3.android.domain.dashboard.DashboardLayoutRepository.Companion.DE
 import org.secu3.android.ui.DASHBOARD_EDITOR_ROUTE
 import org.secu3.android.ui.DASHBOARD_ROUTE
 import org.secu3.android.ui.DASHBOARD_SETTINGS_ROUTE
+import org.secu3.android.ui.DASHBOARD_TRIP_ROUTE
 import org.secu3.android.ui.HOME_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.SETTINGS_ROUTE
@@ -80,7 +81,9 @@ class DashboardGaugeNavigationTest {
         composeRule.onNodeWithTag("dashboard-controls").performClick()
         waitForRoute(DASHBOARD_SETTINGS_ROUTE)
         composeRule.onNodeWithTag("dashboard-trip").performClick()
+        waitForRoute(DASHBOARD_TRIP_ROUTE)
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_reset)).assertIsNotEnabled()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.title_activity_settings)).performClick()
         fun assignKey(code: Int, label: String) {
             composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_assign)).performScrollTo().performClick()
             val prompt = composeRule.onNodeWithText(composeRule.activity.getString(R.string.trip_listen))
@@ -94,7 +97,11 @@ class DashboardGaugeNavigationTest {
         composeRule.onNodeWithText(composeRule.activity.getString(android.R.string.cancel)).performClick()
         composeRule.onNodeWithText("VOLUME_UP").performScrollTo().assertIsDisplayed()
         assignKey(KeyEvent.KEYCODE_F8, "F8")
-        composeRule.onNodeWithText(composeRule.activity.getString(android.R.string.cancel)).performClick()
+        composeRule.activityRule.scenario.recreate()
+        waitForRoute(DASHBOARD_TRIP_ROUTE)
+        composeRule.onNodeWithText("F8").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.back)).performClick()
+        waitForRoute(DASHBOARD_SETTINGS_ROUTE)
     }
 
     @Test

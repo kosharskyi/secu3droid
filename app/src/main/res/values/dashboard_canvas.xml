@@ -44,6 +44,7 @@
     <string name="dashboard_odometer">Odometer</string>
     <string name="dashboard_total_fuel">Total fuel used</string>
     <string name="dashboard_hourly_fuel">Instant fuel use</string>
+    <string name="trip_tab">Trip</string>
     <string name="trip_title">Trip meter</string>
     <string name="trip_distance">Trip distance</string>
     <string name="trip_fuel">Trip fuel used</string>
