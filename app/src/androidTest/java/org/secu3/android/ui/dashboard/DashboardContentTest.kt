@@ -236,10 +236,59 @@ class DashboardContentTest {
         checkColor(0xff526575)
         compose.runOnIdle { packet = SensorsPacket(uniOutput = 2) }
         checkColor(0xff0000ff)
-        compose.runOnIdle { lamp = lamp.copy(active = DashboardAppearance(color = 0xffff00ff)) }
+        compose.runOnIdle { lamp = lamp.copy(active = DashboardAppearance(color = 0xffff00ff, background = 0xffef5350)) }
         checkColor(0xffff00ff)
         compose.runOnIdle { packet = null }
         checkColor(0xff7b8d9b)
+    }
+
+    @Test
+    fun indicatorBackgroundFollowsPacketsAndPreviewWithoutPaintingItsGroup() {
+        val group = DashboardElement(
+            "group", DashboardKind.Group, DashboardBounds(0f, 0f, 1f, 1f), background = 0xff123456,
+        )
+        var lamp by mutableStateOf(DashboardElement(
+            "output", DashboardKind.Indicator, DashboardBounds(.25f, .25f, .5f, .5f),
+            parentId = group.id, indicator = IndicatorType.UNIV_OUT2, text = "Heater",
+            background = 0xff00ffff, themeSurface = true,
+            active = DashboardAppearance(background = 0xffef5350),
+            inactive = DashboardAppearance(background = 0L),
+            unavailable = DashboardAppearance(background = 0xff808080),
+        ))
+        var packet by mutableStateOf<SensorsPacket?>(SensorsPacket(uniOutput = 2))
+        var preview by mutableStateOf<DashboardCondition?>(null)
+        var dark by mutableStateOf(false)
+        compose.setContent {
+            SecuComposeTheme(dark) {
+                DashboardCanvas(
+                    DashboardLayout(listOf(group, lamp)), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    Modifier.fillMaxSize(), telemetry = DashboardTelemetry(packet, Connected), preview = preview,
+                )
+            }
+        }
+        fun checkBackground(expected: Long) {
+            val bitmap = compose.onNodeWithTag("dashboard-element-group").captureToImage().asAndroidBitmap()
+            assertEquals(group.background!!.toInt(), bitmap.getPixel(bitmap.width / 8, bitmap.height / 8))
+            assertEquals(expected.toInt(), bitmap.getPixel(bitmap.width / 3, bitmap.height / 3))
+        }
+        checkBackground(0xffef5350)
+        compose.runOnIdle { packet = SensorsPacket(uniOutput = 0) }
+        checkBackground(0xff123456)
+        compose.runOnIdle { packet = null }
+        checkBackground(0xff808080)
+        compose.runOnIdle {
+            dark = true
+            preview = DashboardCondition.Active
+        }
+        checkBackground(0xffef5350)
+        compose.runOnIdle { lamp = lamp.copy(active = DashboardAppearance()) }
+        checkBackground(0xff00ffff)
+        compose.runOnIdle { preview = DashboardCondition.Unavailable }
+        checkBackground(0xff808080)
+        compose.runOnIdle { lamp = lamp.copy(indicator = null) }
+        checkBackground(0xff00ffff)
+        compose.runOnIdle { lamp = lamp.copy(kind = DashboardKind.Text, indicator = IndicatorType.UNIV_OUT2) }
+        checkBackground(0xff00ffff)
     }
 
     @Test

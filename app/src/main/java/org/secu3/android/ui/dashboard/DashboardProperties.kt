@@ -69,6 +69,7 @@ import kotlin.math.round
 import kotlin.math.roundToInt
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardAlignment
+import org.secu3.android.domain.dashboard.DashboardAppearance
 import org.secu3.android.domain.dashboard.DashboardBounds
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
@@ -376,10 +377,10 @@ private fun DataProperties(
         }
     }
     if (element.indicator != null || element.systemSignal != null) {
+        val isIndicator = element.kind == DashboardKind.Indicator
         DashboardCondition.entries.forEach { condition ->
             val appearance = element.appearance(condition)
-            fun update(visible: Boolean = appearance.visible, color: Long? = appearance.color) {
-                val next = appearance.copy(visible = visible, color = color)
+            fun update(next: DashboardAppearance) {
                 onChange(when (condition) {
                     DashboardCondition.Active -> element.copy(active = next)
                     DashboardCondition.Inactive -> element.copy(inactive = next)
@@ -388,9 +389,20 @@ private fun DataProperties(
             }
             HorizontalDivider()
             Text(conditionLabel(condition), style = MaterialTheme.typography.titleSmall)
-            BooleanField(stringResource(R.string.dashboard_editor_visible), appearance.visible) { update(visible = it) }
-            ColorField(stringResource(R.string.dashboard_editor_state_color), appearance.color, condition.name, onSliding) {
-                update(color = it)
+            BooleanField(stringResource(R.string.dashboard_editor_visible), appearance.visible,
+                Modifier.testTag("dashboard-visible-${condition.name}")) {
+                update(appearance.copy(visible = it))
+            }
+            if (isIndicator && !appearance.visible) return@forEach
+            val label = if (isIndicator) R.string.dashboard_editor_text_color else R.string.dashboard_editor_state_color
+            ColorField(stringResource(label), appearance.color, condition.name, onSliding) {
+                update(appearance.copy(color = it))
+            }
+            if (isIndicator) {
+                ColorField(
+                    stringResource(R.string.dashboard_editor_background), appearance.background,
+                    "background-${condition.name}", onSliding, defaultColor = MaterialTheme.colorScheme.surfaceContainer,
+                ) { update(appearance.copy(background = it)) }
             }
         }
     }

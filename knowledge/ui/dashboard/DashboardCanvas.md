@@ -110,3 +110,7 @@ A layer or group foreground would otherwise hide ECU transitions. For UNIV_OUT1 
 ## Averaging moves the pointer while rounding only changes digits
 
 Use the current unfiltered reading in display units for threshold colors, including the group and the dial's active segment. Use the processed reading for progress and round only before formatting the text. A highlighted value can therefore still read below a threshold during a fast transition.
+
+## A bound indicator paints one surface even with a translucent state color
+
+Resolve the state background before painting the element so transparency reveals the parent directly. Other layer kinds share the same appearance model but ignore its state background. Keep foreground resolution independent so automatic universal output colors still follow telemetry.

@@ -646,7 +646,8 @@ private fun DashboardLayer(
     val align = BiasAlignment.Horizontal(alignmentBias)
     val itemAlignment = BiasAlignment(alignmentBias, 0f)
     val shape = RoundedCornerShape((element.corner * fontScale).dp)
-    val surface = element.background?.let(::Color) ?: if (element.themeSurface == true) {
+    val stateBackground = rule.background.takeIf { hasCondition && element.kind == DashboardKind.Indicator }
+    val surface = (stateBackground ?: element.background)?.let(::Color) ?: if (element.themeSurface == true) {
         MaterialTheme.colorScheme.surfaceContainer
     } else Color.Transparent
     val background = if (alert != null && limits.highlightBackground && !cardBackground) {

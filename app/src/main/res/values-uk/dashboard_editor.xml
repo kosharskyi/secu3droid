@@ -59,6 +59,7 @@
     <string name="dashboard_editor_inactive">Неактивний</string>
     <string name="dashboard_editor_unavailable">Недоступний</string>
     <string name="dashboard_editor_visible">Показувати в цьому стані</string>
+    <string name="dashboard_editor_text_color">Колір тексту</string>
     <string name="dashboard_editor_state_color">Колір стану</string>
     <string name="dashboard_fuel_average">Усереднення для індикатора резерву пального</string>
     <string name="dashboard_editor_average">Усереднення</string>

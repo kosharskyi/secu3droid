@@ -56,7 +56,11 @@ enum class DashboardArrangement {
 }
 
 @Keep
-data class DashboardAppearance(val visible: Boolean = true, val color: Long? = null)
+data class DashboardAppearance(
+    val visible: Boolean = true,
+    val color: Long? = null,
+    val background: Long? = null,
+)
 
 @Keep
 data class DashboardScaleRange(val min: Float, val max: Float) {

@@ -59,6 +59,7 @@
     <string name="dashboard_editor_inactive">Inactive</string>
     <string name="dashboard_editor_unavailable">Unavailable</string>
     <string name="dashboard_editor_visible">Visible in this state</string>
+    <string name="dashboard_editor_text_color">Text color</string>
     <string name="dashboard_editor_state_color">State color</string>
     <string name="dashboard_fuel_average">Fuel reserve indicator averaging</string>
     <string name="dashboard_editor_average">Averaging</string>

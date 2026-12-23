@@ -11,6 +11,22 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardLayoutTest {
     @Test
+    fun duplicatingAnIndicatorPreservesHiddenTransparentAndAutomaticBackgrounds() {
+        val lamp = DashboardElement(
+            "lamp", DashboardKind.Indicator, DashboardBounds(.1f, .1f, .2f, .1f),
+            indicator = IndicatorType.UNIV_OUT2,
+            active = DashboardAppearance(color = 0xffffffff, background = 0x80ef5350),
+            inactive = DashboardAppearance(visible = false, background = 0L),
+        )
+        val (layout, selected) = DashboardLayout(listOf(lamp)).duplicate(setOf(lamp.id))
+        val duplicate = layout.elements.single { it.id in selected }
+        assertNotEquals(lamp.id, duplicate.id)
+        for (condition in DashboardCondition.entries) {
+            assertEquals(lamp.appearance(condition), duplicate.appearance(condition))
+        }
+    }
+
+    @Test
     fun roundingUsesDecimalStepsAndTiesAwayFromZero() {
         val item = DashboardElement("rpm", DashboardKind.Value, DashboardBounds(0f, 0f, .5f, .5f), gauge = GaugeType.RPM)
         assertEquals(825f, item.rounded(825f))

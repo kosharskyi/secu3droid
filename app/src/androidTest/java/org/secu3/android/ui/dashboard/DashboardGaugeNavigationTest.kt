@@ -479,6 +479,45 @@ class DashboardGaugeNavigationTest {
     }
 
     @Test
+    fun indicatorBackgroundSurvivesVisibilityChangesAndSupportsUndo() {
+        openEditor()
+        action("add").performClick()
+        composeRule.onNodeWithTag("dashboard-add-Indicator").performScrollTo().performClick()
+        val search = composeRule.onNodeWithTag("dashboard-source-search")
+        search.performTextReplacement("UNIV_OUT2")
+        search.performImeAction()
+        composeRule.onNodeWithTag("dashboard-source-UNIV_OUT2").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        val background = composeRule.onNodeWithTag("dashboard-color-background-Active")
+        val foreground = composeRule.onNodeWithTag("dashboard-color-Active")
+        val visible = composeRule.onNodeWithTag("dashboard-visible-Active")
+        val close = composeRule.onNodeWithTag("dashboard-properties-close")
+        val red = composeRule.onNodeWithText("#FFEF5350")
+        background.performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-swatch-background-Active-#EF5350").performScrollTo().performClick()
+        close.performClick()
+        action("undo").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        background.assertExists()
+        red.assertDoesNotExist()
+        close.performClick()
+        action("redo").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        red.assertExists()
+        visible.performScrollTo().performClick()
+        background.assertDoesNotExist()
+        foreground.assertDoesNotExist()
+        visible.performScrollTo().performClick()
+        foreground.assertExists()
+        background.performScrollTo().assertIsDisplayed()
+        red.assertExists()
+        captureDashboard("indicator-background")
+        background.performClick()
+        composeRule.onNodeWithTag("dashboard-auto-background-Active").performScrollTo().performClick()
+        red.assertDoesNotExist()
+    }
+
+    @Test
     fun paletteValidatesHexAndRestoresAutomaticColor() {
         openDialProperties()
         composeRule.onNodeWithTag("dashboard-properties-tab-1").performClick()

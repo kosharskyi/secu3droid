@@ -147,6 +147,12 @@ class DashboardLayoutRepositoryTest {
                 expected = expected.addReadout(DashboardSource(GaugeType.FUEL_CONSUMPTION_HOURLY)).first
                 val group = expected.elements.last { it.kind == DashboardKind.Group }
                 expected = expected.change(group.copy(systemSignal = DashboardSignal.SpeedThreshold, speedThresholdKmh = 12))
+                val connection = expected.elements.single { it.id == "connection" }
+                expected = expected.change(connection.copy(
+                    active = connection.active.copy(background = 0x80ef5350),
+                    inactive = connection.inactive.copy(background = 0L),
+                    unavailable = connection.unavailable.copy(visible = false, background = 0xff808080),
+                ))
                 repo.save(DEFAULT_DESIGN_ID, expected)
                 assertFalse(File(directory, "dashboard-icons/$unused.png").exists())
                 assertTrue(File(directory, "dashboard-icons/$retained.png").exists())
@@ -198,6 +204,7 @@ class DashboardLayoutRepositoryTest {
                 val json = requireNotNull(reopened.data.first()[stringPreferencesKey("dashboard_layout_v1")])
                 assertFalse(json.contains("showDialTitle") || json.contains("themeSurface") || json.contains("shortCaption"))
                 assertFalse(json.contains("scaleRange"))
+                assertFalse(json.contains("\"background\""))
                 assertFalse(json.contains("packVisibleChildren") || json.contains("limits"))
                 reopened.edit {
                     it[stringPreferencesKey("dashboard_layout_v1")] = json

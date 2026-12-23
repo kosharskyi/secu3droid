@@ -41,3 +41,7 @@ When the whole color pair is absent, bars and graphs use the old foreground for 
 ## Signal processing belongs to the complete source
 
 Keep averaging and rounding when duplicating or restyling a layer. Clear both when switching between trip and ECU readings, even if the gauge enum did not change. Decimal precision remains independent.
+
+## A missing state background and zero have different meanings
+
+Older designs omit `DashboardAppearance.background`. Keep null for automatic fallback to the element surface. Zero is a saved, fully transparent override. Preserve both values when hiding a state or clearing its binding.
