@@ -44,4 +44,4 @@ The same gauge can represent instantaneous or trip consumption. Only trip litres
 
 ## Error conditions are independent of the Check Engine lamp
 
-The firmware excludes startup (bit 15) from the lamp trigger and times the lamp separately. Use the held mask even when the lamp is off. The built-in oil warning still excludes SECU-3T and reads bit 20 from that same mask. Reject out-of-range indices before shifting because JVM shifts wrap at 32.
+The firmware excludes startup (bit 15) from the lamp trigger and times the lamp separately. Use the held mask even when the lamp is off. The built-in oil warning still excludes SECU-3T and uses its own 500 ms hold for bit 20. Reading the configurable mask here would extend the built-in lamp as well. Reject out-of-range indices before shifting because JVM shifts wrap at 32.

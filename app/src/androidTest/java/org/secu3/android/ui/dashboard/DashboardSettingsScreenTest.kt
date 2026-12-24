@@ -1,6 +1,15 @@
 package org.secu3.android.ui.dashboard
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.lifecycle.viewModelScope
+import java.io.IOException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.secu3.android.domain.dashboard.DashboardLayoutRepository
+import org.secu3.android.utils.prefs.UserPrefs
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -44,7 +53,7 @@ class DashboardSettingsScreenTest {
     private val submittedNames = mutableListOf<String>()
 
     private fun show(vararg items: DashboardDesignPreview, dark: Boolean = false) {
-        state.value = DashboardSettingsState(gallery = items.toList())
+        state.value = DashboardSettingsState(gallery = items.toList(), errorHoldMillis = 3_000)
         val catalog = SensorPresentationCatalog()
         val renderer = GaugeDialRenderer()
         compose.setContent {
@@ -54,6 +63,9 @@ class DashboardSettingsScreenTest {
                 onDarkThemeChange = {},
                 onShowDialog = { state.value = state.value.copy(dialog = it) },
                 isValidDesignName = { it.isNotBlank() },
+                onErrorHoldChange = {
+                    state.value = state.value.copy(errorHoldMillis = it, dialog = null, saveFailed = false)
+                },
                 onSaveName = { name ->
                     submittedNames.add(name)
                     state.value = state.value.copy(saveFailed = true)
@@ -79,6 +91,60 @@ class DashboardSettingsScreenTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("dashboard-create-design").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun failedDurationWriteKeepsTheDialogAndPreviousSelectionUntilRetry() {
+        val store = object : DataStore<Preferences> {
+            override val data = MutableStateFlow(emptyPreferences())
+            var fail = true
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                if (fail) throw IOException()
+                return transform(data.value).also { data.value = it }
+            }
+        }
+        val prefs = UserPrefs(context, store)
+        val model = DashboardSettingsViewModel(
+            prefs, DashboardLayoutRepository(store, prefs, context), SensorPresentationCatalog(), GaugeDialRenderer(),
+        )
+        try {
+            compose.waitUntil(5_000) { model.state.value.errorHoldMillis == 3_000 }
+            compose.runOnIdle {
+                model.showDialog(DashboardSettingsDialog.ErrorHold)
+                model.setErrorHold(15_000)
+            }
+            compose.waitUntil(5_000) { model.state.value.saveFailed }
+            assertEquals(3_000, model.state.value.errorHoldMillis)
+            assertEquals(DashboardSettingsDialog.ErrorHold, model.state.value.dialog)
+            compose.runOnIdle {
+                store.fail = false
+                model.setErrorHold(15_000)
+            }
+            compose.waitUntil(5_000) { model.state.value.errorHoldMillis == 15_000 && model.state.value.dialog == null }
+        } finally {
+            model.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun errorDurationSupportsCancelRetryAndSelectionAboveGallery() {
+        show(main, track)
+        val row = compose.onNodeWithTag("dashboard-error-hold")
+        val unit = context.getString(R.string.units_sec)
+        row.assertTextContains("3 $unit").performClick()
+        compose.onNodeWithTag("dashboard-error-hold-3000").performScrollTo().assertIsSelected()
+        compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+        row.assertTextContains("3 $unit").performClick()
+        compose.runOnIdle { state.value = state.value.copy(saveFailed = true) }
+        compose.onNodeWithText(context.getString(R.string.preferences_storage_error)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-error-hold-3000").assertIsSelected()
+        val longest = compose.onNodeWithTag("dashboard-error-hold-30000")
+        longest.performScrollTo().assertIsDisplayed().performClick()
+        row.assertTextContains("30 $unit").performClick()
+        longest.performScrollTo().assertIsSelected()
+        compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+        scrollTo("track")
+        compose.onNodeWithTag("dashboard-open-editor-track").performScrollTo().assertIsDisplayed()
     }
 
     @Test

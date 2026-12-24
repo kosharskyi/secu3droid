@@ -2,6 +2,7 @@ package org.secu3.android.utils.prefs
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
@@ -20,6 +21,29 @@ import java.util.UUID
 
 class UserPrefsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun dashboardErrorHoldRejectsUnsupportedValuesWithoutRepairingTheStore() = runBlocking {
+        val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
+        try {
+            val key = intPreferencesKey("dashboard_error_hold_ms")
+            val prefs = fixture.prefs
+            assertEquals(3_000, prefs.settings.first().dashboardErrorHoldMillis)
+            assertNull(fixture.dataStore.data.first()[key])
+            for (duration in listOf(3_000, 5_000, 10_000, 15_000, 30_000)) {
+                prefs.setDashboardErrorHoldMillis(duration)
+                assertEquals(duration, prefs.settings.first().dashboardErrorHoldMillis)
+            }
+            for (invalid in listOf(500, 1_000, 2_000, 60_000)) {
+                assertTrue(runCatching { prefs.setDashboardErrorHoldMillis(invalid) }.exceptionOrNull() is IllegalArgumentException)
+                fixture.dataStore.edit { it[key] = invalid }
+                assertEquals(3_000, prefs.settings.first().dashboardErrorHoldMillis)
+                assertEquals(invalid, fixture.dataStore.data.first()[key])
+            }
+        } finally {
+            fixture.close()
+        }
+    }
 
     @Test
     fun onlyAnActiveChargerOptInMigratesAndDashboardModePreservesManualChoice() = runBlocking {

@@ -415,9 +415,11 @@ class DashboardTelemetryTest {
     fun oilLampUsesTheHeldWarningAndKeepsUnavailableSeparate() {
         val element = DashboardElement("oil", DashboardKind.Icon, DashboardBounds(0f, 0f, .1f, .1f),
             systemSignal = DashboardSignal.OilPressure)
-        val live = DashboardTelemetry(SensorsPacket(ops = 5f), Connected, DashboardWarnings(activeErrorMask = 1 shl 20))
+        val live = DashboardTelemetry(SensorsPacket(ops = 5f), Connected, DashboardWarnings(lowOilPressure = true))
         assertEquals(DashboardCondition.Active, live.condition(element))
-        assertEquals(DashboardCondition.Inactive, live.copy(warnings = DashboardWarnings()).condition(element))
+        val messageOnly = live.copy(warnings = DashboardWarnings(activeErrorMask = 1 shl 20))
+        assertEquals(DashboardCondition.Inactive, messageOnly.condition(element))
+        assertEquals(DashboardCondition.Active, messageOnly.condition(element.withCondition(errorBit = 20)))
         assertEquals(DashboardCondition.Unavailable, live.copy(connection = Disconnected).condition(element))
     }
 

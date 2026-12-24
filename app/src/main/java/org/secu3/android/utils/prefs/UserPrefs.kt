@@ -30,6 +30,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -80,6 +81,7 @@ class UserPrefs @Inject constructor(
     private val sensorGaugeStyleKey = stringPreferencesKey(SENSOR_GAUGE_STYLE_KEY)
     private val injectionTimingModeKey = stringPreferencesKey(INJECTION_TIMING_MODE_KEY)
     private val fuelFlowPulsesPerLitreKey = stringPreferencesKey(FUEL_FLOW_PULSES_PER_LITRE_KEY)
+    private val dashboardErrorHoldKey = intPreferencesKey("dashboard_error_hold_ms")
     private val dashboardLeftGaugeKey = stringPreferencesKey(DASHBOARD_LEFT_GAUGE_KEY)
     private val dashboardRightGaugeKey = stringPreferencesKey(DASHBOARD_RIGHT_GAUGE_KEY)
     private val dashboardGaugeStyleKey = stringPreferencesKey(DASHBOARD_GAUGE_STYLE_KEY)
@@ -134,6 +136,8 @@ class UserPrefs @Inject constructor(
             ?: DEFAULT_DASHBOARD_LEFT_GAUGE,
         dashboardRightGauge = GaugeType.entries.firstOrNull { it.name == preferences[dashboardRightGaugeKey] }
             ?: DEFAULT_DASHBOARD_RIGHT_GAUGE,
+        dashboardErrorHoldMillis = preferences[dashboardErrorHoldKey]?.takeIf { it in DASHBOARD_ERROR_HOLDS }
+            ?: DEFAULT_DASHBOARD_ERROR_HOLD_MILLIS,
         dashboardGaugeStyle = DashboardGaugeStyle.fromPreference(preferences[dashboardGaugeStyleKey]),
         autoReadSavedErrors = preferences[autoReadSavedErrorsKey] ?: true,
     )
@@ -195,6 +199,11 @@ class UserPrefs @Inject constructor(
         update { this[fuelFlowPulsesPerLitreKey] = value.toString() }
     }
 
+    suspend fun setDashboardErrorHoldMillis(value: Int) {
+        require(value in DASHBOARD_ERROR_HOLDS)
+        update { this[dashboardErrorHoldKey] = value }
+    }
+
     suspend fun setDashboardGaugeSettings(left: GaugeType, right: GaugeType, style: DashboardGaugeStyle) = update {
         this[dashboardLeftGaugeKey] = left.name
         this[dashboardRightGaugeKey] = right.name
@@ -247,6 +256,7 @@ class UserPrefs @Inject constructor(
         val fuelFlowPulsesPerLitre: Int,
         val dashboardLeftGauge: GaugeType,
         val dashboardRightGauge: GaugeType,
+        val dashboardErrorHoldMillis: Int,
         val dashboardGaugeStyle: DashboardGaugeStyle,
         val autoReadSavedErrors: Boolean,
     ) {
@@ -266,6 +276,8 @@ class UserPrefs @Inject constructor(
         const val DEFAULT_FUEL_FLOW_PULSES_PER_LITRE = 16_000
         const val FUEL_FLOW_PULSES_PER_LITRE_MIN = 1_000
         const val FUEL_FLOW_PULSES_PER_LITRE_MAX = 32_000
+        const val DEFAULT_DASHBOARD_ERROR_HOLD_MILLIS = 3_000
+        val DASHBOARD_ERROR_HOLDS = listOf(DEFAULT_DASHBOARD_ERROR_HOLD_MILLIS, 5_000, 10_000, 15_000, 30_000)
         const val DASHBOARD_LEFT_GAUGE_KEY = "dashboard_left_gauge"
         const val DASHBOARD_RIGHT_GAUGE_KEY = "dashboard_right_gauge"
         const val DASHBOARD_GAUGE_STYLE_KEY = "dashboard_gauge_style"

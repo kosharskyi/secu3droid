@@ -17,3 +17,7 @@ The add dialog stays open while its source changes. Initialize the name and grid
 ## Send test keys to the window that owns the control
 
 Android’s first-use immersive mode hint can own system input while Compose already reports the trip screen or editor menu as displayed. Device-wide injection then changes system volume or sends Back to the hint. Dispatch the down/up pair through the target node’s Android root view so the screen still routes keys through focus and the popup still handles Back before the editor.
+
+## The duration selector occupies the first gallery row
+
+Keep the selector inside the grid so short windows can scroll it away. The last design is at grid index `gallery.size` because of this full-span row. The optional add tile follows the designs.

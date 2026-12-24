@@ -50,7 +50,7 @@ internal data class DashboardTelemetry(
         val data = packet?.takeIf { connection == Connected }
         val active: Boolean? = when (element.systemSignal) {
             DashboardSignal.Connection -> connection?.let { if (it == Connected) data?.let { true } else false }
-            DashboardSignal.OilPressure -> data?.takeUnless { firmware?.isSecu3T == true }?.let { warnings.errorActive(20) }
+            DashboardSignal.OilPressure -> data?.takeUnless { firmware?.isSecu3T == true }?.let { warnings.lowOilPressure }
             DashboardSignal.HotCoolant -> inBand(GaugeType.TEMPERATURE, DashboardBand.High)
             DashboardSignal.Overheat -> inBand(GaugeType.TEMPERATURE, DashboardBand.CriticalHigh)
             DashboardSignal.LowVoltage -> inBand(GaugeType.VOLTAGE, DashboardBand.Low)

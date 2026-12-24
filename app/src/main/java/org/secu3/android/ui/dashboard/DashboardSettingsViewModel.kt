@@ -17,16 +17,19 @@ import org.secu3.android.domain.dashboard.DashboardDesignPreview
 import org.secu3.android.domain.dashboard.DashboardDesignSource
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository
 import org.secu3.android.domain.dashboard.DashboardTemplate
+import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 
 internal sealed interface DashboardSettingsDialog {
+    data object ErrorHold : DashboardSettingsDialog
     data class AddDesign(val source: DashboardDesignSource = DashboardTemplate.Classic) : DashboardSettingsDialog
     data class RenameDesign(val design: DashboardDesign) : DashboardSettingsDialog
     data class DeleteDesign(val design: DashboardDesign) : DashboardSettingsDialog
 }
 
 internal data class DashboardSettingsState(
+    val errorHoldMillis: Int? = null,
     val gallery: List<DashboardDesignPreview>? = null,
     val loadFailed: Boolean = false,
     val dialog: DashboardSettingsDialog? = null,
@@ -36,6 +39,7 @@ internal data class DashboardSettingsState(
 
 @HiltViewModel
 internal class DashboardSettingsViewModel @Inject constructor(
+    private val prefs: UserPrefs,
     private val repository: DashboardLayoutRepository,
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
@@ -44,6 +48,10 @@ internal class DashboardSettingsViewModel @Inject constructor(
     val state = mutableState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            prefs.observeSettings { mutableState.update { it.copy(errorHoldMillis = null) } }
+                .collect { settings -> mutableState.update { it.copy(errorHoldMillis = settings.dashboardErrorHoldMillis) } }
+        }
         viewModelScope.launch {
             repository.designGallery.retryWhen { failure, _ ->
                 if (failure !is IOException) return@retryWhen false
@@ -69,6 +77,8 @@ internal class DashboardSettingsViewModel @Inject constructor(
             else -> Unit
         }
     }
+
+    fun setErrorHold(millis: Int) = save { prefs.setDashboardErrorHoldMillis(millis) }
 
     fun selectDesign(id: String) = save { repository.selectDesign(id) }
 

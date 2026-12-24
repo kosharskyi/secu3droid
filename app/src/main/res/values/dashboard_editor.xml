@@ -1,4 +1,6 @@
 <resources>
+    <string name="dashboard_error_hold">Error display duration</string>
+    <string name="dashboard_error_hold_hint">How long Check Engine messages stay on all dashboard designs after the last detection.</string>
     <string name="dashboard_hide_keyboard">Hide keyboard</string>
     <string name="dashboard_editor_save_error">Could not save the dashboard layout.</string>
     <string name="dashboard_editor_load_error">Could not load the dashboard layout.</string>

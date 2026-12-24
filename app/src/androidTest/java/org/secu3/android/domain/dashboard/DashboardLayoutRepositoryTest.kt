@@ -171,6 +171,7 @@ class DashboardLayoutRepositoryTest {
                 repo.renameDesign(trackDesign.id, "Circuit")
                 trackDesign = trackDesign.copy(name = "Circuit")
 
+                UserPrefs(context, store).setDashboardErrorHoldMillis(15_000)
                 repo.selectDesign(trackDesign.id)
                 repo.save(trackDesign.id, DashboardLayout())
                 assertEquals(DashboardLayout(), repo.activeLayout.first())
@@ -181,7 +182,9 @@ class DashboardLayoutRepositoryTest {
             val secondJob = SupervisorJob()
             try {
                 val reopened = PreferenceDataStoreFactory.create(scope = CoroutineScope(secondJob + Dispatchers.IO)) { file }
-                val repo = DashboardLayoutRepository(reopened, UserPrefs(context, reopened), context)
+                val prefs = UserPrefs(context, reopened)
+                assertEquals(15_000, prefs.settings.first().dashboardErrorHoldMillis)
+                val repo = DashboardLayoutRepository(reopened, prefs, context)
                 val catalog = repo.designCatalog.first()
                 assertEquals(trackDesign, catalog.activeDesign)
                 assertEquals(DashboardLayout(), repo.activeLayout.first())

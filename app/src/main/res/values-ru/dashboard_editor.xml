@@ -1,4 +1,6 @@
 <resources>
+    <string name="dashboard_error_hold">Длительность отображения ошибок</string>
+    <string name="dashboard_error_hold_hint">Как долго сообщения Check Engine остаются на панели после последнего обнаружения ошибки. Действует для всех дизайнов.</string>
     <string name="dashboard_hide_keyboard">Скрыть клавиатуру</string>
     <string name="dashboard_editor_save_error">Не удалось сохранить макет панели.</string>
     <string name="dashboard_editor_load_error">Не удалось загрузить макет панели.</string>

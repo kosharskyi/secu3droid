@@ -53,3 +53,7 @@ The independent auto-connect choice survives dashboard mode. An absent `auto_con
 ## Check Engine waits for the stored auto-read preference before reading EEPROM
 
 An absent `auto_read_saved_errors` key resolves to true to preserve the existing Android behavior. The error session waits for a successful preference read before automatically requesting EEPROM. The live stream and explicit refresh are independent of preference loading.
+
+## The dashboard error hold applies across designs
+
+The integer `dashboard_error_hold_ms` belongs to the user store. Missing or unsupported durations resolve to 3000 ms without repairing storage. Switching or resetting designs must leave the preference alone. It does not control the diagnostic screen or the built-in oil warning.

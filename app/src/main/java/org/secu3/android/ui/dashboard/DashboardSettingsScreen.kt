@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,6 +91,7 @@ import org.secu3.android.domain.dashboard.DashboardDesignSource
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardTemplate
 import org.secu3.android.models.InjectionTimingMode
+import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.ui.compose.clearFocusOnBackgroundTap
 import org.secu3.android.ui.compose.clearFocusOnDone
@@ -105,6 +108,7 @@ internal fun DashboardSettingsScreen(
     onDarkThemeChange: (Boolean) -> Unit,
     onShowDialog: (DashboardSettingsDialog?) -> Unit,
     isValidDesignName: (String) -> Boolean,
+    onErrorHoldChange: (Int) -> Unit,
     onSaveName: (String) -> Unit,
     onSelectDesign: (String) -> Unit,
     onDeleteDesign: (String) -> Unit,
@@ -179,7 +183,7 @@ internal fun DashboardSettingsScreen(
                     LaunchedEffect(gallery.size) {
                         val added = gallery.size > previousCount
                         previousCount = gallery.size
-                        if (added) grid.animateScrollToItem(gallery.lastIndex)
+                        if (added) grid.animateScrollToItem(gallery.size)
                     }
                     LazyVerticalGrid(
                         state = grid,
@@ -189,6 +193,23 @@ internal fun DashboardSettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(spacing),
                         modifier = Modifier.fillMaxSize().testTag("dashboard-gallery"),
                     ) {
+                        item(key = "error-hold", span = { GridItemSpan(maxLineSpan) }) {
+                            Surface(
+                                onClick = { onShowDialog(DashboardSettingsDialog.ErrorHold) },
+                                enabled = !state.saving && state.errorHoldMillis != null,
+                                shape = MaterialTheme.shapes.medium, color = colors.surfaceContainer,
+                                modifier = Modifier.testTag("dashboard-error-hold"),
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(stringResource(R.string.dashboard_error_hold), Modifier.weight(1f))
+                                    state.errorHoldMillis?.let { Text(errorHoldLabel(it), color = colors.primary) }
+                                }
+                            }
+                        }
                         items(gallery, key = { it.design.id }) { item ->
                             DesignCard(
                                 item, previewHeight, canDelete = !item.active || hasReplacement, enabled = !state.saving,
@@ -229,6 +250,7 @@ internal fun DashboardSettingsScreen(
             }
         }
         when (val dialog = state.dialog) {
+            DashboardSettingsDialog.ErrorHold -> ErrorHoldDialog(state, onErrorHoldChange) { onShowDialog(null) }
             is DashboardSettingsDialog.AddDesign, is DashboardSettingsDialog.RenameDesign -> DesignNameDialog(
                 state, isValidDesignName, onSaveName, onShowDialog,
             ) { layout -> DesignThumbnail(layout, presentationCatalog, gaugeDialRenderer, timingMode) }
@@ -242,6 +264,41 @@ internal fun DashboardSettingsScreen(
             null -> Unit
         }
     }
+}
+
+@Composable
+private fun errorHoldLabel(millis: Int) = "${millis / 1000} ${stringResource(R.string.units_sec)}"
+
+@Composable
+private fun ErrorHoldDialog(state: DashboardSettingsState, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.dashboard_error_hold), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.dashboard_error_hold_hint), Modifier.padding(vertical = 12.dp))
+                if (state.saveFailed || state.errorHoldMillis == null) DashboardSettingsStorageError()
+                Column(Modifier.selectableGroup()) {
+                    for (millis in UserPrefs.DASHBOARD_ERROR_HOLDS) {
+                        val selected = millis == state.errorHoldMillis
+                        val enabled = !state.saving && state.errorHoldMillis != null
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("dashboard-error-hold-$millis")
+                                .selectable(selected, enabled = enabled, role = Role.RadioButton) { onSelect(millis) },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            RadioButton(selected, onClick = null, enabled = enabled)
+                            Text(errorHoldLabel(millis))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, enabled = !state.saving) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }
 
 @Composable

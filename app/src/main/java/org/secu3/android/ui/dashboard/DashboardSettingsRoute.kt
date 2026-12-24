@@ -34,6 +34,7 @@ internal fun DashboardSettingsRoute(
         onDarkThemeChange = onDarkThemeChange,
         onShowDialog = viewModel::showDialog,
         isValidDesignName = viewModel::isValidDesignName,
+        onErrorHoldChange = viewModel::setErrorHold,
         onSaveName = viewModel::saveName,
         onSelectDesign = viewModel::selectDesign,
         onDeleteDesign = viewModel::deleteDesign,
