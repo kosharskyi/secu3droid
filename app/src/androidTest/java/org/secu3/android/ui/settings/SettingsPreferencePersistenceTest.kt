@@ -99,6 +99,7 @@ class SettingsPreferencePersistenceTest {
         val prefs = compose.activity.userPrefs
         val original = runBlocking { prefs.settings.first() }
         val autoConnect = compose.onNodeWithTag("settings-toggle-${R.string.pref_auto_connect_key}")
+        val summary = compose.onNodeWithTag("settings-toggle-${R.string.pref_trip_summary_key}")
         val dashboard = compose.onNodeWithTag("settings-toggle-${R.string.pref_dashboard_mode_key}")
         try {
             runBlocking {
@@ -107,9 +108,14 @@ class SettingsPreferencePersistenceTest {
             }
             compose.onNodeWithTag("start-settings").performClick()
             autoConnect.performScrollTo().assertIsOff()
+            summary.performScrollTo().assertIsNotEnabled()
             dashboard.performScrollTo().assertIsOff().performClick()
             compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isDashboardModeEnabled } }
             compose.activityRule.scenario.recreate()
+            summary.performScrollTo().assertIsOn().performClick()
+            compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().showTripSummary } }
+            compose.activityRule.scenario.recreate()
+            summary.performScrollTo().assertIsOff()
             autoConnect.performScrollTo().assertIsOn().assertIsNotEnabled()
             dashboard.performScrollTo().assertIsOn().performClick()
             compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().isAutoConnectEnabled } }
@@ -121,6 +127,7 @@ class SettingsPreferencePersistenceTest {
             assertEquals(original.isBluetoothAutoLaunchEnabled, runBlocking { prefs.settings.first().isBluetoothAutoLaunchEnabled })
         } finally {
             runBlocking {
+                prefs.setShowTripSummary(original.showTripSummary)
                 prefs.setDashboardModeEnabled(original.isDashboardModeEnabled)
                 prefs.setAutoLaunchEnabled(original.isAutoLaunchEnabled)
                 prefs.setAutoConnectEnabled(original.isAutoConnectEnabled)

@@ -57,3 +57,7 @@ An absent `auto_read_saved_errors` key resolves to true to preserve the existing
 ## The dashboard error hold applies across designs
 
 The integer `dashboard_error_hold_ms` belongs to the user store. Missing or unsupported durations resolve to 3000 ms without repairing storage. Switching or resetting designs must leave the preference alone. It does not control the diagnostic screen or the built-in oil warning.
+
+## Dashboard mode gates the saved trip summary choice without rewriting it
+
+An absent `show_trip_summary` defaults to true even when dashboard mode is off. Preserve an explicit opt-out across mode changes and design resets. The automatic trip baseline never belongs in the user store with the manual reset counters.

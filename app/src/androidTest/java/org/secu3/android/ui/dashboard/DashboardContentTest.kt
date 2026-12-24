@@ -18,6 +18,10 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -34,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import org.secu3.android.domain.dashboard.TripSummary
 import org.secu3.android.domain.dashboard.TripState
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -96,6 +101,46 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 class DashboardContentTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun tripSummaryFitsDashboardWindowsAndDismissesOnTap() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val summary = TripSummary(TripState(10f, 2f, odometer = 52.8f, fuelCounter = 5.42f), 2_912_000)
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        var dismissed = false
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                DashboardTheme(true) { DashboardTripSummary(summary) { dismissed = true } }
+            }
+        }
+        val readings = listOf(
+            "%.1f".format(42.8) + " " + context.getString(R.string.units_km),
+            "00:48:32",
+            "%.1f".format(52.9) + " " + context.getString(R.string.units_km_h),
+            "%.2f".format(3.42) + " " + context.getString(R.string.units_liter),
+            "%.2f".format(7.99) + " " + context.getString(R.string.units_l_per_100km),
+        )
+        for (size in listOf(window, DpSize(500.dp, 400.dp), DpSize(800.dp, 360.dp),
+            DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
+            compose.runOnIdle { window = size }
+            val cards = readings.map { compose.onNodeWithText(it, useUnmergedTree = true) }
+            val bounds = cards.map { it.onParent().getUnclippedBoundsInRoot() }
+            for (row in bounds.groupBy { it.top }.values) {
+                assertEquals("Uneven cards at $size: $row", 1, row.map { it.bottom }.distinct().size)
+            }
+            for (card in cards) {
+                card.performScrollTo().assertIsDisplayed()
+                val results = mutableListOf<TextLayoutResult>()
+                card.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+                val layout = results.single()
+                assertEquals(1, layout.lineCount)
+                assertTrue("Clipped at $size: ${layout.layoutInput.text}", !layout.hasVisualOverflow)
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.trip_summary_dismiss)).performClick()
+        compose.runOnIdle { assertTrue(dismissed) }
+    }
 
     @OptIn(ExperimentalTestApi::class)
     @Test

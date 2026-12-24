@@ -20,6 +20,7 @@ import org.secu3.android.domain.dashboard.DashboardTelemetrySession
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository
 import org.secu3.android.domain.dashboard.DashboardTelemetry
+import org.secu3.android.domain.dashboard.AutomaticTripSession
 import org.secu3.android.domain.dashboard.TripComputer
 import org.secu3.android.domain.sensors.DashboardWarningSession
 import org.secu3.android.domain.sensors.SensorChartSession
@@ -56,6 +57,12 @@ class DashboardViewModel @Inject constructor(
         tripComputer.observe(sensorPacketObserver.observeSensors(100L), manager.connectionStateFlow, manager.firmwareInfo),
         warningSession.observe { manager.sendNewTask(Task.Secu3ReadSensors) },
     ) { sample, warnings -> sample.copy(warnings = warnings) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), DashboardTelemetry())
+
+    private val automaticTrip = AutomaticTripSession()
+    internal val summary = automaticTrip.summary
+    internal suspend fun monitorTrip() = automaticTrip.monitor(samples)
+    internal fun dismissSummary() = automaticTrip.dismiss()
+    internal fun clearAutomaticTrip() = automaticTrip.clear()
 
     internal val trip = samples.map { it.trip }.distinctUntilChanged()
     private val messages = Channel<Int>(Channel.BUFFERED)

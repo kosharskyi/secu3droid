@@ -3,12 +3,19 @@ package org.secu3.android.domain.dashboard
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
+import org.secu3.android.connection.Connected
+import org.secu3.android.models.packets.input.SensorsPacket
 import java.io.IOException
 
 class TripComputerTest {
@@ -18,6 +25,27 @@ class TripComputerTest {
             transform(data.value).also { data.value = it }
     }
     private val computer = TripComputer(store)
+
+    @Test
+    fun silentConnectedAdapterCompletesAfterManualTripReadingsExpire() = runBlocking {
+        val session = AutomaticTripSession()
+        val samples = computer.observe(
+            flowOf(SensorsPacket(rpm = 900, distance = 100f, cons_fuel = 5f)),
+            flowOf(Connected), flowOf(null),
+        )
+        val start = System.nanoTime()
+        val monitor = launch { session.monitor(samples) }
+        try {
+            val summary = withTimeout(10_000) { session.summary.filterNotNull().first() }
+            assertTrue(System.nanoTime() - start >= 4_990_000_000L)
+            assertEquals(0L, summary.durationMillis)
+            assertEquals(0f, summary.trip.distance)
+            assertEquals(0f, summary.trip.fuel)
+            assertEquals(emptyPreferences(), store.data.value)
+        } finally {
+            monitor.cancelAndJoin()
+        }
+    }
 
     @Test
     fun coefficientAndAmountsRejectInvalidInput() {

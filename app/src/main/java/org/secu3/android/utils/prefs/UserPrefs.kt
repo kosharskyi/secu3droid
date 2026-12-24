@@ -67,6 +67,7 @@ class UserPrefs @Inject constructor(
     private val legacyConnectOnPowerKey = booleanPreferencesKey("connect_on_power")
     private val autoConnectKey = booleanPreferencesKey(context.getString(R.string.pref_auto_connect_key))
     private val dashboardModeKey = booleanPreferencesKey(context.getString(R.string.pref_dashboard_mode_key))
+    private val tripSummaryKey = booleanPreferencesKey(context.getString(R.string.pref_trip_summary_key))
     private val autoLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_auto_launch_key))
     private val usageAnalyticsEnabledKey = booleanPreferencesKey(USAGE_ANALYTICS_ENABLED_KEY)
     private val notificationPermissionRequestedKey = booleanPreferencesKey(context.getString(R.string.connection_notifications_permission_requested_key))
@@ -115,6 +116,7 @@ class UserPrefs @Inject constructor(
         isBluetoothAutoLaunchEnabled = preferences[bluetoothAutoLaunchKey] ?: false,
         autoConnect = readAutoConnect(preferences),
         isDashboardModeEnabled = preferences[dashboardModeKey] ?: false,
+        showTripSummary = preferences[tripSummaryKey] ?: true,
         isAutoLaunchEnabled = preferences[autoLaunchKey] ?: false,
         isUsageAnalyticsEnabled = preferences[usageAnalyticsEnabledKey] ?: false,
         hasRequestedConnectionNotificationPermission = preferences[notificationPermissionRequestedKey] ?: false,
@@ -161,6 +163,7 @@ class UserPrefs @Inject constructor(
     suspend fun setBluetoothAutoLaunchEnabled(value: Boolean) = update { this[bluetoothAutoLaunchKey] = value }
     suspend fun setAutoConnectEnabled(value: Boolean) = update { this[autoConnectKey] = value }
     suspend fun setDashboardModeEnabled(value: Boolean) = update { this[dashboardModeKey] = value }
+    suspend fun setShowTripSummary(value: Boolean) = update { this[tripSummaryKey] = value }
     suspend fun setAutoLaunchEnabled(value: Boolean) = update {
         if (contains(legacyConnectOnPowerKey)) {
             this[autoConnectKey] = readAutoConnect(this)
@@ -238,6 +241,7 @@ class UserPrefs @Inject constructor(
         val isBluetoothAutoLaunchEnabled: Boolean,
         private val autoConnect: Boolean,
         val isDashboardModeEnabled: Boolean,
+        val showTripSummary: Boolean,
         val isAutoLaunchEnabled: Boolean,
         val isUsageAnalyticsEnabled: Boolean,
         val hasRequestedConnectionNotificationPermission: Boolean,

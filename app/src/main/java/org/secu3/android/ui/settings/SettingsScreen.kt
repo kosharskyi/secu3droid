@@ -59,6 +59,7 @@ data class SettingsUiState(
     val bluetoothAutoLaunch: Boolean = false,
     val autoConnect: Boolean = false,
     val dashboardMode: Boolean = false,
+    val showTripSummary: Boolean = true,
     val tripCorrection: Float? = null,
 )
 
@@ -191,6 +192,14 @@ internal fun SettingsContent(
                     checked = state.dashboardMode,
                     testTag = "settings-toggle-${R.string.pref_dashboard_mode_key}",
                 ) { onToggle(R.string.pref_dashboard_mode_key, it) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsToggleRow(
+                    title = stringResource(R.string.pref_trip_summary_title),
+                    summary = stringResource(R.string.pref_trip_summary_summary),
+                    checked = state.showTripSummary,
+                    enabled = state.dashboardMode,
+                    testTag = "settings-toggle-${R.string.pref_trip_summary_key}",
+                ) { onToggle(R.string.pref_trip_summary_key, it) }
                 if (state.bluetoothPresenceSupported || state.bluetoothAutoLaunch) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsToggleRow(

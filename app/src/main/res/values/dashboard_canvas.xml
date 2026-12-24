@@ -46,6 +46,12 @@
     <string name="dashboard_hourly_fuel">Instant fuel use</string>
     <string name="trip_tab">Trip</string>
     <string name="trip_title">Trip meter</string>
+    <string name="pref_trip_summary_title">Show trip summary</string>
+    <string name="pref_trip_summary_summary">Automatically show trip statistics when the ECU connection is lost.</string>
+    <string name="trip_summary_title">Trip summary</string>
+    <string name="trip_duration">Trip time</string>
+    <string name="trip_average_speed">Average speed</string>
+    <string name="trip_summary_dismiss">Tap to return to the dashboard</string>
     <string name="trip_distance">Trip distance</string>
     <string name="trip_fuel">Trip fuel used</string>
     <string name="trip_average">Trip average consumption</string>

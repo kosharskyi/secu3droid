@@ -38,6 +38,7 @@
     <string name="pref_night_mode_key" translatable="false">nightMode</string>
     <string name="pref_auto_connect_key" translatable="false">auto_connect</string>
     <string name="pref_dashboard_mode_key" translatable="false">dashboard_mode</string>
+    <string name="pref_trip_summary_key" translatable="false">show_trip_summary</string>
     <string name="pref_wakelock_key" translatable="false">wakelock</string>
     <string name="pref_usage_analytics_key" translatable="false">usage_analytics_enabled</string>
     <string name="pref_auto_launch_key" translatable="false">auto_launch_enabled</string>

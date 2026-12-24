@@ -69,3 +69,7 @@ A system overlay can pause the Activity during screen capture. Collect at STARTE
 ## Restore an offline transfer before composing a connection entry
 
 Choose firmware tools as the initial destination of a new task when a transfer or its result survives, including when dashboard mode is enabled. Composing Start or Dashboard even briefly can start automatic USB admission. Back after completion must reach Start even if the tools entry has no predecessor.
+
+## Only the live dashboard in dashboard mode can show an automatic trip summary
+
+Opening the same route from Home with dashboard mode off must not activate the stored summary choice. Keep the live subscription running under the summary so the first packet can dismiss it. The summary uses the existing window policy even when an adapter remains Connected without sending packets.

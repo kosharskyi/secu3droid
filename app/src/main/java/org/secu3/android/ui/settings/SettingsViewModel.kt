@@ -64,6 +64,7 @@ class SettingsViewModel @Inject constructor(
             when (keyResource) {
                 R.string.pref_auto_connect_key -> userPrefs.setAutoConnectEnabled(value)
                 R.string.pref_dashboard_mode_key -> userPrefs.setDashboardModeEnabled(value)
+                R.string.pref_trip_summary_key -> userPrefs.setShowTripSummary(value)
                 R.string.pref_usage_analytics_key -> usageAnalytics.setUserConsent(value)
             }
         })
@@ -147,6 +148,7 @@ class SettingsViewModel @Inject constructor(
             bluetoothAutoLaunch = settings.isBluetoothAutoLaunchEnabled,
             autoConnect = settings.isAutoConnectEnabled,
             dashboardMode = settings.isDashboardModeEnabled,
+            showTripSummary = settings.showTripSummary,
         )
 
     private fun persist(write: suspend () -> Unit, onSuccess: () -> Unit = {}) {

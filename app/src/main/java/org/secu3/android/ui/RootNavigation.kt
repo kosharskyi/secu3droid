@@ -306,6 +306,7 @@ internal fun RootNavigation(activity: MainActivity) {
                 DashboardRoute(
                     entry = entry,
                     isCurrent = currentEntry === entry,
+                    showTripSummary = settings!!.isDashboardModeEnabled && settings!!.showTripSummary,
                     activity = activity,
                     darkTheme = darkTheme,
                     onOpenSettings = { navController.navigate(DASHBOARD_SETTINGS_ROUTE) { launchSingleTop = true } },

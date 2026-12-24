@@ -46,6 +46,12 @@
     <string name="dashboard_hourly_fuel">Миттєва витрата</string>
     <string name="trip_tab">Поїздка</string>
     <string name="trip_title">Лічильник поїздки</string>
+    <string name="pref_trip_summary_title">Показувати підсумки поїздки</string>
+    <string name="pref_trip_summary_summary">Автоматично показувати статистику поїздки після втрати зв’язку з ЕБУ.</string>
+    <string name="trip_summary_title">Підсумки поїздки</string>
+    <string name="trip_duration">Час у дорозі</string>
+    <string name="trip_average_speed">Середня швидкість</string>
+    <string name="trip_summary_dismiss">Торкніться, щоб повернутися до приладової панелі</string>
     <string name="trip_distance">Пробіг за поїздку</string>
     <string name="trip_fuel">Витрачено за поїздку</string>
     <string name="trip_average">Середня витрата за поїздку</string>

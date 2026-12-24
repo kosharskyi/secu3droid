@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import kotlinx.coroutines.launch
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardTelemetry
 import org.secu3.android.models.InjectionTimingMode
@@ -54,6 +55,7 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 internal fun DashboardRoute(
     entry: NavBackStackEntry,
     isCurrent: Boolean,
+    showTripSummary: Boolean,
     activity: MainActivity,
     darkTheme: Boolean?,
     onOpenSettings: () -> Unit,
@@ -68,9 +70,12 @@ internal fun DashboardRoute(
     val layout = saved?.getOrNull()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var telemetry by remember(layout) { mutableStateOf(DashboardTelemetry()) }
-    LaunchedEffect(lifecycle, layout, viewModel, isCurrent) {
+    val summary by viewModel.summary.collectAsStateWithLifecycle()
+    LaunchedEffect(lifecycle, layout, viewModel, isCurrent, showTripSummary) {
+        if (!showTripSummary) viewModel.clearAutomaticTrip()
         if (!isCurrent || layout == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (showTripSummary) launch { viewModel.monitorTrip() }
             try {
                 viewModel.telemetry(layout).collect { telemetry = it }
             } finally {
@@ -81,6 +86,11 @@ internal fun DashboardRoute(
     DashboardTheme(darkTheme = darkTheme) {
         TripMessages(viewModel)
         Surface(color = MaterialTheme.colorScheme.background) {
+            val result = summary
+            if (showTripSummary && isCurrent && result != null) {
+                DashboardTripSummary(result, viewModel::dismissSummary)
+                return@Surface
+            }
             Box(
                 Modifier.fillMaxSize().tripResetKey(telemetry.trip.resetKey, viewModel::resetTrip),
                 contentAlignment = Alignment.Center,

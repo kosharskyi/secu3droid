@@ -46,6 +46,12 @@
     <string name="dashboard_hourly_fuel">Мгновенный расход</string>
     <string name="trip_tab">Поездка</string>
     <string name="trip_title">Счётчик поездки</string>
+    <string name="pref_trip_summary_title">Показывать итоги поездки</string>
+    <string name="pref_trip_summary_summary">Автоматически показывать статистику поездки при потере связи с ЭБУ.</string>
+    <string name="trip_summary_title">Итоги поездки</string>
+    <string name="trip_duration">Время в пути</string>
+    <string name="trip_average_speed">Средняя скорость</string>
+    <string name="trip_summary_dismiss">Коснитесь, чтобы вернуться на приборную панель</string>
     <string name="trip_distance">Пробег за поездку</string>
     <string name="trip_fuel">Израсходовано за поездку</string>
     <string name="trip_average">Средний расход за поездку</string>
