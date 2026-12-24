@@ -23,7 +23,7 @@ internal data class DashboardTelemetry(
     val trip: TripState = TripState(),
     val sampledAtMillis: Long = 0L,
     val averages: Map<DashboardWindow, DashboardAverage> = emptyMap(),
-    val reserveWindow: DashboardWindow? = null,
+    val reserveActive: Map<Float, Boolean> = emptyMap(),
 ) {
     fun value(type: GaugeType): Float? {
         val current = packet?.takeIf { connection == Connected } ?: return null
@@ -58,10 +58,7 @@ internal data class DashboardTelemetry(
             DashboardSignal.HotOil -> inBand(GaugeType.OTS, DashboardBand.High)
             DashboardSignal.CriticalOilTemperature -> inBand(GaugeType.OTS, DashboardBand.CriticalHigh)
             DashboardSignal.SpeedThreshold -> value(GaugeType.VEHICLE_SPEED)?.let { it >= element.speedThreshold }
-            DashboardSignal.FuelReserve -> {
-                val level = if (reserveWindow == null) value(GaugeType.FUEL_LEVEL) else averages[reserveWindow]?.value
-                level?.let { it <= element.reserveThreshold }
-            }
+            DashboardSignal.FuelReserve -> reserveActive[element.reserveThreshold]
             DashboardSignal.Knock -> value(GaugeType.KNOCK_RETARD)?.let { it > 0f }
             null -> element.indicator?.let { type -> data?.let { indicator(type, it) } }
         }

@@ -16,7 +16,11 @@ The built-in coolant, oil temperature and voltage warnings use the fixed bands e
 
 ## Fuel reserve includes the threshold itself
 
-Unlike a numeric low band, reserve activates at equality. Use the layer's own threshold even when the same layer displays a different gauge. A missing threshold means 5 L, while an explicit zero must survive a save and reload. SECU-3T has no fuel reading. On supported firmware, an unassigned FTLS input sends the same zero as an empty tank (measure.c), so the lamp must remain opt-in.
+Reserve needs 5 continuous seconds at or below the threshold, using the unrounded reserve SMA or raw fuel when averaging is off. Once active, it clears only above threshold + 0.5 L. Layers with the same threshold share state within one collection.
+
+Use packet timestamps only. A gap of at least 2 seconds restarts pending confirmation, while an unavailable reading or a new collection also clears an active lamp. Trip resets have no effect.
+
+Use the layer's own threshold even when the same layer displays a different gauge. A missing threshold means 5 L, while an explicit zero must survive a save and reload. SECU-3T has no fuel reading. On supported firmware, an unassigned FTLS input sends the same zero as an empty tank (measure.c), so the lamp must remain opt-in.
 
 ## Count each dashboard sample once per source and averaging interval
 

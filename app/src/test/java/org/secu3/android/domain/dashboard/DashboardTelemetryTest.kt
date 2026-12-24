@@ -195,10 +195,15 @@ class DashboardTelemetryTest {
         val fuel = graph(GaugeType.FUEL_LEVEL, 300)
         val layout = DashboardLayout(listOf(fuel), fuelAverageSeconds = 5)
             .add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve).first
-        val last = DashboardTelemetrySession(layout)
-            .observe(flowOf(fuelSample(0, 12f), fuelSample(500, 2f)), unusedCharts).last()
-        assertEquals(2f, last.value(fuel))
-        assertEquals(DashboardCondition.Inactive, last.condition(layout.elements.last()))
+        val samples = flow {
+            for (second in 0L..13L) emit(fuelSample(second * 1000, if (second < 5) 12f else 2f))
+            // The 5-second mean first falls to 4 L at 8 s.
+        }
+        val readings = DashboardTelemetrySession(layout).observe(samples, unusedCharts).toList()
+        assertEquals(2f, readings[5].value(fuel))
+        val lamp = layout.elements.last()
+        assertTrue(readings.dropLast(1).all { it.condition(lamp) == DashboardCondition.Inactive })
+        assertEquals(DashboardCondition.Active, readings.last().condition(lamp))
     }
 
     @Test
@@ -213,7 +218,7 @@ class DashboardTelemetryTest {
             fuelSample(4999, 8f), fuelSample(5000, 0f), fuelSample(16000, 7f))
         val readings = DashboardTelemetrySession(layout).observe(samples, unusedCharts).toList()
         assertEquals(listOf(8f, 5f, 5f, 6f, 10f / 3f, 7f), readings.map { it.value(fuel) })
-        assertEquals(DashboardCondition.Active, readings[1].condition(lamp))
+        assertEquals(DashboardCondition.Inactive, readings[1].condition(lamp))
         assertEquals(DashboardCondition.Inactive, readings[3].condition(lamp))
         assertEquals(2f, readings[1].value(GaugeType.FUEL_LEVEL))
         assertEquals(1, readings[1].averages.size)
@@ -258,22 +263,80 @@ class DashboardTelemetryTest {
         }
     }
 
+    private val reserveLamp = DashboardLayout().add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve)
+        .first.elements.single()
+
     @Test
-    fun fuelReserveUsesTheUnroundedReadingAndEachLampsThreshold() {
-        val lamp = DashboardLayout().add(DashboardKind.Icon, null, systemSignal = DashboardSignal.FuelReserve)
-            .first.elements.single()
-        assertEquals(DashboardIcon.FuelLevel, lamp.icon)
-        assertEquals(0xffffd600L, lamp.active.color)
-        val live = DashboardTelemetry(SensorsPacket(ftls = 5f), Connected)
-        assertEquals(DashboardCondition.Active, live.condition(lamp))
-        assertEquals(DashboardCondition.Inactive, live.copy(packet = SensorsPacket(ftls = 5.01f)).condition(lamp))
-        assertEquals(DashboardCondition.Active, live.copy(packet = SensorsPacket(ftls = 0f)).condition(lamp))
-        assertEquals(DashboardCondition.Inactive, live.condition(lamp.copy(fuelReserveLitres = 4.9f)))
-        assertEquals(DashboardCondition.Active, live.condition(lamp.copy(fuelReserveLitres = 6.5f)))
+    fun reserveUsesFiveContinuousSecondsAndStrictReleaseWithHysteresis() = runBlocking {
+        val samples = flow {
+            for (time in listOf(0L, 1300, 2800, 4000, 4900, 5000)) emit(fuelSample(time, 5f))
+            emit(fuelSample(5100, 5.5f))
+            emit(fuelSample(5200, 5.51f))
+            for (time in 5300L..9300L step 1000) emit(fuelSample(time, 0f))
+            emit(fuelSample(10200, 5.01f))
+            for (time in 10300L..15300L step 1000) emit(fuelSample(time, 5f))
+        }
+        val states = DashboardTelemetrySession(DashboardLayout(listOf(reserveLamp)))
+            .observe(samples, unusedCharts).toList().map { it.condition(reserveLamp) }
+        assertTrue(states.take(5).all { it == DashboardCondition.Inactive })
+        assertEquals(listOf(DashboardCondition.Active, DashboardCondition.Active), states.slice(5..6))
+        assertTrue(states.drop(7).dropLast(1).all { it == DashboardCondition.Inactive })
+        assertEquals(DashboardCondition.Active, states.last())
+    }
+
+    @Test
+    fun reserveUsesEachLampsThresholdIncludingZero() = runBlocking {
+        assertEquals(DashboardIcon.FuelLevel, reserveLamp.icon)
+        assertEquals(0xffffd600L, reserveLamp.active.color)
+        val empty = reserveLamp.copy(id = "empty", fuelReserveLitres = 0f)
+        val early = reserveLamp.copy(id = "early", fuelReserveLitres = 6.5f)
+        val layout = DashboardLayout(listOf(reserveLamp, empty, early))
+        val samples = flow {
+            for (second in 0L..11L) emit(fuelSample(second * 1000, if (second < 6) 5.01f else 0f))
+        }
+        val readings = DashboardTelemetrySession(layout).observe(samples, unusedCharts).toList()
+        assertEquals(DashboardCondition.Active, readings[5].condition(early))
+        assertEquals(DashboardCondition.Inactive, readings[5].condition(reserveLamp))
+        assertEquals(DashboardCondition.Inactive, readings[10].condition(empty))
+        assertTrue(layout.elements.all { readings.last().condition(it) == DashboardCondition.Active })
+    }
+
+    @Test
+    fun reserveRestartsAfterGapAndIgnoresRepeatedTimestampsAndTripReset() = runBlocking {
+        val samples = flow {
+            for (second in 0L..3L) emit(fuelSample(second * 1000, 4f))
+            emit(fuelSample(5000, 4f))
+            emit(fuelSample(5000, 4f).copy(warnings = DashboardWarnings(lowOilPressure = true)))
+            for (second in 6L..10L) emit(fuelSample(second * 1000, 4f).copy(trip = TripState(startKm = 1f)))
+        }
+        val session = DashboardTelemetrySession(DashboardLayout(listOf(reserveLamp)))
+        repeat(2) {
+            val readings = session.observe(samples, unusedCharts).toList()
+            assertTrue(readings.dropLast(1).all { it.condition(reserveLamp) == DashboardCondition.Inactive })
+            assertEquals(DashboardCondition.Active, readings.last().condition(reserveLamp))
+        }
+    }
+
+    @Test
+    fun missingFuelClearsActiveAndPendingReserve() = runBlocking {
+        val live = fuelSample(6000, 4f)
         for (missing in listOf(live.copy(packet = null), live.copy(connection = Disconnected),
-            live.copy(firmware = FirmwareInfoPacket(options = 1 shl 17)))) {
-            assertEquals(DashboardCondition.Unavailable, missing.condition(lamp))
-            assertTrue(!lamp.isVisible(missing.condition(lamp)))
+            live.copy(firmware = FirmwareInfoPacket(options = 1 shl 17)), fuelSample(6000, Float.NaN))) {
+            val samples = flow {
+                for (second in 0L..5L) emit(fuelSample(second * 1000, 4f))
+                emit(missing)
+                emit(fuelSample(6100, 4f))
+                emit(missing.copy(sampledAtMillis = 7000))
+                for (second in 8L..13L) emit(fuelSample(second * 1000, 4f))
+            }
+            val readings = DashboardTelemetrySession(DashboardLayout(listOf(reserveLamp)))
+                .observe(samples, unusedCharts).toList()
+            assertEquals(DashboardCondition.Active, readings[5].condition(reserveLamp))
+            assertEquals(DashboardCondition.Unavailable, readings[6].condition(reserveLamp))
+            assertTrue(!reserveLamp.isVisible(readings[6].condition(reserveLamp)))
+            assertEquals(DashboardCondition.Inactive, readings[7].condition(reserveLamp))
+            assertEquals(DashboardCondition.Inactive, readings[readings.lastIndex - 1].condition(reserveLamp))
+            assertEquals(DashboardCondition.Active, readings.last().condition(reserveLamp))
         }
     }
 
