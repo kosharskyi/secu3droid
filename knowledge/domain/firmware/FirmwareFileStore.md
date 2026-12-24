@@ -9,3 +9,7 @@ Manager's direct transfer accepts any file name and checks the raw length only. 
 ## Reject invalid output before opening a destination
 
 Opening a provider stream with `wt` can truncate a document immediately. Validate the dump length and the permitted format for its original memory area before requesting the stream.
+
+## Format eligibility is shared with service admission
+
+A document picker URI can have any suffix. Use the same memory and format rule at admission and at export, including during save retries, which bypass USB and service admission entirely.

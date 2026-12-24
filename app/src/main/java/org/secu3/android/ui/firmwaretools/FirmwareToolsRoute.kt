@@ -45,6 +45,7 @@ import androidx.navigation.NavBackStackEntry
 import org.secu3.android.R
 import org.secu3.android.domain.firmware.FirmwareFileDetails
 import org.secu3.android.domain.firmware.FirmwareExportFormat
+import org.secu3.android.domain.firmware.FirmwareMemory
 import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.compose.LocalSecuPalette
@@ -88,7 +89,19 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
         } catch (_: SecurityException) { vm.completePermission(token, device, false) }
     }
     val destination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        vm.destinationResult(uri, format, retry)?.let(::requestPermission)
+        vm.destinationResult(uri)?.let(::requestPermission)
+    }
+    fun pickDestination(memory: FirmwareMemory, export: FirmwareExportFormat, retrySave: Boolean) {
+        if (!vm.beginDestination(memory, export, retrySave)) return
+        try { destination.launch("SECU-3-${memory.label}.${export.extension}") }
+        catch (_: android.content.ActivityNotFoundException) { vm.destinationLaunchFailed() }
+    }
+    fun chooseDestination(memory: FirmwareMemory, retrySave: Boolean) {
+        if (memory == FirmwareMemory.Eeprom) pickDestination(memory, FirmwareExportFormat.Bin, retrySave)
+        else {
+            retry = retrySave
+            choosing = true
+        }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(context, lifecycle, vm) {
@@ -128,8 +141,8 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
         }
     }
     FirmwareToolsScreen(state, back, { picker.launch(arrayOf("*/*")) }, vm::clearFile,
-        onRead = { retry = false; choosing = true },
-        onRetry = { retry = true; choosing = true }, onManual = vm::setManual,
+        onRead = { chooseDestination(it, false) },
+        onRetry = { chooseDestination(it, true) }, onManual = vm::setManual,
         onInfo = { vm.beginInfo()?.let(::requestPermission) },
         onPreserveCalibrations = vm::setPreserveCalibrations,
         onWrite = vm::beginWrite,
@@ -154,10 +167,7 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
             },
             confirmButton = { TextButton(onClick = {
                 choosing = false
-                if (vm.beginDestination(format, retry)) {
-                    try { destination.launch("SECU-3-FLASH.${format.extension}") }
-                    catch (_: android.content.ActivityNotFoundException) { vm.destinationLaunchFailed() }
-                }
+                pickDestination(FirmwareMemory.Flash, format, retry)
             }) { Text(stringResource(R.string.firmware_destination)) } },
             dismissButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(android.R.string.cancel)) } })
     }
@@ -167,7 +177,7 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
 @Composable
 internal fun FirmwareToolsScreen(
     state: FirmwareToolsState, onBack: () -> Unit, onSelect: () -> Unit, onClear: () -> Unit,
-    onRead: () -> Unit = {}, onRetry: () -> Unit = {}, onManual: (Boolean) -> Unit = {},
+    onRead: (FirmwareMemory) -> Unit = {}, onRetry: (FirmwareMemory) -> Unit = {}, onManual: (Boolean) -> Unit = {},
     onInfo: () -> Unit = {}, onWrite: () -> Unit = {},
     onPreserveCalibrations: (Boolean) -> Unit = {},
     onWriteAnswer: (String, Boolean) -> Unit = { _, _ -> },
@@ -290,11 +300,16 @@ private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onIn
 }
 
 @Composable
-private fun ReadCard(state: FirmwareToolsState, onRead: () -> Unit) {
-    OutlinedButton(onClick = onRead, enabled = state.canOperate, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.firmware_read))
+private fun ReadCard(state: FirmwareToolsState, onRead: (FirmwareMemory) -> Unit) {
+    FirmwareMemory.entries.forEach { memory ->
+        OutlinedButton(
+            onClick = { onRead(memory) }, enabled = state.canOperate,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.firmware_read, memory.label))
+        }
     }
 }
 

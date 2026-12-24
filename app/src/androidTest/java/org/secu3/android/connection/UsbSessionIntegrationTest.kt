@@ -120,7 +120,7 @@ class UsbSessionIntegrationTest {
             usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, FirmwareMemory.Flash, FirmwareExportFormat.Hex,
             file = null, preserveCalibrations = false, uri = Uri.parse("content://test/flash.hex"),
         )
-        val unsupported = request.copy(memory = FirmwareMemory.Eeprom, format = FirmwareExportFormat.Bin)
+        val unsupported = request.copy(memory = FirmwareMemory.Eeprom)
         session.startTransfer(context, unsupported)
         assertEquals(FirmwareTransferState.Idle, session.state.value)
         assertNull(session.takeTransfer(unsupported.token))
@@ -143,6 +143,25 @@ class UsbSessionIntegrationTest {
         assertNull(session.takeTransfer(request.token))
         assertSame(retry, session.takeTransfer(intent.action))
         assertNull(session.takeTransfer(intent.action))
+
+        session.serviceFailed()
+        val eeprom = request.copy(
+            memory = FirmwareMemory.Eeprom, format = FirmwareExportFormat.Bin, token = UUID.randomUUID().toString(),
+            uri = Uri.parse("content://test/eeprom.bin"),
+        )
+        assertFalse(eeprom.copy(uri = null).canTransfer)
+        assertFalse(eeprom.copy(format = null).canTransfer)
+        session.startTransfer(context, eeprom)
+        session.startTransfer(context, request)
+        session.leaveTools()
+        assertEquals(FirmwareTransferState.ReadingEeprom(), session.state.value)
+        val read = context.startedServices[1]
+        assertEquals(2, context.startedServices.size)
+        assertEquals(eeprom.uri, read.data)
+        assertTrue(read.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
+        assertNull(session.takeTransfer(request.token))
+        assertSame(eeprom, session.takeTransfer(read.action))
+        assertNull(session.takeTransfer(read.action))
     }
 
     @SdkSuppress(minSdkVersion = 35)

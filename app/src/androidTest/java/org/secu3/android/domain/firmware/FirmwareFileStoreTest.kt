@@ -53,12 +53,12 @@ class FirmwareFileStoreTest {
         try {
             session.saveDump(resolver, Uri.parse("content://missing.firmware.test/output"),
                 FirmwareExportFormat.Bin, FirmwareDump(FirmwareMemory.Eeprom, bytes))
-            assertEquals(FirmwareTransferState.SaveFailed, session.state.value)
+            assertEquals(FirmwareTransferState.SaveFailed(FirmwareMemory.Eeprom), session.state.value)
             session.retrySave(resolver, Uri.fromFile(file), FirmwareExportFormat.Hex)
-            assertEquals(FirmwareTransferState.SaveFailed, session.state.value)
+            assertEquals(FirmwareTransferState.SaveFailed(FirmwareMemory.Eeprom), session.state.value)
             assertEquals(0L, file.length())
             session.retrySave(resolver, Uri.fromFile(file), FirmwareExportFormat.Bin)
-            assertEquals(FirmwareTransferState.Saved, session.state.value)
+            assertEquals(FirmwareTransferState.Saved(FirmwareMemory.Eeprom), session.state.value)
             assertArrayEquals(bytes, file.readBytes())
         } finally {
             file.delete()

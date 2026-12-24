@@ -115,39 +115,49 @@ internal class FirmwareTransferService : LifecycleService() {
             .setAutoCancel(!active)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentTitle(getString(R.string.start_firmware))
-        fun progress(title: Int, pages: Int, total: Int): String {
-            builder.setContentTitle(getString(title)).setProgress(total, pages, false)
-            return getString(R.string.firmware_page_progress, pages, total, pages * 100 / total)
+        fun progress(title: Int, completed: Int, total: Int, text: Int = R.string.firmware_page_progress): String {
+            builder.setContentTitle(getString(title)).setProgress(total, completed, false)
+            return getString(text, completed, total, completed * 100 / total)
         }
         val text = when (state) {
             is FirmwareTransferState.Reading -> progress(R.string.firmware_notification_read, state.pages, BootLoader.PAGE_COUNT)
+            is FirmwareTransferState.ReadingEeprom -> when (val value = state.progress) {
+                null -> getString(R.string.firmware_reading_eeprom)
+                is BootLoader.EepromProgress.Blocks -> progress(
+                    R.string.firmware_reading_eeprom, value.verified, BootLoader.EEPROM_BLOCK_COUNT, R.string.firmware_block_progress,
+                )
+                is BootLoader.EepromProgress.Classic -> progress(
+                    R.string.firmware_reading_eeprom, value.bytes, FirmwareMemory.Eeprom.size,
+                    if (value.confirmed) R.string.firmware_verified_bytes else R.string.firmware_received_bytes,
+                )
+            }
             is FirmwareTransferState.ReadingCalibrations -> progress(R.string.firmware_reading_calibrations, state.pages, state.total)
             is FirmwareTransferState.Writing -> progress(R.string.firmware_notification_write, state.pages, BootLoader.APPLICATION_PAGES)
             FirmwareTransferState.Opening -> getString(R.string.firmware_opening)
             FirmwareTransferState.Starting -> getString(R.string.firmware_starting)
             FirmwareTransferState.PreparingCalibrations -> getString(R.string.firmware_preparing_calibrations)
             FirmwareTransferState.Exiting -> getString(R.string.firmware_exiting)
-            FirmwareTransferState.Saving -> getString(R.string.firmware_saving)
-            FirmwareTransferState.Saved -> getString(R.string.firmware_saved)
+            is FirmwareTransferState.Saving -> getString(R.string.firmware_saving, state.memory.label)
+            is FirmwareTransferState.Saved -> getString(R.string.firmware_saved, state.memory.label)
             FirmwareTransferState.Written -> getString(R.string.firmware_written)
             FirmwareTransferState.CalibrationFailed -> getString(R.string.firmware_calibration_failed)
             FirmwareTransferState.ServiceFailed -> getString(R.string.firmware_service_failed)
-            FirmwareTransferState.SaveFailed -> getString(R.string.firmware_save_failed)
+            is FirmwareTransferState.SaveFailed -> getString(R.string.firmware_save_failed, state.memory.label)
             is FirmwareTransferState.WriteFailed -> when (state.stage) {
                 FirmwareFailure.Operation -> getString(R.string.firmware_write_partial, state.pages, BootLoader.APPLICATION_PAGES)
                 FirmwareFailure.Exit -> getString(R.string.firmware_write_exit_failed)
                 FirmwareFailure.Open -> getString(R.string.firmware_read_device_error)
                 else -> getString(R.string.firmware_start_failed)
             }
-            is FirmwareTransferState.ConnectionFailed -> getString(when (state.stage) {
-                FirmwareFailure.Exit -> R.string.firmware_exit_failed
-                FirmwareFailure.Start -> R.string.firmware_start_failed
-                FirmwareFailure.Open -> R.string.firmware_read_device_error
-                else -> R.string.firmware_read_failed
-            })
-            else -> getString(R.string.firmware_read_failed)
+            is FirmwareTransferState.ReadFailed -> when (state.stage) {
+                FirmwareFailure.Exit -> getString(R.string.firmware_exit_failed)
+                FirmwareFailure.Start -> getString(R.string.firmware_start_failed)
+                FirmwareFailure.Open -> getString(R.string.firmware_read_device_error)
+                else -> getString(R.string.firmware_read_failed, state.memory.label)
+            }
+            else -> getString(R.string.start_firmware)
         }
-        val expanded = if (active) "$text\n${getString(R.string.firmware_read_warning)}" else text
+        val expanded = if (active && state !is FirmwareTransferState.Saving) "$text\n${getString(R.string.firmware_read_warning)}" else text
         return builder.setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(expanded)).build()
     }
 

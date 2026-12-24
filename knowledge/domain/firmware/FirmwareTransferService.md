@@ -13,3 +13,7 @@ Use distinct notification IDs for the foreground progress and background result,
 ## Renaming the service must preserve the notification channel
 
 Keep the existing `firmware_flash` channel ID for transfers so Android retains the user's channel settings. The notification action and IDs must also remain stable across app upgrades.
+
+## Notification progress can skip entire EEPROM stages
+
+The collector throttles updates. A classic reply can pass through its final checksum verification between refreshes, so the last displayed batch may have all 4096 bytes while verification is still pending. Only the terminal session result establishes whether a file was saved.

@@ -29,13 +29,13 @@ internal sealed interface FirmwareTransferState {
     data object ServiceFailed : FirmwareTransferState
     sealed interface Active : FirmwareTransferState
     data class Reading(val pages: Int) : Active
+    data class ReadingEeprom(val progress: BootLoader.EepromProgress? = null) : Active
     data object ReadingInfo : Active
     data class InfoFailed(val stage: FirmwareFailure) : FirmwareTransferState
-    data object Saving : Active
-    data object Saved : FirmwareTransferState
-    data class ConnectionFailed(val stage: FirmwareFailure) : FirmwareTransferState
-    data object ReadFailed : FirmwareTransferState
-    data object SaveFailed : FirmwareTransferState
+    data class Saving(val memory: FirmwareMemory) : Active
+    data class Saved(val memory: FirmwareMemory) : FirmwareTransferState
+    data class ReadFailed(val memory: FirmwareMemory, val stage: FirmwareFailure) : FirmwareTransferState
+    data class SaveFailed(val memory: FirmwareMemory) : FirmwareTransferState
     sealed interface WriteInProgress : Active
     data object Opening : WriteInProgress
     data object Starting : WriteInProgress
@@ -66,11 +66,17 @@ internal class FirmwareTransferSession @Inject constructor(
         val token: String = UUID.randomUUID().toString(),
         val uri: Uri? = null,
     ) {
-        // The service currently dispatches only FLASH transfers.
         val canTransfer: Boolean
-            get() = memory == FirmwareMemory.Flash && when (file) {
-                null -> format != null && uri != null
-                else -> file.memory == memory && format == null && uri == null
+            get() = when (file) {
+                null -> format != null && memory.supports(format) && uri != null
+                else -> memory == FirmwareMemory.Flash && file.memory == memory && format == null && uri == null
+            }
+
+        val initialState: FirmwareTransferState.Active
+            get() = when {
+                file != null -> FirmwareTransferState.Opening
+                memory == FirmwareMemory.Eeprom -> FirmwareTransferState.ReadingEeprom()
+                else -> FirmwareTransferState.Reading(0)
             }
     }
 
@@ -87,7 +93,7 @@ internal class FirmwareTransferSession @Inject constructor(
         mutableMode.value = request.mode
         preserveCalibrations = request.preserveCalibrations
         queued = request
-        mutableState.value = if (request.file == null) FirmwareTransferState.Reading(0) else FirmwareTransferState.Opening
+        mutableState.value = request.initialState
         try {
             val intent = Intent(context, FirmwareTransferService::class.java).setAction(request.token)
             request.uri?.let {
@@ -111,7 +117,7 @@ internal class FirmwareTransferSession @Inject constructor(
         require(request.canTransfer)
         val attached = usb.attachedDevicesSnapshot().getOrNull()?.filter(usb::supportsSerialConnection)?.singleOrNull()
         if (attached == null || !usb.samePhysicalDevice(attached, request.device) || !usb.hasUsbPermission(attached)) {
-            mutableState.value = if (request.file == null) FirmwareTransferState.ConnectionFailed(FirmwareFailure.Open)
+            mutableState.value = if (request.file == null) FirmwareTransferState.ReadFailed(request.memory, FirmwareFailure.Open)
                 else FirmwareTransferState.WriteFailed(FirmwareFailure.Open)
             return
         }
@@ -206,20 +212,18 @@ internal class FirmwareTransferSession @Inject constructor(
 
     private suspend fun readAndSave(device: UsbDevice, resolver: ContentResolver, request: Request) {
         val image = try {
-            withLoader(device, request.mode, FirmwareTransferState.Reading(0)) { loader ->
-                readPages(loader) { mutableState.value = FirmwareTransferState.Reading(it) }
+            withLoader(device, request.mode, request.initialState) { loader ->
+                readMemory(loader, request.memory) { mutableState.value = it }
             }
         } catch (e: CancellationException) {
-            mutableState.value = FirmwareTransferState.ReadFailed
+            mutableState.value = FirmwareTransferState.ReadFailed(request.memory, FirmwareFailure.Operation)
             throw e
-        } catch (e: FirmwareConnectionException) {
-            mutableState.value = FirmwareTransferState.ConnectionFailed(e.stage)
-            return
-        } catch (_: Exception) {
-            mutableState.value = FirmwareTransferState.ReadFailed
+        } catch (e: Exception) {
+            val stage = (e as? FirmwareConnectionException)?.stage ?: FirmwareFailure.Operation
+            mutableState.value = FirmwareTransferState.ReadFailed(request.memory, stage)
             return
         }
-        saveDump(resolver, requireNotNull(request.uri), requireNotNull(request.format), FirmwareDump(request.memory, image))
+        saveDump(resolver, requireNotNull(request.uri), requireNotNull(request.format), image)
     }
 
     private suspend fun write(
@@ -243,20 +247,20 @@ internal class FirmwareTransferSession @Inject constructor(
     }
 
     internal suspend fun saveDump(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat, dump: FirmwareDump) {
-        mutableState.value = FirmwareTransferState.Saving
+        mutableState.value = FirmwareTransferState.Saving(dump.memory)
         val saved = try {
             files.save(resolver, uri, dump, format)
         } catch (failure: CancellationException) {
             unsavedDump = dump
-            mutableState.value = FirmwareTransferState.SaveFailed
+            mutableState.value = FirmwareTransferState.SaveFailed(dump.memory)
             throw failure
         }
         if (saved) {
             unsavedDump = null
-            mutableState.value = FirmwareTransferState.Saved
+            mutableState.value = FirmwareTransferState.Saved(dump.memory)
         } else {
             unsavedDump = dump
-            mutableState.value = FirmwareTransferState.SaveFailed
+            mutableState.value = FirmwareTransferState.SaveFailed(dump.memory)
         }
     }
 
@@ -298,6 +302,16 @@ internal class FirmwareTransferSession @Inject constructor(
                 loader.writePage(page, bytes.copyOfRange(offset, offset + BootLoader.PAGE_SIZE))
                 progress(FirmwareTransferState.Writing(page + 1))
             }
+        }
+
+        internal suspend fun readMemory(
+            loader: BootLoader, memory: FirmwareMemory, progress: (FirmwareTransferState.Active) -> Unit,
+        ): FirmwareDump {
+            val bytes = when (memory) {
+                FirmwareMemory.Flash -> readPages(loader) { progress(FirmwareTransferState.Reading(it)) }
+                FirmwareMemory.Eeprom -> loader.readEeprom { progress(FirmwareTransferState.ReadingEeprom(it)) }
+            }
+            return FirmwareDump(memory, bytes)
         }
 
         internal suspend fun readPages(

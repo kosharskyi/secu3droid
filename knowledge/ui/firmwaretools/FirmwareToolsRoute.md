@@ -36,4 +36,8 @@ Switch the entire content to progress during the transfer, including after task 
 
 ## The file picker can fail while a complete dump still needs saving
 
-A file import error without a selection belongs to the file picker. It may coexist with an unrelated read result. Only SaveFailed identifies a retained complete dump that can be saved again. The same localized save failure can also come from the unavailable system document picker before any bytes were read.
+A file import error without a selection belongs to the file picker. It may coexist with an unrelated read result. Only SaveFailed identifies a retained complete dump that can be saved again. An unavailable document picker during retry temporarily takes priority over the save error and leaves the retry action available.
+
+## The FLASH format choice outlives an unrelated EEPROM export
+
+The system document result supplies only a URI. Capture the memory and format before launching the picker. For a retry, use the retained dump's memory even after route recreation or USB removal. Both EEPROM paths bypass the FLASH format dialog and must leave any previous HEX selection intact.

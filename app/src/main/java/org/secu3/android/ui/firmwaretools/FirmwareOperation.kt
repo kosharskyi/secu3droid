@@ -17,6 +17,7 @@ import org.secu3.android.R
 import org.secu3.android.connection.FirmwareFailure
 import org.secu3.android.domain.firmware.BootLoader
 import org.secu3.android.domain.firmware.FirmwareFileDetails
+import org.secu3.android.domain.firmware.FirmwareMemory
 import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.ui.compose.LocalSecuPalette
 
@@ -27,7 +28,8 @@ internal fun BoxWithConstraintsScope.FirmwareOperation(
     val phase = when (transfer) {
         FirmwareTransferState.ReadingInfo -> R.string.firmware_boot_info
         is FirmwareTransferState.Reading -> R.string.firmware_notification_read
-        FirmwareTransferState.Saving -> R.string.firmware_saving
+        is FirmwareTransferState.ReadingEeprom -> R.string.firmware_reading_eeprom
+        is FirmwareTransferState.Saving -> R.string.firmware_saving
         FirmwareTransferState.Opening -> R.string.firmware_opening
         FirmwareTransferState.Starting -> R.string.firmware_starting
         is FirmwareTransferState.ReadingCalibrations -> R.string.firmware_reading_calibrations
@@ -41,15 +43,23 @@ internal fun BoxWithConstraintsScope.FirmwareOperation(
             .padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 20.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
     ) {
-        Text(stringResource(phase), style = MaterialTheme.typography.headlineSmall)
+        val title = if (transfer is FirmwareTransferState.Saving) stringResource(phase, transfer.memory.label) else stringResource(phase)
+        Text(title, style = MaterialTheme.typography.headlineSmall)
         when (transfer) {
-            is FirmwareTransferState.Reading -> PageProgress(transfer.pages, BootLoader.PAGE_COUNT)
-            is FirmwareTransferState.ReadingCalibrations -> PageProgress(transfer.pages, transfer.total)
-            is FirmwareTransferState.Writing -> PageProgress(transfer.pages, BootLoader.APPLICATION_PAGES)
-            FirmwareTransferState.Exiting -> PageProgress(BootLoader.APPLICATION_PAGES, BootLoader.APPLICATION_PAGES)
+            is FirmwareTransferState.Reading -> TransferProgress(transfer.pages, BootLoader.PAGE_COUNT)
+            is FirmwareTransferState.ReadingEeprom -> when (val progress = transfer.progress) {
+                null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                is BootLoader.EepromProgress.Blocks ->
+                    TransferProgress(progress.verified, BootLoader.EEPROM_BLOCK_COUNT, R.string.firmware_block_progress)
+                is BootLoader.EepromProgress.Classic -> TransferProgress(progress.bytes, FirmwareMemory.Eeprom.size,
+                    if (progress.confirmed) R.string.firmware_verified_bytes else R.string.firmware_received_bytes)
+            }
+            is FirmwareTransferState.ReadingCalibrations -> TransferProgress(transfer.pages, transfer.total)
+            is FirmwareTransferState.Writing -> TransferProgress(transfer.pages, BootLoader.APPLICATION_PAGES)
+            FirmwareTransferState.Exiting -> TransferProgress(BootLoader.APPLICATION_PAGES, BootLoader.APPLICATION_PAGES)
             else -> LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        if (transfer != FirmwareTransferState.Saving) {
+        if (transfer !is FirmwareTransferState.Saving) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = LocalSecuPalette.current.warningContainer,
@@ -75,40 +85,41 @@ internal fun BoxWithConstraintsScope.FirmwareOperation(
 }
 
 @Composable
-private fun PageProgress(pages: Int, total: Int) {
+private fun TransferProgress(completed: Int, total: Int, text: Int = R.string.firmware_page_progress) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LinearProgressIndicator(progress = { pages.toFloat() / total }, modifier = Modifier.fillMaxWidth())
+        LinearProgressIndicator(progress = { completed.toFloat() / total }, modifier = Modifier.fillMaxWidth())
         Text(
-            stringResource(R.string.firmware_page_progress, pages, total, pages * 100 / total),
+            stringResource(text, completed, total, completed * 100 / total),
             style = MaterialTheme.typography.titleMedium,
         )
     }
 }
 
 @Composable
-internal fun FirmwareResult(state: FirmwareToolsState, onRetry: () -> Unit) {
+internal fun FirmwareResult(state: FirmwareToolsState, onRetry: (FirmwareMemory) -> Unit) {
     val transfer = state.transfer
     val error = state.readError ?: state.error.takeIf { state.file != null }
     val result = when {
-        transfer == FirmwareTransferState.SaveFailed -> stringResource(R.string.firmware_save_failed)
+        state.readError != null -> stringResource(state.readError)
+        transfer is FirmwareTransferState.SaveFailed -> stringResource(R.string.firmware_save_failed, transfer.memory.label)
         error != null -> stringResource(error)
         state.busy || state.loading -> return
-        transfer == FirmwareTransferState.Saved -> stringResource(R.string.firmware_saved)
+        transfer is FirmwareTransferState.Saved -> stringResource(R.string.firmware_saved, transfer.memory.label)
         transfer == FirmwareTransferState.Written -> stringResource(R.string.firmware_written)
         transfer == FirmwareTransferState.ServiceFailed -> stringResource(R.string.firmware_service_failed)
         transfer == FirmwareTransferState.CalibrationFailed -> stringResource(R.string.firmware_calibration_failed)
-        transfer == FirmwareTransferState.ReadFailed -> stringResource(R.string.firmware_read_failed)
+        transfer is FirmwareTransferState.ReadFailed && transfer.stage == FirmwareFailure.Operation ->
+            stringResource(R.string.firmware_read_failed, transfer.memory.label)
+        transfer is FirmwareTransferState.ReadFailed -> FirmwareFailureText(transfer.stage)
         transfer is FirmwareTransferState.WriteFailed && transfer.stage == FirmwareFailure.Operation ->
             stringResource(R.string.firmware_write_partial, transfer.pages, BootLoader.APPLICATION_PAGES)
         transfer is FirmwareTransferState.WriteFailed && transfer.stage == FirmwareFailure.Exit ->
             stringResource(R.string.firmware_write_exit_failed)
         transfer is FirmwareTransferState.WriteFailed -> FirmwareFailureText(transfer.stage)
-        transfer is FirmwareTransferState.ConnectionFailed -> FirmwareFailureText(transfer.stage)
-        transfer is FirmwareTransferState.InfoFailed && transfer.stage == FirmwareFailure.Operation -> stringResource(R.string.firmware_signature_failed)
         transfer is FirmwareTransferState.InfoFailed -> FirmwareFailureText(transfer.stage)
         else -> return
     }
-    val success = error == null && (transfer == FirmwareTransferState.Saved || transfer == FirmwareTransferState.Written)
+    val success = error == null && (transfer is FirmwareTransferState.Saved || transfer == FirmwareTransferState.Written)
     Surface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.medium,
@@ -120,12 +131,12 @@ internal fun FirmwareResult(state: FirmwareToolsState, onRetry: () -> Unit) {
                 Icon(painterResource(if (success) R.drawable.ic_check_circle else R.drawable.ic_warning), null, Modifier.size(24.dp))
                 Text(result, style = MaterialTheme.typography.bodyMedium)
             }
-            if (transfer == FirmwareTransferState.SaveFailed) {
+            if (transfer is FirmwareTransferState.SaveFailed) {
                 Text(
                     stringResource(R.string.firmware_retry_hint),
                     modifier = Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
                 )
-                TextButton(onClick = onRetry, enabled = !state.busy && !state.loading) {
+                TextButton(onClick = { onRetry(transfer.memory) }, enabled = !state.busy && !state.loading) {
                     Text(stringResource(R.string.firmware_retry_save))
                 }
             }
@@ -137,7 +148,6 @@ internal fun FirmwareResult(state: FirmwareToolsState, onRetry: () -> Unit) {
 private fun FirmwareFailureText(stage: FirmwareFailure): String = stringResource(when (stage) {
     FirmwareFailure.Open -> R.string.firmware_read_device_error
     FirmwareFailure.Start -> R.string.firmware_start_failed
-    FirmwareFailure.Signature -> R.string.firmware_signature_failed
-    FirmwareFailure.Operation -> R.string.firmware_read_failed
+    FirmwareFailure.Signature, FirmwareFailure.Operation -> R.string.firmware_signature_failed
     FirmwareFailure.Exit -> R.string.firmware_exit_failed
 })

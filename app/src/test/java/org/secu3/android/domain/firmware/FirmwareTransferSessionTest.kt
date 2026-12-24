@@ -21,8 +21,11 @@ class FirmwareTransferSessionTest {
         for (state in listOf(
             FirmwareTransferState.Opening, FirmwareTransferState.Starting, FirmwareTransferState.ReadingCalibrations(0, 69),
             FirmwareTransferState.PreparingCalibrations, FirmwareTransferState.Writing(1), FirmwareTransferState.Exiting,
-            FirmwareTransferState.Reading(1), FirmwareTransferState.Saving, FirmwareTransferState.Saved, FirmwareTransferState.SaveFailed,
-            FirmwareTransferState.ServiceFailed, FirmwareTransferState.ConnectionFailed(FirmwareFailure.Start), FirmwareTransferState.ReadFailed,
+            FirmwareTransferState.Reading(1), FirmwareTransferState.Saving(FirmwareMemory.Flash),
+            FirmwareTransferState.Saved(FirmwareMemory.Flash), FirmwareTransferState.SaveFailed(FirmwareMemory.Flash),
+            FirmwareTransferState.ServiceFailed, FirmwareTransferState.ReadFailed(FirmwareMemory.Flash, FirmwareFailure.Start),
+            FirmwareTransferState.ReadingEeprom(), FirmwareTransferState.ReadFailed(FirmwareMemory.Eeprom, FirmwareFailure.Operation),
+            FirmwareTransferState.SaveFailed(FirmwareMemory.Eeprom), FirmwareTransferState.Saved(FirmwareMemory.Eeprom),
             FirmwareTransferState.Written, FirmwareTransferState.CalibrationFailed, FirmwareTransferState.WriteFailed(FirmwareFailure.Operation, 2),
         )) assertTrue(state.restoreTools)
     }
@@ -306,6 +309,77 @@ class FirmwareTransferSessionTest {
         assertEquals("!R1FF", commands[511])
         assertEquals("!R1FF", commands.last())
         for (page in 0 until 512) for (i in 0 until 256) assertEquals((i xor page).toByte(), image[page * 256 + i])
+    }
+
+    @Test fun eepromReadUsesBothProtocolsAndReturnsOnlyVerifiedDumps() = runBlocking {
+        val image = ByteArray(4096) { (it * 13 + it / 32).toByte() }
+        fun reply(bytes: ByteArray): ByteArray {
+            val xor = bytes.fold(0) { sum, value -> sum xor (value.toInt() and 255) }
+            return ("<" + bytes.toHexString(HexFormat.UpperCase) + "%02X".format(xor)).toByteArray()
+        }
+        for (classic in listOf(true, false)) {
+            val commands = mutableListOf<String>()
+            val progress = mutableListOf<FirmwareTransferState.Active>()
+            var now = 0L
+            var response = byteArrayOf()
+            val loader = BootLoader({ bytes ->
+                val command = String(bytes)
+                commands += command
+                response = when {
+                    command == "!T" -> "<@".toByteArray()
+                    classic && command == "!Y00" -> "<?".toByteArray()
+                    classic && command == "!J" -> reply(image)
+                    command.startsWith("!Y") -> {
+                        val start = command.substring(2).toInt(16) * 32
+                        reply(image.copyOfRange(start, start + 32))
+                    }
+                    else -> error(command)
+                }
+            }, { buffer, timeout ->
+                val count = minOf(buffer.size, response.size)
+                if (count == 0) now += timeout
+                response.copyInto(buffer, 0, 0, count)
+                response = response.copyOfRange(count, response.size)
+                count
+            }, nanoTime = { now * 1_000_000 }, pause = { now += it })
+            val mode = if (classic) BootLoaderStartMode.Manual else BootLoaderStartMode.Software
+            val dump = UsbFirmwareConnection.completeOperation(loader, mode) {
+                FirmwareTransferSession.readMemory(it, FirmwareMemory.Eeprom, progress::add)
+            }
+            assertEquals(FirmwareMemory.Eeprom, dump.memory)
+            assertArrayEquals(image, dump.bytes)
+            if (classic) {
+                assertEquals(listOf("!Y00", "!J"), commands)
+                assertEquals(FirmwareTransferState.ReadingEeprom(BootLoader.EepromProgress.Classic(4096, false)), progress[32])
+                assertEquals(FirmwareTransferState.ReadingEeprom(BootLoader.EepromProgress.Classic(4096, true)), progress.last())
+            } else {
+                assertEquals((0..127).map { "!Y%02X".format(it) } + "!T", commands)
+                assertEquals((1..128).map { FirmwareTransferState.ReadingEeprom(BootLoader.EepromProgress.Blocks(it)) }, progress)
+            }
+        }
+    }
+
+    @Test fun partialEepromOrMissingSoftwareExitProducesNoDump() = runBlocking {
+        for (failOn in listOf("!Y01", "!T")) {
+            val commands = mutableListOf<String>()
+            var now = 0L
+            var reply = ""
+            val loader = BootLoader({
+                commands += String(it)
+                reply = if (commands.last() == failOn) "?" else "<" + "FF".repeat(32) + "00"
+            }, { buffer, timeout ->
+                if (reply.isEmpty()) now += timeout
+                reply.toByteArray().copyInto(buffer)
+                reply.length.also { reply = "" }
+            }, nanoTime = { now * 1_000_000 }, pause = { now += it })
+            val error = runCatching {
+                UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
+                    FirmwareTransferSession.readMemory(it, FirmwareMemory.Eeprom) {}
+                }
+            }.exceptionOrNull() as FirmwareConnectionException
+            assertEquals(if (failOn == "!T") FirmwareFailure.Exit else FirmwareFailure.Operation, error.stage)
+            assertEquals(failOn, commands.last())
+        }
     }
 
     @Test fun failedReadNeverExitsBootloader() = runBlocking {

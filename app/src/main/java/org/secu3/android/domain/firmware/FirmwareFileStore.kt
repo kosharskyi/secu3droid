@@ -12,7 +12,11 @@ import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
-internal enum class FirmwareMemory(val size: Int) { Flash(131072), Eeprom(4096) }
+internal enum class FirmwareMemory(val size: Int, val label: String) {
+    Flash(131072, "FLASH"), Eeprom(4096, "EEPROM");
+
+    fun supports(format: FirmwareExportFormat): Boolean = this == Flash || format == FirmwareExportFormat.Bin
+}
 
 internal enum class FirmwareExportFormat(val extension: String) { Bin("bin"), Hex("hex") }
 
@@ -73,7 +77,7 @@ internal class FirmwareFileStore @Inject constructor(private val firmware: Firmw
         resolver: ContentResolver, uri: Uri, dump: FirmwareDump, format: FirmwareExportFormat,
     ): Boolean = withContext(Dispatchers.IO) {
         if (dump.bytes.size != dump.memory.size) return@withContext false
-        if (dump.memory == FirmwareMemory.Eeprom && format != FirmwareExportFormat.Bin) return@withContext false
+        if (!dump.memory.supports(format)) return@withContext false
         try {
             val bytes = if (format == FirmwareExportFormat.Bin) dump.bytes else firmware.encodeHex(dump.bytes)
             val output = resolver.openOutputStream(uri, "wt") ?: return@withContext false

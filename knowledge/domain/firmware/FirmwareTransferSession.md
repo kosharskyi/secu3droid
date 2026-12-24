@@ -33,3 +33,7 @@ Removing a task can destroy the route ViewModel while the firmware service still
 ## Bind the memory area to the request, selected bytes and retained dump
 
 A selected BIN can be replaced before permission arrives. Check the original file instance and target at admission. EEPROM files have no FLASH metadata and cannot enter FLASH commands. A failed save keeps the memory area alongside the complete dump so retry cannot change its interpretation.
+
+## Receiving the last EEPROM byte is still a read
+
+The classic loader reports all 4096 bytes before sending its only XOR. A retry or fallback may reset progress to zero. Only a successful return from the entire USB operation, including software exit when required, permits opening the document or retaining a dump for retry.
