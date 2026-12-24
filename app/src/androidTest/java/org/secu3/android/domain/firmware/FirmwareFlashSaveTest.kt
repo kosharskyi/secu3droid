@@ -14,22 +14,24 @@ class FirmwareFlashSaveTest {
     @Test fun savesOriginalBytesAndReportsUnavailableDestination() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val image = FirmwareImage()
+        val files = FirmwareFileStore(image)
         val bytes = ByteArray(131072) { (it * 17).toByte() }
+        val dump = FirmwareDump(FirmwareMemory.Flash, bytes)
         val file = File.createTempFile("firmware-read-", ".bin", context.cacheDir)
         try {
-            assertTrue(image.save(context.contentResolver, Uri.fromFile(file), bytes, FirmwareExportFormat.Bin))
+            assertTrue(files.save(context.contentResolver, Uri.fromFile(file), dump, FirmwareExportFormat.Bin))
             assertArrayEquals(bytes, file.readBytes())
-            assertTrue(image.save(context.contentResolver, Uri.fromFile(file), bytes, FirmwareExportFormat.Hex))
+            assertTrue(files.save(context.contentResolver, Uri.fromFile(file), dump, FirmwareExportFormat.Hex))
             assertArrayEquals(image.encodeHex(bytes), file.readBytes())
             val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
-            val session = FirmwareFlashSession(UsbFirmwareConnection(transport), image, transport)
+            val session = FirmwareTransferSession(UsbFirmwareConnection(transport), image, files, transport)
             session.saveDump(context.contentResolver, Uri.parse("content://missing.firmware.test/output"),
-                FirmwareExportFormat.Hex, bytes)
-            assertEquals(FlashState.SaveFailed, session.state.value)
+                FirmwareExportFormat.Hex, dump)
+            assertEquals(FirmwareTransferState.SaveFailed, session.state.value)
             session.retrySave(context.contentResolver, Uri.fromFile(file), FirmwareExportFormat.Bin)
-            assertEquals(FlashState.Saved, session.state.value)
+            assertEquals(FirmwareTransferState.Saved, session.state.value)
             assertArrayEquals(bytes, file.readBytes())
-            assertFalse(image.save(context.contentResolver, Uri.fromFile(file), bytes.copyOf(256), FirmwareExportFormat.Bin))
+            assertFalse(files.save(context.contentResolver, Uri.fromFile(file), FirmwareDump(FirmwareMemory.Flash, bytes.copyOf(256)), FirmwareExportFormat.Bin))
             assertArrayEquals(bytes, file.readBytes())
         } finally { file.delete() }
     }

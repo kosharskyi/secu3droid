@@ -1,16 +1,7 @@
 package org.secu3.android.domain.firmware
 
-import android.content.ContentResolver
-import android.net.Uri
-import android.provider.OpenableColumns
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
-
-internal enum class FirmwareExportFormat(val extension: String) { Bin("bin"), Hex("hex") }
 
 internal data class FirmwareFileDetails(
     val name: String,
@@ -23,14 +14,6 @@ internal data class FirmwareFileDetails(
     val options: Int?,
 ) {
     val crcVerified: Boolean get() = storedCrc == calculatedCrc
-}
-
-internal sealed interface FirmwareFileResult {
-    class Valid(val details: FirmwareFileDetails, private val image: ByteArray) : FirmwareFileResult {
-        fun preparedBytes(): ByteArray = image.copyOf()
-    }
-    data object Invalid : FirmwareFileResult
-    data object Unreadable : FirmwareFileResult
 }
 
 @Singleton
@@ -55,70 +38,6 @@ internal class FirmwareImage @Inject constructor() {
             (bytes[IOREM_VERSION_OFFSET].toInt() ushr 4 and 15) == IOREM_MAJOR_VERSION
 
     private fun hasPlatformOption(bytes: ByteArray): Boolean = config(bytes) and (1L shl ATMEGA1284_BIT) != 0L
-
-    suspend fun readForWrite(resolver: ContentResolver, uri: Uri): FirmwareFileResult = withContext(Dispatchers.IO) {
-        try {
-            val displayName = try {
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                    val column = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (column >= 0 && it.moveToFirst()) it.getString(column) else null
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: RuntimeException) {
-                null
-            }
-            val name = displayName?.takeIf(String::isNotBlank)
-                ?: if (uri.scheme == ContentResolver.SCHEME_FILE) uri.lastPathSegment ?: "firmware" else "firmware"
-            val input = resolver.openInputStream(uri) ?: throw IOException()
-            val bytes = input.use(::readBounded) ?: return@withContext FirmwareFileResult.Invalid
-            prepareForWrite(bytes, name)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: IOException) {
-            FirmwareFileResult.Unreadable
-        } catch (_: SecurityException) {
-            FirmwareFileResult.Unreadable
-        } catch (_: IllegalArgumentException) {
-            FirmwareFileResult.Unreadable
-        }
-    }
-
-    suspend fun save(resolver: ContentResolver, uri: Uri, image: ByteArray, format: FirmwareExportFormat): Boolean =
-        withContext(Dispatchers.IO) {
-            if (image.size != FLASH_SIZE) return@withContext false
-            try {
-                val bytes = if (format == FirmwareExportFormat.Bin) image else encodeHex(image)
-                val output = resolver.openOutputStream(uri, "wt") ?: return@withContext false
-                output.use { it.write(bytes) }
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: IOException) {
-                false
-            } catch (_: RuntimeException) {
-                false
-            }
-        }
-
-    fun readBounded(input: java.io.InputStream): ByteArray? {
-        val output = java.io.ByteArrayOutputStream()
-        val buffer = ByteArray(8192)
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            if (count == 0) {
-                val next = input.read()
-                if (next < 0) break
-                if (output.size() == MAX_HEX_FILE_SIZE) return null
-                output.write(next)
-            } else {
-                if (count > MAX_HEX_FILE_SIZE - output.size()) return null
-                output.write(buffer, 0, count)
-            }
-        }
-        return output.toByteArray()
-    }
 
     internal fun prepareForWrite(bytes: ByteArray, name: String): FirmwareFileResult {
         val isBinary = when {
@@ -147,7 +66,7 @@ internal class FirmwareImage @Inject constructor() {
             calculatedCrc = readU16(image, CRC_OFFSET),
             options = if (knownLayout) config(image).toInt() else null,
         )
-        return FirmwareFileResult.Valid(details, image)
+        return FirmwareFileResult.Flash(details, image)
     }
 
     fun config(bytes: ByteArray): Long =
@@ -312,7 +231,7 @@ internal class FirmwareImage @Inject constructor() {
         private const val OUTPUT_STUB = VALUE_PLUGS + PLUGS * 2 + SLOTS
         private const val INPUT_STUB = OUTPUT_STUB + 2
         private const val IOREM_MAJOR_VERSION = 4
-        private const val FLASH_SIZE = 131072
+        private val FLASH_SIZE = FirmwareMemory.Flash.size
         private const val FW_SIZE_OFFSET = 129020
         private const val CODE_SIZE_OFFSET = 112520
         private const val IOREM_SIZE_OFFSET = 112510

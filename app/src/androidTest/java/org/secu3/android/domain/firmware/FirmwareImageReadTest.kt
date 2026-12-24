@@ -31,10 +31,10 @@ class FirmwareImageReadTest {
         val file = File.createTempFile("firmware-read-", ".bin", context.cacheDir)
         try {
             val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
-            val session = FirmwareFlashSession(UsbFirmwareConnection(transport), image, transport)
+            val session = FirmwareTransferSession(UsbFirmwareConnection(transport), image, FirmwareFileStore(image), transport)
             val uri = Uri.fromFile(file)
             file.writeBytes(bytes)
-            val valid = session.selectFile(context.contentResolver, uri) as FirmwareFileResult.Valid
+            val valid = session.selectFile(context.contentResolver, uri, FirmwareMemory.Flash) as FirmwareFileResult.Flash
             assertEquals(file.name, valid.details.name)
             assertEquals("Test ECU", valid.details.tag)
             assertEquals("5.2", valid.details.version)
@@ -43,22 +43,22 @@ class FirmwareImageReadTest {
             bytes[0] = 1
             file.writeBytes(bytes)
             assertEquals(0, session.selectedFile!!.preparedBytes()[0].toInt())
-            val replacement = session.selectFile(context.contentResolver, uri) as FirmwareFileResult.Valid
+            val replacement = session.selectFile(context.contentResolver, uri, FirmwareMemory.Flash) as FirmwareFileResult.Flash
             assertFalse(replacement.details.crcVerified)
             assertArrayEquals(bytes.copyOf().also(image::updateCrc), replacement.preparedBytes())
             assertArrayEquals(bytes, file.readBytes())
             file.writeBytes(byteArrayOf(1))
-            assertEquals(FirmwareFileResult.Invalid, session.selectFile(context.contentResolver, uri))
+            assertEquals(FirmwareFileResult.Invalid, session.selectFile(context.contentResolver, uri, FirmwareMemory.Flash))
             assertNull(session.selectedFile)
 
             file.writeBytes(bytes)
-            session.selectFile(context.contentResolver, uri)
+            session.selectFile(context.contentResolver, uri, FirmwareMemory.Flash)
             assertNotNull(session.selectedFile)
             session.clearSelectedFile()
             assertNull(session.selectedFile)
             file.delete()
-            assertEquals(FirmwareFileResult.Unreadable, session.selectFile(context.contentResolver, uri))
-            assertEquals(FirmwareFileResult.Unreadable, session.selectFile(context.contentResolver, Uri.parse("content://missing.firmware.test/private")))
+            assertEquals(FirmwareFileResult.Unreadable, session.selectFile(context.contentResolver, uri, FirmwareMemory.Flash))
+            assertEquals(FirmwareFileResult.Unreadable, session.selectFile(context.contentResolver, Uri.parse("content://missing.firmware.test/private"), FirmwareMemory.Flash))
             assertNull(session.selectedFile)
         } finally { file.delete() }
     }

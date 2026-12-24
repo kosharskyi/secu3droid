@@ -89,11 +89,13 @@ import org.secu3.android.utils.Task
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
 import org.secu3.android.utils.prefs.AppPrefs
+import org.secu3.android.domain.firmware.FirmwareFileStore
+import org.secu3.android.domain.firmware.FirmwareMemory
 import org.secu3.android.domain.firmware.FirmwareExportFormat
-import org.secu3.android.domain.firmware.FirmwareFlashService
-import org.secu3.android.domain.firmware.FirmwareFlashSession
+import org.secu3.android.domain.firmware.FirmwareTransferService
+import org.secu3.android.domain.firmware.FirmwareTransferSession
 import org.secu3.android.domain.firmware.FirmwareImage
-import org.secu3.android.domain.firmware.FlashState
+import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.ui.FIRMWARE_TOOLS_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.MainActivityViewModel
@@ -112,23 +114,30 @@ class UsbSessionIntegrationTest {
     @Test fun firmwareServiceClaimsOneRequestAndHandlesStartFailureBeforeOpeningUsb() {
         val context = RecordingServiceContext(InstrumentationRegistry.getInstrumentation().targetContext)
         val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
-        val session = FirmwareFlashSession(UsbFirmwareConnection(transport), FirmwareImage(), transport)
-        val request = FirmwareFlashSession.Request(
-            usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, FirmwareExportFormat.Hex,
+        val image = FirmwareImage()
+        val session = FirmwareTransferSession(UsbFirmwareConnection(transport), image, FirmwareFileStore(image), transport)
+        val request = FirmwareTransferSession.Request(
+            usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, FirmwareMemory.Flash, FirmwareExportFormat.Hex,
             file = null, preserveCalibrations = false, uri = Uri.parse("content://test/flash.hex"),
         )
+        val unsupported = request.copy(memory = FirmwareMemory.Eeprom, format = FirmwareExportFormat.Bin)
+        session.startTransfer(context, unsupported)
+        assertEquals(FirmwareTransferState.Idle, session.state.value)
+        assertNull(session.takeTransfer(unsupported.token))
+        assertTrue(context.startedServices.isEmpty())
+
         context.failNextStart = true
         session.startTransfer(context, request)
-        assertEquals(FlashState.ServiceFailed, session.state.value)
+        assertEquals(FirmwareTransferState.ServiceFailed, session.state.value)
         assertNull(session.takeTransfer(request.token))
 
         val retry = request.copy(token = UUID.randomUUID().toString())
         session.startTransfer(context, retry)
         session.startTransfer(context, request)
         session.leaveTools()
-        assertEquals(FlashState.Reading(0), session.state.value)
+        assertEquals(FirmwareTransferState.Reading(0), session.state.value)
         val intent = context.startedServices.single()
-        assertEquals(FirmwareFlashService::class.java.name, intent.component?.className)
+        assertEquals(FirmwareTransferService::class.java.name, intent.component?.className)
         assertEquals(retry.uri, intent.data)
         assertTrue(intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
         assertNull(session.takeTransfer(request.token))
@@ -136,22 +145,48 @@ class UsbSessionIntegrationTest {
         assertNull(session.takeTransfer(intent.action))
     }
 
+    @SdkSuppress(minSdkVersion = 35)
+    @Test fun firmwareRejectsEepromSnapshotBeforeStartingFlashService() = runBlocking {
+        val context = RecordingServiceContext(InstrumentationRegistry.getInstrumentation().targetContext)
+        val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
+        val image = FirmwareImage()
+        val session = FirmwareTransferSession(UsbFirmwareConnection(transport), image, FirmwareFileStore(image), transport)
+        val input = java.io.File.createTempFile("eeprom-", ".bin", context.cacheDir)
+        try {
+            input.writeBytes(ByteArray(4096))
+            session.selectFile(context.contentResolver, Uri.fromFile(input), FirmwareMemory.Eeprom)
+            val file = requireNotNull(session.selectedFile)
+            for (memory in FirmwareMemory.entries) {
+                val request = FirmwareTransferSession.Request(
+                    usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, memory,
+                    format = null, file = file, preserveCalibrations = false,
+                )
+                session.startTransfer(context, request)
+                assertNull(session.takeTransfer(request.token))
+                assertEquals(FirmwareTransferState.Idle, session.state.value)
+                assertTrue(context.startedServices.isEmpty())
+            }
+        } finally {
+            input.delete()
+        }
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @SdkSuppress(minSdkVersion = 35)
     @Test fun firmwareNotificationOpensOfflineToolsAndActiveTransferSurvivesTaskRemoval() {
         val context = RecordingServiceContext(InstrumentationRegistry.getInstrumentation().targetContext)
         assumeTrue(context.getSystemService(UsbManager::class.java)!!.deviceList.isEmpty())
-        val request = FirmwareFlashSession.Request(
-            usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, FirmwareExportFormat.Bin,
+        val request = FirmwareTransferSession.Request(
+            usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, FirmwareMemory.Flash, FirmwareExportFormat.Bin,
             file = null, preserveCalibrations = false, uri = Uri.parse("content://test/flash.bin"),
         )
         runEmptyComposeUiTest {
-            val intent = Intent(context, MainActivity::class.java).setAction(FirmwareFlashService.SHOW_FIRMWARE)
+            val intent = Intent(context, MainActivity::class.java).setAction(FirmwareTransferService.SHOW_FIRMWARE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ActivityScenario.launch<MainActivity>(intent).use { scenario ->
                 onNodeWithText(context.getString(R.string.firmware_boot_info)).assertExists()
                 scenario.onActivity { activity ->
-                    assertEquals(FlashState.Idle, activity.firmwareSession.state.value)
+                    assertEquals(FirmwareTransferState.Idle, activity.firmwareSession.state.value)
                     activity.firmwareSession.startTransfer(context, request)
                 }
                 scenario.recreate()
@@ -168,7 +203,7 @@ class UsbSessionIntegrationTest {
                 onNodeWithText(context.getString(R.string.firmware_service_failed)).assertExists()
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 onNodeWithTag("start-connect-button").assertExists()
-                scenario.onActivity { assertEquals(FlashState.Idle, it.firmwareSession.state.value) }
+                scenario.onActivity { assertEquals(FirmwareTransferState.Idle, it.firmwareSession.state.value) }
             }
         }
     }

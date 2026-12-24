@@ -16,7 +16,7 @@ import org.secu3.android.R
 import org.secu3.android.connection.BootLoaderStartMode
 import org.secu3.android.connection.UsbSerialTransport
 import org.secu3.android.domain.firmware.*
-import org.secu3.android.domain.firmware.FirmwareFlashSession.Request
+import org.secu3.android.domain.firmware.FirmwareTransferSession.Request
 
 internal data class FirmwareToolsState(
     val signature: String? = null,
@@ -26,12 +26,12 @@ internal data class FirmwareToolsState(
     val file: FirmwareFileDetails? = null,
     val error: Int? = null,
     val loading: Boolean = false,
-    val flash: FlashState = FlashState.Idle,
+    val transfer: FirmwareTransferState = FirmwareTransferState.Idle,
     val busy: Boolean = false,
     val readError: Int? = null,
     val writeConfirmation: String? = null,
 ) {
-    val canOperate: Boolean get() = usbDeviceCount == 1 && !busy && !loading && flash != FlashState.SaveFailed
+    val canOperate: Boolean get() = usbDeviceCount == 1 && !busy && !loading && transfer != FirmwareTransferState.SaveFailed
     val mode get() = if (manual) BootLoaderStartMode.Manual else BootLoaderStartMode.Software
 }
 
@@ -39,19 +39,19 @@ internal data class FirmwareToolsState(
 internal class FirmwareToolsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val usb: UsbSerialTransport,
-    private val session: FirmwareFlashSession,
+    private val session: FirmwareTransferSession,
 ) : ViewModel() {
     private val resolver get() = context.contentResolver
     private val mutableState = MutableStateFlow(FirmwareToolsState(
-        file = session.selectedFile?.details,
+        file = (session.selectedFile as? FirmwareFileResult.Flash)?.details,
         manual = session.mode.value == BootLoaderStartMode.Manual,
         preserveCalibrations = session.preserveCalibrations,
     ))
     val state = mutableState.asStateFlow()
-    val flash = session.state
+    val transfer = session.state
     val signature = session.signature
     private var selection: Job? = null
-    private val busy get() = mutableState.value.busy || flash.value is FlashState.Active
+    private val busy get() = mutableState.value.busy || transfer.value is FirmwareTransferState.Active
     private var pending: Request? = null
     private val permissionRequest get() = pending?.takeIf {
         mutableState.value.writeConfirmation == null && (it.format == null || it.uri != null)
@@ -67,7 +67,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun setVisible(visible: Boolean) {
         session.toolsVisible = visible
-        if (visible) FirmwareFlashService.dismissResult(context)
+        if (visible) FirmwareTransferService.dismissResult(context)
     }
 
     fun setManual(value: Boolean) {
@@ -97,14 +97,14 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     private fun beginRequest(format: FirmwareExportFormat? = null, file: FirmwareFileResult.Valid? = null): Request? {
         val current = mutableState.value
-        if (busy || current.loading || flash.value == FlashState.SaveFailed) return null
+        if (busy || current.loading || transfer.value == FirmwareTransferState.SaveFailed) return null
         if (file != null) session.clearWriteResult()
         val device = devices()?.singleOrNull()
         if (device == null) {
             finishRequest(writing = file != null)
             return null
         }
-        val request = Request(device, current.mode, format, file, current.preserveCalibrations)
+        val request = Request(device, current.mode, FirmwareMemory.Flash, format, file, current.preserveCalibrations)
         pending = request
         mutableState.value = current.copy(
             busy = true, readError = null, error = current.error.takeIf { current.file == null },
@@ -135,14 +135,14 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun beginDestination(format: FirmwareExportFormat, retry: Boolean): Boolean {
         if (!retry) return beginRequest(format = format) != null
-        if (busy || flash.value != FlashState.SaveFailed) return false
+        if (busy || transfer.value != FirmwareTransferState.SaveFailed) return false
         mutableState.value = mutableState.value.copy(busy = true, readError = null)
         return true
     }
 
     fun destinationResult(uri: Uri?, format: FirmwareExportFormat, retry: Boolean): String? {
         if (retry) {
-            if (pending != null || flash.value != FlashState.SaveFailed) return null
+            if (pending != null || transfer.value != FirmwareTransferState.SaveFailed) return null
         } else if (pending?.format != format) return null
         if (uri == null) {
             pending = null
@@ -208,7 +208,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
     }
 
     fun canLeave(): Boolean {
-        if (flash.value is FlashState.Active) return false
+        if (transfer.value is FirmwareTransferState.Active) return false
         mutableState.value.writeConfirmation?.let {
             answerWrite(it, false)
             return false
@@ -232,9 +232,9 @@ internal class FirmwareToolsViewModel @Inject constructor(
         selection?.cancel()
         mutableState.value = mutableState.value.copy(file = null, error = null, loading = true)
         selection = viewModelScope.launch {
-            val result = session.selectFile(resolver, uri)
+            val result = session.selectFile(resolver, uri, FirmwareMemory.Flash)
             mutableState.value = mutableState.value.copy(
-                file = (result as? FirmwareFileResult.Valid)?.details,
+                file = (result as? FirmwareFileResult.Flash)?.details,
                 loading = false,
                 error = when (result) {
                     is FirmwareFileResult.Valid -> null

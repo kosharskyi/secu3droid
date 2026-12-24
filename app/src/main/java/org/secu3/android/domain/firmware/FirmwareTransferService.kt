@@ -28,8 +28,8 @@ import org.secu3.android.connection.FirmwareFailure
 import org.secu3.android.ui.MainActivity
 
 @AndroidEntryPoint
-internal class FirmwareFlashService : LifecycleService() {
-    @Inject lateinit var session: FirmwareFlashSession
+internal class FirmwareTransferService : LifecycleService() {
+    @Inject lateinit var session: FirmwareTransferSession
 
     private var lastStartId = 0
     private val notifications by lazy { getSystemService(NotificationManager::class.java)!! }
@@ -42,7 +42,7 @@ internal class FirmwareFlashService : LifecycleService() {
         lastStartId = startId
         val request = session.takeTransfer(intent?.action)
         if (request == null) {
-            if (session.state.value !is FlashState.Active) stopSelfResult(startId)
+            if (session.state.value !is FirmwareTransferState.Active) stopSelfResult(startId)
             return START_NOT_STICKY
         }
 
@@ -52,13 +52,13 @@ internal class FirmwareFlashService : LifecycleService() {
                 val channel = NotificationChannel(CHANNEL, getString(R.string.start_firmware), NotificationManager.IMPORTANCE_LOW)
                 notifications.createNotificationChannel(channel)
                 val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
-                ServiceCompat.startForeground(this@FirmwareFlashService, PROGRESS, notification(session.state.value), type)
+                ServiceCompat.startForeground(this@FirmwareTransferService, PROGRESS, notification(session.state.value), type)
                 wakeLock = getSystemService(PowerManager::class.java)!!.newWakeLock(
-                    PowerManager.PARTIAL_WAKE_LOCK, "Secu3droid:FirmwareFlash",
+                    PowerManager.PARTIAL_WAKE_LOCK, "Secu3droid:FirmwareTransfer",
                 )
                 wakeLock.acquire(10 * 60_000L)
                 ContextCompat.registerReceiver(
-                    this@FirmwareFlashService, detachReceiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED),
+                    this@FirmwareTransferService, detachReceiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED),
                     ContextCompat.RECEIVER_EXPORTED,
                 )
             } catch (_: RuntimeException) {
@@ -68,7 +68,7 @@ internal class FirmwareFlashService : LifecycleService() {
             }
             val progress = launch {
                 session.state.collect {
-                    if (it is FlashState.Active) {
+                    if (it is FirmwareTransferState.Active) {
                         post(PROGRESS, it)
                         delay(350)
                     }
@@ -92,7 +92,7 @@ internal class FirmwareFlashService : LifecycleService() {
         stopSelfResult(lastStartId)
     }
 
-    private fun post(id: Int, state: FlashState) {
+    private fun post(id: Int, state: FirmwareTransferState) {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -100,8 +100,8 @@ internal class FirmwareFlashService : LifecycleService() {
         runCatching { notifications.notify(id, notification(state)) }
     }
 
-    private fun notification(state: FlashState): Notification {
-        val active = state is FlashState.Active
+    private fun notification(state: FirmwareTransferState): Notification {
+        val active = state is FirmwareTransferState.Active
         val open = PendingIntent.getActivity(
             this, PROGRESS, Intent(this, MainActivity::class.java).setAction(SHOW_FIRMWARE),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -120,26 +120,26 @@ internal class FirmwareFlashService : LifecycleService() {
             return getString(R.string.firmware_page_progress, pages, total, pages * 100 / total)
         }
         val text = when (state) {
-            is FlashState.Reading -> progress(R.string.firmware_notification_read, state.pages, BootLoader.PAGE_COUNT)
-            is FlashState.ReadingCalibrations -> progress(R.string.firmware_reading_calibrations, state.pages, state.total)
-            is FlashState.Writing -> progress(R.string.firmware_notification_write, state.pages, BootLoader.APPLICATION_PAGES)
-            FlashState.Opening -> getString(R.string.firmware_opening)
-            FlashState.Starting -> getString(R.string.firmware_starting)
-            FlashState.PreparingCalibrations -> getString(R.string.firmware_preparing_calibrations)
-            FlashState.Exiting -> getString(R.string.firmware_exiting)
-            FlashState.Saving -> getString(R.string.firmware_saving)
-            FlashState.Saved -> getString(R.string.firmware_saved)
-            FlashState.Written -> getString(R.string.firmware_written)
-            FlashState.CalibrationFailed -> getString(R.string.firmware_calibration_failed)
-            FlashState.ServiceFailed -> getString(R.string.firmware_service_failed)
-            FlashState.SaveFailed -> getString(R.string.firmware_save_failed)
-            is FlashState.WriteFailed -> when (state.stage) {
+            is FirmwareTransferState.Reading -> progress(R.string.firmware_notification_read, state.pages, BootLoader.PAGE_COUNT)
+            is FirmwareTransferState.ReadingCalibrations -> progress(R.string.firmware_reading_calibrations, state.pages, state.total)
+            is FirmwareTransferState.Writing -> progress(R.string.firmware_notification_write, state.pages, BootLoader.APPLICATION_PAGES)
+            FirmwareTransferState.Opening -> getString(R.string.firmware_opening)
+            FirmwareTransferState.Starting -> getString(R.string.firmware_starting)
+            FirmwareTransferState.PreparingCalibrations -> getString(R.string.firmware_preparing_calibrations)
+            FirmwareTransferState.Exiting -> getString(R.string.firmware_exiting)
+            FirmwareTransferState.Saving -> getString(R.string.firmware_saving)
+            FirmwareTransferState.Saved -> getString(R.string.firmware_saved)
+            FirmwareTransferState.Written -> getString(R.string.firmware_written)
+            FirmwareTransferState.CalibrationFailed -> getString(R.string.firmware_calibration_failed)
+            FirmwareTransferState.ServiceFailed -> getString(R.string.firmware_service_failed)
+            FirmwareTransferState.SaveFailed -> getString(R.string.firmware_save_failed)
+            is FirmwareTransferState.WriteFailed -> when (state.stage) {
                 FirmwareFailure.Operation -> getString(R.string.firmware_write_partial, state.pages, BootLoader.APPLICATION_PAGES)
                 FirmwareFailure.Exit -> getString(R.string.firmware_write_exit_failed)
                 FirmwareFailure.Open -> getString(R.string.firmware_read_device_error)
                 else -> getString(R.string.firmware_start_failed)
             }
-            is FlashState.ConnectionFailed -> getString(when (state.stage) {
+            is FirmwareTransferState.ConnectionFailed -> getString(when (state.stage) {
                 FirmwareFailure.Exit -> R.string.firmware_exit_failed
                 FirmwareFailure.Start -> R.string.firmware_start_failed
                 FirmwareFailure.Open -> R.string.firmware_read_device_error

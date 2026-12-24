@@ -9,3 +9,7 @@ Pass the selected document URI with a temporary write grant on the explicit serv
 ## A result must outlive the progress notification
 
 Use distinct notification IDs for the foreground progress and background result, also distinct from the connection and charger services. Stopping foreground removes its notification. Dismiss the result when the tools screen resumes. A notification tap only selects a destination, never a transfer.
+
+## Renaming the service must preserve the notification channel
+
+Keep the existing `firmware_flash` channel ID for transfers so Android retains the user's channel settings. The notification action and IDs must also remain stable across app upgrades.

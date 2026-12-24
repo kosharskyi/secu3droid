@@ -38,8 +38,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.connection.Connected
-import org.secu3.android.domain.firmware.FirmwareFlashService
-import org.secu3.android.domain.firmware.FirmwareFlashSession
+import org.secu3.android.domain.firmware.FirmwareTransferService
+import org.secu3.android.domain.firmware.FirmwareTransferSession
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.utils.analytics.UsageAnalytics
@@ -48,13 +48,13 @@ import org.secu3.android.utils.analytics.UsageAnalytics
 class MainActivity : ComponentActivity() {
     @Inject lateinit var uiMessageQueue: UiMessageQueue
     @Inject lateinit var usageAnalytics: UsageAnalytics
-    @Inject internal lateinit var firmwareSession: FirmwareFlashSession
+    @Inject internal lateinit var firmwareSession: FirmwareTransferSession
     @Inject lateinit var autoLaunch: AutoLaunchController
     private val viewModel: MainActivityViewModel by viewModels()
     internal val userPrefs get() = viewModel.prefs
     // This exported Activity accepts a navigation hint only. Never start USB or displace a connection.
     internal val restoreFirmwareTools get() = firmwareSession.restoreTools ||
-        (intent.action == FirmwareFlashService.SHOW_FIRMWARE &&
+        (intent.action == FirmwareTransferService.SHOW_FIRMWARE &&
             !viewModel.connectionManager.isConnectionRunning && !viewModel.connectionManager.isConnected)
     private var rootNavController: NavHostController? = null
     internal val rootNavigationController: NavHostController? get() = rootNavController

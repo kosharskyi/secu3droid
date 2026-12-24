@@ -1,0 +1,109 @@
+package org.secu3.android.domain.firmware
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.OpenableColumns
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import javax.inject.Inject
+import javax.inject.Singleton
+
+internal enum class FirmwareMemory(val size: Int) { Flash(131072), Eeprom(4096) }
+
+internal enum class FirmwareExportFormat(val extension: String) { Bin("bin"), Hex("hex") }
+
+internal class FirmwareDump(val memory: FirmwareMemory, val bytes: ByteArray)
+
+internal sealed interface FirmwareFileResult {
+    sealed class Valid(val memory: FirmwareMemory, val name: String, private val image: ByteArray) : FirmwareFileResult {
+        init {
+            require(image.size == memory.size)
+        }
+
+        fun preparedBytes(): ByteArray = image.copyOf()
+    }
+    class Flash(val details: FirmwareFileDetails, image: ByteArray) : Valid(FirmwareMemory.Flash, details.name, image)
+    class Eeprom(name: String, image: ByteArray) : Valid(FirmwareMemory.Eeprom, name, image)
+    data object Invalid : FirmwareFileResult
+    data object Unreadable : FirmwareFileResult
+}
+
+@Singleton
+internal class FirmwareFileStore @Inject constructor(private val firmware: FirmwareImage) {
+    suspend fun readForWrite(
+        resolver: ContentResolver, uri: Uri, memory: FirmwareMemory,
+    ): FirmwareFileResult = withContext(Dispatchers.IO) {
+        try {
+            val displayName = try {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    val column = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (column >= 0 && it.moveToFirst()) it.getString(column) else null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: RuntimeException) {
+                null
+            }
+            val name = displayName?.takeIf(String::isNotBlank)
+                ?: if (uri.scheme == ContentResolver.SCHEME_FILE) uri.lastPathSegment ?: "firmware" else "firmware"
+            val input = resolver.openInputStream(uri) ?: throw IOException()
+            val limit = if (memory == FirmwareMemory.Flash) FirmwareImage.MAX_HEX_FILE_SIZE else memory.size
+            val bytes = input.use { readBounded(it, limit) } ?: return@withContext FirmwareFileResult.Invalid
+            when (memory) {
+                FirmwareMemory.Flash -> firmware.prepareForWrite(bytes, name)
+                FirmwareMemory.Eeprom -> if (bytes.size == memory.size) FirmwareFileResult.Eeprom(name, bytes)
+                    else FirmwareFileResult.Invalid
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
+            FirmwareFileResult.Unreadable
+        } catch (_: SecurityException) {
+            FirmwareFileResult.Unreadable
+        } catch (_: IllegalArgumentException) {
+            FirmwareFileResult.Unreadable
+        }
+    }
+
+    suspend fun save(
+        resolver: ContentResolver, uri: Uri, dump: FirmwareDump, format: FirmwareExportFormat,
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (dump.bytes.size != dump.memory.size) return@withContext false
+        if (dump.memory == FirmwareMemory.Eeprom && format != FirmwareExportFormat.Bin) return@withContext false
+        try {
+            val bytes = if (format == FirmwareExportFormat.Bin) dump.bytes else firmware.encodeHex(dump.bytes)
+            val output = resolver.openOutputStream(uri, "wt") ?: return@withContext false
+            output.use { it.write(bytes) }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
+            false
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
+    fun readBounded(input: InputStream, limit: Int = FirmwareImage.MAX_HEX_FILE_SIZE): ByteArray? {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count == 0) {
+                val next = input.read()
+                if (next < 0) break
+                if (output.size() == limit) return null
+                output.write(next)
+            } else {
+                if (count > limit - output.size()) return null
+                output.write(buffer, 0, count)
+            }
+        }
+        return output.toByteArray()
+    }
+}

@@ -45,7 +45,7 @@ import androidx.navigation.NavBackStackEntry
 import org.secu3.android.R
 import org.secu3.android.domain.firmware.FirmwareFileDetails
 import org.secu3.android.domain.firmware.FirmwareExportFormat
-import org.secu3.android.domain.firmware.FlashState
+import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.compose.LocalSecuPalette
 import org.secu3.android.ui.compose.SecuTopAppBar
@@ -60,9 +60,9 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
         extras = entry.defaultViewModelCreationExtras,
     )
     val baseState by vm.state.collectAsStateWithLifecycle()
-    val flash by vm.flash.collectAsStateWithLifecycle()
+    val transfer by vm.transfer.collectAsStateWithLifecycle()
     val signature by vm.signature.collectAsStateWithLifecycle()
-    val state = baseState.copy(flash = flash, signature = signature, busy = baseState.busy || flash is FlashState.Active)
+    val state = baseState.copy(transfer = transfer, signature = signature, busy = baseState.busy || transfer is FirmwareTransferState.Active)
     androidx.lifecycle.compose.LifecycleResumeEffect(vm) {
         vm.setVisible(true)
         onPauseOrDispose { vm.setVisible(false) }
@@ -176,13 +176,13 @@ internal fun FirmwareToolsScreen(
     val file = state.file
     val openDetails = { showDetails = true }
     Scaffold(topBar = {
-        SecuTopAppBar(title = stringResource(R.string.start_firmware), onNavigateUp = onBack.takeUnless { state.flash is FlashState.Active })
+        SecuTopAppBar(title = stringResource(R.string.start_firmware), onNavigateUp = onBack.takeUnless { state.transfer is FirmwareTransferState.Active })
     }) { padding ->
         BoxWithConstraints(
             Modifier.fillMaxSize().padding(padding).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.TopCenter,
         ) {
-            val active = state.flash as? FlashState.Active
+            val active = state.transfer as? FirmwareTransferState.Active
             if (active != null) {
                 FirmwareOperation(active, state.file, state.preserveCalibrations)
                 return@BoxWithConstraints
@@ -190,8 +190,8 @@ internal fun FirmwareToolsScreen(
             val wide = maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val scroll = rememberScrollState()
             val writeError = state.error.takeIf { file != null }
-            LaunchedEffect(state.flash, state.readError, writeError) {
-                if (state.flash != FlashState.Idle || writeError != null || state.readError != null) scroll.scrollTo(0)
+            LaunchedEffect(state.transfer, state.readError, writeError) {
+                if (state.transfer != FirmwareTransferState.Idle || writeError != null || state.readError != null) scroll.scrollTo(0)
             }
             Column(
                 Modifier.widthIn(max = if (wide) 960.dp else 560.dp).fillMaxWidth()

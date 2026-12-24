@@ -17,23 +17,23 @@ import org.secu3.android.R
 import org.secu3.android.connection.FirmwareFailure
 import org.secu3.android.domain.firmware.BootLoader
 import org.secu3.android.domain.firmware.FirmwareFileDetails
-import org.secu3.android.domain.firmware.FlashState
+import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.ui.compose.LocalSecuPalette
 
 @Composable
 internal fun BoxWithConstraintsScope.FirmwareOperation(
-    flash: FlashState.Active, file: FirmwareFileDetails?, preserveCalibrations: Boolean,
+    transfer: FirmwareTransferState.Active, file: FirmwareFileDetails?, preserveCalibrations: Boolean,
 ) {
-    val phase = when (flash) {
-        FlashState.ReadingInfo -> R.string.firmware_boot_info
-        is FlashState.Reading -> R.string.firmware_notification_read
-        FlashState.Saving -> R.string.firmware_saving
-        FlashState.Opening -> R.string.firmware_opening
-        FlashState.Starting -> R.string.firmware_starting
-        is FlashState.ReadingCalibrations -> R.string.firmware_reading_calibrations
-        FlashState.PreparingCalibrations -> R.string.firmware_preparing_calibrations
-        is FlashState.Writing -> R.string.firmware_writing
-        FlashState.Exiting -> R.string.firmware_exiting
+    val phase = when (transfer) {
+        FirmwareTransferState.ReadingInfo -> R.string.firmware_boot_info
+        is FirmwareTransferState.Reading -> R.string.firmware_notification_read
+        FirmwareTransferState.Saving -> R.string.firmware_saving
+        FirmwareTransferState.Opening -> R.string.firmware_opening
+        FirmwareTransferState.Starting -> R.string.firmware_starting
+        is FirmwareTransferState.ReadingCalibrations -> R.string.firmware_reading_calibrations
+        FirmwareTransferState.PreparingCalibrations -> R.string.firmware_preparing_calibrations
+        is FirmwareTransferState.Writing -> R.string.firmware_writing
+        FirmwareTransferState.Exiting -> R.string.firmware_exiting
     }
     val compact = maxHeight < 360.dp
     Column(
@@ -42,14 +42,14 @@ internal fun BoxWithConstraintsScope.FirmwareOperation(
         verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
     ) {
         Text(stringResource(phase), style = MaterialTheme.typography.headlineSmall)
-        when (flash) {
-            is FlashState.Reading -> PageProgress(flash.pages, BootLoader.PAGE_COUNT)
-            is FlashState.ReadingCalibrations -> PageProgress(flash.pages, flash.total)
-            is FlashState.Writing -> PageProgress(flash.pages, BootLoader.APPLICATION_PAGES)
-            FlashState.Exiting -> PageProgress(BootLoader.APPLICATION_PAGES, BootLoader.APPLICATION_PAGES)
+        when (transfer) {
+            is FirmwareTransferState.Reading -> PageProgress(transfer.pages, BootLoader.PAGE_COUNT)
+            is FirmwareTransferState.ReadingCalibrations -> PageProgress(transfer.pages, transfer.total)
+            is FirmwareTransferState.Writing -> PageProgress(transfer.pages, BootLoader.APPLICATION_PAGES)
+            FirmwareTransferState.Exiting -> PageProgress(BootLoader.APPLICATION_PAGES, BootLoader.APPLICATION_PAGES)
             else -> LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        if (flash != FlashState.Saving) {
+        if (transfer != FirmwareTransferState.Saving) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = LocalSecuPalette.current.warningContainer,
@@ -64,7 +64,7 @@ internal fun BoxWithConstraintsScope.FirmwareOperation(
                 }
             }
         }
-        if (flash is FlashState.WriteInProgress) {
+        if (transfer is FirmwareTransferState.WriteInProgress) {
             Text(
                 stringResource(if (preserveCalibrations) R.string.firmware_preserve_mode else R.string.firmware_full_mode),
                 style = MaterialTheme.typography.titleMedium,
@@ -87,28 +87,28 @@ private fun PageProgress(pages: Int, total: Int) {
 
 @Composable
 internal fun FirmwareResult(state: FirmwareToolsState, onRetry: () -> Unit) {
-    val flash = state.flash
+    val transfer = state.transfer
     val error = state.readError ?: state.error.takeIf { state.file != null }
     val result = when {
-        flash == FlashState.SaveFailed -> stringResource(R.string.firmware_save_failed)
+        transfer == FirmwareTransferState.SaveFailed -> stringResource(R.string.firmware_save_failed)
         error != null -> stringResource(error)
         state.busy || state.loading -> return
-        flash == FlashState.Saved -> stringResource(R.string.firmware_saved)
-        flash == FlashState.Written -> stringResource(R.string.firmware_written)
-        flash == FlashState.ServiceFailed -> stringResource(R.string.firmware_service_failed)
-        flash == FlashState.CalibrationFailed -> stringResource(R.string.firmware_calibration_failed)
-        flash == FlashState.ReadFailed -> stringResource(R.string.firmware_read_failed)
-        flash is FlashState.WriteFailed && flash.stage == FirmwareFailure.Operation ->
-            stringResource(R.string.firmware_write_partial, flash.pages, BootLoader.APPLICATION_PAGES)
-        flash is FlashState.WriteFailed && flash.stage == FirmwareFailure.Exit ->
+        transfer == FirmwareTransferState.Saved -> stringResource(R.string.firmware_saved)
+        transfer == FirmwareTransferState.Written -> stringResource(R.string.firmware_written)
+        transfer == FirmwareTransferState.ServiceFailed -> stringResource(R.string.firmware_service_failed)
+        transfer == FirmwareTransferState.CalibrationFailed -> stringResource(R.string.firmware_calibration_failed)
+        transfer == FirmwareTransferState.ReadFailed -> stringResource(R.string.firmware_read_failed)
+        transfer is FirmwareTransferState.WriteFailed && transfer.stage == FirmwareFailure.Operation ->
+            stringResource(R.string.firmware_write_partial, transfer.pages, BootLoader.APPLICATION_PAGES)
+        transfer is FirmwareTransferState.WriteFailed && transfer.stage == FirmwareFailure.Exit ->
             stringResource(R.string.firmware_write_exit_failed)
-        flash is FlashState.WriteFailed -> FirmwareFailureText(flash.stage)
-        flash is FlashState.ConnectionFailed -> FirmwareFailureText(flash.stage)
-        flash is FlashState.InfoFailed && flash.stage == FirmwareFailure.Operation -> stringResource(R.string.firmware_signature_failed)
-        flash is FlashState.InfoFailed -> FirmwareFailureText(flash.stage)
+        transfer is FirmwareTransferState.WriteFailed -> FirmwareFailureText(transfer.stage)
+        transfer is FirmwareTransferState.ConnectionFailed -> FirmwareFailureText(transfer.stage)
+        transfer is FirmwareTransferState.InfoFailed && transfer.stage == FirmwareFailure.Operation -> stringResource(R.string.firmware_signature_failed)
+        transfer is FirmwareTransferState.InfoFailed -> FirmwareFailureText(transfer.stage)
         else -> return
     }
-    val success = error == null && (flash == FlashState.Saved || flash == FlashState.Written)
+    val success = error == null && (transfer == FirmwareTransferState.Saved || transfer == FirmwareTransferState.Written)
     Surface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.medium,
@@ -120,7 +120,7 @@ internal fun FirmwareResult(state: FirmwareToolsState, onRetry: () -> Unit) {
                 Icon(painterResource(if (success) R.drawable.ic_check_circle else R.drawable.ic_warning), null, Modifier.size(24.dp))
                 Text(result, style = MaterialTheme.typography.bodyMedium)
             }
-            if (flash == FlashState.SaveFailed) {
+            if (transfer == FirmwareTransferState.SaveFailed) {
                 Text(
                     stringResource(R.string.firmware_retry_hint),
                     modifier = Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,

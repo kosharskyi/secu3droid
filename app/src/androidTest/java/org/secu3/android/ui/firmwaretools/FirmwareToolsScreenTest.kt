@@ -16,7 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
 import org.secu3.android.connection.FirmwareFailure
-import org.secu3.android.domain.firmware.FlashState
+import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.domain.firmware.FirmwareFileDetails
 import org.secu3.android.ui.compose.SecuComposeTheme
 
@@ -69,7 +69,7 @@ class FirmwareToolsScreenTest {
 
     @Test fun fileErrorDoesNotHideUnsavedDumpOrLaterTransferResults() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        var state by mutableStateOf(FirmwareToolsState(flash = FlashState.SaveFailed, error = R.string.firmware_invalid_file))
+        var state by mutableStateOf(FirmwareToolsState(transfer = FirmwareTransferState.SaveFailed, error = R.string.firmware_invalid_file))
         var retries = 0
         var clears = 0
         compose.setContent {
@@ -80,15 +80,15 @@ class FirmwareToolsScreenTest {
         compose.onNodeWithText(context.getString(R.string.firmware_retry_save)).performClick()
         compose.runOnIdle { assertEquals(1, retries) }
         compose.onNodeWithText(context.getString(R.string.firmware_invalid_file)).performScrollTo().assertIsDisplayed()
-        compose.runOnIdle { state = state.copy(flash = FlashState.Saved) }
+        compose.runOnIdle { state = state.copy(transfer = FirmwareTransferState.Saved) }
         compose.onNodeWithText(context.getString(R.string.firmware_saved)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.firmware_invalid_file)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.firmware_retry_hint)).assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(flash = FlashState.ServiceFailed) }
+        compose.runOnIdle { state = state.copy(transfer = FirmwareTransferState.ServiceFailed) }
         compose.onNodeWithText(context.getString(R.string.firmware_service_failed)).assertIsDisplayed()
-        compose.runOnIdle { state = state.copy(flash = FlashState.InfoFailed(FirmwareFailure.Operation)) }
+        compose.runOnIdle { state = state.copy(transfer = FirmwareTransferState.InfoFailed(FirmwareFailure.Operation)) }
         compose.onNodeWithText(context.getString(R.string.firmware_signature_failed)).assertIsDisplayed()
-        compose.runOnIdle { state = FirmwareToolsState(flash = FlashState.SaveFailed, loading = true) }
+        compose.runOnIdle { state = FirmwareToolsState(transfer = FirmwareTransferState.SaveFailed, loading = true) }
         compose.onNodeWithText(context.getString(R.string.firmware_clear_file)).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, clears) }
         compose.onNodeWithText(context.getString(R.string.firmware_retry_save)).performScrollTo().assertIsNotEnabled()
@@ -113,8 +113,8 @@ class FirmwareToolsScreenTest {
                         }, onWriteAnswer = { token, confirmed ->
                             assertEquals("pending", token)
                             if (confirmed) writes++
-                            val stage = if (state.preserveCalibrations) FlashState.ReadingCalibrations(22, 69) else FlashState.Writing(308)
-                            state = state.copy(flash = if (confirmed) stage else FlashState.Idle, busy = confirmed, writeConfirmation = null)
+                            val stage = if (state.preserveCalibrations) FirmwareTransferState.ReadingCalibrations(22, 69) else FirmwareTransferState.Writing(308)
+                            state = state.copy(transfer = if (confirmed) stage else FirmwareTransferState.Idle, busy = confirmed, writeConfirmation = null)
                         })
                     }
                 }
@@ -135,7 +135,7 @@ class FirmwareToolsScreenTest {
         )) {
             compose.runOnIdle { window = size; state = ready.copy(usbDeviceCount = 2) }
             write.assertIsNotEnabled()
-            compose.runOnIdle { state = ready.copy(flash = FlashState.SaveFailed) }
+            compose.runOnIdle { state = ready.copy(transfer = FirmwareTransferState.SaveFailed) }
             write.assertIsNotEnabled()
             compose.runOnIdle { state = ready.copy(loading = true) }
             write.assertIsNotEnabled()
@@ -163,12 +163,12 @@ class FirmwareToolsScreenTest {
             preserve.assertDoesNotExist()
             compose.onNodeWithText("secu3_1284.hex").assertIsDisplayed()
             capture("write-$name")
-            compose.runOnIdle { state = ready.copy(flash = FlashState.WriteFailed(FirmwareFailure.Operation, 308)) }
+            compose.runOnIdle { state = ready.copy(transfer = FirmwareTransferState.WriteFailed(FirmwareFailure.Operation, 308)) }
             compose.onNodeWithText(context.getString(R.string.firmware_write_partial, 308, 504)).assertIsDisplayed()
             capture("failed-$name")
-            compose.runOnIdle { state = ready.copy(flash = FlashState.WriteFailed(FirmwareFailure.Exit, 504)) }
+            compose.runOnIdle { state = ready.copy(transfer = FirmwareTransferState.WriteFailed(FirmwareFailure.Exit, 504)) }
             compose.onNodeWithText(context.getString(R.string.firmware_write_exit_failed)).assertIsDisplayed()
-            compose.runOnIdle { state = ready.copy(flash = FlashState.Written) }
+            compose.runOnIdle { state = ready.copy(transfer = FirmwareTransferState.Written) }
             compose.onNodeWithText(context.getString(R.string.firmware_written)).assertIsDisplayed()
             compose.runOnIdle { state = ready.copy(error = R.string.firmware_read_device_error) }
             compose.onNodeWithText(context.getString(R.string.firmware_read_device_error)).assertIsDisplayed()
@@ -187,9 +187,9 @@ class FirmwareToolsScreenTest {
             compose.onNodeWithText(context.getString(R.string.firmware_reading_calibrations)).assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_read_warning)).assertIsDisplayed()
             capture("preserve-$name")
-            compose.runOnIdle { state = state.copy(flash = FlashState.PreparingCalibrations) }
+            compose.runOnIdle { state = state.copy(transfer = FirmwareTransferState.PreparingCalibrations) }
             compose.onNodeWithText(context.getString(R.string.firmware_preparing_calibrations)).assertIsDisplayed()
-            compose.runOnIdle { state = state.copy(flash = FlashState.CalibrationFailed, busy = false) }
+            compose.runOnIdle { state = state.copy(transfer = FirmwareTransferState.CalibrationFailed, busy = false) }
             compose.onNodeWithText(context.getString(R.string.firmware_calibration_failed)).assertIsDisplayed()
             write.assertIsEnabled()
         }
@@ -204,7 +204,7 @@ class FirmwareToolsScreenTest {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("reading-screen")) {
                     FirmwareToolsScreen(
                         FirmwareToolsState(usbDeviceCount = 1, busy = true,
-                            flash = FlashState.Reading(328)),
+                            transfer = FirmwareTransferState.Reading(328)),
                         {}, {}, {},
                     )
                 }
@@ -262,7 +262,7 @@ class FirmwareToolsScreenTest {
         compose.runOnIdle {
             assertEquals(true, manual)
             assertEquals(1, info)
-            state = state.copy(flash = FlashState.InfoFailed(org.secu3.android.connection.FirmwareFailure.Signature))
+            state = state.copy(transfer = FirmwareTransferState.InfoFailed(org.secu3.android.connection.FirmwareFailure.Signature))
         }
         compose.onNodeWithText(context.getString(R.string.firmware_signature_failed)).performScrollTo().assertIsDisplayed()
     }
@@ -296,11 +296,11 @@ class FirmwareToolsScreenTest {
             compose.runOnIdle { state = FirmwareToolsState(usbDeviceCount = 1) }
             compose.onNodeWithText(context.getString(R.string.firmware_usb_detected)).performScrollTo().assertIsDisplayed()
             read.performScrollTo().assertIsEnabled()
-            compose.runOnIdle { state = state.copy(busy = true, flash = FlashState.Reading(328)) }
+            compose.runOnIdle { state = state.copy(busy = true, transfer = FirmwareTransferState.Reading(328)) }
             compose.onNodeWithText(context.getString(R.string.firmware_page_progress, 328, 512, 64)).assertIsDisplayed()
             read.assertDoesNotExist()
             compose.onNodeWithText(context.getString(R.string.firmware_select_file)).assertDoesNotExist()
-            compose.runOnIdle { state = FirmwareToolsState(flash = FlashState.SaveFailed) }
+            compose.runOnIdle { state = FirmwareToolsState(transfer = FirmwareTransferState.SaveFailed) }
             compose.onNodeWithText(context.getString(R.string.firmware_retry_save)).performScrollTo().assertIsEnabled()
             compose.onNodeWithText(context.getString(R.string.firmware_select_file)).performScrollTo().performClick()
             compose.runOnIdle {

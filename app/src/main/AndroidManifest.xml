@@ -84,7 +84,7 @@
         </service>
 
         <service
-            android:name=".domain.firmware.FirmwareFlashService"
+            android:name=".domain.firmware.FirmwareTransferService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 

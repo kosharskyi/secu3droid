@@ -1,5 +1,6 @@
 package org.secu3.android.domain.ltft
 
+import org.secu3.android.domain.firmware.FirmwareFileStore
 import org.secu3.android.domain.firmware.FirmwareImage
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -12,7 +13,7 @@ import java.util.Locale
 
 class LtftVeEditorTest {
     private val firmware = FirmwareImage()
-    private val editor = LtftVeEditor(firmware)
+    private val editor = LtftVeEditor(firmware, FirmwareFileStore(firmware))
 
     @Test
     fun parseAcceptsOnlyValidatedManagerFlashAndEepromImages() {

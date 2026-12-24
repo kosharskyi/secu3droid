@@ -28,6 +28,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
 import org.secu3.android.connection.Connected
+import org.secu3.android.domain.firmware.FirmwareFileStore
+import org.secu3.android.domain.firmware.FirmwareImage
 import org.secu3.android.domain.ltft.LtftMapsState
 import org.secu3.android.domain.ltft.LtftVeEditor
 import org.secu3.android.domain.ltft.LtftWriteState
@@ -35,6 +37,9 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 import java.io.File
 
 class LtftVeFileActionTest {
+    private val firmware = FirmwareImage()
+    private val editor = LtftVeEditor(firmware, FirmwareFileStore(firmware))
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -48,7 +53,7 @@ class LtftVeFileActionTest {
         val restoration = StateRestorationTester(compose)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val messages = mutableListOf<Int>()
-        val workflow = LtftVeFileWorkflow(LtftVeEditor(org.secu3.android.domain.firmware.FirmwareImage()), scope) { messages.add(it) }
+        val workflow = LtftVeFileWorkflow(editor, scope) { messages.add(it) }
         val input = File.createTempFile("ltft-ve-input-", ".bin", context.cacheDir)
         val output = File.createTempFile("ltft-ve-output-", ".bin", context.cacheDir)
         val original = eepromFixture()
@@ -129,7 +134,6 @@ class LtftVeFileActionTest {
         val restoration = StateRestorationTester(compose)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val messages = mutableListOf<Int>()
-        val editor = LtftVeEditor(org.secu3.android.domain.firmware.FirmwareImage())
         val workflow = LtftVeFileWorkflow(editor, scope) { messages.add(it) }
         val input = File.createTempFile("ltft-ve-input-", ".a90", context.cacheDir)
         val output = File.createTempFile("ltft-ve-output-", ".hex", context.cacheDir)

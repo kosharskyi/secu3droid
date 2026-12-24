@@ -10,6 +10,11 @@ import org.junit.Test
 class FirmwareImageTest {
     private val firmware = FirmwareImage()
 
+    @Test(expected = IllegalArgumentException::class)
+    fun eepromSnapshotRejectsFlashLength() {
+        FirmwareFileResult.Eeprom("wrong.bin", ByteArray(131072))
+    }
+
     private fun putWord(bytes: ByteArray, offset: Int, value: Int) {
         bytes[offset] = value.toByte()
         bytes[offset + 1] = (value ushr 8).toByte()
@@ -118,7 +123,7 @@ class FirmwareImageTest {
         assertFalse(expected.contentEquals(original))
 
         for ((name, bytes) in listOf("test.bin" to source, "test.hex" to hex, "test.A90" to hex, "firmware" to hex)) {
-            val file = firmware.prepareForWrite(bytes, name) as FirmwareFileResult.Valid
+            val file = firmware.prepareForWrite(bytes, name) as FirmwareFileResult.Flash
             assertEquals(name, file.details.name)
             assertEquals(if (name.endsWith(".bin")) "BIN" else "HEX", file.details.format)
             assertEquals(131072, file.details.size)
@@ -136,7 +141,7 @@ class FirmwareImageTest {
         assertArrayEquals(original, source)
         assertArrayEquals(firmware.encodeHex(original), hex)
         assertArrayEquals(original.copyOfRange(129024, 131072), expected.copyOfRange(129024, 131072))
-        assertTrue((firmware.prepareForWrite(expected, "final.bin") as FirmwareFileResult.Valid).details.crcVerified)
+        assertTrue((firmware.prepareForWrite(expected, "final.bin") as FirmwareFileResult.Flash).details.crcVerified)
     }
 
     @Test
@@ -145,7 +150,7 @@ class FirmwareImageTest {
         val expected = source.copyOf()
         source[129022] = (source[129022].toInt() xor 1).toByte()
         val original = source.copyOf()
-        val file = firmware.prepareForWrite(source, "changed.bin") as FirmwareFileResult.Valid
+        val file = firmware.prepareForWrite(source, "changed.bin") as FirmwareFileResult.Flash
         assertFalse(file.details.crcVerified)
         assertEquals(firmware.readU16(original, 129022), file.details.storedCrc)
         assertEquals(firmware.readU16(expected, 129022), file.details.calculatedCrc)
@@ -157,7 +162,7 @@ class FirmwareImageTest {
     @Test
     fun acceptsSupportedMarkerWithoutEditorLayoutAndOmitsUnknownMetadata() {
         val source = managerImage().apply { this[129020] = 0 }
-        val file = firmware.prepareForWrite(source, "legacy.bin") as FirmwareFileResult.Valid
+        val file = firmware.prepareForWrite(source, "legacy.bin") as FirmwareFileResult.Flash
         assertEquals("", file.details.tag)
         assertNull(file.details.version)
         assertNull(file.details.options)

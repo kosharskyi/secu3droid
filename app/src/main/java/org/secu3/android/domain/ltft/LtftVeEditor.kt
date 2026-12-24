@@ -1,6 +1,8 @@
 package org.secu3.android.domain.ltft
 
+import org.secu3.android.domain.firmware.FirmwareFileStore
 import org.secu3.android.domain.firmware.FirmwareImage
+import org.secu3.android.domain.firmware.FirmwareMemory
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -13,7 +15,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-internal class LtftVeEditor @Inject constructor(private val firmware: FirmwareImage) {
+internal class LtftVeEditor @Inject constructor(
+    private val firmware: FirmwareImage,
+    private val files: FirmwareFileStore,
+) {
     class Image internal constructor(
         val isFlash: Boolean,
         val setNames: List<String>,
@@ -36,7 +41,7 @@ internal class LtftVeEditor @Inject constructor(private val firmware: FirmwareIm
             if ((firmware.config(flash) and (1L shl FUEL_INJECTION_BIT)) == 0L) return null
             return Image(true, (0 until SET_COUNT).map { decodeName(flash, FLASH_SET_NAME_BASES[it]) }, flash)
         }
-        if (bytes.size != EEPROM_SIZE || !hasMagic(bytes)) return null
+        if (bytes.size != FirmwareMemory.Eeprom.size || !hasMagic(bytes)) return null
         if (readU16(bytes, EEPROM_PARAMS_CRC_OFFSET) != firmware.crc16(bytes, EEPROM_PARAMS_START, EEPROM_PARAMS_CRC_OFFSET - EEPROM_PARAMS_START) ||
             readU16(bytes, EEPROM_TABLES_CRC_OFFSET) != firmware.crc16(bytes, EEPROM_TABLES_START, EEPROM_TABLES_CRC_OFFSET - EEPROM_TABLES_START)
         ) return null
@@ -76,7 +81,7 @@ internal class LtftVeEditor @Inject constructor(private val firmware: FirmwareIm
         return withContext(Dispatchers.IO) {
             try {
                 val input = resolver.openInputStream(uri) ?: return@withContext ReadResult.Failed
-                val bytes = input.use(firmware::readBounded) ?: return@withContext ReadResult.Invalid
+                val bytes = input.use(files::readBounded) ?: return@withContext ReadResult.Invalid
                 parse(bytes)?.let(ReadResult::Opened) ?: ReadResult.Invalid
             } catch (e: CancellationException) {
                 throw e
@@ -165,7 +170,6 @@ internal class LtftVeEditor @Inject constructor(private val firmware: FirmwareIm
     }
 
     companion object {
-        private const val EEPROM_SIZE = 4096
         private const val SET_COUNT = 4
         private const val VE_CELL_COUNT = 256
         private const val VE_SCALE = 2048.0f

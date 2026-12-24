@@ -5,3 +5,7 @@ The ATmega1284 Manager flash image contains four 16×16 VE maps at offsets 11795
 ## LTFT requires fuel injection even for a valid FLASH image
 
 After [shared FLASH validation](../firmware/FirmwareImage.md), LTFT requires bit 28 of the firmware configuration. EEPROM uses raw BIN only and needs the trailing `1284` marker and separate parameter and table CRCs.
+
+## LTFT detects the image type after reading
+
+The shared bounded reader must allow the full HEX limit here. The selected document can contain FLASH or EEPROM and only the LTFT parser checks whether the contents are editable.

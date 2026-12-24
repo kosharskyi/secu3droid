@@ -29,3 +29,7 @@ Reserve the session on the main thread as soon as permission and confirmation ar
 ## Only explicit departure discards a transfer result
 
 Removing a task can destroy the route ViewModel while the firmware service still owns the port. Preserve the file snapshot, detected mode, calibration choice and any unsaved read in the process until the user leaves the tools screen. A canceled save must retain the complete image for retry and release the busy state.
+
+## Bind the memory area to the request, selected bytes and retained dump
+
+A selected BIN can be replaced before permission arrives. Check the original file instance and target at admission. EEPROM files have no FLASH metadata and cannot enter FLASH commands. A failed save keeps the memory area alongside the complete dump so retry cannot change its interpretation.
