@@ -16,6 +16,7 @@ import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.Parcel
@@ -88,6 +89,12 @@ import org.secu3.android.utils.Task
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
 import org.secu3.android.utils.prefs.AppPrefs
+import org.secu3.android.domain.firmware.FirmwareExportFormat
+import org.secu3.android.domain.firmware.FirmwareFlashService
+import org.secu3.android.domain.firmware.FirmwareFlashSession
+import org.secu3.android.domain.firmware.FirmwareImage
+import org.secu3.android.domain.firmware.FlashState
+import org.secu3.android.ui.FIRMWARE_TOOLS_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.MainActivityViewModel
 import org.secu3.android.ui.START_ROUTE
@@ -101,6 +108,71 @@ import retrofit2.Response
 
 /** Exercises the production coordinator with an isolated serial port, never a physical ECU. */
 class UsbSessionIntegrationTest {
+    @SdkSuppress(minSdkVersion = 35)
+    @Test fun firmwareServiceClaimsOneRequestAndHandlesStartFailureBeforeOpeningUsb() {
+        val context = RecordingServiceContext(InstrumentationRegistry.getInstrumentation().targetContext)
+        val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
+        val session = FirmwareFlashSession(UsbFirmwareConnection(transport), FirmwareImage(), transport)
+        val request = FirmwareFlashSession.Request(
+            usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, FirmwareExportFormat.Hex,
+            file = null, preserveCalibrations = false, uri = Uri.parse("content://test/flash.hex"),
+        )
+        context.failNextStart = true
+        session.startTransfer(context, request)
+        assertEquals(FlashState.ServiceFailed, session.state.value)
+        assertNull(session.takeTransfer(request.token))
+
+        val retry = request.copy(token = UUID.randomUUID().toString())
+        session.startTransfer(context, retry)
+        session.startTransfer(context, request)
+        session.leaveTools()
+        assertEquals(FlashState.Reading(0), session.state.value)
+        val intent = context.startedServices.single()
+        assertEquals(FirmwareFlashService::class.java.name, intent.component?.className)
+        assertEquals(retry.uri, intent.data)
+        assertTrue(intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
+        assertNull(session.takeTransfer(request.token))
+        assertSame(retry, session.takeTransfer(intent.action))
+        assertNull(session.takeTransfer(intent.action))
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @SdkSuppress(minSdkVersion = 35)
+    @Test fun firmwareNotificationOpensOfflineToolsAndActiveTransferSurvivesTaskRemoval() {
+        val context = RecordingServiceContext(InstrumentationRegistry.getInstrumentation().targetContext)
+        assumeTrue(context.getSystemService(UsbManager::class.java)!!.deviceList.isEmpty())
+        val request = FirmwareFlashSession.Request(
+            usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, FirmwareExportFormat.Bin,
+            file = null, preserveCalibrations = false, uri = Uri.parse("content://test/flash.bin"),
+        )
+        runEmptyComposeUiTest {
+            val intent = Intent(context, MainActivity::class.java).setAction(FirmwareFlashService.SHOW_FIRMWARE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+                onNodeWithText(context.getString(R.string.firmware_boot_info)).assertExists()
+                scenario.onActivity { activity ->
+                    assertEquals(FlashState.Idle, activity.firmwareSession.state.value)
+                    activity.firmwareSession.startTransfer(context, request)
+                }
+                scenario.recreate()
+                onNodeWithText("0 / 512").assertExists()
+            }
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                onNodeWithText("0 / 512").assertExists()
+                scenario.onActivity { activity ->
+                    activity.onBackPressedDispatcher.onBackPressed()
+                    assertEquals(FIRMWARE_TOOLS_ROUTE, activity.rootNavigationController?.currentDestination?.route)
+                    assertSame(request, activity.firmwareSession.takeTransfer(request.token))
+                    activity.firmwareSession.serviceFailed()
+                }
+                onNodeWithText(context.getString(R.string.firmware_service_failed)).assertExists()
+                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                onNodeWithTag("start-connect-button").assertExists()
+                scenario.onActivity { assertEquals(FlashState.Idle, it.firmwareSession.state.value) }
+            }
+        }
+    }
+
     @Test fun startProgressTracksCancellablePreparationAndTerminalManagerEvent() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val addressKey = stringPreferencesKey(context.getString(org.secu3.android.R.string.pref_bluetooth_device_address_key))

@@ -58,7 +58,11 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
     val baseState by vm.state.collectAsStateWithLifecycle()
     val flash by vm.flash.collectAsStateWithLifecycle()
     val signature by vm.signature.collectAsStateWithLifecycle()
-    val state = baseState.copy(flash = flash, signature = signature)
+    val state = baseState.copy(flash = flash, signature = signature, busy = baseState.busy || flash is FlashState.Active)
+    androidx.lifecycle.compose.LifecycleResumeEffect(vm) {
+        vm.setVisible(true)
+        onPauseOrDispose { vm.setVisible(false) }
+    }
     val back = { if (vm.canLeave()) onBack() }
     BackHandler(onBack = back)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -244,6 +248,9 @@ private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onIn
             FirmwareCheckbox(stringResource(R.string.firmware_manual), state.manual, !state.busy, onManual)
             Text(stringResource(R.string.firmware_manual_hint), style = MaterialTheme.typography.bodySmall)
             state.signature?.let { Text(it) }
+            if (state.flash == FlashState.ServiceFailed) {
+                Text(stringResource(R.string.firmware_service_failed), color = MaterialTheme.colorScheme.error)
+            }
             if (state.flash == FlashState.ReadingInfo) LinearProgressIndicator(Modifier.fillMaxWidth())
             (state.flash as? FlashState.InfoFailed)?.let {
                 FirmwareFailureText(it.stage)

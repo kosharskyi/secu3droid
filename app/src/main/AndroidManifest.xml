@@ -84,6 +84,11 @@
         </service>
 
         <service
+            android:name=".domain.firmware.FirmwareFlashService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <service
             android:name=".connection.SecuConnectionService"
             android:enabled="true"
             android:exported="false"

@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +16,7 @@ import org.secu3.android.R
 import org.secu3.android.connection.BootLoaderStartMode
 import org.secu3.android.connection.UsbSerialTransport
 import org.secu3.android.domain.firmware.*
+import org.secu3.android.domain.firmware.FirmwareFlashSession.Request
 
 internal data class FirmwareToolsState(
     val signature: String? = null,
@@ -42,31 +42,40 @@ internal class FirmwareToolsViewModel @Inject constructor(
     private val session: FirmwareFlashSession,
 ) : ViewModel() {
     private val resolver get() = context.contentResolver
-    private val mutableState = MutableStateFlow(FirmwareToolsState())
+    private val mutableState = MutableStateFlow(FirmwareToolsState(
+        file = session.selectedFile?.details,
+        manual = session.mode.value == BootLoaderStartMode.Manual,
+        preserveCalibrations = session.preserveCalibrations,
+    ))
     val state = mutableState.asStateFlow()
     val flash = session.state
     val signature = session.signature
     private var selection: Job? = null
-    private class Request(
-        val device: UsbDevice,
-        val mode: BootLoaderStartMode,
-        val format: FirmwareExportFormat?,
-        val file: FirmwareFileResult.Valid?,
-        val preserveCalibrations: Boolean,
-        val token: String = UUID.randomUUID().toString(),
-        var uri: Uri? = null,
-    )
+    private val busy get() = mutableState.value.busy || flash.value is FlashState.Active
     private var pending: Request? = null
     private val permissionRequest get() = pending?.takeIf {
         mutableState.value.writeConfirmation == null && (it.format == null || it.uri != null)
     }
 
+    init {
+        viewModelScope.launch {
+            session.mode.collect { mode ->
+                mutableState.value = mutableState.value.copy(manual = mode == BootLoaderStartMode.Manual)
+            }
+        }
+    }
+
+    fun setVisible(visible: Boolean) {
+        session.toolsVisible = visible
+        if (visible) FirmwareFlashService.dismissResult(context)
+    }
+
     fun setManual(value: Boolean) {
-        if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(manual = value)
+        if (!busy) mutableState.value = mutableState.value.copy(manual = value)
     }
 
     fun setPreserveCalibrations(value: Boolean) {
-        if (mutableState.value.busy) return
+        if (busy) return
         session.clearWriteResult()
         mutableState.value = mutableState.value.copy(preserveCalibrations = value)
     }
@@ -88,7 +97,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     private fun beginRequest(format: FirmwareExportFormat? = null, file: FirmwareFileResult.Valid? = null): Request? {
         val current = mutableState.value
-        if (current.busy || current.loading || flash.value == FlashState.SaveFailed) return null
+        if (busy || current.loading || flash.value == FlashState.SaveFailed) return null
         if (file != null) session.clearWriteResult()
         val device = devices()?.singleOrNull()
         if (device == null) {
@@ -126,7 +135,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun beginDestination(format: FirmwareExportFormat, retry: Boolean): Boolean {
         if (!retry) return beginRequest(format = format) != null
-        if (mutableState.value.busy || flash.value != FlashState.SaveFailed) return false
+        if (busy || flash.value != FlashState.SaveFailed) return false
         mutableState.value = mutableState.value.copy(busy = true, readError = null)
         return true
     }
@@ -147,8 +156,8 @@ internal class FirmwareToolsViewModel @Inject constructor(
             }
             return null
         }
-        val request = pending ?: return null
-        request.uri = uri
+        val request = pending?.copy(uri = uri) ?: return null
+        pending = request
         return checkPermission(request)
     }
 
@@ -179,7 +188,6 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun completePermission(token: String, device: UsbDevice?, granted: Boolean) {
         val request = permissionRequest?.takeIf { it.token == token } ?: return
-        val uri = request.uri
         val attached = currentDevice(request)
         if (!granted || device == null || !usb.samePhysicalDevice(device, request.device) ||
             attached == null || !usb.hasUsbPermission(attached)) {
@@ -187,18 +195,9 @@ internal class FirmwareToolsViewModel @Inject constructor(
             return
         }
         pending = null
-        viewModelScope.launch {
-            try {
-                when {
-                    request.file != null -> session.write(attached, request.mode, request.file, request.preserveCalibrations)
-                    request.format != null -> session.readAndSave(attached, resolver, requireNotNull(uri), request.format, request.mode)
-                    else -> session.readSignature(attached, request.mode)
-                }
-            } finally {
-                if (session.mode.value == BootLoaderStartMode.Manual) mutableState.value = mutableState.value.copy(manual = true)
-                mutableState.value = mutableState.value.copy(busy = false)
-            }
-        }
+        mutableState.value = mutableState.value.copy(busy = false)
+        if (request.file != null || request.format != null) session.startTransfer(context, request)
+        else viewModelScope.launch { session.readSignature(attached, request.mode) }
     }
 
     private fun finishRequest(writing: Boolean = pending?.file != null) {
@@ -215,19 +214,21 @@ internal class FirmwareToolsViewModel @Inject constructor(
             return false
         }
         pending = null
+        selection?.cancel()
+        session.leaveTools()
         mutableState.value = mutableState.value.copy(busy = false)
         return true
     }
 
     fun clearFile() {
-        if (mutableState.value.busy) return
+        if (busy) return
         selection?.cancel()
         session.clearSelectedFile()
         mutableState.value = mutableState.value.copy(file = null, error = null, loading = false)
     }
 
     fun selectFile(uri: Uri) {
-        if (mutableState.value.busy) return
+        if (busy) return
         selection?.cancel()
         mutableState.value = mutableState.value.copy(file = null, error = null, loading = true)
         selection = viewModelScope.launch {

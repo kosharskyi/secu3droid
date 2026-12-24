@@ -559,6 +559,10 @@
     <string name="firmware_reading_calibrations">Зчитування калібрувань із блока…</string>
     <string name="firmware_preparing_calibrations">Підготовка калібрувань…</string>
     <string name="firmware_calibration_failed">Не вдалося зберегти калібрування. Запис FLASH не розпочато.</string>
+    <string name="firmware_notification_read">Зчитування прошивки</string>
+    <string name="firmware_notification_write">Запис прошивки</string>
+    <string name="firmware_service_failed">Не вдалося запустити сервіс прошивки. Операцію через USB не розпочато.</string>
+    <string name="firmware_page_progress">%1$d із %2$d сторінок · %3$d%%</string>
     <string name="firmware_opening">Відкриваємо USB-з’єднання…</string>
     <string name="firmware_starting">Підготовка завантажувача…</string>
     <string name="firmware_writing">Запис FLASH…</string>

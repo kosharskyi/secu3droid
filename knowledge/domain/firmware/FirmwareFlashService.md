@@ -1,0 +1,11 @@
+## USB must wait for successful foreground promotion
+
+The normal connection's background preference and service cannot protect an offline firmware transfer. Acquire the CPU wake lock and register detach handling after promotion, before entering the loader. A promotion failure must leave FLASH untouched. A missing notification grant can hide progress from the drawer and must not interrupt a running transfer.
+
+## The service needs the destination grant after task removal
+
+Pass the selected document URI with a temporary write grant on the explicit service Intent. The picker grant attached to the Activity may end before the USB read finishes. Do not persist a document permission or include firmware bytes in the command.
+
+## A result must outlive the progress notification
+
+Use distinct notification IDs for the foreground progress and background result, also distinct from the connection and charger services. Stopping foreground removes its notification. Dismiss the result when the tools screen resumes. A notification tap only selects a destination, never a transfer.

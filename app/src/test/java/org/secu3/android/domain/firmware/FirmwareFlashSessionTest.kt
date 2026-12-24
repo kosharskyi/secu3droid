@@ -14,6 +14,19 @@ import java.io.IOException
 class FirmwareFlashSessionTest {
     private val firmware = FirmwareImage()
 
+    @Test fun onlyTransfersAndTheirResultsRestoreToolsOnNewTasks() {
+        for (state in listOf(FlashState.Idle, FlashState.ReadingInfo, FlashState.InfoFailed(FirmwareFailure.Signature))) {
+            assertFalse(state.restoreTools)
+        }
+        for (state in listOf(
+            FlashState.Opening, FlashState.Starting, FlashState.ReadingCalibrations(0, 69),
+            FlashState.PreparingCalibrations, FlashState.Writing(1), FlashState.Exiting,
+            FlashState.Reading(1), FlashState.Saving, FlashState.Saved, FlashState.SaveFailed,
+            FlashState.ServiceFailed, FlashState.ConnectionFailed(FirmwareFailure.Start), FlashState.ReadFailed,
+            FlashState.Written, FlashState.CalibrationFailed, FlashState.WriteFailed(FirmwareFailure.Operation, 2),
+        )) assertTrue(state.restoreTools)
+    }
+
     @Test fun threeChecksumMismatchesDoNotAdvanceOrExit() = runBlocking {
         val file = preparedFile()
         for (mode in BootLoaderStartMode.entries) {

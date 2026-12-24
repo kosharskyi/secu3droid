@@ -65,3 +65,7 @@ Open Parameter Settings as a regular destination from the Parameters toolbar and
 ## A visible dashboard can be paused while it still needs live readings
 
 A system overlay can pause the Activity during screen capture. Collect at STARTED so the dashboard keeps its telemetry session and averaging windows until the Activity stops. Navigation transitions can leave an outgoing entry STARTED too, so gate collection on the current back stack entry as well. Keep connection navigation and window effects on their existing lifecycle rules.
+
+## Restore an offline transfer before composing a connection entry
+
+Choose firmware tools as the initial destination of a new task when a transfer or its result survives, including when dashboard mode is enabled. Composing Start or Dashboard even briefly can start automatic USB admission. Back after completion must reach Start even if the tools entry has no predecessor.

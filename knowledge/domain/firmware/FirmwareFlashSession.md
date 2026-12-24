@@ -21,3 +21,11 @@ The loader starts erasing on `!P` before receiving the payload. Once programming
 ## Preserving calibrations still writes every application page
 
 Read the application tail and 1024 extra bytes in the same loader session. For 16502 data bytes this means pages 435–503. The 138 leading bytes from page alignment are outside Manager's transfer window and must never extend the I/O lookup range. A failure before the first write command must prevent both erasure and software exit. Keep the selected snapshot intact so subsequent writes start from the file.
+
+## A transfer is active before Android delivers the service command
+
+Reserve the session on the main thread as soon as permission and confirmation are complete. Back, duplicate taps and a new Activity must see the reservation even if the service has not opened USB yet. The service claims the in-memory request once by its token and checks the current adapter and grant again. No Intent can reconstruct a confirmed write after process death.
+
+## Only explicit departure discards a transfer result
+
+Removing a task can destroy the route ViewModel while the firmware service still owns the port. Preserve the file snapshot, detected mode, calibration choice and any unsaved read in the process until the user leaves the tools screen. A canceled save must retain the complete image for retry and release the busy state.

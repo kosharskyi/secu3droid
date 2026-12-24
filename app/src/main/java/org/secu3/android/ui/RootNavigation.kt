@@ -130,7 +130,11 @@ internal fun RootNavigation(activity: MainActivity) {
         return
     }
     val startDestination = rememberSaveable {
-        if (settings!!.isDashboardModeEnabled) DASHBOARD_ROUTE else START_ROUTE
+        when {
+            activity.restoreFirmwareTools -> FIRMWARE_TOOLS_ROUTE
+            settings!!.isDashboardModeEnabled -> DASHBOARD_ROUTE
+            else -> START_ROUTE
+        }
     }
     val appearance = settings!!.appearanceMode
     val systemDark = isSystemInDarkTheme()
@@ -203,7 +207,7 @@ internal fun RootNavigation(activity: MainActivity) {
                 StartRoute(entry, activity)
             }
             composable(FIRMWARE_TOOLS_ROUTE) { entry ->
-                org.secu3.android.ui.firmwaretools.FirmwareToolsRoute(entry, activity, onBack = { navController.popBackStack() })
+                org.secu3.android.ui.firmwaretools.FirmwareToolsRoute(entry, activity, onBack = { activity.openStart() })
             }
             composable(HOME_ROUTE) { entry ->
                 HomeRoute(

@@ -1,10 +1,13 @@
 package org.secu3.android.domain.firmware
 
 import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
 import android.hardware.usb.UsbDevice
 import android.net.Uri
-import dagger.hilt.android.scopes.ViewModelScoped
+import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -20,7 +23,10 @@ import org.secu3.android.connection.UsbFirmwareConnection
 import org.secu3.android.connection.UsbSerialTransport
 
 internal sealed interface FlashState {
+    val restoreTools: Boolean get() = this != Idle && this != ReadingInfo && this !is InfoFailed
+
     data object Idle : FlashState
+    data object ServiceFailed : FlashState
     sealed interface Active : FlashState
     data class Reading(val pages: Int) : Active
     data object ReadingInfo : Active
@@ -43,12 +49,78 @@ internal sealed interface FlashState {
     data class WriteFailed(val stage: FirmwareFailure, val pages: Int = 0) : WriteResult
 }
 
-@ViewModelScoped
+@Singleton
 internal class FirmwareFlashSession @Inject constructor(
     private val connection: UsbFirmwareConnection,
     private val files: FirmwareImage,
     private val usb: UsbSerialTransport,
 ) {
+    data class Request(
+        val device: UsbDevice,
+        val mode: BootLoaderStartMode,
+        val format: FirmwareExportFormat?,
+        val file: FirmwareFileResult.Valid?,
+        val preserveCalibrations: Boolean,
+        val token: String = UUID.randomUUID().toString(),
+        val uri: Uri? = null,
+    )
+
+    // Admission, service handoff and UI actions are serialized on the main thread.
+    private var queued: Request? = null
+    var preserveCalibrations = false
+        private set
+    var toolsVisible = false
+    val restoreTools get() = state.value.restoreTools
+
+    fun startTransfer(context: Context, request: Request) {
+        if (state.value is FlashState.Active || unsavedImage != null) return
+        if (request.file != null) {
+            if (request.file !== selectedFile) return
+        } else if (request.format == null || request.uri == null) return
+        mutableMode.value = request.mode
+        preserveCalibrations = request.preserveCalibrations
+        queued = request
+        mutableState.value = if (request.file == null) FlashState.Reading(0) else FlashState.Opening
+        try {
+            val intent = Intent(context, FirmwareFlashService::class.java).setAction(request.token)
+            request.uri?.let {
+                intent.setData(it).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            if (context.startForegroundService(intent) == null) serviceFailed()
+        } catch (_: RuntimeException) {
+            serviceFailed()
+        }
+    }
+
+    fun takeTransfer(token: String?): Request? =
+        queued?.takeIf { it.token == token }?.also { queued = null }
+
+    fun serviceFailed() {
+        queued = null
+        mutableState.value = FlashState.ServiceFailed
+    }
+
+    suspend fun transfer(request: Request, resolver: ContentResolver) {
+        val attached = usb.attachedDevicesSnapshot().getOrNull()?.filter(usb::supportsSerialConnection)?.singleOrNull()
+        if (attached == null || !usb.samePhysicalDevice(attached, request.device) || !usb.hasUsbPermission(attached)) {
+            mutableState.value = if (request.file == null) FlashState.ConnectionFailed(FirmwareFailure.Open)
+                else FlashState.WriteFailed(FirmwareFailure.Open)
+            return
+        }
+        if (request.file != null) write(attached, request.mode, request.file, request.preserveCalibrations)
+        else readAndSave(attached, resolver, requireNotNull(request.uri), requireNotNull(request.format), request.mode)
+    }
+
+    fun leaveTools() {
+        if (state.value is FlashState.Active) return
+        selectedFile = null
+        unsavedImage = null
+        preserveCalibrations = false
+        clearSignature()
+        mutableMode.value = BootLoaderStartMode.Software
+        mutableState.value = FlashState.Idle
+    }
+
     var selectedFile: FirmwareFileResult.Valid? = null
         private set
 
@@ -119,12 +191,12 @@ internal class FirmwareFlashSession @Inject constructor(
         }
     }
 
-    fun reconcileAttachments(devices: List<UsbDevice>) {
+    fun reconcileAttachments(devices: List<UsbDevice>? = usb.attachedDevicesSnapshot().getOrNull()) {
         val device = activeDevice ?: return
-        if (devices.none { usb.samePhysicalDevice(it, device) }) activeJob?.cancel()
+        if (devices?.none { usb.samePhysicalDevice(it, device) } == true) activeJob?.cancel()
     }
 
-    suspend fun readAndSave(device: UsbDevice, resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat, mode: BootLoaderStartMode = BootLoaderStartMode.Software) {
+    private suspend fun readAndSave(device: UsbDevice, resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat, mode: BootLoaderStartMode = BootLoaderStartMode.Software) {
         val image = try {
             withLoader(device, mode, FlashState.Reading(0)) { loader ->
                 readPages(loader) { mutableState.value = FlashState.Reading(it) }
@@ -142,10 +214,9 @@ internal class FirmwareFlashSession @Inject constructor(
         saveDump(resolver, uri, format, image)
     }
 
-    suspend fun write(
+    private suspend fun write(
         device: UsbDevice, mode: BootLoaderStartMode, file: FirmwareFileResult.Valid, preserveCalibrations: Boolean,
     ) {
-        if (file !== selectedFile || unsavedImage != null || mutableState.value is FlashState.Active) return
         try {
             withLoader(device, mode, FlashState.Opening) { loader ->
                 writePages(loader, file, files, preserveCalibrations) { mutableState.value = it }
@@ -165,7 +236,14 @@ internal class FirmwareFlashSession @Inject constructor(
 
     internal suspend fun saveDump(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat, image: ByteArray) {
         mutableState.value = FlashState.Saving
-        if (files.save(resolver, uri, image, format)) {
+        val saved = try {
+            files.save(resolver, uri, image, format)
+        } catch (failure: CancellationException) {
+            unsavedImage = image
+            mutableState.value = FlashState.SaveFailed
+            throw failure
+        }
+        if (saved) {
             unsavedImage = null
             mutableState.value = FlashState.Saved
         } else {
