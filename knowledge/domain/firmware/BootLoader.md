@@ -10,9 +10,21 @@ Send the exit command only on an explicit successful operation. Closing the USB 
 
 Enter through a checksum-valid ECU firmware response and the exact boot confirmation. The boot loader uses raw ASCII responses at 115200 8N1. The signature identifies the loader family and does not identify the MCU.
 
-## Only complete checksum mismatches can be retried
+## FLASH retries require a complete checksum mismatch
 
 A full page reply with a valid hex checksum that differs from the page XOR can be retried twice, with 100 ms between attempts. A timeout, malformed reply, or trailing bytes makes the session unusable because replies have no transaction identifier. A successful exit also ends the session.
+
+## EEPROM protocol detection must never modify data
+
+Probe with `!Y00` for each transfer, even if the loader signature is absent. A valid block is already the first 32 bytes of a dump. A write still starts at `!Z00`. Loader 1.9 replies with exactly `<?` for the unsupported command and can proceed directly to `!J` or `!W`. USB may split the two bytes or deliver trailing garbage separately.
+
+## A failed EEPROM probe alone cannot authorize a classic write
+
+Only complete XOR mismatches and total silence before the opening marker of `!Y00` or `!J` allow up to three attempts, one second apart. If the probe exhausts these attempts, require a complete checksum-valid `!J` before sending `!W`. After three complete mismatches on a later block, restart the entire transfer in classic mode from address zero. A partial, malformed, extra or missing write reply or a transport failure ends the session without retry, fallback or exit.
+
+## Classic EEPROM progress is provisional until the final XOR
+
+Manager waits 8 ms after each ASCII character of `!W`, including the second digit of each byte. The 4096-byte image takes at least 65.536 seconds to send. Block writes instead wait 128 ms per 32-byte payload. Block progress counts verified replies. Classic progress can reach 4096 bytes before the only checksum arrives and can return to zero on a retry.
 
 ## Firmware USB owns the port independently
 

@@ -66,7 +66,7 @@ internal class FirmwareTransferSession @Inject constructor(
         val token: String = UUID.randomUUID().toString(),
         val uri: Uri? = null,
     ) {
-        // EEPROM files can be inspected before the loader supports EEPROM transfers.
+        // The service currently dispatches only FLASH transfers.
         val canTransfer: Boolean
             get() = memory == FirmwareMemory.Flash && when (file) {
                 null -> format != null && uri != null
