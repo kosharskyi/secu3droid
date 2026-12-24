@@ -23,7 +23,9 @@ internal data class FirmwareToolsState(
     val manual: Boolean = false,
     val preserveCalibrations: Boolean = false,
     val usbDeviceCount: Int? = 0,
+    val writeMemory: FirmwareMemory = FirmwareMemory.Flash,
     val file: FirmwareFileDetails? = null,
+    val eepromName: String? = null,
     val error: Int? = null,
     val loading: Boolean = false,
     val transfer: FirmwareTransferState = FirmwareTransferState.Idle,
@@ -31,6 +33,7 @@ internal data class FirmwareToolsState(
     val readError: Int? = null,
     val writeConfirmation: String? = null,
 ) {
+    val fileName get() = file?.name ?: eepromName
     val canOperate: Boolean get() = usbDeviceCount == 1 && !busy && !loading && transfer !is FirmwareTransferState.SaveFailed
     val mode get() = if (manual) BootLoaderStartMode.Manual else BootLoaderStartMode.Software
 }
@@ -43,7 +46,9 @@ internal class FirmwareToolsViewModel @Inject constructor(
 ) : ViewModel() {
     private val resolver get() = context.contentResolver
     private val mutableState = MutableStateFlow(FirmwareToolsState(
+        writeMemory = session.selectedFile?.memory ?: FirmwareMemory.Flash,
         file = (session.selectedFile as? FirmwareFileResult.Flash)?.details,
+        eepromName = (session.selectedFile as? FirmwareFileResult.Eeprom)?.name,
         manual = session.mode.value == BootLoaderStartMode.Manual,
         preserveCalibrations = session.preserveCalibrations,
     ))
@@ -51,6 +56,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
     val transfer = session.state
     val signature = session.signature
     private var selection: Job? = null
+    private var pickerMemory: FirmwareMemory? = null
     private val busy get() = mutableState.value.busy || transfer.value is FirmwareTransferState.Active
     private var pending: Request? = null
     private var retryFormat: FirmwareExportFormat? = null
@@ -78,6 +84,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
     fun setPreserveCalibrations(value: Boolean) {
         if (busy) return
         session.clearWriteResult()
+        session.preserveCalibrations = value
         mutableState.value = mutableState.value.copy(preserveCalibrations = value)
     }
 
@@ -107,10 +114,11 @@ internal class FirmwareToolsViewModel @Inject constructor(
             finishRequest(writing = file != null)
             return null
         }
-        val request = Request(device, current.mode, memory, format, file, current.preserveCalibrations)
+        val request = Request(device, current.mode, memory, format, file,
+            preserveCalibrations = file is FirmwareFileResult.Flash && current.preserveCalibrations)
         pending = request
         mutableState.value = current.copy(
-            busy = true, readError = null, error = current.error.takeIf { current.file == null },
+            busy = true, readError = null, error = current.error.takeIf { current.fileName == null },
             writeConfirmation = request.token.takeIf { file != null },
         )
         return request
@@ -124,7 +132,8 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun beginWrite() {
         val file = session.selectedFile ?: return
-        beginRequest(file = file)
+        if (file.memory != mutableState.value.writeMemory) return
+        beginRequest(memory = file.memory, file = file)
     }
 
     fun answerWrite(token: String, confirmed: Boolean): String? {
@@ -220,31 +229,51 @@ internal class FirmwareToolsViewModel @Inject constructor(
         }
         pending = null
         retryFormat = null
+        pickerMemory = null
         selection?.cancel()
         session.leaveTools()
         mutableState.value = mutableState.value.copy(busy = false)
         return true
     }
 
+    fun setWriteMemory(memory: FirmwareMemory) {
+        if (busy || mutableState.value.writeMemory == memory) return
+        clearFile()
+        mutableState.value = mutableState.value.copy(writeMemory = memory)
+    }
+
     fun clearFile() {
         if (busy) return
         selection?.cancel()
         session.clearSelectedFile()
-        mutableState.value = mutableState.value.copy(file = null, error = null, loading = false)
+        mutableState.value = mutableState.value.copy(file = null, eepromName = null, error = null, loading = false)
     }
 
-    fun selectFile(uri: Uri) {
-        if (busy) return
-        selection?.cancel()
-        mutableState.value = mutableState.value.copy(file = null, error = null, loading = true)
+    fun beginSelection(): Boolean {
+        if (busy || mutableState.value.loading) return false
+        pickerMemory = mutableState.value.writeMemory
+        mutableState.value = mutableState.value.copy(busy = true)
+        return true
+    }
+
+    fun selectionResult(uri: Uri?, launchFailed: Boolean = false) {
+        val memory = pickerMemory ?: return
+        pickerMemory = null
+        mutableState.value = mutableState.value.copy(
+            busy = false, error = if (launchFailed) R.string.firmware_picker_failed else mutableState.value.error,
+        )
+        if (uri == null) return
+        mutableState.value = mutableState.value.copy(file = null, eepromName = null, error = null, loading = true)
         selection = viewModelScope.launch {
-            val result = session.selectFile(resolver, uri, FirmwareMemory.Flash)
+            val result = session.selectFile(resolver, uri, memory)
             mutableState.value = mutableState.value.copy(
                 file = (result as? FirmwareFileResult.Flash)?.details,
+                eepromName = (result as? FirmwareFileResult.Eeprom)?.name,
                 loading = false,
                 error = when (result) {
                     is FirmwareFileResult.Valid -> null
-                    FirmwareFileResult.Invalid -> R.string.firmware_invalid_file
+                    FirmwareFileResult.Invalid -> if (memory == FirmwareMemory.Eeprom) R.string.firmware_invalid_eeprom
+                        else R.string.firmware_invalid_file
                     FirmwareFileResult.Unreadable -> R.string.firmware_unreadable
                 },
             )

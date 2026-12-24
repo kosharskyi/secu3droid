@@ -119,27 +119,33 @@ internal class FirmwareTransferService : LifecycleService() {
             builder.setContentTitle(getString(title)).setProgress(total, completed, false)
             return getString(text, completed, total, completed * 100 / total)
         }
+        fun eeprom(title: Int, value: BootLoader.EepromProgress?, pending: Int): String = when (value) {
+            null -> getString(title)
+            is BootLoader.EepromProgress.Blocks -> progress(
+                title, value.verified, BootLoader.EEPROM_BLOCK_COUNT, R.string.firmware_block_progress,
+            )
+            is BootLoader.EepromProgress.Classic -> progress(
+                title, value.bytes, FirmwareMemory.Eeprom.size, if (value.confirmed) R.string.firmware_verified_bytes else pending,
+            )
+        }
         val text = when (state) {
             is FirmwareTransferState.Reading -> progress(R.string.firmware_notification_read, state.pages, BootLoader.PAGE_COUNT)
-            is FirmwareTransferState.ReadingEeprom -> when (val value = state.progress) {
-                null -> getString(R.string.firmware_reading_eeprom)
-                is BootLoader.EepromProgress.Blocks -> progress(
-                    R.string.firmware_reading_eeprom, value.verified, BootLoader.EEPROM_BLOCK_COUNT, R.string.firmware_block_progress,
-                )
-                is BootLoader.EepromProgress.Classic -> progress(
-                    R.string.firmware_reading_eeprom, value.bytes, FirmwareMemory.Eeprom.size,
-                    if (value.confirmed) R.string.firmware_verified_bytes else R.string.firmware_received_bytes,
-                )
-            }
+            is FirmwareTransferState.ReadingEeprom -> eeprom(R.string.firmware_reading_eeprom, state.progress, R.string.firmware_received_bytes)
+            is FirmwareTransferState.WritingEeprom -> if (state.progress == null) getString(R.string.firmware_eeprom_probing)
+                else eeprom(R.string.firmware_writing_eeprom, state.progress, R.string.firmware_sent_bytes)
             is FirmwareTransferState.ReadingCalibrations -> progress(R.string.firmware_reading_calibrations, state.pages, state.total)
             is FirmwareTransferState.Writing -> progress(R.string.firmware_notification_write, state.pages, BootLoader.APPLICATION_PAGES)
             FirmwareTransferState.Opening -> getString(R.string.firmware_opening)
             FirmwareTransferState.Starting -> getString(R.string.firmware_starting)
             FirmwareTransferState.PreparingCalibrations -> getString(R.string.firmware_preparing_calibrations)
-            FirmwareTransferState.Exiting -> getString(R.string.firmware_exiting)
+            is FirmwareTransferState.Exiting -> getString(R.string.firmware_exiting)
             is FirmwareTransferState.Saving -> getString(R.string.firmware_saving, state.memory.label)
             is FirmwareTransferState.Saved -> getString(R.string.firmware_saved, state.memory.label)
-            FirmwareTransferState.Written -> getString(R.string.firmware_written)
+            is FirmwareTransferState.Written -> getString(R.string.firmware_written, state.memory.label)
+            FirmwareTransferState.EepromWriteFailed.Probe -> getString(R.string.firmware_eeprom_probe_failed)
+            FirmwareTransferState.EepromWriteFailed.Blocks -> getString(R.string.firmware_eeprom_partial)
+            FirmwareTransferState.EepromWriteFailed.Classic -> getString(R.string.firmware_eeprom_unconfirmed)
+            FirmwareTransferState.EepromWriteFailed.Exit -> getString(R.string.firmware_eeprom_exit_failed)
             FirmwareTransferState.CalibrationFailed -> getString(R.string.firmware_calibration_failed)
             FirmwareTransferState.ServiceFailed -> getString(R.string.firmware_service_failed)
             is FirmwareTransferState.SaveFailed -> getString(R.string.firmware_save_failed, state.memory.label)

@@ -37,3 +37,7 @@ A selected BIN can be replaced before permission arrives. Check the original fil
 ## Receiving the last EEPROM byte is still a read
 
 The classic loader reports all 4096 bytes before sending its only XOR. A retry or fallback may reset progress to zero. Only a successful return from the entire USB operation, including software exit when required, permits opening the document or retaining a dump for retry.
+
+## The first EEPROM progress event separates probing from a possible write
+
+The loader can spend several attempts reading before choosing a protocol. A null write progress value covers this probe. The first zero count precedes the first write command and a later zero may restart a classic attempt after modifying blocks. An interruption with zero verified blocks or zero sent bytes still needs a partial-write warning. Classic completion requires the final XOR even at 4096 bytes. A failed software exit after confirmation is a separate result.

@@ -165,7 +165,7 @@ class UsbSessionIntegrationTest {
     }
 
     @SdkSuppress(minSdkVersion = 35)
-    @Test fun firmwareRejectsEepromSnapshotBeforeStartingFlashService() = runBlocking {
+    @Test fun firmwareAdmitsOnlyMatchingEepromSnapshotWithoutFlashOptions() = runBlocking {
         val context = RecordingServiceContext(InstrumentationRegistry.getInstrumentation().targetContext)
         val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
         val image = FirmwareImage()
@@ -175,16 +175,40 @@ class UsbSessionIntegrationTest {
             input.writeBytes(ByteArray(4096))
             session.selectFile(context.contentResolver, Uri.fromFile(input), FirmwareMemory.Eeprom)
             val file = requireNotNull(session.selectedFile)
-            for (memory in FirmwareMemory.entries) {
-                val request = FirmwareTransferSession.Request(
-                    usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, memory,
-                    format = null, file = file, preserveCalibrations = false,
-                )
+            val eeprom = FirmwareTransferSession.Request(
+                usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, FirmwareMemory.Eeprom,
+                format = null, file = file, preserveCalibrations = false,
+            )
+            for (request in listOf(eeprom.copy(memory = FirmwareMemory.Flash), eeprom.copy(preserveCalibrations = true),
+                eeprom.copy(format = FirmwareExportFormat.Bin), eeprom.copy(uri = Uri.fromFile(input)))) {
+                assertFalse(request.canTransfer)
                 session.startTransfer(context, request)
                 assertNull(session.takeTransfer(request.token))
-                assertEquals(FirmwareTransferState.Idle, session.state.value)
-                assertTrue(context.startedServices.isEmpty())
             }
+            input.writeBytes(ByteArray(4096) { -1 })
+            session.selectFile(context.contentResolver, Uri.fromFile(input), FirmwareMemory.Eeprom)
+            session.startTransfer(context, eeprom)
+            assertNull(session.takeTransfer(eeprom.token))
+            assertEquals(FirmwareTransferState.Idle, session.state.value)
+            assertTrue(context.startedServices.isEmpty())
+            val current = eeprom.copy(file = requireNotNull(session.selectedFile), token = UUID.randomUUID().toString())
+            input.delete()
+            session.preserveCalibrations = true
+            session.startTransfer(context, current)
+            session.startTransfer(context, current)
+            session.leaveTools()
+            val intent = context.startedServices.single()
+            assertNull(intent.data)
+            assertNull(intent.extras)
+            assertEquals(FirmwareTransferState.Opening, session.state.value)
+            assertTrue(session.preserveCalibrations)
+            val accepted = requireNotNull(session.takeTransfer(intent.action))
+            assertSame(current, accepted)
+            assertSame(session.selectedFile, accepted.file)
+            assertTrue(requireNotNull(accepted.file).preparedBytes().all { it == (-1).toByte() })
+            assertNull(session.takeTransfer(current.token))
+            session.transfer(accepted, context.contentResolver)
+            assertEquals(FirmwareTransferState.WriteFailed(FirmwareFailure.Open), session.state.value)
         } finally {
             input.delete()
         }

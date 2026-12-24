@@ -17,3 +17,7 @@ Keep the existing `firmware_flash` channel ID for transfers so Android retains t
 ## Notification progress can skip entire EEPROM stages
 
 The collector throttles updates. A classic reply can pass through its final checksum verification between refreshes, so the last displayed batch may have all 4096 bytes while verification is still pending. Only the terminal session result establishes whether a file was saved.
+
+## Both EEPROM directions use the same boot loader counters
+
+An unconfirmed classic count measures received bytes on a read and bytes sent on a write. Both can reach 4096 before the final reply. The notification can skip that reply and must use the terminal memory-specific result, including when only the exit failed.

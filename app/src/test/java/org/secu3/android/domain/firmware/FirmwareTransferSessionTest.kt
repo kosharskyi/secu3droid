@@ -20,13 +20,15 @@ class FirmwareTransferSessionTest {
         }
         for (state in listOf(
             FirmwareTransferState.Opening, FirmwareTransferState.Starting, FirmwareTransferState.ReadingCalibrations(0, 69),
-            FirmwareTransferState.PreparingCalibrations, FirmwareTransferState.Writing(1), FirmwareTransferState.Exiting,
+            FirmwareTransferState.PreparingCalibrations, FirmwareTransferState.Writing(1), FirmwareTransferState.Exiting(FirmwareMemory.Flash),
             FirmwareTransferState.Reading(1), FirmwareTransferState.Saving(FirmwareMemory.Flash),
             FirmwareTransferState.Saved(FirmwareMemory.Flash), FirmwareTransferState.SaveFailed(FirmwareMemory.Flash),
             FirmwareTransferState.ServiceFailed, FirmwareTransferState.ReadFailed(FirmwareMemory.Flash, FirmwareFailure.Start),
+            FirmwareTransferState.WritingEeprom(), FirmwareTransferState.Written(FirmwareMemory.Eeprom),
+            FirmwareTransferState.Exiting(FirmwareMemory.Eeprom), *FirmwareTransferState.EepromWriteFailed.entries.toTypedArray(),
             FirmwareTransferState.ReadingEeprom(), FirmwareTransferState.ReadFailed(FirmwareMemory.Eeprom, FirmwareFailure.Operation),
             FirmwareTransferState.SaveFailed(FirmwareMemory.Eeprom), FirmwareTransferState.Saved(FirmwareMemory.Eeprom),
-            FirmwareTransferState.Written, FirmwareTransferState.CalibrationFailed, FirmwareTransferState.WriteFailed(FirmwareFailure.Operation, 2),
+            FirmwareTransferState.Written(FirmwareMemory.Flash), FirmwareTransferState.CalibrationFailed, FirmwareTransferState.WriteFailed(FirmwareFailure.Operation, 2),
         )) assertTrue(state.restoreTools)
     }
 
@@ -45,7 +47,7 @@ class FirmwareTransferSessionTest {
             })
             val error = runCatching {
                 UsbFirmwareConnection.completeOperation(loader, mode) {
-                    FirmwareTransferSession.writePages(it, file, firmware, false) { state -> progress += (state as FirmwareTransferState.Writing).pages }
+                    FirmwareTransferSession.writeMemory(it, file, firmware, false) { state -> progress += (state as FirmwareTransferState.Writing).pages }
                 }
             }.exceptionOrNull() as FirmwareConnectionException
             assertEquals(FirmwareFailure.Operation, error.stage)
@@ -66,7 +68,7 @@ class FirmwareTransferSessionTest {
             })
             val error = runCatching {
                 UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
-                    FirmwareTransferSession.writePages(it, file, firmware, false) { state -> progress += (state as FirmwareTransferState.Writing).pages }
+                    FirmwareTransferSession.writeMemory(it, file, firmware, false) { state -> progress += (state as FirmwareTransferState.Writing).pages }
                 }
             }.exceptionOrNull() as FirmwareConnectionException
             assertEquals(FirmwareFailure.Operation, error.stage)
@@ -82,7 +84,7 @@ class FirmwareTransferSessionTest {
         val loader = BootLoader({ commands += String(it); throw IOException("detached") }, { _, _ -> error("read") })
         val error = runCatching {
             UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
-                FirmwareTransferSession.writePages(it, preparedFile(), firmware, false) { state -> progress += (state as FirmwareTransferState.Writing).pages }
+                FirmwareTransferSession.writeMemory(it, preparedFile(), firmware, false) { state -> progress += (state as FirmwareTransferState.Writing).pages }
             }
         }.exceptionOrNull() as FirmwareConnectionException
         assertEquals(FirmwareFailure.Operation, error.stage)
@@ -144,7 +146,7 @@ class FirmwareTransferSessionTest {
         val commands = mutableListOf<String>()
         val progress = mutableListOf<FirmwareTransferState.WriteInProgress>()
         UsbFirmwareConnection.completeOperation(calibrationLoader(ecu, commands), BootLoaderStartMode.Manual) {
-            FirmwareTransferSession.writePages(it, file, firmware, true) { state -> progress += state }
+            FirmwareTransferSession.writeMemory(it, file, firmware, true) { state -> progress += state }
         }
         assertEquals((435..503).map { "!R%03X".format(it) } + (0..503).map { "!P%03X".format(it) }, commands)
         assertEquals((0..69).map { FirmwareTransferState.ReadingCalibrations(it, 69) }, progress.filterIsInstance<FirmwareTransferState.ReadingCalibrations>())
@@ -161,7 +163,7 @@ class FirmwareTransferSessionTest {
             var state: FirmwareTransferState = FirmwareTransferState.Starting
             val error = runCatching {
                 UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
-                    FirmwareTransferSession.writePages(it, file, firmware, true) { next -> state = next }
+                    FirmwareTransferSession.writeMemory(it, file, firmware, true) { next -> state = next }
                 }
             }.exceptionOrNull() as FirmwareConnectionException
             assertEquals(FirmwareFailure.Operation, error.stage)
@@ -177,7 +179,7 @@ class FirmwareTransferSessionTest {
         val loader = calibrationLoader(file.preparedBytes(), commands)
         val job = launch {
             UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
-                FirmwareTransferSession.writePages(it, file, firmware, true) { state ->
+                FirmwareTransferSession.writeMemory(it, file, firmware, true) { state ->
                     if (state == FirmwareTransferState.PreparingCalibrations && commands.size == 69) cancel()
                 }
             }
@@ -216,7 +218,7 @@ class FirmwareTransferSessionTest {
             reply.length.also { reply = "" }
         })
         UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
-            FirmwareTransferSession.writePages(it, file, firmware, false) { state -> progress += (state as FirmwareTransferState.Writing).pages }
+            FirmwareTransferSession.writeMemory(it, file, firmware, false) { state -> progress += (state as FirmwareTransferState.Writing).pages }
         }
         assertEquals(1009, sent)
         assertEquals((0..504).toList(), progress)
@@ -233,7 +235,7 @@ class FirmwareTransferSessionTest {
                     if (cancelOnErase) cancel()
                 }, { buffer, _ -> "<00".toByteArray().copyInto(buffer); 3 })
                 UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
-                    FirmwareTransferSession.writePages(it, file, firmware, false) { state ->
+                    FirmwareTransferSession.writeMemory(it, file, firmware, false) { state ->
                         val pages = (state as FirmwareTransferState.Writing).pages
                         progress += pages
                         if (pages == 1) cancel()
@@ -255,8 +257,8 @@ class FirmwareTransferSessionTest {
             assertEquals(FirmwareTransferState.WriteFailed(FirmwareFailure.Operation, pages),
                 FirmwareTransferSession.interruptedWrite(FirmwareTransferState.Writing(pages)))
         }
-        assertEquals(FirmwareTransferState.Written, FirmwareTransferSession.interruptedWrite(FirmwareTransferState.Writing(504)))
-        assertEquals(FirmwareTransferState.WriteFailed(FirmwareFailure.Exit, 504), FirmwareTransferSession.interruptedWrite(FirmwareTransferState.Exiting))
+        assertEquals(FirmwareTransferState.Written(FirmwareMemory.Flash), FirmwareTransferSession.interruptedWrite(FirmwareTransferState.Writing(504)))
+        assertEquals(FirmwareTransferState.WriteFailed(FirmwareFailure.Exit, 504), FirmwareTransferSession.interruptedWrite(FirmwareTransferState.Exiting(FirmwareMemory.Flash)))
     }
 
     @Test fun unsuccessfulExitIsReportedSeparatelyAndManualWriteNeverExits() = runBlocking {
@@ -380,6 +382,102 @@ class FirmwareTransferSessionTest {
             assertEquals(if (failOn == "!T") FirmwareFailure.Exit else FirmwareFailure.Operation, error.stage)
             assertEquals(failOn, commands.last())
         }
+    }
+
+    @Test fun directEepromWriteSendsSelectedBytesAndTracksBothProtocols() = runBlocking {
+        val bytes = ByteArray(4096) { (it * 17 + it / 32).toByte() }.apply {
+            fill(0xff.toByte(), 32, 64)
+            this[lastIndex] = 0x3d
+        }
+        val file = FirmwareFileResult.Eeprom("raw.hex", bytes)
+        fun xor(data: ByteArray) = "%02X".format(data.fold(0) { sum, value -> sum xor (value.toInt() and 255) })
+        for (classic in listOf(true, false)) {
+            val commands = mutableListOf<String>()
+            val payload = StringBuilder()
+            val progress = mutableListOf<FirmwareTransferState.WriteInProgress>()
+            var now = 0L
+            var response = ""
+            val loader = BootLoader({ data ->
+                val message = String(data)
+                if (message.startsWith("!")) commands += message
+                response = when {
+                    message == "!Y00" -> if (classic) "<?" else "<" + "00".repeat(33)
+                    message == "!T" -> "<@"
+                    message.startsWith("!Z") || message == "!W" -> ""
+                    else -> {
+                        payload.append(message)
+                        when {
+                            !classic -> "<" + xor(message.hexToByteArray())
+                            payload.length == 8192 -> "<" + xor(bytes)
+                            else -> ""
+                        }
+                    }
+                }
+            }, { buffer, timeout ->
+                if (response.isEmpty()) now += timeout
+                response.toByteArray().copyInto(buffer)
+                response.length.also { response = "" }
+            }, nanoTime = { now * 1_000_000 }, pause = { now += it })
+            val mode = if (classic) BootLoaderStartMode.Manual else BootLoaderStartMode.Software
+            UsbFirmwareConnection.completeOperation(loader, mode) {
+                FirmwareTransferSession.writeMemory(it, file, firmware, false, progress::add)
+            }
+            assertArrayEquals(bytes, payload.toString().hexToByteArray())
+            assertArrayEquals(bytes, file.preparedBytes())
+            assertEquals(FirmwareTransferState.WritingEeprom(), progress.first())
+            if (classic) {
+                assertEquals(listOf("!Y00", "!W"), commands)
+                assertEquals(FirmwareTransferState.WritingEeprom(BootLoader.EepromProgress.Classic(4096, false)), progress[65])
+                assertEquals(FirmwareTransferState.WritingEeprom(BootLoader.EepromProgress.Classic(4096, true)), progress.last())
+            } else {
+                assertEquals(listOf("!Y00") + (0..127).map { "!Z%02X".format(it) } + "!T", commands)
+                assertEquals((0..128).map { FirmwareTransferState.WritingEeprom(BootLoader.EepromProgress.Blocks(it)) }, progress.drop(1))
+            }
+            assertEquals(FirmwareTransferState.Written(FirmwareMemory.Eeprom), FirmwareTransferSession.interruptedWrite(progress.last()))
+        }
+    }
+
+    @Test fun eepromFaultsDistinguishProbeFromFirstBlockClassicAndExit() = runBlocking {
+        val file = FirmwareFileResult.Eeprom("blank.bin", ByteArray(4096))
+        for ((on, failure) in listOf(
+            "!Y00" to FirmwareTransferState.EepromWriteFailed.Probe,
+            "!Z00" to FirmwareTransferState.EepromWriteFailed.Blocks,
+            "!W" to FirmwareTransferState.EepromWriteFailed.Classic,
+            "!T" to FirmwareTransferState.EepromWriteFailed.Exit,
+        )) {
+            val commands = mutableListOf<String>()
+            var stage: FirmwareTransferState.WriteInProgress = FirmwareTransferState.Starting
+            var response = ""
+            var now = 0L
+            val loader = BootLoader({
+                val command = String(it)
+                if (command.startsWith("!")) commands += command
+                if (command == on) throw IOException("detached")
+                response = when {
+                    command == "!Y00" -> if (on == "!W") "<?" else "<" + "00".repeat(33)
+                    command.startsWith("!Z") -> ""
+                    else -> "<00"
+                }
+            }, { buffer, timeout ->
+                if (response.isEmpty()) now += timeout
+                response.toByteArray().copyInto(buffer)
+                response.length.also { response = "" }
+            }, nanoTime = { now * 1_000_000 }, pause = { now += it })
+            val error = runCatching {
+                UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
+                    FirmwareTransferSession.writeMemory(it, file, firmware, false) { event -> stage = event }
+                    stage = FirmwareTransferState.Exiting(FirmwareMemory.Eeprom)
+                }
+            }.exceptionOrNull() as FirmwareConnectionException
+            assertEquals(if (on == "!T") FirmwareFailure.Exit else FirmwareFailure.Operation, error.stage)
+            assertEquals(failure, FirmwareTransferSession.interruptedWrite(stage))
+            assertEquals(on, commands.last())
+        }
+        assertEquals(FirmwareTransferState.EepromWriteFailed.Classic, FirmwareTransferSession.interruptedWrite(
+            FirmwareTransferState.WritingEeprom(BootLoader.EepromProgress.Classic(4096, false)),
+        ))
+        val idle = BootLoader({ error("write must be rejected") }, { _, _ -> error("read") })
+        assertTrue(runCatching { FirmwareTransferSession.writeMemory(idle, file, firmware, true) {} }.exceptionOrNull() is IllegalArgumentException)
     }
 
     @Test fun failedReadNeverExitsBootloader() = runBlocking {

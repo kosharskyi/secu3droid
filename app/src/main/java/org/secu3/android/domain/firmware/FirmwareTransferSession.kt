@@ -42,10 +42,12 @@ internal sealed interface FirmwareTransferState {
     data class ReadingCalibrations(val pages: Int, val total: Int) : WriteInProgress
     data object PreparingCalibrations : WriteInProgress
     data class Writing(val pages: Int) : WriteInProgress
-    data object Exiting : WriteInProgress
+    data class WritingEeprom(val progress: BootLoader.EepromProgress? = null) : WriteInProgress
+    data class Exiting(val memory: FirmwareMemory) : WriteInProgress
     sealed interface WriteResult : FirmwareTransferState
     data object CalibrationFailed : WriteResult
-    data object Written : WriteResult
+    data class Written(val memory: FirmwareMemory) : WriteResult
+    enum class EepromWriteFailed : WriteResult { Probe, Blocks, Classic, Exit }
     data class WriteFailed(val stage: FirmwareFailure, val pages: Int = 0) : WriteResult
 }
 
@@ -69,7 +71,8 @@ internal class FirmwareTransferSession @Inject constructor(
         val canTransfer: Boolean
             get() = when (file) {
                 null -> format != null && memory.supports(format) && uri != null
-                else -> memory == FirmwareMemory.Flash && file.memory == memory && format == null && uri == null
+                else -> file.memory == memory && format == null && uri == null &&
+                    (memory == FirmwareMemory.Flash || !preserveCalibrations)
             }
 
         val initialState: FirmwareTransferState.Active
@@ -83,7 +86,6 @@ internal class FirmwareTransferSession @Inject constructor(
     // Admission, service handoff and UI actions are serialized on the main thread.
     private var queued: Request? = null
     var preserveCalibrations = false
-        private set
     var toolsVisible = false
     val restoreTools get() = state.value.restoreTools
 
@@ -91,7 +93,6 @@ internal class FirmwareTransferSession @Inject constructor(
         if (state.value is FirmwareTransferState.Active || unsavedDump != null) return
         if (!request.canTransfer || (request.file != null && request.file !== selectedFile)) return
         mutableMode.value = request.mode
-        preserveCalibrations = request.preserveCalibrations
         queued = request
         mutableState.value = request.initialState
         try {
@@ -231,10 +232,10 @@ internal class FirmwareTransferSession @Inject constructor(
     ) {
         try {
             withLoader(device, mode, FirmwareTransferState.Opening) { loader ->
-                writePages(loader, file, firmware, preserveCalibrations) { mutableState.value = it }
-                if (mutableMode.value == BootLoaderStartMode.Software) mutableState.value = FirmwareTransferState.Exiting
+                writeMemory(loader, file, firmware, preserveCalibrations) { mutableState.value = it }
+                if (mutableMode.value == BootLoaderStartMode.Software) mutableState.value = FirmwareTransferState.Exiting(file.memory)
             }
-            mutableState.value = FirmwareTransferState.Written
+            mutableState.value = FirmwareTransferState.Written(file.memory)
         } catch (e: Exception) {
             mutableState.value = interruptedWrite(mutableState.value)
             if (e is CancellationException) throw e
@@ -269,16 +270,32 @@ internal class FirmwareTransferSession @Inject constructor(
             FirmwareTransferState.Opening -> FirmwareTransferState.WriteFailed(FirmwareFailure.Open)
             FirmwareTransferState.Starting -> FirmwareTransferState.WriteFailed(FirmwareFailure.Start)
             is FirmwareTransferState.ReadingCalibrations, FirmwareTransferState.PreparingCalibrations -> FirmwareTransferState.CalibrationFailed
-            FirmwareTransferState.Exiting -> FirmwareTransferState.WriteFailed(FirmwareFailure.Exit, BootLoader.APPLICATION_PAGES)
-            is FirmwareTransferState.Writing -> if (state.pages == BootLoader.APPLICATION_PAGES) FirmwareTransferState.Written
+            is FirmwareTransferState.Exiting -> when (state.memory) {
+                FirmwareMemory.Flash -> FirmwareTransferState.WriteFailed(FirmwareFailure.Exit, BootLoader.APPLICATION_PAGES)
+                FirmwareMemory.Eeprom -> FirmwareTransferState.EepromWriteFailed.Exit
+            }
+            is FirmwareTransferState.WritingEeprom -> when (val progress = state.progress) {
+                null -> FirmwareTransferState.EepromWriteFailed.Probe
+                is BootLoader.EepromProgress.Blocks -> if (progress.verified == BootLoader.EEPROM_BLOCK_COUNT)
+                    FirmwareTransferState.Written(FirmwareMemory.Eeprom) else FirmwareTransferState.EepromWriteFailed.Blocks
+                is BootLoader.EepromProgress.Classic -> if (progress.confirmed)
+                    FirmwareTransferState.Written(FirmwareMemory.Eeprom) else FirmwareTransferState.EepromWriteFailed.Classic
+            }
+            is FirmwareTransferState.Writing -> if (state.pages == BootLoader.APPLICATION_PAGES) FirmwareTransferState.Written(FirmwareMemory.Flash)
                 else FirmwareTransferState.WriteFailed(FirmwareFailure.Operation, state.pages)
             else -> state
         }
 
-        internal suspend fun writePages(
+        internal suspend fun writeMemory(
             loader: BootLoader, file: FirmwareFileResult.Valid, firmware: FirmwareImage, preserveCalibrations: Boolean,
             progress: (FirmwareTransferState.WriteInProgress) -> Unit,
         ) {
+            if (file is FirmwareFileResult.Eeprom) {
+                require(!preserveCalibrations)
+                progress(FirmwareTransferState.WritingEeprom())
+                loader.writeEeprom(file.preparedBytes()) { progress(FirmwareTransferState.WritingEeprom(it)) }
+                return
+            }
             val bytes = file.preparedBytes()
             require(bytes.size == BootLoader.PAGE_SIZE * BootLoader.PAGE_COUNT)
             if (preserveCalibrations) {

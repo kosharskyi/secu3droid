@@ -16,26 +16,27 @@ import androidx.compose.ui.unit.dp
 import org.secu3.android.R
 import org.secu3.android.connection.FirmwareFailure
 import org.secu3.android.domain.firmware.BootLoader
-import org.secu3.android.domain.firmware.FirmwareFileDetails
 import org.secu3.android.domain.firmware.FirmwareMemory
 import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.ui.compose.LocalSecuPalette
 
 @Composable
 internal fun BoxWithConstraintsScope.FirmwareOperation(
-    transfer: FirmwareTransferState.Active, file: FirmwareFileDetails?, preserveCalibrations: Boolean,
+    transfer: FirmwareTransferState.Active, state: FirmwareToolsState,
 ) {
     val phase = when (transfer) {
         FirmwareTransferState.ReadingInfo -> R.string.firmware_boot_info
         is FirmwareTransferState.Reading -> R.string.firmware_notification_read
         is FirmwareTransferState.ReadingEeprom -> R.string.firmware_reading_eeprom
+        is FirmwareTransferState.WritingEeprom -> if (transfer.progress == null) R.string.firmware_eeprom_probing
+            else R.string.firmware_writing_eeprom
         is FirmwareTransferState.Saving -> R.string.firmware_saving
         FirmwareTransferState.Opening -> R.string.firmware_opening
         FirmwareTransferState.Starting -> R.string.firmware_starting
         is FirmwareTransferState.ReadingCalibrations -> R.string.firmware_reading_calibrations
         FirmwareTransferState.PreparingCalibrations -> R.string.firmware_preparing_calibrations
         is FirmwareTransferState.Writing -> R.string.firmware_writing
-        FirmwareTransferState.Exiting -> R.string.firmware_exiting
+        is FirmwareTransferState.Exiting -> R.string.firmware_exiting
     }
     val compact = maxHeight < 360.dp
     Column(
@@ -47,16 +48,14 @@ internal fun BoxWithConstraintsScope.FirmwareOperation(
         Text(title, style = MaterialTheme.typography.headlineSmall)
         when (transfer) {
             is FirmwareTransferState.Reading -> TransferProgress(transfer.pages, BootLoader.PAGE_COUNT)
-            is FirmwareTransferState.ReadingEeprom -> when (val progress = transfer.progress) {
-                null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                is BootLoader.EepromProgress.Blocks ->
-                    TransferProgress(progress.verified, BootLoader.EEPROM_BLOCK_COUNT, R.string.firmware_block_progress)
-                is BootLoader.EepromProgress.Classic -> TransferProgress(progress.bytes, FirmwareMemory.Eeprom.size,
-                    if (progress.confirmed) R.string.firmware_verified_bytes else R.string.firmware_received_bytes)
-            }
+            is FirmwareTransferState.ReadingEeprom -> EepromProgress(transfer.progress, R.string.firmware_received_bytes)
+            is FirmwareTransferState.WritingEeprom -> EepromProgress(transfer.progress, R.string.firmware_sent_bytes)
             is FirmwareTransferState.ReadingCalibrations -> TransferProgress(transfer.pages, transfer.total)
             is FirmwareTransferState.Writing -> TransferProgress(transfer.pages, BootLoader.APPLICATION_PAGES)
-            FirmwareTransferState.Exiting -> TransferProgress(BootLoader.APPLICATION_PAGES, BootLoader.APPLICATION_PAGES)
+            is FirmwareTransferState.Exiting -> when (transfer.memory) {
+                FirmwareMemory.Flash -> TransferProgress(BootLoader.APPLICATION_PAGES, BootLoader.APPLICATION_PAGES)
+                FirmwareMemory.Eeprom -> TransferProgress(FirmwareMemory.Eeprom.size, FirmwareMemory.Eeprom.size, R.string.firmware_verified_bytes)
+            }
             else -> LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         if (transfer !is FirmwareTransferState.Saving) {
@@ -76,11 +75,27 @@ internal fun BoxWithConstraintsScope.FirmwareOperation(
         }
         if (transfer is FirmwareTransferState.WriteInProgress) {
             Text(
-                stringResource(if (preserveCalibrations) R.string.firmware_preserve_mode else R.string.firmware_full_mode),
+                stringResource(when {
+                    state.writeMemory == FirmwareMemory.Eeprom -> R.string.firmware_eeprom_mode
+                    state.preserveCalibrations -> R.string.firmware_preserve_mode
+                    else -> R.string.firmware_full_mode
+                }),
                 style = MaterialTheme.typography.titleMedium,
             )
-            file?.let { Text(it.name, style = MaterialTheme.typography.bodyMedium) }
+            state.fileName?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
+    }
+}
+
+@Composable
+private fun EepromProgress(progress: BootLoader.EepromProgress?, pending: Int) {
+    when (progress) {
+        null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        is BootLoader.EepromProgress.Blocks ->
+            TransferProgress(progress.verified, BootLoader.EEPROM_BLOCK_COUNT, R.string.firmware_block_progress)
+        is BootLoader.EepromProgress.Classic -> TransferProgress(
+            progress.bytes, FirmwareMemory.Eeprom.size, if (progress.confirmed) R.string.firmware_verified_bytes else pending,
+        )
     }
 }
 
@@ -98,14 +113,20 @@ private fun TransferProgress(completed: Int, total: Int, text: Int = R.string.fi
 @Composable
 internal fun FirmwareResult(state: FirmwareToolsState, onRetry: (FirmwareMemory) -> Unit) {
     val transfer = state.transfer
-    val error = state.readError ?: state.error.takeIf { state.file != null }
+    val error = state.readError ?: state.error.takeIf { state.fileName != null && it != R.string.firmware_picker_failed }
     val result = when {
         state.readError != null -> stringResource(state.readError)
         transfer is FirmwareTransferState.SaveFailed -> stringResource(R.string.firmware_save_failed, transfer.memory.label)
         error != null -> stringResource(error)
         state.busy || state.loading -> return
         transfer is FirmwareTransferState.Saved -> stringResource(R.string.firmware_saved, transfer.memory.label)
-        transfer == FirmwareTransferState.Written -> stringResource(R.string.firmware_written)
+        transfer is FirmwareTransferState.Written -> stringResource(R.string.firmware_written, transfer.memory.label)
+        transfer is FirmwareTransferState.EepromWriteFailed -> stringResource(when (transfer) {
+            FirmwareTransferState.EepromWriteFailed.Probe -> R.string.firmware_eeprom_probe_failed
+            FirmwareTransferState.EepromWriteFailed.Blocks -> R.string.firmware_eeprom_partial
+            FirmwareTransferState.EepromWriteFailed.Classic -> R.string.firmware_eeprom_unconfirmed
+            FirmwareTransferState.EepromWriteFailed.Exit -> R.string.firmware_eeprom_exit_failed
+        })
         transfer == FirmwareTransferState.ServiceFailed -> stringResource(R.string.firmware_service_failed)
         transfer == FirmwareTransferState.CalibrationFailed -> stringResource(R.string.firmware_calibration_failed)
         transfer is FirmwareTransferState.ReadFailed && transfer.stage == FirmwareFailure.Operation ->
@@ -119,7 +140,7 @@ internal fun FirmwareResult(state: FirmwareToolsState, onRetry: (FirmwareMemory)
         transfer is FirmwareTransferState.InfoFailed -> FirmwareFailureText(transfer.stage)
         else -> return
     }
-    val success = error == null && (transfer is FirmwareTransferState.Saved || transfer == FirmwareTransferState.Written)
+    val success = error == null && (transfer is FirmwareTransferState.Saved || transfer is FirmwareTransferState.Written)
     Surface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.medium,

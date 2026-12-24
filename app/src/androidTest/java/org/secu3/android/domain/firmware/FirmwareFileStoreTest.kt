@@ -5,6 +5,12 @@ import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.secu3.android.R
+import org.secu3.android.ui.firmwaretools.FirmwareToolsViewModel
 import org.junit.Assert.*
 import org.junit.Test
 import org.secu3.android.connection.UsbFirmwareConnection
@@ -43,6 +49,68 @@ class FirmwareFileStoreTest {
         } finally {
             file.delete()
         }
+    }
+
+    @Test fun eepromSelectionIsBoundBeforeThePickerAndSurvivesRecreation() = runBlocking {
+        val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
+        val session = FirmwareTransferSession(UsbFirmwareConnection(transport), firmware, files, transport)
+        val input = File.createTempFile("raw-", ".hex", context.cacheDir)
+        val uri = Uri.fromFile(input)
+        try {
+            input.writeBytes(ByteArray(4096) { -1 })
+            withContext(Dispatchers.Main) {
+                val vm = FirmwareToolsViewModel(context, transport, session)
+                assertEquals(FirmwareMemory.Flash, vm.state.value.writeMemory)
+                vm.setPreserveCalibrations(true)
+                vm.setWriteMemory(FirmwareMemory.Eeprom)
+                assertTrue(vm.beginSelection())
+                vm.setWriteMemory(FirmwareMemory.Flash)
+                assertFalse(vm.beginSelection())
+                assertEquals(FirmwareMemory.Eeprom, vm.state.value.writeMemory)
+                vm.selectionResult(null)
+                assertTrue(vm.beginSelection())
+                vm.selectionResult(null, launchFailed = true)
+                assertEquals(R.string.firmware_picker_failed, vm.state.value.error)
+                assertTrue(vm.beginSelection())
+                vm.selectionResult(uri)
+                withTimeout(5000) { vm.state.first { !it.loading } }
+                assertNull(vm.state.value.error)
+                assertNull(vm.state.value.file)
+                assertEquals(input.name, vm.state.value.fileName)
+                val restored = FirmwareToolsViewModel(context, transport, session)
+                val state = restored.state.value
+                assertEquals(FirmwareMemory.Eeprom, state.writeMemory)
+                assertEquals(input.name, state.fileName)
+                assertTrue(state.preserveCalibrations)
+                assertEquals(FirmwareMemory.Eeprom, session.selectedFile?.memory)
+                restored.setWriteMemory(FirmwareMemory.Flash)
+                assertNull(restored.state.value.fileName)
+                assertTrue(restored.state.value.preserveCalibrations)
+                assertNull(session.selectedFile)
+                restored.setWriteMemory(FirmwareMemory.Eeprom)
+                assertTrue(restored.beginSelection())
+                restored.selectionResult(uri)
+                withTimeout(5000) { restored.state.first { !it.loading } }
+                assertTrue(restored.beginSelection())
+                restored.selectionResult(Uri.parse("content://missing.firmware.test/invalid"))
+                withTimeout(5000) { restored.state.first { !it.loading } }
+                assertNull(session.selectedFile)
+                assertEquals(R.string.firmware_unreadable, restored.state.value.error)
+                assertTrue(restored.canLeave())
+            }
+            input.writeBytes(ByteArray(4095))
+            withContext(Dispatchers.Main) {
+                val vm = FirmwareToolsViewModel(context, transport, session)
+                vm.setWriteMemory(FirmwareMemory.Eeprom)
+                assertTrue(vm.beginSelection())
+                vm.selectionResult(uri)
+                withTimeout(5000) { vm.state.first { !it.loading } }
+                assertEquals(R.string.firmware_invalid_eeprom, vm.state.value.error)
+                assertNull(session.selectedFile)
+                vm.setWriteMemory(FirmwareMemory.Flash)
+                assertNull(vm.state.value.error)
+            }
+        } finally { input.delete() }
     }
 
     @Test fun retryKeepsEepromTargetAndNeverEncodesAsHex() = runBlocking {

@@ -41,3 +41,7 @@ A file import error without a selection belongs to the file picker. It may coexi
 ## The FLASH format choice outlives an unrelated EEPROM export
 
 The system document result supplies only a URI. Capture the memory and format before launching the picker. For a retry, use the retained dump's memory even after route recreation or USB removal. Both EEPROM paths bypass the FLASH format dialog and must leave any previous HEX selection intact.
+
+## Bind the write target before launching OpenDocument
+
+The returned URI carries no memory identity. Consume it only in the pending picker session, even after rotation. Switching targets invalidates the previous selection and any in-flight file read. Restore a retained target from the selected snapshot when tools reopen during a transfer. Keep the FLASH calibration preference in the session for restoration but only apply it to a confirmed FLASH request.

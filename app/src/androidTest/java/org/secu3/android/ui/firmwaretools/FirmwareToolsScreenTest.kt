@@ -173,6 +173,111 @@ class FirmwareToolsScreenTest {
     }
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun eepromWriteAndConfirmationAcrossWindowSizes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val ready = FirmwareToolsState(
+            usbDeviceCount = 1, writeMemory = FirmwareMemory.Eeprom, eepromName = "raw.hex", preserveCalibrations = true,
+        )
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        var state by mutableStateOf(FirmwareToolsState())
+        var writes = 0
+        var picks = 0
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                SecuComposeTheme {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("eeprom-write")) {
+                        FirmwareToolsScreen(state, {}, { picks++ }, {}, onWriteMemory = {
+                            state = state.copy(writeMemory = it)
+                        }, onWrite = {
+                            state = state.copy(writeConfirmation = "eeprom", busy = true)
+                        }, onWriteAnswer = { token, confirmed ->
+                            assertEquals("eeprom", token)
+                            if (confirmed) writes++
+                            state = state.copy(writeConfirmation = null, busy = confirmed,
+                                transfer = if (confirmed) FirmwareTransferState.Opening else FirmwareTransferState.Idle)
+                        })
+                    }
+                }
+            }
+        }
+        fun capture(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("captureFirmwareScreenshots") != "true") return
+            val bitmap = compose.onNodeWithTag("eeprom-write").captureToImage().asAndroidBitmap()
+            File(context.getExternalFilesDir(null) ?: context.cacheDir, "firmware-eeprom-write-$name.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        fun show(transfer: FirmwareTransferState) {
+            compose.runOnIdle { state = ready.copy(transfer = transfer, busy = transfer is FirmwareTransferState.Active) }
+        }
+        val write = compose.onNodeWithText(context.getString(R.string.firmware_write))
+        val select = compose.onNodeWithText(context.getString(R.string.firmware_select_file))
+        val preserve = compose.onNodeWithText(context.getString(R.string.firmware_preserve_calibrations))
+        val size = context.getString(R.string.firmware_file_details, "BIN", 4096)
+        for ((dimensions, name) in listOf(
+            DpSize(360.dp, 800.dp) to "phone", DpSize(800.dp, 360.dp) to "phone-landscape",
+            DpSize(800.dp, 1280.dp) to "tablet", DpSize(1280.dp, 800.dp) to "tablet-landscape",
+        )) {
+            compose.runOnIdle { window = dimensions; state = FirmwareToolsState() }
+            compose.onNodeWithText("FLASH").assertIsSelected()
+            compose.onNodeWithText("EEPROM").performScrollTo().performClick().assertIsSelected()
+            preserve.assertDoesNotExist()
+            write.assertIsNotEnabled()
+            select.performScrollTo().performClick()
+            compose.runOnIdle { state = ready.copy(usbDeviceCount = 0) }
+            write.assertIsNotEnabled()
+            compose.onNodeWithText(context.getString(R.string.firmware_information_title)).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.firmware_crc_recalculated)).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).assertDoesNotExist()
+            compose.onNodeWithText(size, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            compose.runOnIdle { state = ready }
+            write.performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.firmware_eeprom_question)).assertIsDisplayed()
+            for (text in listOf(context.getString(R.string.firmware_name, "raw.hex"), size,
+                context.getString(R.string.firmware_eeprom_overwrite))) {
+                compose.onNode(hasText(text) and hasAnyAncestor(isDialog()), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            }
+            compose.onNodeWithText(context.getString(R.string.firmware_preserve_write)).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+            write.performScrollTo().assertIsEnabled()
+            capture("ready-$name")
+            write.performClick()
+            compose.onNodeWithText(context.getString(R.string.firmware_confirm_write)).performClick()
+            compose.onNodeWithText(context.getString(R.string.firmware_eeprom_mode)).assertIsDisplayed()
+            for (phase in listOf(FirmwareTransferState.Starting, FirmwareTransferState.WritingEeprom())) {
+                show(phase)
+                compose.onNodeWithText(context.getString(R.string.firmware_eeprom_mode)).assertIsDisplayed()
+                compose.onNodeWithText(context.getString(R.string.firmware_preserve_mode)).assertDoesNotExist()
+                compose.onNodeWithText(context.getString(R.string.firmware_full_mode)).assertDoesNotExist()
+            }
+            compose.onNodeWithText(context.getString(R.string.firmware_eeprom_probing)).assertIsDisplayed()
+            show(FirmwareTransferState.WritingEeprom(BootLoader.EepromProgress.Blocks(32)))
+            compose.onNodeWithText(context.getString(R.string.firmware_block_progress, 32, 128, 25)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_read_warning)).assertIsDisplayed()
+            write.assertDoesNotExist()
+            capture("blocks-$name")
+            show(FirmwareTransferState.WritingEeprom(BootLoader.EepromProgress.Classic(4096, false)))
+            compose.onNodeWithText(context.getString(R.string.firmware_sent_bytes, 4096, 4096, 100)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_written, "EEPROM")).assertDoesNotExist()
+            capture("classic-$name")
+            show(FirmwareTransferState.Exiting(FirmwareMemory.Eeprom))
+            compose.onNodeWithText(context.getString(R.string.firmware_verified_bytes, 4096, 4096, 100)).assertIsDisplayed()
+            for ((failure, message) in listOf(
+                FirmwareTransferState.EepromWriteFailed.Probe to R.string.firmware_eeprom_probe_failed,
+                FirmwareTransferState.EepromWriteFailed.Blocks to R.string.firmware_eeprom_partial,
+                FirmwareTransferState.EepromWriteFailed.Classic to R.string.firmware_eeprom_unconfirmed,
+                FirmwareTransferState.EepromWriteFailed.Exit to R.string.firmware_eeprom_exit_failed,
+            )) {
+                show(failure)
+                compose.onNodeWithText(context.getString(message)).assertIsDisplayed()
+            }
+            show(FirmwareTransferState.Written(FirmwareMemory.Eeprom))
+            compose.onNodeWithText(context.getString(R.string.firmware_written, "EEPROM")).assertIsDisplayed()
+        }
+        compose.runOnIdle { assertEquals(4, writes); assertEquals(4, picks) }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
     @Test fun writeProgressAndErrorsStayVisibleAcrossWindowSizes() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val ready = FirmwareToolsState(usbDeviceCount = 1, file = FirmwareFileDetails(
@@ -249,11 +354,11 @@ class FirmwareToolsScreenTest {
             capture("failed-$name")
             compose.runOnIdle { state = ready.copy(transfer = FirmwareTransferState.WriteFailed(FirmwareFailure.Exit, 504)) }
             compose.onNodeWithText(context.getString(R.string.firmware_write_exit_failed)).assertIsDisplayed()
-            compose.runOnIdle { state = ready.copy(transfer = FirmwareTransferState.Written) }
-            compose.onNodeWithText(context.getString(R.string.firmware_written)).assertIsDisplayed()
+            compose.runOnIdle { state = ready.copy(transfer = FirmwareTransferState.Written(FirmwareMemory.Flash)) }
+            compose.onNodeWithText(context.getString(R.string.firmware_written, "FLASH")).assertIsDisplayed()
             compose.runOnIdle { state = ready.copy(error = R.string.firmware_read_device_error) }
             compose.onNodeWithText(context.getString(R.string.firmware_read_device_error)).assertIsDisplayed()
-            compose.onNodeWithText(context.getString(R.string.firmware_written)).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.firmware_written, "FLASH")).assertDoesNotExist()
             compose.runOnIdle { state = ready }
             preserve.performScrollTo().performClick().assertIsOn()
             compose.onNodeWithText(context.getString(R.string.firmware_preserve_hint)).performScrollTo().assertIsDisplayed()
