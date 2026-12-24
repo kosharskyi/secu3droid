@@ -214,7 +214,7 @@ class DashboardTelemetryTest {
         val lamp = layout.elements.last()
         val first = fuelSample(0, 8f)
         val second = fuelSample(1000, 2f)
-        val samples = flowOf(first, second, second.copy(warnings = DashboardWarnings(lowOilPressure = true)),
+        val samples = flowOf(first, second, second.copy(warnings = DashboardWarnings(activeErrorMask = 1 shl 20)),
             fuelSample(4999, 8f), fuelSample(5000, 0f), fuelSample(16000, 7f))
         val readings = DashboardTelemetrySession(layout).observe(samples, unusedCharts).toList()
         assertEquals(listOf(8f, 5f, 5f, 6f, 10f / 3f, 7f), readings.map { it.value(fuel) })
@@ -306,7 +306,7 @@ class DashboardTelemetryTest {
         val samples = flow {
             for (second in 0L..3L) emit(fuelSample(second * 1000, 4f))
             emit(fuelSample(5000, 4f))
-            emit(fuelSample(5000, 4f).copy(warnings = DashboardWarnings(lowOilPressure = true)))
+            emit(fuelSample(5000, 4f).copy(warnings = DashboardWarnings(activeErrorMask = 1 shl 20)))
             for (second in 6L..10L) emit(fuelSample(second * 1000, 4f).copy(trip = TripState(startKm = 1f)))
         }
         val session = DashboardTelemetrySession(DashboardLayout(listOf(reserveLamp)))
@@ -415,7 +415,7 @@ class DashboardTelemetryTest {
     fun oilLampUsesTheHeldWarningAndKeepsUnavailableSeparate() {
         val element = DashboardElement("oil", DashboardKind.Icon, DashboardBounds(0f, 0f, .1f, .1f),
             systemSignal = DashboardSignal.OilPressure)
-        val live = DashboardTelemetry(SensorsPacket(ops = 5f), Connected, DashboardWarnings(lowOilPressure = true))
+        val live = DashboardTelemetry(SensorsPacket(ops = 5f), Connected, DashboardWarnings(activeErrorMask = 1 shl 20))
         assertEquals(DashboardCondition.Active, live.condition(element))
         assertEquals(DashboardCondition.Inactive, live.copy(warnings = DashboardWarnings()).condition(element))
         assertEquals(DashboardCondition.Unavailable, live.copy(connection = Disconnected).condition(element))
@@ -429,5 +429,24 @@ class DashboardTelemetryTest {
             indicator = IndicatorType.THROTTLE)
         assertEquals(DashboardCondition.Active, live.condition(element))
         assertEquals(DashboardCondition.Unavailable, live.condition(element.copy(indicator = IndicatorType.FI_FUEL)))
+    }
+
+    @Test
+    fun errorConditionsUseTheHeldBitIndependentlyOfTheLamp() {
+        val layer = DashboardLayout().add(DashboardKind.Text, null).first.elements.single()
+        for (bit in 0..25) {
+            val bound = layer.withCondition(errorBit = bit)
+            val live = DashboardTelemetry(SensorsPacket(), Connected, DashboardWarnings(1 shl bit))
+            assertEquals(DashboardCondition.Active, live.condition(bound))
+            assertEquals(DashboardCondition.Inactive, live.condition(layer.withCondition(errorBit = (bit + 1) % 26)))
+            assertEquals(DashboardCondition.Unavailable, live.copy(packet = null).condition(bound))
+            assertEquals(DashboardCondition.Unavailable, live.copy(connection = Disconnected).condition(bound))
+            val lampOnly = DashboardTelemetry(SensorsPacket(sensorsFlags = 1 shl 4), Connected)
+            assertEquals(DashboardCondition.Inactive, lampOnly.condition(bound))
+        }
+        val live = DashboardTelemetry(SensorsPacket(), Connected, DashboardWarnings(-1))
+        for (bit in listOf(-1, 26, 31, 32)) {
+            assertEquals(DashboardCondition.Unavailable, live.condition(layer.copy(errorBit = bit)))
+        }
     }
 }

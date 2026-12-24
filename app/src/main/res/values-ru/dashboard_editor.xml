@@ -121,6 +121,7 @@
     <string name="dashboard_catalog_trip">Поездка и расход топлива</string>
     <string name="dashboard_catalog_other">Другие датчики</string>
     <string name="dashboard_catalog_warnings">Системные предупреждения</string>
+    <string name="dashboard_catalog_errors">Ошибки Check Engine</string>
     <string name="dashboard_catalog_indicators">Индикаторы</string>
     <string name="dashboard_catalog_search">Название или сокращение</string>
     <string name="dashboard_catalog_clear">Очистить поиск</string>

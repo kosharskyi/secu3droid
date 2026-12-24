@@ -376,7 +376,7 @@ private fun DataProperties(
             onChange(element.copy(fuelReserveLitres = round(it * 10f) / 10f))
         }
     }
-    if (element.indicator != null || element.systemSignal != null) {
+    if (element.hasCondition) {
         val isIndicator = element.kind == DashboardKind.Indicator
         DashboardCondition.entries.forEach { condition ->
             val appearance = element.appearance(condition)

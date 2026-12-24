@@ -55,6 +55,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -75,6 +76,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.secu3.android.domain.sensors.DashboardWarnings
 import org.secu3.android.connection.Connected
 import org.secu3.android.domain.dashboard.DashboardAppearance
 import org.secu3.android.domain.dashboard.DashboardBounds
@@ -440,7 +442,7 @@ class DashboardContentTest {
     }
 
     @Test
-    fun changingScaleIsOneUndoableEdit() = runBlocking {
+    fun changingScaleAndErrorBindingAreSeparateUndoableEdits() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = Files.createTempDirectory(app.cacheDir.toPath(), "scale-editor").toFile()
         val context = object : ContextWrapper(app) {
@@ -456,11 +458,17 @@ class DashboardContentTest {
             )
             val original = withTimeout(5000) { editor.state.first { it.layout != null }.layout!! }
             val dial = original.elements.first { it.kind == DashboardKind.Dial }
-            val updated = dial.copy(scaleRange = DashboardScaleRange(0f, 45f), averageMillis = 300, roundingStep = 5f)
+            val error = dial.withCondition(errorBit = 11)
+            val updated = error.copy(scaleRange = DashboardScaleRange(0f, 45f), averageMillis = 300, roundingStep = 5f)
             compose.runOnIdle {
-                editor.change(updated)
+                editor.change(error)
                 editor.undo()
                 assertEquals(original, editor.state.value.layout)
+                editor.redo()
+                assertEquals(original.change(error), editor.state.value.layout)
+                editor.change(updated)
+                editor.undo()
+                assertEquals(original.change(error), editor.state.value.layout)
                 editor.redo()
                 assertEquals(original.change(updated), editor.state.value.layout)
             }
@@ -1134,5 +1142,64 @@ class DashboardContentTest {
         compose.onNodeWithText("—").assertExists()
         compose.runOnIdle { telemetry = DashboardTelemetry(SensorsPacket(rpm = 0), Connected) }
         compose.onNodeWithText("0").assertExists()
+    }
+
+    @Test
+    fun errorPickerSearchesRestoresAndClearsTheSelectedInput() {
+        val catalog = SensorPresentationCatalog()
+        var layer by mutableStateOf(DashboardLayout().add(DashboardKind.Text, null).first.elements.single())
+        compose.setContent {
+            SecuComposeTheme { DashboardSourceField(catalog, false, layer) { layer = it } }
+        }
+        val field = compose.onNodeWithTag("dashboard-source-condition")
+        field.performClick()
+        compose.onNodeWithTag("dashboard-source-search").performTextReplacement("ADD_I1")
+        val input = compose.onNodeWithTag("dashboard-source-CE_11")
+        input.assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(11, layer.errorBit) }
+        field.performClick()
+        input.assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithTag("dashboard-source-list").performScrollToIndex(0)
+        compose.onNodeWithTag("dashboard-source-none").performClick()
+        compose.runOnIdle { assertFalse(layer.hasCondition) }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun packedErrorMessagesFollowTelemetryAndPreviewAcrossWindowSizes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val title = context.resources.getStringArray(R.array.errors_ecu_errors_names)[11]
+        val group = DashboardElement("group", DashboardKind.Group, DashboardBounds(0f, 0f, 1f, 1f), packVisibleChildren = true)
+        val first = DashboardElement("first", DashboardKind.Text, DashboardBounds(0f, 0f, 1f, .25f),
+            parentId = group.id, text = "Custom warning").withCondition(errorBit = 0)
+        val second = first.copy(id = "second", kind = DashboardKind.Indicator, text = "", errorBit = 11)
+        val layout = DashboardLayout(listOf(group, first, second))
+        var mask by mutableStateOf(0)
+        var preview by mutableStateOf<DashboardCondition?>(null)
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                SecuComposeTheme {
+                    DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                        telemetry = DashboardTelemetry(SensorsPacket(), Connected, DashboardWarnings(mask)), preview = preview)
+                }
+            }
+        }
+        val custom = compose.onNodeWithText(first.text)
+        val automatic = compose.onNodeWithText(title)
+        for (size in listOf(window, DpSize(800.dp, 360.dp), DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
+            compose.runOnIdle { window = size; mask = 1 or (1 shl 11) }
+            custom.assertIsDisplayed()
+            val top = automatic.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+            compose.runOnIdle { mask = 1 shl 11 }
+            custom.assertDoesNotExist()
+            assertTrue(automatic.fetchSemanticsNode().boundsInRoot.top < top)
+            compose.runOnIdle { mask = 0 }
+            automatic.assertDoesNotExist()
+        }
+        for (state in DashboardCondition.entries) {
+            compose.runOnIdle { preview = state }
+            if (state == DashboardCondition.Active) custom.assertIsDisplayed() else custom.assertDoesNotExist()
+        }
     }
 }

@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -82,7 +83,7 @@ internal fun DashboardEditorScreen(
     onReload: () -> Unit,
     onRecover: () -> Unit,
     onSelect: (String?, Boolean) -> Unit,
-    onAdd: (DashboardKind, DashboardSource?, IndicatorType?, DashboardSignal?) -> Unit,
+    onAdd: (DashboardKind, DashboardSource?, IndicatorType?, DashboardSignal?, Int?) -> Unit,
     onAddReadout: (DashboardSource) -> Unit,
     onChange: (DashboardElement) -> Unit,
     onTransformStart: () -> Unit,
@@ -334,9 +335,9 @@ internal fun DashboardEditorScreen(
         DashboardElementCatalog(
             catalog = presentationCatalog,
             onDismiss = { showAddDialog = false },
-            onAdd = { kind, gauge, indicator, signal ->
+            onAdd = { kind, gauge, indicator, signal, errorBit ->
                 showAddDialog = false
-                onAdd(kind, gauge, indicator, signal)
+                onAdd(kind, gauge, indicator, signal, errorBit)
                 if (kind == DashboardKind.Text) {
                     propertyTab = 0
                     showProperties = true
@@ -493,6 +494,11 @@ private fun BoxScope.PreviewControls(
 }
 
 @Composable
+internal fun dashboardErrorLabel(bit: Int): String =
+    stringArrayResource(R.array.errors_ecu_errors_names).getOrNull(bit)
+        ?: stringResource(R.string.dashboard_editor_unavailable)
+
+@Composable
 internal fun dashboardSignalLabel(signal: DashboardSignal): String = stringResource(when (signal) {
     DashboardSignal.OilPressure -> R.string.dashboard_warning_oil_pressure
     DashboardSignal.Connection -> R.string.dashboard_editor_connection_state
@@ -513,6 +519,7 @@ internal fun elementLabel(element: DashboardElement, catalog: SensorPresentation
         val source = element.source
         val binding = when {
             source != null -> stringResource(catalog.gauge(source).title)
+            element.errorBit != null -> dashboardErrorLabel(element.errorBit)
             element.indicator != null -> stringResource(catalog.indicatorTitle(element.indicator))
             element.systemSignal != null -> dashboardSignalLabel(element.systemSignal)
             element.kind == DashboardKind.Icon && element.customIcon == null -> stringResource(dashboardIconResources(element.icon).second)

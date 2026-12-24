@@ -100,8 +100,8 @@ class DashboardEditorViewModel @Inject constructor(
         }
     }
 
-    fun add(kind: DashboardKind, source: DashboardSource?, indicator: IndicatorType?, signal: DashboardSignal?) =
-        edit { layout, selection -> layout.add(kind, selection.singleOrNull(), source, indicator, signal) }
+    fun add(kind: DashboardKind, source: DashboardSource?, indicator: IndicatorType?, signal: DashboardSignal?, errorBit: Int?) =
+        edit { layout, selection -> layout.add(kind, selection.singleOrNull(), source, indicator, signal, errorBit) }
 
     fun addReadout(source: DashboardSource) = edit { layout, _ -> layout.addReadout(source) }
 

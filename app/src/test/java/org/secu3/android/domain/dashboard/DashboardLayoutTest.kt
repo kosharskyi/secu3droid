@@ -421,4 +421,28 @@ class DashboardLayoutTest {
         assertEquals(expected.width, actual.width, .0001f)
         assertEquals(expected.height, actual.height, .0001f)
     }
+
+    @Test
+    fun errorBindingsAreExclusiveAndOnlyInitializeVisibilityOnFirstAssignment() {
+        val layout = DashboardLayout().add(DashboardKind.Icon, null, errorBit = 0).first
+        val icon = layout.elements.single()
+        assertFalse(icon.canHighlightIcon)
+        assertTrue(icon.isVisible(DashboardCondition.Active))
+        assertFalse(icon.isVisible(DashboardCondition.Inactive))
+        assertFalse(icon.isVisible(DashboardCondition.Unavailable))
+        val copy = layout.duplicate(setOf(icon.id)).first.elements.last()
+        assertEquals(0, copy.errorBit)
+        val value = DashboardLayout().add(DashboardKind.Value, null).first.elements.single()
+        val bound = value.withCondition(errorBit = 11).copy(inactive = DashboardAppearance(color = 0xffabcdef))
+        val signal = bound.withCondition(systemSignal = DashboardSignal.Connection)
+        assertEquals(null, signal.errorBit)
+        val lamp = signal.withCondition(indicator = IndicatorType.CHECK_ENGINE)
+        assertEquals(null, lamp.systemSignal)
+        val changed = lamp.withCondition(errorBit = 25)
+        assertEquals(bound.copy(errorBit = 25), changed)
+        val cleared = changed.withCondition()
+        assertFalse(cleared.hasCondition)
+        assertEquals(value.source, cleared.source)
+        assertTrue(cleared.isVisible(DashboardCondition.Unavailable))
+    }
 }

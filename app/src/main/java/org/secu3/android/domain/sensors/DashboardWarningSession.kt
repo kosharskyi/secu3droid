@@ -19,15 +19,18 @@ import kotlinx.coroutines.launch
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.ConnectionState
 import org.secu3.android.connection.Secu3ConnectionManager
+import org.secu3.android.domain.errors.ErrorsSession
 import org.secu3.android.models.packets.base.InputPacket
 import org.secu3.android.models.packets.input.SensorsPacket
-import org.secu3.android.utils.getBitValue
 import javax.inject.Inject
 
 data class DashboardWarnings(
-    val lowOilPressure: Boolean = false,
+    val activeErrorMask: Int = 0,
     val immobilizerLocked: Boolean = false,
-)
+) {
+    fun errorActive(bit: Int): Boolean? =
+        if (bit in 0 until ErrorsSession.ERROR_COUNT) activeErrorMask and (1 shl bit) != 0 else null
+}
 
 class DashboardWarningSession internal constructor(
     private val connectionStates: Flow<ConnectionState>,
@@ -49,29 +52,21 @@ class DashboardWarningSession internal constructor(
         val warnings = MutableStateFlow(DashboardWarnings())
         launch { warnings.collect { send(it) } }
 
-        var oilPressureExpiry: Job? = null
+        val expiry = arrayOfNulls<Job>(ErrorsSession.ERROR_COUNT)
         packets(onSubscribed).filterIsInstance<SensorsPacket>().collect { packet ->
-            val reportedLowOilPressure = packet.ecuErrors.getBitValue(LOW_OIL_PRESSURE_BIT) != 0
-            if (reportedLowOilPressure) oilPressureExpiry?.cancelAndJoin()
-
-            warnings.update {
-                DashboardWarnings(
-                    lowOilPressure = reportedLowOilPressure || it.lowOilPressure,
-                    immobilizerLocked = packet.sys_locked != 0,
-                )
-            }
-
-            if (reportedLowOilPressure) {
-                oilPressureExpiry = launch {
-                    delay(OIL_PRESSURE_HOLD_MILLIS)
-                    warnings.update { it.copy(lowOilPressure = false) }
+            val reported = packet.ecuErrors and ((1 shl ErrorsSession.ERROR_COUNT) - 1)
+            for (bit in expiry.indices) {
+                val mask = 1 shl bit
+                if (reported and mask == 0) continue
+                expiry[bit]?.cancelAndJoin()
+                expiry[bit] = launch {
+                    delay(ErrorsSession.HOLD_DURATION_MILLIS)
+                    warnings.update { it.copy(activeErrorMask = it.activeErrorMask and mask.inv()) }
                 }
+            }
+            warnings.update {
+                DashboardWarnings(it.activeErrorMask or reported, packet.sys_locked != 0)
             }
         }
     }.buffer(Channel.CONFLATED).flowOn(Dispatchers.Default)
-
-    private companion object {
-        const val LOW_OIL_PRESSURE_BIT = 20
-        const val OIL_PRESSURE_HOLD_MILLIS = 500L
-    }
 }

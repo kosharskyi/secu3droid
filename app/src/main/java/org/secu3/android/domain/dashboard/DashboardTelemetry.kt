@@ -50,7 +50,7 @@ internal data class DashboardTelemetry(
         val data = packet?.takeIf { connection == Connected }
         val active: Boolean? = when (element.systemSignal) {
             DashboardSignal.Connection -> connection?.let { if (it == Connected) data?.let { true } else false }
-            DashboardSignal.OilPressure -> data?.takeUnless { firmware?.isSecu3T == true }?.let { warnings.lowOilPressure }
+            DashboardSignal.OilPressure -> data?.takeUnless { firmware?.isSecu3T == true }?.let { warnings.errorActive(20) }
             DashboardSignal.HotCoolant -> inBand(GaugeType.TEMPERATURE, DashboardBand.High)
             DashboardSignal.Overheat -> inBand(GaugeType.TEMPERATURE, DashboardBand.CriticalHigh)
             DashboardSignal.LowVoltage -> inBand(GaugeType.VOLTAGE, DashboardBand.Low)
@@ -60,7 +60,10 @@ internal data class DashboardTelemetry(
             DashboardSignal.SpeedThreshold -> value(GaugeType.VEHICLE_SPEED)?.let { it >= element.speedThreshold }
             DashboardSignal.FuelReserve -> reserveActive[element.reserveThreshold]
             DashboardSignal.Knock -> value(GaugeType.KNOCK_RETARD)?.let { it > 0f }
-            null -> element.indicator?.let { type -> data?.let { indicator(type, it) } }
+            null -> when {
+                element.errorBit != null -> data?.let { warnings.errorActive(element.errorBit) }
+                else -> element.indicator?.let { type -> data?.let { indicator(type, it) } }
+            }
         }
         return when (active) {
             true -> DashboardCondition.Active

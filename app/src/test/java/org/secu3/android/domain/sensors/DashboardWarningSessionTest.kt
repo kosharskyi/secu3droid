@@ -5,10 +5,12 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.ConnectionState
@@ -29,9 +31,9 @@ class DashboardWarningSessionTest {
         }
 
         val firstWarning = withTimeout(2_000) {
-            session.observe { requested = true }.first { it.lowOilPressure }
+            session.observe { requested = true }.first { it.errorActive(20) == true }
         }
-        assertEquals(DashboardWarnings(lowOilPressure = true), firstWarning)
+        assertEquals(DashboardWarnings(activeErrorMask = 1 shl 20), firstWarning)
     }
 
     @Test
@@ -46,12 +48,12 @@ class DashboardWarningSessionTest {
             assertEquals(DashboardWarnings(), warnings.next())
             withTimeout(2_000) { packets.subscriptionCount.first { it == 1 } }
 
-            packets.emit(SensorsPacket(sensorsFlags = 1 shl 10, ecuErrors = 1 shl 19, ops = 0f))
+            packets.emit(SensorsPacket(sensorsFlags = 1 shl 10, ecuErrors = Int.MIN_VALUE, ops = 0f))
             assertEquals(DashboardWarnings(immobilizerLocked = true), warnings.next())
 
             packets.emit(SensorsPacket(sensorsFlags = 1 shl 10, ecuErrors = 1 shl 20))
             packets.emit(SensorsPacket())
-            assertEquals(DashboardWarnings(lowOilPressure = true), warnings.next { !it.immobilizerLocked })
+            assertEquals(DashboardWarnings(activeErrorMask = 1 shl 20), warnings.next { !it.immobilizerLocked })
             assertEquals(DashboardWarnings(), warnings.next())
         } finally {
             collector.cancel()
@@ -70,7 +72,7 @@ class DashboardWarningSessionTest {
             assertEquals(DashboardWarnings(), warnings.next())
             withTimeout(2_000) { packets.subscriptionCount.first { it == 1 } }
             val fault = SensorsPacket(sensorsFlags = 1 shl 10, ecuErrors = 1 shl 20)
-            val active = DashboardWarnings(lowOilPressure = true, immobilizerLocked = true)
+            val active = DashboardWarnings(activeErrorMask = 1 shl 20, immobilizerLocked = true)
             packets.emit(fault)
             assertEquals(active, warnings.next())
 
@@ -95,5 +97,30 @@ class DashboardWarningSessionTest {
         var warning = receive()
         while (!accept(warning)) warning = receive()
         warning
+    }
+
+    @Test
+    fun refreshesOnlyTheRepeatedBitAndExpiresWithoutFurtherPackets() = runBlocking {
+        val packets = MutableSharedFlow<InputPacket>()
+        val session = DashboardWarningSession(MutableStateFlow(Connected)) { packets }
+        val warnings = Channel<DashboardWarnings>(Channel.UNLIMITED)
+        val collector = launch { session.observe {}.collect(warnings::send) }
+        try {
+            assertEquals(DashboardWarnings(), warnings.next())
+            withTimeout(2_000) { packets.subscriptionCount.first { it == 1 } }
+            val first = 1 shl 11
+            val both = first or (1 shl 25)
+            packets.emit(SensorsPacket(ecuErrors = both or Int.MIN_VALUE))
+            assertEquals(both, warnings.next().activeErrorMask)
+            delay(250)
+            packets.emit(SensorsPacket(ecuErrors = first))
+            packets.emit(SensorsPacket())
+            delay(150)
+            assertTrue(warnings.tryReceive().isFailure)
+            assertEquals(first, warnings.next().activeErrorMask)
+            assertEquals(0, warnings.next().activeErrorMask)
+        } finally {
+            collector.cancel()
+        }
     }
 }

@@ -616,7 +616,7 @@ private fun DashboardLayer(
     cardBackground: Boolean = false,
     hasIcon: Boolean = false,
 ) {
-    val hasCondition = element.systemSignal != null || element.indicator != null
+    val hasCondition = element.hasCondition
     val condition = preview ?: telemetry.condition(element)
     val rule = element.appearance(condition)
     if (!element.isVisible(condition)) return
@@ -1076,6 +1076,7 @@ private fun dashboardSignalLabel(
     condition: DashboardCondition,
     connecting: Boolean,
 ): String {
+    element.errorBit?.let { return dashboardErrorLabel(it) }
     return when (element.systemSignal) {
         DashboardSignal.Connection -> stringResource(when {
             connecting -> R.string.dashboard_status_connecting

@@ -79,6 +79,7 @@ data class DashboardElement(
     val gauge: GaugeType? = null,
     val indicator: IndicatorType? = null,
     val systemSignal: DashboardSignal? = null,
+    val errorBit: Int? = null,
     val text: String = "",
     val gaugeStyle: DashboardGaugeStyle = DashboardGaugeStyle.Default,
     val icon: DashboardIcon = DashboardIcon.CheckEngine,
@@ -132,7 +133,24 @@ data class DashboardElement(
 
     val numeric: Boolean get() = kind == DashboardKind.Value || hasScale
 
-    val canHighlightIcon: Boolean get() = kind == DashboardKind.Icon && tintIcon && indicator == null && systemSignal == null
+    val hasCondition: Boolean get() = indicator != null || systemSignal != null || errorBit != null
+
+    val canHighlightIcon: Boolean get() = kind == DashboardKind.Icon && tintIcon && !hasCondition
+
+    fun withCondition(
+        indicator: IndicatorType? = null,
+        systemSignal: DashboardSignal? = null,
+        errorBit: Int? = null,
+    ): DashboardElement {
+        require(listOfNotNull(indicator, systemSignal, errorBit).size <= 1)
+        val firstError = errorBit != null && !hasCondition
+        return copy(
+            indicator = indicator, systemSignal = systemSignal, errorBit = errorBit,
+            active = if (firstError) active.copy(visible = true) else active,
+            inactive = if (firstError) inactive.copy(visible = false) else inactive,
+            unavailable = if (firstError) unavailable.copy(visible = false) else unavailable,
+        )
+    }
 
     fun contentBounds(): DashboardBounds {
         val horizontal = (padding / DashboardLayout.REFERENCE_WIDTH).coerceAtMost(bounds.width * .48f)
@@ -151,7 +169,7 @@ data class DashboardElement(
     }
 
     fun isVisible(condition: DashboardCondition): Boolean =
-        (indicator == null && systemSignal == null) || appearance(condition).visible
+        !hasCondition || appearance(condition).visible
 
     internal fun arrangeChildren(visibleChildren: List<DashboardElement>): List<DashboardElement> {
         if (packVisibleChildren != true) return visibleChildren
@@ -213,8 +231,8 @@ data class DashboardLayout(
         source: DashboardSource? = null,
         indicator: IndicatorType? = null,
         systemSignal: DashboardSignal? = null,
+        errorBit: Int? = null,
     ): Pair<DashboardLayout, Set<String>> {
-        require(indicator == null || systemSignal == null)
         val parent = elements.firstOrNull { it.id == selectedId }?.let {
             if (it.kind == DashboardKind.Group) it.id else it.parentId
         }
@@ -231,9 +249,7 @@ data class DashboardLayout(
                 DashboardKind.Caption, DashboardKind.Unit -> source?.gauge ?: GaugeType.RPM
                 else -> null
             },
-            indicator = indicator,
-            systemSignal = systemSignal,
-        )
+        ).withCondition(indicator, systemSignal, errorBit)
         val layer = if (systemSignal == DashboardSignal.FuelReserve && kind == DashboardKind.Icon) {
             element.copy(
                 icon = DashboardIcon.FuelLevel,

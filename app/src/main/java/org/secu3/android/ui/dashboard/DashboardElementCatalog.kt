@@ -87,7 +87,7 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 internal fun DashboardElementCatalog(
     catalog: SensorPresentationCatalog,
     onDismiss: () -> Unit,
-    onAdd: (DashboardKind, DashboardSource?, IndicatorType?, DashboardSignal?) -> Unit,
+    onAdd: (DashboardKind, DashboardSource?, IndicatorType?, DashboardSignal?, Int?) -> Unit,
     onAddReadout: (DashboardSource) -> Unit,
 ) {
     val window = LocalWindowInfo.current.containerSize
@@ -103,7 +103,7 @@ internal fun DashboardElementCatalog(
             if (wide || active == null) {
                 ElementGrid(active, gridScroll, Modifier.weight(1f)) { kind ->
                     focus.clearFocus()
-                    if (kind == DashboardKind.Text) onAdd(kind, null, null, null) else picked = kind
+                    if (kind == DashboardKind.Text) onAdd(kind, null, null, null, null) else picked = kind
                 }
             }
             if (wide) VerticalDivider()
@@ -117,9 +117,9 @@ internal fun DashboardElementCatalog(
                         )
                     }
                     key(gauges) {
-                        SourcePicker(catalog, gauges) { source, indicator, signal ->
+                        SourcePicker(catalog, gauges) { source, indicator, signal, errorBit ->
                             if (active == DashboardKind.Group) onAddReadout(requireNotNull(source))
-                            else onAdd(active, source, indicator, signal)
+                            else onAdd(active, source, indicator, signal, errorBit)
                         }
                     }
                 }
@@ -283,6 +283,7 @@ internal fun DashboardSourceField(
     val title = stringResource(if (gauges) R.string.dashboard_editor_sensor else R.string.dashboard_catalog_condition)
     val binding = when {
         gauges -> element.source?.let { stringResource(catalog.gauge(it).title) }
+        element.errorBit != null -> dashboardErrorLabel(element.errorBit)
         element.indicator != null -> stringResource(catalog.indicatorTitle(element.indicator))
         element.systemSignal != null -> dashboardSignalLabel(element.systemSignal)
         else -> null
@@ -311,12 +312,12 @@ internal fun DashboardSourceField(
     }
     if (open) {
         CatalogWindow(title, wide = false, onDismiss = { open = false }) {
-            SourcePicker(catalog, gauges, element, openingTap) { source, indicator, signal ->
+            SourcePicker(catalog, gauges, element, openingTap) { source, indicator, signal, errorBit ->
                 open = false
                 if (gauges) {
                     requireNotNull(source)
                     onChange(element.copy(gauge = source.gauge, trip = source.trip))
-                } else onChange(element.copy(indicator = indicator, systemSignal = signal))
+                } else onChange(element.withCondition(indicator, signal, errorBit))
             }
         }
     }
@@ -329,8 +330,10 @@ private data class SourceOption(
     val source: DashboardSource? = null,
     val indicator: IndicatorType? = null,
     val signal: DashboardSignal? = null,
+    val errorBit: Int? = null,
 ) {
-    val code = source?.let { if (it.trip) "TRIP_${it.gauge.name}" else it.gauge.name } ?: indicator?.name ?: signal?.name.orEmpty()
+    val code = source?.let { if (it.trip) "TRIP_${it.gauge.name}" else it.gauge.name }
+        ?: indicator?.name ?: signal?.name ?: errorBit?.let { "CE_$it" }.orEmpty()
 
     fun matches(query: String): Boolean {
         val alias = when (source?.gauge) {
@@ -352,7 +355,7 @@ private fun SourcePicker(
     gauges: Boolean,
     current: DashboardElement? = null,
     openingTap: Pair<Long, Offset>? = null,
-    onPick: (DashboardSource?, IndicatorType?, DashboardSignal?) -> Unit,
+    onPick: (DashboardSource?, IndicatorType?, DashboardSignal?, Int?) -> Unit,
 ) {
     val resources = LocalResources.current
     val signals = if (gauges) emptyList() else DashboardSignal.entries.map { it to dashboardSignalLabel(it) }
@@ -390,6 +393,9 @@ private fun SourcePicker(
                     add(SourceOption(resources.getString(catalog.indicatorTitle(indicator)),
                         R.string.dashboard_catalog_indicators, indicator = indicator))
                 }
+                resources.getStringArray(R.array.errors_ecu_errors_names).forEachIndexed { bit, title ->
+                    add(SourceOption(title, R.string.dashboard_catalog_errors, errorBit = bit))
+                }
             }
         }
     }
@@ -397,7 +403,7 @@ private fun SourcePicker(
     val selectedOption = current?.let { element ->
         options.firstOrNull { option ->
             if (gauges) option.source == element.source
-            else option.indicator == element.indicator && option.signal == element.systemSignal
+            else option.indicator == element.indicator && option.signal == element.systemSignal && option.errorBit == element.errorBit
         }
     }
     val filtered = remember(options, query) { options.filter { it.matches(query.trim()) }.groupBy { it.category } }
@@ -464,7 +470,7 @@ private fun SourcePicker(
                     items(entries, key = { it.code }) { option ->
                         val chosen = option == selectedOption
                         Surface(
-                            onClick = { onPick(option.source, option.indicator, option.signal) },
+                            onClick = { onPick(option.source, option.indicator, option.signal, option.errorBit) },
                             modifier = Modifier.fillMaxWidth().testTag("dashboard-source-${option.code.ifEmpty { "none" }}")
                                 .semantics { selected = chosen },
                             color = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,

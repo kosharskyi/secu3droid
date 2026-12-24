@@ -418,7 +418,7 @@ private fun layerLabel(
     return when {
         element.text.isNotBlank() -> element.text
         gauge != null -> stringResource(catalog.gauge(gauge).title)
-        parts.all { it.systemSignal != null || it.indicator != null } -> stringResource(R.string.dashboard_catalog_warnings)
+        parts.all { it.hasCondition } -> stringResource(R.string.dashboard_catalog_warnings)
         else -> stringResource(R.string.dashboard_editor_group_name)
     }
 }

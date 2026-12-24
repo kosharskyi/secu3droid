@@ -41,3 +41,7 @@ The active state includes equality. Give overlapping hourly and per-100-km reado
 ## Trip calibration scales the window snapshot only
 
 The same gauge can represent instantaneous or trip consumption. Only trip litres and trip average carry the factor. Keep their samples and trace uncorrected so a settings emission with the same timestamp can immediately rescale the full window and its history. Unfiltered traces already use TripState with the current factor. Applying the factor again in the renderer would double the correction.
+
+## Error conditions are independent of the Check Engine lamp
+
+The firmware excludes startup (bit 15) from the lamp trigger and times the lamp separately. Use the held mask even when the lamp is off. The built-in oil warning still excludes SECU-3T and reads bit 20 from that same mask. Reject out-of-range indices before shifting because JVM shifts wrap at 32.

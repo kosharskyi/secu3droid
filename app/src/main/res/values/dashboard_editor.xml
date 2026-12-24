@@ -121,6 +121,7 @@
     <string name="dashboard_catalog_trip">Trip and consumption</string>
     <string name="dashboard_catalog_other">Other sensors</string>
     <string name="dashboard_catalog_warnings">System warnings</string>
+    <string name="dashboard_catalog_errors">Check Engine errors</string>
     <string name="dashboard_catalog_indicators">Indicators</string>
     <string name="dashboard_catalog_search">Name or abbreviation</string>
     <string name="dashboard_catalog_clear">Clear search</string>

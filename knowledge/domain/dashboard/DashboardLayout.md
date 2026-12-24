@@ -4,7 +4,7 @@ The caption, value and unit resolve their own sensor even when they share a pare
 
 ## A condition and a numeric gauge can coexist
 
-An element can use a gauge for its value and a separate source for visibility and color. The indicator and system warning are mutually exclusive alternatives for that second source. Clearing the condition must preserve the numeric gauge.
+An element can use a gauge for its value and a separate source for visibility and color. The indicator, system warning and ECU error bit are mutually exclusive alternatives for that second source. A missing error bit is unbound. Zero is the crankshaft synchronization fault. Initialize active-only visibility when binding an unconditioned layer to an error, but preserve explicit state choices when switching conditions. Clearing the condition must preserve the numeric gauge.
 
 ## Sibling layers can occupy nonconsecutive slots
 
