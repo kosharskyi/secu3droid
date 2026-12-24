@@ -24,10 +24,81 @@ class FirmwareToolsScreenTest {
     @get:Rule val compose = createComposeRule()
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun selectedFileDetailsSurviveResizeAndStaySeparateFromMenu() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = FirmwareFileDetails(
+            "SECU-3_" + "long-file_".repeat(12) + ".hex", "HEX", 131072, "SECU-3 " + "X".repeat(45), "5.0",
+            storedCrc = 0, calculatedCrc = 0xEA01, options = 0x306DF7A3,
+        )
+        var state by mutableStateOf(FirmwareToolsState(file = file))
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        var replacements = 0
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                SecuComposeTheme { FirmwareToolsScreen(state, {}, { replacements++ }, {}) }
+            }
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.firmware_file_actions)).performScrollTo().performClick()
+        compose.onNodeWithTag("firmware-sheet", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.firmware_replace_file)).performClick()
+        compose.runOnIdle { assertEquals(1, replacements) }
+        compose.onNodeWithText(context.getString(R.string.firmware_replace_file)).assertDoesNotExist()
+        // The card merges the name and several actions. Tap the actual filename bounds.
+        compose.onNodeWithText(file.name, useUnmergedTree = true).performScrollTo().performTouchInput { click() }
+        compose.onNodeWithTag("firmware-sheet", useUnmergedTree = true).assertIsDisplayed()
+        compose.runOnIdle { window = DpSize(800.dp, 360.dp) }
+        for (text in listOf(
+            file.name, file.tag, context.getString(R.string.firmware_version, "5.0"),
+            context.getString(R.string.firmware_crc_stored, 0),
+            context.getString(R.string.firmware_crc_calculated, 0xEA01),
+        )) {
+            compose.onNode(hasText(text) and hasAnyAncestor(isDialog()), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithTag("firmware-capability-OBD_SUPPORT-enabled", useUnmergedTree = true).assertIsSelected()
+        compose.onNodeWithTag("firmware-capability-ATMEGA1284-enabled", useUnmergedTree = true).assertIsSelected()
+        compose.onNodeWithTag("firmware-capability-CKPS_NPLUS1-disabled", useUnmergedTree = true).assertIsNotSelected()
+        compose.onNodeWithContentDescription(context.getString(R.string.close)).performScrollTo().performClick()
+        compose.runOnIdle { state = state.copy(file = file.copy(tag = "", options = null, version = null)) }
+        compose.onNodeWithText(context.getString(R.string.firmware_information_title)).performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.firmware_unknown_layout), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.firmware_enabled_capabilities), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.firmware_disabled_capabilities), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.close)).performScrollTo().performClick()
+        compose.onNodeWithTag("firmware-sheet", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun fileErrorDoesNotHideUnsavedDumpOrLaterTransferResults() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var state by mutableStateOf(FirmwareToolsState(flash = FlashState.SaveFailed, error = R.string.firmware_invalid_file))
+        var retries = 0
+        var clears = 0
+        compose.setContent {
+            SecuComposeTheme { FirmwareToolsScreen(state, {}, {}, { clears++ }, onRetry = { retries++ }) }
+        }
+        compose.onNodeWithText(context.getString(R.string.firmware_save_failed)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.firmware_retry_hint)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.firmware_retry_save)).performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+        compose.onNodeWithText(context.getString(R.string.firmware_invalid_file)).performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(flash = FlashState.Saved) }
+        compose.onNodeWithText(context.getString(R.string.firmware_saved)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.firmware_invalid_file)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.firmware_retry_hint)).assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(flash = FlashState.ServiceFailed) }
+        compose.onNodeWithText(context.getString(R.string.firmware_service_failed)).assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(flash = FlashState.InfoFailed(FirmwareFailure.Operation)) }
+        compose.onNodeWithText(context.getString(R.string.firmware_signature_failed)).assertIsDisplayed()
+        compose.runOnIdle { state = FirmwareToolsState(flash = FlashState.SaveFailed, loading = true) }
+        compose.onNodeWithText(context.getString(R.string.firmware_clear_file)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, clears) }
+        compose.onNodeWithText(context.getString(R.string.firmware_retry_save)).performScrollTo().assertIsNotEnabled()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
     @Test fun writeProgressAndErrorsStayVisibleAcrossWindowSizes() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val ready = FirmwareToolsState(usbDeviceCount = 1, file = FirmwareFileDetails(
-            "secu3_1284.hex", "HEX", 131072, "SECU-3", "5.2", crcVerified = false))
+            "secu3_1284.hex", "HEX", 131072, "SECU-3", "5.2", storedCrc = 0, calculatedCrc = 0xEA01, options = 0x306DF7A3))
         var window by mutableStateOf(DpSize(360.dp, 800.dp))
         var state by mutableStateOf(ready)
         var writes = 0
@@ -70,28 +141,31 @@ class FirmwareToolsScreenTest {
             write.assertIsNotEnabled()
             compose.runOnIdle { state = ready }
             preserve.assertIsOff()
+            capture("ready-$name")
             write.performScrollTo().assertIsEnabled().performClick()
             compose.onNodeWithText(context.getString(R.string.firmware_write_question)).assertIsDisplayed()
             for (text in listOf(context.getString(R.string.firmware_name, "secu3_1284.hex"),
                 context.getString(R.string.firmware_version, "5.2"), context.getString(R.string.firmware_full_write))) {
-                compose.onNode(hasText(text) and hasAnyAncestor(isDialog())).performScrollTo().assertIsDisplayed()
+                compose.onNode(hasText(text) and hasAnyAncestor(isDialog()), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
             }
             compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
             write.assertIsEnabled()
             write.performClick()
             compose.onNodeWithText(context.getString(R.string.firmware_confirm_write)).assertIsDisplayed().performClick()
-            write.assertIsNotEnabled()
+            write.assertDoesNotExist()
             compose.onNodeWithContentDescription(context.getString(R.string.back)).assertDoesNotExist()
-            compose.onNodeWithText("308 / 504").assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_page_progress, 308, 504, 61)).assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_read_warning)).assertIsDisplayed()
             for (id in listOf(R.string.firmware_replace_file, R.string.firmware_clear_file,
                 R.string.firmware_boot_info, R.string.firmware_read, R.string.firmware_manual)) {
-                compose.onNodeWithText(context.getString(id)).assertIsNotEnabled()
+                compose.onNodeWithText(context.getString(id)).assertDoesNotExist()
             }
-            preserve.assertIsNotEnabled()
+            preserve.assertDoesNotExist()
+            compose.onNodeWithText("secu3_1284.hex").assertIsDisplayed()
             capture("write-$name")
             compose.runOnIdle { state = ready.copy(flash = FlashState.WriteFailed(FirmwareFailure.Operation, 308)) }
             compose.onNodeWithText(context.getString(R.string.firmware_write_partial, 308, 504)).assertIsDisplayed()
+            capture("failed-$name")
             compose.runOnIdle { state = ready.copy(flash = FlashState.WriteFailed(FirmwareFailure.Exit, 504)) }
             compose.onNodeWithText(context.getString(R.string.firmware_write_exit_failed)).assertIsDisplayed()
             compose.runOnIdle { state = ready.copy(flash = FlashState.Written) }
@@ -106,9 +180,10 @@ class FirmwareToolsScreenTest {
             compose.onNodeWithText(context.getString(R.string.firmware_full_write)).assertDoesNotExist()
             compose.onNodeWithText(context.getString(R.string.firmware_preserve_write)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_confirm_write)).performClick()
-            preserve.assertIsNotEnabled().assertIsOn()
-            write.assertIsNotEnabled()
-            compose.onNodeWithText("22 / 69").assertIsDisplayed()
+            preserve.assertDoesNotExist()
+            write.assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.firmware_preserve_mode)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_page_progress, 22, 69, 31)).assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_reading_calibrations)).assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_read_warning)).assertIsDisplayed()
             capture("preserve-$name")
@@ -154,7 +229,7 @@ class FirmwareToolsScreenTest {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("firmware-screen")) {
                         FirmwareToolsScreen(
                             FirmwareToolsState(usbDeviceCount = 1, file = FirmwareFileDetails(
-                                "secu3_1284.hex", "HEX", 131072, "SECU-3", "5.2", crcVerified = false)),
+                                "secu3_1284.hex", "HEX", 131072, "SECU-3", "5.2", storedCrc = 0, calculatedCrc = 0xEA01, options = 0x306DF7A3)),
                             {}, {}, {},
                         )
                     }
@@ -222,25 +297,26 @@ class FirmwareToolsScreenTest {
             compose.onNodeWithText(context.getString(R.string.firmware_usb_detected)).performScrollTo().assertIsDisplayed()
             read.performScrollTo().assertIsEnabled()
             compose.runOnIdle { state = state.copy(busy = true, flash = FlashState.Reading(328)) }
-            compose.onNodeWithText("328 / 512").performScrollTo().assertIsDisplayed()
-            read.assertIsNotEnabled()
-            compose.onNodeWithText(context.getString(R.string.firmware_select_file)).assertIsNotEnabled()
+            compose.onNodeWithText(context.getString(R.string.firmware_page_progress, 328, 512, 64)).assertIsDisplayed()
+            read.assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.firmware_select_file)).assertDoesNotExist()
             compose.runOnIdle { state = FirmwareToolsState(flash = FlashState.SaveFailed) }
             compose.onNodeWithText(context.getString(R.string.firmware_retry_save)).performScrollTo().assertIsEnabled()
             compose.onNodeWithText(context.getString(R.string.firmware_select_file)).performScrollTo().performClick()
             compose.runOnIdle {
                 state = FirmwareToolsState(
-                    file = FirmwareFileDetails("test.bin", "BIN", 131072, "SECU", "5.0", crcVerified = false)
+                    file = FirmwareFileDetails("test.bin", "BIN", 131072, "SECU", "5.0", storedCrc = 0, calculatedCrc = 0xEA01, options = 0x306DF7A3)
                 )
             }
             compose.onNodeWithText(context.getString(R.string.firmware_crc_recalculated)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).assertDoesNotExist()
             compose.runOnIdle {
-                state = state.copy(file = state.file?.copy(crcVerified = true))
+                state = state.copy(file = state.file?.copy(storedCrc = 0xEA01))
             }
             compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_write)).performScrollTo().assertIsNotEnabled()
-            compose.onNodeWithText(context.getString(R.string.firmware_clear_file)).performScrollTo().performClick()
+            compose.onNodeWithContentDescription(context.getString(R.string.firmware_file_actions)).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.firmware_clear_file)).performClick()
         }
         compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
         compose.runOnIdle { assertEquals(4, picks); assertEquals(1, backs) }

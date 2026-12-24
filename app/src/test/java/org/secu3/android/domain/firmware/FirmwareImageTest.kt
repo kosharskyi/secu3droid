@@ -111,7 +111,7 @@ class FirmwareImageTest {
 
     @Test
     fun preparesBinHexAndA90WithoutChangingInputOrBootSection() {
-        val source = managerImage()
+        val source = managerImage().apply { byteArrayOf(0xa3.toByte(), 0xf7.toByte(), 0x6d, 0x30).copyInto(this, 112512) }
         val original = source.copyOf()
         val hex = firmware.encodeHex(source)
         val expected = source.copyOf().also(firmware::updateCrc)
@@ -124,6 +124,9 @@ class FirmwareImageTest {
             assertEquals(131072, file.details.size)
             assertEquals("ECU test", file.details.tag)
             assertEquals("5.2", file.details.version)
+            assertEquals(0, file.details.storedCrc)
+            assertEquals(firmware.crc16(original, 0, 129022), file.details.calculatedCrc)
+            assertEquals(0x306df7a3, file.details.options)
             assertFalse(file.details.crcVerified)
             assertArrayEquals(expected, file.preparedBytes())
             assertNull(firmware.parse(bytes))
@@ -144,6 +147,8 @@ class FirmwareImageTest {
         val original = source.copyOf()
         val file = firmware.prepareForWrite(source, "changed.bin") as FirmwareFileResult.Valid
         assertFalse(file.details.crcVerified)
+        assertEquals(firmware.readU16(original, 129022), file.details.storedCrc)
+        assertEquals(firmware.readU16(expected, 129022), file.details.calculatedCrc)
         assertArrayEquals(original, source)
         source[0] = 0
         assertArrayEquals(expected, file.preparedBytes())
@@ -155,6 +160,7 @@ class FirmwareImageTest {
         val file = firmware.prepareForWrite(source, "legacy.bin") as FirmwareFileResult.Valid
         assertEquals("", file.details.tag)
         assertNull(file.details.version)
+        assertNull(file.details.options)
         assertNull(firmware.parse(file.preparedBytes()))
     }
 

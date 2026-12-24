@@ -155,10 +155,10 @@ class UsbSessionIntegrationTest {
                     activity.firmwareSession.startTransfer(context, request)
                 }
                 scenario.recreate()
-                onNodeWithText("0 / 512").assertExists()
+                onNodeWithText(context.getString(R.string.firmware_page_progress, 0, 512, 0)).assertExists()
             }
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                onNodeWithText("0 / 512").assertExists()
+                onNodeWithText(context.getString(R.string.firmware_page_progress, 0, 512, 0)).assertExists()
                 scenario.onActivity { activity ->
                     activity.onBackPressedDispatcher.onBackPressed()
                     assertEquals(FIRMWARE_TOOLS_ROUTE, activity.rootNavigationController?.currentDestination?.route)

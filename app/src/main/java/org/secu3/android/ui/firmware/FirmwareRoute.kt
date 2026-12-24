@@ -42,13 +42,20 @@ internal fun FirmwareRoute(
         extras = entry.defaultViewModelCreationExtras,
     )
     val firmware by viewModel.firmwareInfo.collectAsStateWithLifecycle()
+    FirmwareOverlay(onDismiss) {
+        FirmwareInfoSheet(firmware = firmware, onDismiss = onDismiss)
+    }
+}
+
+@Composable
+internal fun FirmwareOverlay(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     SecuComposeTheme {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)).clickable(onClick = onDismiss).testTag("firmware-overlay"), contentAlignment = Alignment.BottomCenter) {
             Column(
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().align(Alignment.BottomCenter).clickable { },
                 verticalArrangement = Arrangement.Bottom,
             ) {
-                FirmwareInfoSheet(firmware = firmware, onDismiss = onDismiss)
+                content()
             }
         }
     }

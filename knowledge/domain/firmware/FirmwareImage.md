@@ -21,3 +21,11 @@ Manager reads Intel HEX record types 00 through 03, interprets 02 as a segment a
 ## Manager preserves the data tail and translates I/O function pointers separately
 
 The selected image's little-endian size at 129020 controls the copy from the end of the ECU application. The tail includes the ECU tag and structure version. Recalculate the CRC after copying. The firmware version, build options and slot tables belong to the new code. Locate each image's code data relative to its own data boundary. When the two code-data size words match, translate the 108 plugs by their old logical slot, inversion or stub into the new function addresses. Keep the file's assignments for unmatched or absent plugs, or for all plugs when the size words differ. Leave the file's `io_info` unchanged.
+
+## Unknown layouts have no firmware option snapshot
+
+The Manager configuration word comes from the same four bytes as FWINFO options, stored little-endian at offset 112512 in the recognized layout. Keep all 32 bits when converting it to the signed packet word, including bit 31. An unknown layout must expose no options. Zero would falsely report every capability disabled.
+
+## The calculated file CRC precedes any calibration transfer
+
+The details contain the CRC stored in the source and the CRC calculated from its unmodified application bytes. A later preservation operation may change this value again after the ECU data is merged. Do not use the merged checksum to describe the selected file.

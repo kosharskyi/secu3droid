@@ -15,3 +15,7 @@ The firmware sheet is capped at 640dp and anchored to the bottom of the window. 
 The navigation dialog has a separate Android window. Device-wide Back injection intermittently left the firmware route active even after five seconds of waiting. Dispatch one key down/up pair to the window containing the overlay. Verify that Home resumes and the overlay disappears, since Home stays composed underneath the dialog while STARTED.
 
 For outside taps, measure both the overlay and the panel in the same root coordinates and convert the exposed area’s midpoint to overlay-local coordinates. A fixed corner tap cannot verify the side gutter on a wide display.
+
+## Capability chips depend only on the selected options word
+
+The connected ECU and an opened image use the same option bits and feature order. Never read the current connection to fill in a file with an unknown layout. A missing ECU packet means loading, while missing options in a selected image mean that its layout is unknown.

@@ -18,8 +18,12 @@ internal data class FirmwareFileDetails(
     val size: Int,
     val tag: String,
     val version: String?,
-    val crcVerified: Boolean,
-)
+    val storedCrc: Int,
+    val calculatedCrc: Int,
+    val options: Int?,
+) {
+    val crcVerified: Boolean get() = storedCrc == calculatedCrc
+}
 
 internal sealed interface FirmwareFileResult {
     class Valid(val details: FirmwareFileDetails, private val image: ByteArray) : FirmwareFileResult {
@@ -139,7 +143,9 @@ internal class FirmwareImage @Inject constructor() {
         } else null
         val details = FirmwareFileDetails(
             name, if (isBinary) "BIN" else "HEX", image.size, tag, version,
-            crcVerified = storedCrc == readU16(image, CRC_OFFSET),
+            storedCrc = storedCrc,
+            calculatedCrc = readU16(image, CRC_OFFSET),
+            options = if (knownLayout) config(image).toInt() else null,
         )
         return FirmwareFileResult.Valid(details, image)
     }

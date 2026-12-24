@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toDrawable
 import org.secu3.android.R
+import org.secu3.android.domain.firmware.FirmwareFileDetails
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.ui.compose.LocalSecuPalette
 import org.secu3.android.ui.compose.SecuComposeTheme
@@ -59,6 +60,36 @@ internal fun FirmwareInfoSheet(
     firmware: FirmwareInfoPacket?,
     onDismiss: () -> Unit,
 ) {
+    FirmwareSheet(onDismiss) {
+        if (firmware == null) FirmwareLoadingState()
+        else FirmwareCapabilities(firmware)
+    }
+}
+
+@Composable
+internal fun FirmwareFileInfoSheet(file: FirmwareFileDetails, onDismiss: () -> Unit) {
+    FirmwareSheet(onDismiss) {
+        Text(file.name, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.firmware_file_details, file.format, file.size))
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.firmware_crc_stored, file.storedCrc), fontFamily = FontFamily.Monospace)
+        Text(stringResource(R.string.firmware_crc_calculated, file.calculatedCrc), fontFamily = FontFamily.Monospace)
+        Text(
+            stringResource(if (file.crcVerified) R.string.firmware_crc_verified else R.string.firmware_crc_recalculated),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(16.dp))
+        if (file.options != null && file.version != null) {
+            Text(stringResource(R.string.firmware_version, file.version), style = MaterialTheme.typography.titleMedium)
+            FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options))
+        } else {
+            Text(stringResource(R.string.firmware_unknown_layout), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun FirmwareSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     SecuComposeTheme {
         val maxSheetHeight = with(LocalDensity.current) {
             LocalWindowInfo.current.containerSize.height.toDp() * 0.9f
@@ -84,68 +115,67 @@ internal fun FirmwareInfoSheet(
                 FirmwareHeader(onDismiss = onDismiss)
                 Spacer(modifier = Modifier.height(4.dp))
 
-                if (firmware == null) {
-                    FirmwareLoadingState()
-                    return@Column
-                }
-
-                Text(
-                    text = firmware.tag.ifBlank { stringResource(R.string.firmware_unknown_value) },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = FontFamily.Monospace,
-                )
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                val capabilities = with(firmware) {
-                    listOf(
-                        FirmwareCapability("OBD_SUPPORT", isObdSupported),
-                        FirmwareCapability("ATMEGA1284", isATMEGA1284),
-                        FirmwareCapability("SPLIT_ANGLE", isSplitAngle),
-                        FirmwareCapability("TPIC8101", isTPIC8101),
-                        FirmwareCapability("CAM_SYNC", isCamSyncSupported),
-                        FirmwareCapability("DWELL_CONTROL", isDwellControlSupported),
-                        FirmwareCapability("COOLINGFAN_PWM", isCoolingFanPwmEnabled),
-                        FirmwareCapability("REALTIME_TABLES", isRealTimeTablesEnabled),
-                        FirmwareCapability("ICCAVR_COMPILER", isIccAvrCompiler),
-                        FirmwareCapability("AVRGCC_COMPILER", isAvrGccCompiler),
-                        FirmwareCapability("DEBUG_VARIABLES", isDebugVariablesEnabled),
-                        FirmwareCapability("PHASE_SENSOR", isPhaseSensorEnabled),
-                        FirmwareCapability("PHASED_IGNITION", isPhasedIgnitionEnabled),
-                        FirmwareCapability("FUEL_PUMP", isFuelPumpEnabled),
-                        FirmwareCapability("THERMISTOR_CS", isThermistorCsEnabled),
-                        FirmwareCapability("SECU3T_COMPAT", isSecu3T),
-                        FirmwareCapability("DIAGNOSTICS", isDiagnosticsEnabled),
-                        FirmwareCapability("HALL_OUTPUT", isHallOutputEnabled),
-                        FirmwareCapability("REV9_BOARD", isRev9Board),
-                        FirmwareCapability("STROBOSCOPE", isStroboscopeEnabled),
-                        FirmwareCapability("SM_CONTROL", isSmControlEnabled),
-                        FirmwareCapability("HALL_SYNC", isHallSyncEnabled),
-                        FirmwareCapability("CKPS_2CHIGN", isCkps2ChignEnabled),
-                        FirmwareCapability("FUEL_INJECTION", isFuelInjectEnabled),
-                        FirmwareCapability("GAS_DOSE", isGdControlEnabled),
-                        FirmwareCapability("CARB_AFR", isCarbAfrEnabled),
-                        FirmwareCapability("CKPS_NPLUS1", isCkpsNplus1Enabled),
-                    )
-                }
-                CapabilitySection(
-                    title = stringResource(R.string.firmware_enabled_capabilities),
-                    capabilities = capabilities.filter { it.enabled },
-                    enabled = true,
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                CapabilitySection(
-                    title = stringResource(R.string.firmware_disabled_capabilities),
-                    capabilities = capabilities.filterNot { it.enabled },
-                    enabled = false,
-                )
-
+                content()
             }
         }
     }
+}
+
+@Composable
+private fun FirmwareCapabilities(firmware: FirmwareInfoPacket) {
+    Text(
+        text = firmware.tag.ifBlank { stringResource(R.string.firmware_unknown_value) },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+        fontFamily = FontFamily.Monospace,
+    )
+
+    Spacer(modifier = Modifier.height(22.dp))
+
+    val capabilities = with(firmware) {
+        listOf(
+            FirmwareCapability("OBD_SUPPORT", isObdSupported),
+            FirmwareCapability("ATMEGA1284", isATMEGA1284),
+            FirmwareCapability("SPLIT_ANGLE", isSplitAngle),
+            FirmwareCapability("TPIC8101", isTPIC8101),
+            FirmwareCapability("CAM_SYNC", isCamSyncSupported),
+            FirmwareCapability("DWELL_CONTROL", isDwellControlSupported),
+            FirmwareCapability("COOLINGFAN_PWM", isCoolingFanPwmEnabled),
+            FirmwareCapability("REALTIME_TABLES", isRealTimeTablesEnabled),
+            FirmwareCapability("ICCAVR_COMPILER", isIccAvrCompiler),
+            FirmwareCapability("AVRGCC_COMPILER", isAvrGccCompiler),
+            FirmwareCapability("DEBUG_VARIABLES", isDebugVariablesEnabled),
+            FirmwareCapability("PHASE_SENSOR", isPhaseSensorEnabled),
+            FirmwareCapability("PHASED_IGNITION", isPhasedIgnitionEnabled),
+            FirmwareCapability("FUEL_PUMP", isFuelPumpEnabled),
+            FirmwareCapability("THERMISTOR_CS", isThermistorCsEnabled),
+            FirmwareCapability("SECU3T_COMPAT", isSecu3T),
+            FirmwareCapability("DIAGNOSTICS", isDiagnosticsEnabled),
+            FirmwareCapability("HALL_OUTPUT", isHallOutputEnabled),
+            FirmwareCapability("REV9_BOARD", isRev9Board),
+            FirmwareCapability("STROBOSCOPE", isStroboscopeEnabled),
+            FirmwareCapability("SM_CONTROL", isSmControlEnabled),
+            FirmwareCapability("HALL_SYNC", isHallSyncEnabled),
+            FirmwareCapability("CKPS_2CHIGN", isCkps2ChignEnabled),
+            FirmwareCapability("FUEL_INJECTION", isFuelInjectEnabled),
+            FirmwareCapability("GAS_DOSE", isGdControlEnabled),
+            FirmwareCapability("CARB_AFR", isCarbAfrEnabled),
+            FirmwareCapability("CKPS_NPLUS1", isCkpsNplus1Enabled),
+        )
+    }
+    CapabilitySection(
+        title = stringResource(R.string.firmware_enabled_capabilities),
+        capabilities = capabilities.filter { it.enabled },
+        enabled = true,
+    )
+
+    Spacer(modifier = Modifier.height(20.dp))
+
+    CapabilitySection(
+        title = stringResource(R.string.firmware_disabled_capabilities),
+        capabilities = capabilities.filterNot { it.enabled },
+        enabled = false,
+    )
 }
 
 @Composable
