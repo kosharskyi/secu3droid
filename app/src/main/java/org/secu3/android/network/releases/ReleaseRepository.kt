@@ -25,6 +25,12 @@
 
 package org.secu3.android.network.releases
 
+import com.google.gson.Gson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import android.app.DownloadManager
 import android.os.Environment
 import androidx.core.net.toUri
@@ -60,8 +66,21 @@ class ReleaseRepository internal constructor(
 
     private val checkMutex = Mutex()
 
-    suspend fun getNewRelease(): GitHubRelease? = checkMutex.withLock {
-        if (!isDebugBuild && !appPrefs.lastAppVersionCheck.first().isBefore(currentDate())) return@withLock null
+    private val gson = Gson()
+    private val installed = Version.parse("v" + if (isDebugBuild) versionName.substringBefore("-") else versionName)
+
+    val availableRelease = appPrefs.releaseJson.distinctUntilChanged().map { json ->
+        json?.let(::decodeAvailable)
+    }.flowOn(Dispatchers.Default)
+
+    private fun decodeAvailable(json: String): GitHubRelease? = runCatching {
+        gson.fromJson(json, GitHubRelease::class.java).takeIf { Version.parse(it.tagName) > installed }
+    }.getOrNull()
+
+    suspend fun refresh() = checkMutex.withLock {
+        val cached = appPrefs.releaseJson.first()
+        if (cached != null && decodeAvailable(cached) == null) appPrefs.saveRelease(null)
+        if (!isDebugBuild && !appPrefs.lastAppVersionCheck.first().isBefore(currentDate())) return@withLock
 
         val release = try {
             apiService.getLatestRelease().toResult().getOrNull()
@@ -69,35 +88,41 @@ class ReleaseRepository internal constructor(
             throw cancelled
         } catch (e: Exception) {
             null
-        } ?: return@withLock null
+        } ?: return@withLock
 
-        appPrefs.setLastAppVersionCheck(currentDate())
-
-        try {
-            val remoteVersion = Version.parse(release.tagName)
-            val checkedVersionName = if (isDebugBuild) versionName.split("-")[0] else versionName
-            val localVersion = Version.parse("v$checkedVersionName")
-            release.takeIf { remoteVersion > localVersion }
-        } catch (e: Exception) {
-            null
+        val remote = runCatching { Version.parse(release.tagName) }.getOrNull()
+        when {
+            remote == null -> appPrefs.setLastAppVersionCheck(currentDate())
+            remote > installed -> appPrefs.saveRelease(gson.toJson(release), currentDate())
+            else -> appPrefs.saveRelease(null, currentDate())
         }
     }
 
-    fun downloadReleaseFile(release: GitHubRelease) {
-        val asset = findReleaseApkAsset(release) ?: return
+    suspend fun pendingBannerTag(): String? {
+        val tag = availableRelease.first()?.tagName ?: return null
+        return tag.takeUnless { it == appPrefs.lastShownTag.first() }
+    }
 
-        val uri = asset.browserDownloadUrl.toUri()
+    suspend fun markShown(tag: String) = appPrefs.markReleaseShown(tag)
 
-        val request = DownloadManager.Request(uri).apply {
-            setTitle(asset.name)
-            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, asset.name)
+    suspend fun downloadReleaseFile(release: GitHubRelease): Boolean = withContext(Dispatchers.IO) {
+        val asset = findReleaseApkAsset(release) ?: return@withContext false
+        try {
+            val request = DownloadManager.Request(asset.browserDownloadUrl.toUri()).apply {
+                setTitle(asset.name)
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, asset.name)
+            }
+            downloadManager.enqueue(request) > 0
+        } catch (e: RuntimeException) {
+            false
         }
-        downloadManager.enqueue(request)
     }
 
     internal fun findReleaseApkAsset(release: GitHubRelease): Asset? {
         val expectedAssetName = "Secu3Droid-${release.tagName}.apk"
-        return release.assets.firstOrNull { it.name == expectedAssetName }
+        return release.assets?.firstOrNull {
+            it?.name == expectedAssetName && !it.browserDownloadUrl.isNullOrBlank()
+        }
     }
 }

@@ -6,7 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import org.secu3.android.connection.ConnectionState
 import org.secu3.android.connection.Connected
@@ -18,7 +19,6 @@ import org.secu3.android.connection.UsbAwaitingEcu
 import org.secu3.android.connection.UsbReconnecting
 import org.secu3.android.connection.UsbReconnectingAwaitingEcu
 import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.network.models.GitHubRelease
 import org.secu3.android.R
 import org.secu3.android.network.releases.ReleaseRepository
 import org.secu3.android.ui.messages.UiMessageDuration
@@ -35,7 +35,6 @@ class HomeViewModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
     private val _returnToStart = MutableStateFlow(false)
     val returnToStart = _returnToStart.asStateFlow()
-    private var release: GitHubRelease? = null
     val firmwareInfo = manager.firmwareInfo
     val isConnectionRunning get() = manager.isConnectionRunning
     val isUsbSessionLocked get() = manager.isUsbReady
@@ -55,18 +54,14 @@ class HomeViewModel @Inject constructor(
                 )
             }
         }
-        viewModelScope.launch {
-            try {
-                release = repository.getNewRelease()
-                val item = release
-                if (item != null) _uiState.value = _uiState.value.copy(
-                    dialog = HomeDialog.RELEASE, releaseName = item.displayName,
-                )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: IOException) {
-                uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
+        releaseTask {
+            repository.availableRelease.collect { release ->
+                _uiState.value = _uiState.value.copy(releaseTag = release?.tagName)
             }
+        }
+        releaseTask {
+            withContext(Dispatchers.IO) { repository.refresh() }
+            _uiState.value = _uiState.value.copy(releaseChecked = true)
         }
         viewModelScope.launch {
             manager.firmwareInfo.collect { firmware ->
@@ -88,15 +83,25 @@ class HomeViewModel @Inject constructor(
         _returnToStart.value = false
     }
     fun requestDiagnostics() { _uiState.value = _uiState.value.copy(dialog = HomeDialog.DIAGNOSTICS) }
-    fun requestReleasePermissionRationale() { _uiState.value = _uiState.value.copy(dialog = HomeDialog.RELEASE_PERMISSION_RATIONALE) }
-    fun pendingRelease() = release
-    private val releasePermissionFlow = PendingReleasePermissionFlow()
-    fun beginReleasePermission(item: GitHubRelease) { releasePermissionFlow.begin(item) }
-    fun completeReleasePermission(granted: Boolean) {
-        releasePermissionFlow.complete(granted)?.let(::downloadRelease)
+
+    suspend fun pendingBannerTag(): String? = try {
+        repository.pendingBannerTag()
+    } catch (_: IOException) {
+        uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
+        null
     }
-    fun cancelReleasePermission() { releasePermissionFlow.cancel() }
-    fun downloadRelease(item: GitHubRelease) { repository.downloadReleaseFile(item) }
+
+    fun markShown(tag: String) = releaseTask { repository.markShown(tag) }
+
+    private fun releaseTask(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (_: IOException) {
+                uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
+            }
+        }
+    }
 }
 
 data class HomeUiState(
@@ -104,5 +109,6 @@ data class HomeUiState(
     val usbSessionLocked: Boolean = false,
     val firmwareAvailable: Boolean = false,
     val dialog: HomeDialog? = null,
-    val releaseName: String? = null,
+    val releaseTag: String? = null,
+    val releaseChecked: Boolean = false,
 )

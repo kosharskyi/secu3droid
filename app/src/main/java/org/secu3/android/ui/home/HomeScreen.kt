@@ -25,26 +25,22 @@
 
 package org.secu3.android.ui.home
 
-import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -53,21 +49,17 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.Image
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -97,7 +89,8 @@ data class HomeScreenState(
     val connectionRunning: Boolean = false,
     val usbSessionLocked: Boolean = false,
     val dialog: HomeDialog? = null,
-    val releaseMessage: String? = null,
+    val releaseTag: String? = null,
+    val showBanner: Boolean = false,
 )
 
 data class HomeScreenActions(
@@ -114,14 +107,13 @@ data class HomeScreenActions(
     val onExitConfirmed: () -> Unit = {},
     val onDiagnosticsRequested: () -> Unit = {},
     val onDialogDismissed: () -> Unit = {},
-    val onPermissionRationaleConfirmed: () -> Unit = {},
-    val onPermissionRationaleCancelled: () -> Unit = {},
     val onDiagnosticsConfirmed: () -> Unit = {},
-    val onDownloadRelease: () -> Unit = {},
-    val onReleaseNotes: () -> Unit = {},
+    val onAppUpdate: () -> Unit = {},
+    val onBannerShown: (String) -> Unit = {},
+    val onBannerDismissed: () -> Unit = {},
 )
 
-enum class HomeDialog { EXIT, DIAGNOSTICS, RELEASE, RELEASE_PERMISSION_RATIONALE }
+enum class HomeDialog { EXIT, DIAGNOSTICS }
 
 private data class HomeMenuItem(
     @StringRes val label: Int,
@@ -139,10 +131,6 @@ fun HomeScreen(
     contentInsets: WindowInsets = WindowInsets.safeDrawing,
 ) {
     val dialog = state.dialog
-    val releaseTitle = stringResource(R.string.new_version_available)
-    val downloadReleaseLabel = stringResource(R.string.download)
-    val releaseNotesLabel = stringResource(R.string.what_s_new)
-    val remindReleaseLabel = stringResource(R.string.remind_me_later)
     val menuItems = listOf(
         HomeMenuItem(R.string.menu_dashboard, R.drawable.ic_dashboard, "dashboard", actions.onDashboard),
         HomeMenuItem(R.string.sensors, R.drawable.ic_sensors, "sensors", actions.onSensors),
@@ -163,8 +151,14 @@ fun HomeScreen(
                 ) {
                     Icon(painterResource(R.drawable.ic_logout), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                     Text(stringResource(R.string.exit), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 8.dp))
-                } else {
-                    Box(Modifier.weight(1f))
+                }
+                Spacer(Modifier.weight(1f))
+                if (state.releaseTag != null) {
+                    IconButton(actions.onAppUpdate, Modifier.testTag("update-indicator")) {
+                        BadgedBox(badge = { Badge() }) {
+                            Icon(painterResource(R.drawable.ic_download), stringResource(R.string.app_update_available))
+                        }
+                    }
                 }
                 val statusDescription = when (state.connectionStatus) {
                     Connected -> stringResource(
@@ -239,6 +233,13 @@ fun HomeScreen(
             }
             }
           }
+          state.releaseTag?.let { tag ->
+              AppUpdateBanner(
+                  tag, state.showBanner && dialog == null,
+                  actions.onBannerShown, actions.onBannerDismissed, actions.onAppUpdate,
+                  Modifier.align(Alignment.TopCenter).windowInsetsPadding(contentInsets),
+              )
+          }
           when (dialog) {
         HomeDialog.EXIT -> ConfirmationDialog(
             title = R.string.disconnect_device,
@@ -252,64 +253,6 @@ fun HomeScreen(
             onConfirm = { actions.onDialogDismissed(); actions.onDiagnosticsConfirmed() },
             onCancel = actions.onDialogDismissed,
             onDismiss = actions.onDialogDismissed,
-        )
-        HomeDialog.RELEASE -> AlertDialog(onDismissRequest = actions.onDialogDismissed,
-            modifier = Modifier.testTag("release_dialog"),
-            title = {
-                Text(
-                    releaseTitle,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Start,
-                )
-            },
-            text = {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 300.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        state.releaseMessage.orEmpty(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextButton(
-                        onClick = { actions.onDialogDismissed(); actions.onReleaseNotes() },
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("release-notes-button"),
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
-                    ) {
-                        Text(
-                            releaseNotesLabel,
-                            modifier = Modifier.testTag("release-notes-label"),
-                            textAlign = TextAlign.Start,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { actions.onDialogDismissed(); actions.onDownloadRelease() },
-                    modifier = Modifier.testTag("release-download-button"),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(downloadReleaseLabel)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = actions.onDialogDismissed,
-                    modifier = Modifier.testTag("release-remind-button"),
-                ) {
-                    Text(remindReleaseLabel)
-                }
-            },
-        )
-        HomeDialog.RELEASE_PERMISSION_RATIONALE -> ConfirmationDialog(
-            title = R.string.download_manager_permission_rationale_title,
-            message = R.string.download_manager_permission_rationale_message,
-            onConfirm = actions.onPermissionRationaleConfirmed,
-            onCancel = actions.onPermissionRationaleCancelled,
         )
         null -> Unit
           }

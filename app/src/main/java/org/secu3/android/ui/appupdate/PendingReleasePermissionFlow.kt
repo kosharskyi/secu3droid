@@ -1,4 +1,4 @@
-package org.secu3.android.ui.home
+package org.secu3.android.ui.appupdate
 
 import org.secu3.android.network.models.GitHubRelease
 

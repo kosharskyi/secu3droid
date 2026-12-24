@@ -41,6 +41,23 @@ class AppPrefs @Inject constructor(
 ) {
     private val lastAppVersionCheckKey = stringPreferencesKey(LAST_APP_VERSION_CHECK_KEY)
 
+    private val releaseKey = stringPreferencesKey("available_app_release")
+    private val shownTagKey = stringPreferencesKey("last_shown_app_release_tag")
+
+    val releaseJson = dataStore.data.map { it[releaseKey] }
+    val lastShownTag = dataStore.data.map { it[shownTagKey] }
+
+    suspend fun saveRelease(json: String?, checkedOn: LocalDate? = null) {
+        dataStore.edit {
+            if (json == null) it.remove(releaseKey) else it[releaseKey] = json
+            if (checkedOn != null) it[lastAppVersionCheckKey] = checkedOn.toString()
+        }
+    }
+
+    suspend fun markReleaseShown(tag: String) {
+        dataStore.edit { it[shownTagKey] = tag }
+    }
+
     val lastAppVersionCheck: Flow<LocalDate> = dataStore.data.map { preferences ->
         preferences[lastAppVersionCheckKey]?.let(LocalDate::parse) ?: LocalDate.of(2000, 1, 1)
     }

@@ -189,13 +189,14 @@ class PreferencesFailureTest {
         try {
             val initialDate = prefs.lastAppVersionCheck.first()
             storage.failWrites = true
-            val failure = runCatching { repository.getNewRelease() }.exceptionOrNull()
+            val failure = runCatching { repository.refresh() }.exceptionOrNull()
             assertTrue(failure is IOException)
             assertEquals("Preference write failed", failure?.message)
             assertEquals(initialDate, prefs.lastAppVersionCheck.first())
 
             api.failRequest = true
-            assertNull(repository.getNewRelease())
+            repository.refresh()
+            assertNull(repository.availableRelease.first())
         } finally {
             fixture.close()
         }

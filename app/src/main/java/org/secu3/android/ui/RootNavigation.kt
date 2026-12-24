@@ -31,6 +31,7 @@ import androidx.navigation.compose.dialog
 import org.secu3.android.ui.start.StartRoute
 import org.secu3.android.ui.start.ConnectionEntryEffect
 import org.secu3.android.ui.home.HomeRoute
+import org.secu3.android.ui.appupdate.AppUpdateRoute
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.navigation
@@ -82,6 +83,7 @@ import org.secu3.android.ui.diagnostics.DiagnosticAdditionalDialogContent
 
 internal const val FIRMWARE_TOOLS_ROUTE = "firmware-tools"
 internal const val START_ROUTE = "start"
+internal const val APP_UPDATE_ROUTE = "app_update"
 internal const val HOME_ROUTE = "home"
 internal const val PARAMETERS_ROUTE = "parameters"
 internal const val PARAMETER_SETTINGS_ROUTE = "parameter-settings"
@@ -153,6 +155,7 @@ internal fun RootNavigation(activity: MainActivity) {
         val screen = when (currentEntry?.destination?.route) {
             FIRMWARE_TOOLS_ROUTE -> "firmware_tools"
             START_ROUTE -> "start"
+            APP_UPDATE_ROUTE -> "app_update"
             HOME_ROUTE -> "home"
             PARAMETERS_ROUTE -> "parameters"
             PARAMETER_SETTINGS_ROUTE -> "parameter_settings"
@@ -211,6 +214,7 @@ internal fun RootNavigation(activity: MainActivity) {
             composable(HOME_ROUTE) { entry ->
                 HomeRoute(
                     entry, activity, activeRoute = currentEntry?.destination?.route,
+                    onAppUpdate = { navController.navigate(APP_UPDATE_ROUTE) { launchSingleTop = true } },
                     onStart = { activity.openStart() },
                     onDashboard = { activity.openDashboard() },
                     onSensors = { activity.openSensors() },
@@ -221,6 +225,9 @@ internal fun RootNavigation(activity: MainActivity) {
                     onFirmware = { activity.openFirmware() },
                     onDiagnostics = { activity.openDiagnostics() },
                 )
+            }
+            composable(APP_UPDATE_ROUTE) { entry ->
+                AppUpdateRoute(entry, activity, onBack = { navController.popBackStack() })
             }
             composable(PARAMETERS_ROUTE) { entry ->
                 ParametersRoute(

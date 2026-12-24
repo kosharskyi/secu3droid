@@ -154,6 +154,7 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.gson)
+    implementation(libs.commonmark)
 
     implementation(platform(libs.compose.bom))
     androidTestImplementation(platform(libs.compose.bom))

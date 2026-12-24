@@ -27,7 +27,8 @@ package org.secu3.android.ui.home
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.os.SystemClock
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -152,127 +153,57 @@ class HomeScreenTest {
         compose.onNodeWithText(context.getString(R.string.diagnostics_not_supported_title)).assertDoesNotExist()
     }
 
-    @Test fun releaseDialogOffersDownloadNotesAndRemindChoices() {
-        val choices = mutableListOf<String>()
-        var screen by mutableStateOf(HomeScreenState(dialog = HomeDialog.RELEASE, releaseMessage = "Release v1"))
-        compose.setContent { HomeScreen(screen, HomeScreenActions(onDialogDismissed = { screen = screen.copy(dialog = null) }, onDownloadRelease = { choices += "download" }, onReleaseNotes = { choices += "notes" })) }
-        compose.onNodeWithText("Release v1").assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.download)).performClick()
-        compose.runOnIdle { screen = screen.copy(dialog = HomeDialog.RELEASE) }
-        compose.onNodeWithText(context.getString(R.string.what_s_new)).performClick()
-        compose.runOnIdle { screen = screen.copy(dialog = HomeDialog.RELEASE) }
-        compose.onNodeWithText(context.getString(R.string.remind_me_later)).performClick()
-        compose.onNodeWithText(context.getString(R.string.new_version_available)).assertDoesNotExist()
-        assertEquals(listOf("download", "notes"), choices)
-    }
-
-    @Test fun releaseDialogUsesScrollableBodyAndStandardFooterActions() {
+    @Test fun updateBannerOpensDetailsAndIndicatorSurvivesDismissal() {
+        var opens = 0
+        var shown = 0
+        var state by mutableStateOf(HomeScreenState(releaseTag = "v2.0.0", showBanner = true))
         compose.setContent {
-            HomeScreen(
-                HomeScreenState(dialog = HomeDialog.RELEASE, releaseMessage = "Release v1"),
-                HomeScreenActions(),
-            )
+            HomeScreen(state, HomeScreenActions(
+                onAppUpdate = { opens++ },
+                onBannerShown = { shown++ },
+                onBannerDismissed = { state = state.copy(showBanner = false) },
+            ))
         }
-
-        val message = compose.onNodeWithText("Release v1").fetchSemanticsNode().boundsInRoot
-        val notes = compose.onNodeWithTag("release-notes-button").fetchSemanticsNode().boundsInRoot
-        val notesLabel = compose.onNodeWithTag("release-notes-label", useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        val remind = compose.onNodeWithTag("release-remind-button").fetchSemanticsNode().boundsInRoot
-        val download = compose.onNodeWithTag("release-download-button").fetchSemanticsNode().boundsInRoot
-        val dialog = compose.onNodeWithTag("release_dialog").fetchSemanticsNode().boundsInRoot
-        assertTrue("What's new follows the release message in the body", notes.top >= message.bottom)
-        assertEquals("What's new label aligns with the message", message.left, notesLabel.left, 0.5f)
-        assertTrue("What's new keeps a 48dp touch target", notes.height >= with(compose.density) { 48.dp.toPx() })
-        assertTrue("Footer actions follow the body", remind.top > notes.top)
-        assertEquals(
-            "Footer actions share one row",
-            (remind.top + remind.bottom) / 2f,
-            (download.top + download.bottom) / 2f,
-            0.5f,
-        )
-        assertTrue("Remind me later precedes Download in the footer", remind.left < download.left)
-        assertTrue("Download stays compact in the footer", download.width < dialog.width)
-        compose.onNodeWithTag("release_dialog").assertIsDisplayed()
-    }
-
-    @Test fun releaseDialogCapturesUkrainianLightAndDarkAppearances() {
-        val ukrainianConfiguration = Configuration(context.resources.configuration).apply {
-            setLocale(Locale.forLanguageTag("uk"))
-        }
-        val ukrainianContext = context.createConfigurationContext(ukrainianConfiguration)
-        var darkTheme by mutableStateOf(false)
-        compose.setContent {
-            CompositionLocalProvider(
-                LocalConfiguration provides ukrainianConfiguration,
-                LocalContext provides ukrainianContext,
-            ) {
-                SecuComposeTheme(darkTheme = darkTheme) {
-                    HomeScreen(
-                        HomeScreenState(
-                            dialog = HomeDialog.RELEASE,
-                            releaseMessage = ukrainianContext.getString(
-                                R.string.the_version_is_available_do_you_want_to_download,
-                                "1.2.3",
-                            ),
-                        ),
-                        HomeScreenActions(),
-                    )
-                }
+        compose.onNodeWithTag("update-banner").assertIsDisplayed()
+        InstrumentationRegistry.getArguments().getString("updateScreenshot")?.let { name ->
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            File(context.getExternalFilesDir(null), "$name-banner.png").outputStream().use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
         }
-        compose.onNodeWithTag("release-download-button")
-            .assertIsDisplayed()
-        compose.onNodeWithText(ukrainianContext.getString(R.string.download))
-            .assertIsDisplayed()
-        captureReleaseDialog("compact-release-dialog-light-uk.png")
-        compose.runOnIdle { darkTheme = true }
-        compose.waitForIdle()
-        captureReleaseDialog("compact-release-dialog-dark-uk.png")
+        compose.onNodeWithTag("update-banner").performClick()
+        compose.onNodeWithTag("update-details").performClick()
+        compose.onNodeWithTag("update-dismiss").performClick()
+        compose.onNodeWithTag("update-banner").assertDoesNotExist()
+        compose.onNodeWithTag("update-indicator").assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(3, opens)
+            assertEquals(1, shown)
+        }
     }
 
-    @Test fun longReleaseMessageCanScrollToRemindAction() {
-        val configuration = Configuration(context.resources.configuration).apply { fontScale = 1.6f }
-        val largeFontDensity = Density(compose.density.density, fontScale = 1.6f)
-        val releaseMessage = ("Long release notes describe compatibility, fixes, and installation details.\n\n").repeat(40)
-        val calls = mutableListOf<String>()
-        val screen = HomeScreenState(dialog = HomeDialog.RELEASE, releaseMessage = releaseMessage)
+    @Test fun updateWaitsForDialogAndCanBeSwipedAway() {
+        var state by mutableStateOf(HomeScreenState(dialog = HomeDialog.EXIT, releaseTag = "v2.0", showBanner = true))
         compose.setContent {
-            CompositionLocalProvider(
-                LocalConfiguration provides configuration,
-                LocalDensity provides largeFontDensity,
-            ) {
-                HomeScreen(screen, HomeScreenActions(
-                    onDialogDismissed = { calls += "dismiss" },
-                    onDownloadRelease = { calls += "download" },
-                    onReleaseNotes = { calls += "notes" },
-                ))
-            }
+            HomeScreen(state, HomeScreenActions(onBannerDismissed = { state = state.copy(showBanner = false) }))
         }
+        compose.onNodeWithTag("update-banner").assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(dialog = null) }
+        compose.onNodeWithTag("update-banner").assertIsDisplayed().performTouchInput { swipeUp() }
+        compose.onNodeWithTag("update-banner").assertDoesNotExist()
+        compose.onNodeWithTag("update-indicator").assertIsDisplayed()
+    }
 
-        compose.onNodeWithTag("release-remind-button").assertIsDisplayed()
-        compose.onNodeWithTag("release-download-button").assertIsDisplayed()
-        val remindBoundsBeforeScroll = compose.onNodeWithTag("release-remind-button").fetchSemanticsNode().boundsInRoot
-        val downloadBoundsBeforeScroll = compose.onNodeWithTag("release-download-button").fetchSemanticsNode().boundsInRoot
-        compose.onNodeWithTag("release-notes-button")
-            .performScrollTo()
-            .assertIsDisplayed()
-        compose.onNodeWithTag("release-remind-button").assertIsDisplayed()
-        compose.onNodeWithTag("release-download-button").assertIsDisplayed()
-        assertEquals(
-            "Remind stays in the footer when the message scrolls",
-            remindBoundsBeforeScroll.top,
-            compose.onNodeWithTag("release-remind-button").fetchSemanticsNode().boundsInRoot.top,
-            0.5f,
-        )
-        assertEquals(
-            "Download stays in the footer when the message scrolls",
-            downloadBoundsBeforeScroll.top,
-            compose.onNodeWithTag("release-download-button").fetchSemanticsNode().boundsInRoot.top,
-            0.5f,
-        )
-        compose.onNodeWithTag("release-notes-button").performClick()
-        assertEquals(listOf("dismiss", "notes"), calls)
+    @Test fun updateTimeoutLeavesHomeAccessible() {
+        var visible by mutableStateOf(true)
+        compose.setContent {
+            HomeScreen(HomeScreenState(releaseTag = "v2.0", showBanner = visible),
+                HomeScreenActions(onBannerDismissed = { visible = false }))
+        }
+        compose.onNodeWithTag("update-banner").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(11_000)
+        compose.onNodeWithTag("update-banner").assertDoesNotExist()
+        compose.onNodeWithTag("home-ecu-status", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun layoutUsesGridForPortraitAndTabletAndScrollingColumnsForLandscape() {
@@ -559,17 +490,6 @@ class HomeScreenTest {
     private fun captureDesignScreenshot(fileName: String) {
         if (InstrumentationRegistry.getArguments().getString("captureDesignScreenshots") != "true") return
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        val outputDirectory = context.getExternalFilesDir(null) ?: context.cacheDir
-        File(outputDirectory, fileName).outputStream().use { output ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
-        }
-    }
-
-    private fun captureReleaseDialog(fileName: String) {
-        if (InstrumentationRegistry.getArguments().getString("captureDesignScreenshots") != "true") return
-        compose.waitForIdle()
-        SystemClock.sleep(600)
-        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val outputDirectory = context.getExternalFilesDir(null) ?: context.cacheDir
         File(outputDirectory, fileName).outputStream().use { output ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)

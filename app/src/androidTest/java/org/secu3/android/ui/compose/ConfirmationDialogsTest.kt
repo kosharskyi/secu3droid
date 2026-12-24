@@ -16,7 +16,7 @@ import org.junit.Test
 import org.secu3.android.R
 import org.secu3.android.network.models.Author
 import org.secu3.android.network.models.GitHubRelease
-import org.secu3.android.ui.home.PendingReleasePermissionFlow
+import org.secu3.android.ui.appupdate.PendingReleasePermissionFlow
 
 class ConfirmationDialogsTest {
     @get:Rule val compose = createComposeRule()

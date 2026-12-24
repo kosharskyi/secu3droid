@@ -12,13 +12,9 @@ Tablet tiles keep the full localized label and grow with the current font scale;
 
 The check-engine vector is also a dashboard lamp, where its untinted version is white. Tint every menu vector from the card foreground. Use `onSurface` in light appearance and the softer `onSurfaceVariant` in dark appearance for both icons and labels; keep the card fill on `surface` in both modes.
 
-## Release notes stay in the body while release choices use the standard footer
+## Banner eligibility must be checked on return to Home
 
-The release dialog's server-provided message can be long. Keep the message and “What's new” action together in the independently scrollable body; keep “Remind me later” and “Download” in AlertDialog's standard footer so the two decisions remain adjacent, with the primary action last. Material 3's standard AlertDialog adapts the footer when its labels do not fit on one row.
-
-## The release-notes label aligns without shrinking its touch target
-
-The “What's new” TextButton stays intrinsic width and at least 48 dp tall. Zero horizontal content padding lets its label start at the release message's leading edge without expanding the action across the body or reducing its touch target.
+The toolbar may already show a cached release while the daily request is in flight. Wait for the check to finish before choosing the banner tag. Read it again on resume because the details screen can display a newer release during that request. A deferred banner under a dialog has not been seen. A completed entrance, explicit dismissal during entrance, or opening the details counts as seen. None of these clears the toolbar indicator.
 
 ## The ECU toolbar icon keeps its firmware action description
 

@@ -28,10 +28,11 @@ package org.secu3.android.network.models
 import com.google.gson.annotations.SerializedName
 
 data class GitHubRelease(
+    @SerializedName("url")
     val url: String,
 
     @SerializedName("html_url")
-    val htmlUrl: String,
+    val htmlUrl: String?,
 
     @SerializedName("assets_url")
     val assetsUrl: String,
@@ -61,7 +62,7 @@ data class GitHubRelease(
     val name: String?,
 
     @SerializedName("body")
-    val body: String,
+    val body: String?,
 
     @SerializedName("draft")
     val draft: Boolean,
@@ -73,13 +74,13 @@ data class GitHubRelease(
     val createdAt: String,
 
     @SerializedName("published_at")
-    val publishedAt: String,
+    val publishedAt: String?,
 
     @SerializedName("author")
     val author: Author,
 
     @SerializedName("assets")
-    val assets: List<Asset>
+    val assets: List<Asset?>?
 ) {
     val displayName: String
         get() = name?.takeIf { it.isNotBlank() } ?: tagName

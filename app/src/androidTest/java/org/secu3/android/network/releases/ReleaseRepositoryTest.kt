@@ -3,6 +3,9 @@ package org.secu3.android.network.releases
 import android.app.DownloadManager
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.lifecycle.ViewModelStore
+import org.secu3.android.ui.appupdate.AppUpdateViewModel
+import org.secu3.android.ui.messages.UiMessageQueue
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
@@ -112,9 +115,11 @@ class ReleaseRepositoryTest {
         val today = LocalDate.of(2026, 10, 28)
         val repository = repository(api, debug = false, today = { today })
 
-        assertEquals("v999.0.0", repository.getNewRelease()?.tagName)
+        repository.refresh()
+        assertEquals("v999.0.0", repository.availableRelease.first()?.tagName)
         assertEquals(today, appPrefs.lastAppVersionCheck.first())
-        assertNull(repository.getNewRelease())
+        repository.refresh()
+        assertEquals("v999.0.0", repository.availableRelease.first()?.tagName)
         assertEquals(1, api.calls)
     }
 
@@ -125,7 +130,8 @@ class ReleaseRepositoryTest {
         appPrefs.setLastAppVersionCheck(today.plusDays(1))
         val repository = repository(api, debug = false, today = { today })
 
-        assertNull(repository.getNewRelease())
+        repository.refresh()
+        assertNull(repository.availableRelease.first())
         assertEquals(0, api.calls)
     }
 
@@ -134,8 +140,10 @@ class ReleaseRepositoryTest {
         val api = CountingApi(release("v999.0.0", emptyList()))
         val repository = repository(api, debug = true, today = { LocalDate.of(2026, 10, 28) })
 
-        assertEquals("v999.0.0", repository.getNewRelease()?.tagName)
-        assertEquals("v999.0.0", repository.getNewRelease()?.tagName)
+        repository.refresh()
+        assertEquals("v999.0.0", repository.availableRelease.first()?.tagName)
+        repository.refresh()
+        assertEquals("v999.0.0", repository.availableRelease.first()?.tagName)
         assertEquals(2, api.calls)
     }
 
@@ -153,13 +161,14 @@ class ReleaseRepositoryTest {
             }
         }
         val repository = repository(api, debug = false, today = { LocalDate.of(2026, 10, 28) })
-        val first = async(start = CoroutineStart.UNDISPATCHED) { repository.getNewRelease() }
+        val first = async(start = CoroutineStart.UNDISPATCHED) { repository.refresh() }
         withTimeout(2_000) { requestStarted.await() }
-        val second = async(start = CoroutineStart.UNDISPATCHED) { repository.getNewRelease() }
+        val second = async(start = CoroutineStart.UNDISPATCHED) { repository.refresh() }
         response.complete(release("v999.0.0", emptyList()))
 
-        assertEquals("v999.0.0", first.await()?.tagName)
-        assertNull(second.await())
+        first.await()
+        second.await()
+        assertEquals("v999.0.0", repository.availableRelease.first()?.tagName)
         assertEquals(1, api.calls)
     }
 
@@ -180,14 +189,15 @@ class ReleaseRepositoryTest {
         }
         val repository = repository(api, debug = false, today = { LocalDate.of(2026, 10, 28) })
         val initialDate = appPrefs.lastAppVersionCheck.first()
-        val activeRequest = async(start = CoroutineStart.UNDISPATCHED) { repository.getNewRelease() }
+        val activeRequest = async(start = CoroutineStart.UNDISPATCHED) { repository.refresh() }
         withTimeout(2_000) { requestStarted.await() }
-        val waitingRequest = async(start = CoroutineStart.UNDISPATCHED) { repository.getNewRelease() }
+        val waitingRequest = async(start = CoroutineStart.UNDISPATCHED) { repository.refresh() }
         waitingRequest.cancelAndJoin()
         activeRequest.cancelAndJoin()
 
         assertEquals(initialDate, appPrefs.lastAppVersionCheck.first())
-        assertEquals("v999.0.0", repository.getNewRelease()?.tagName)
+        repository.refresh()
+        assertEquals("v999.0.0", repository.availableRelease.first()?.tagName)
         assertEquals(2, api.calls)
     }
 
@@ -201,7 +211,8 @@ class ReleaseRepositoryTest {
             if (dateReads++ == 0) yesterday else today
         }
 
-        assertEquals("v999.0.0", repository.getNewRelease()?.tagName)
+        repository.refresh()
+        assertEquals("v999.0.0", repository.availableRelease.first()?.tagName)
         assertEquals(today, appPrefs.lastAppVersionCheck.first())
     }
 
@@ -212,7 +223,7 @@ class ReleaseRepositoryTest {
         appPrefs.setLastAppVersionCheck(yesterday)
         val api = CountingApi(release("invalid-version", emptyList()))
 
-        assertNull(repository(api, debug = false, today = { today }).getNewRelease())
+        repository(api, debug = false, today = { today }).refresh()
         assertEquals(1, api.calls)
         assertEquals(today, appPrefs.lastAppVersionCheck.first())
     }
@@ -224,7 +235,7 @@ class ReleaseRepositoryTest {
             override suspend fun getReleases() = Result.success(emptyList<GitHubRelease>())
             override suspend fun getLatestRelease(): Response<GitHubRelease> = throw IOException("Offline")
         }
-        assertNull(repository(api, debug = false, today = { LocalDate.of(2026, 10, 28) }).getNewRelease())
+        repository(api, debug = false, today = { LocalDate.of(2026, 10, 28) }).refresh()
         assertEquals(initialDate, appPrefs.lastAppVersionCheck.first())
     }
 
@@ -234,8 +245,76 @@ class ReleaseRepositoryTest {
         val api = CountingApi(release("v0.19.1", emptyList()))
         val repository = repository(api, debug = false, versionName = "0.19.2", today = { today })
 
-        assertNull(repository.getNewRelease())
+        repository.refresh()
+        assertNull(repository.availableRelease.first())
         assertEquals(today, appPrefs.lastAppVersionCheck.first())
+    }
+
+    @Test
+    fun cacheRestoresNotesAndTracksOneBannerPerTagUntilInstalled() = runBlocking {
+        val release = release("v2.0.0", listOf(asset("Secu3Droid-v2.0.0.apk"))).copy(body = "# Notes")
+        val api = CountingApi(release)
+        val first = repository(api, debug = false)
+        first.refresh()
+        assertEquals(release.tagName, first.pendingBannerTag())
+        first.markShown(release.tagName)
+        val restored = repository(api, debug = false)
+        restored.refresh()
+        assertEquals(1, api.calls)
+        assertEquals(release, restored.availableRelease.first())
+        assertNull(restored.pendingBannerTag())
+        val next = repository(CountingApi(release.copy(tagName = "v2.1.0")))
+        next.refresh()
+        assertEquals("v2.1.0", next.pendingBannerTag())
+        val installed = repository(api, debug = false, versionName = "2.1.0")
+        assertNull(installed.availableRelease.first())
+        installed.refresh()
+        assertNull(appPrefs.releaseJson.first())
+    }
+
+    @Test
+    fun badCacheIsDiscardedAndBadResponsePreservesGoodCache() = runBlocking {
+        appPrefs.saveRelease("{broken", LocalDate.now())
+        val release = release("v2.0.0", emptyList())
+        val api = CountingApi(release)
+        repository(api, debug = false).refresh()
+        assertNull(appPrefs.releaseJson.first())
+        repository(api).refresh()
+        val bad = repository(CountingApi(release.copy(tagName = "broken")))
+        bad.refresh()
+        assertEquals(release, bad.availableRelease.first())
+        val offline = repository(object : ApiService {
+            override suspend fun getReleases() = Result.success(emptyList<GitHubRelease>())
+            override suspend fun getLatestRelease(): Response<GitHubRelease> = throw IOException("Offline")
+        })
+        offline.refresh()
+        assertEquals(release, offline.availableRelease.first())
+        val old = repository(CountingApi(release.copy(tagName = "v0.1.0")))
+        old.refresh()
+        assertNull(old.availableRelease.first())
+    }
+
+    @Test
+    fun deferredBannerRemainsPendingUntilSeenAndDetailsAcknowledgeRefresh() = runBlocking {
+        val first = release("v2.0.0", emptyList())
+        val cached = repository(CountingApi(first))
+        cached.refresh()
+        assertEquals(first.tagName, cached.pendingBannerTag())
+        assertEquals(first.tagName, cached.pendingBannerTag())
+        val store = ViewModelStore()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            store.put("update", AppUpdateViewModel(cached, UiMessageQueue()))
+        }
+        try {
+            withTimeout(5_000) { appPrefs.lastShownTag.first { it == first.tagName } }
+            val next = first.copy(tagName = "v2.1.0")
+            repository(CountingApi(next)).refresh()
+            withTimeout(5_000) { appPrefs.lastShownTag.first { it == next.tagName } }
+            assertNull(cached.pendingBannerTag())
+        } finally {
+            instrumentation.runOnMainSync { store.clear() }
+        }
     }
 
     private fun repository(
