@@ -9,3 +9,7 @@ MainActivity consumes the singleton global message queue while RESUMED. SecuLogg
 ## Firmware notification intents carry no authority over a connection
 
 The exported Activity accepts the notification action as a cold-start route hint only when no ordinary transport is running or connected. An old notification may outlive the process. It may open empty firmware tools but cannot supply a file, grant permission or replay a write.
+
+## External power counts even when the battery is full
+
+Use EXTRA_PLUGGED from the sticky ACTION_BATTERY_CHANGED broadcast so a charger already attached at startup or while stopped counts even at 100%. Only Connected independently keeps the screen on. USB attachment, waiting for ECU confirmation and transport retries do not qualify. The background work preference is independent of this window flag.

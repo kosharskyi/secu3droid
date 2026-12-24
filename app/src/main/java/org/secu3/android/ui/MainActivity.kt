@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
+import android.os.BatteryManager
 import android.os.Bundle
 import android.view.WindowManager
 import android.graphics.drawable.ColorDrawable
@@ -38,6 +39,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.connection.Connected
+import org.secu3.android.connection.ConnectionState
 import org.secu3.android.domain.firmware.FirmwareTransferService
 import org.secu3.android.domain.firmware.FirmwareTransferSession
 import org.secu3.android.ui.messages.UiMessageQueue
@@ -69,7 +71,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { observeScreenPower() }
+        }
         uiMessageQueue.onActivityAttached()
         registerUsbLifecycle()
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
@@ -114,6 +118,35 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             viewModel.pendingNavigation.collect { processPendingNavigation() }
         }
+    }
+
+    private suspend fun observeScreenPower() {
+        val manager = viewModel.connectionManager
+        fun isPlugged(intent: Intent?) = (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+
+        var plugged: Boolean
+        val batteryReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                plugged = isPlugged(intent)
+                updateScreenOn(manager.currentConnectionState, plugged)
+            }
+        }
+        val battery = ContextCompat.registerReceiver(
+            this, batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        try {
+            plugged = isPlugged(battery)
+            manager.connectionStateFlow.collect { updateScreenOn(it, plugged) }
+        } finally {
+            unregisterReceiver(batteryReceiver)
+        }
+    }
+
+    internal fun updateScreenOn(state: ConnectionState, plugged: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        val keepOn = state == Connected || plugged
+        if (keepOn == (window.attributes.flags and flag != 0)) return
+        if (keepOn) window.addFlags(flag) else window.clearFlags(flag)
     }
 
     fun openHome() = navigateTo(HOME_ROUTE)

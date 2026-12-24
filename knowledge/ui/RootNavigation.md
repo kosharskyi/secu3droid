@@ -50,7 +50,7 @@ Wait for the first settings snapshot and save the start destination independentl
 
 ## All dashboard routes share the same landscape window policy
 
-Dashboard Settings sits over the retained Dashboard entry, and the editor and trip counter each open from Dashboard Settings. Capture the original window policy once for the whole flow. Keep the landscape request across dashboard destinations. MainActivity sets FLAG_KEEP_SCREEN_ON for its entire window, so leaving Dashboard must preserve it regardless of the obsolete flagKeepScreenOn preference. Only the live dashboard and read-only preview hide the bars. The editor entry owns its own bar visibility because preview is local to that route. Run its effect against the resumed entry so an outgoing editor cannot override the next screen.
+Dashboard Settings sits over the retained Dashboard entry, and the editor and trip counter each open from Dashboard Settings. Capture the original window policy once for the whole flow. Keep the landscape request across dashboard destinations. Dashboard routes must leave FLAG_KEEP_SCREEN_ON to MainActivity, even when restoring window state. Only the live dashboard and read-only preview hide the bars. The editor entry owns its own bar visibility because preview is local to that route. Run its effect against the resumed entry so an outgoing editor cannot override the next screen.
 
 Only dashboard mode defers automatic connection navigation across all dashboard destinations. When disabled, a disconnect or terminal timeout returns to Start even from the editor, so an unsaved draft can be lost. Bluetooth retry progress alone keeps the current destination in either mode.
 

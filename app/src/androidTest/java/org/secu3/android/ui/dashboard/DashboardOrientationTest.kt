@@ -4,6 +4,9 @@
  */
 package org.secu3.android.ui.dashboard
 
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.SystemClock
@@ -19,6 +22,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.secu3.android.R
+import org.secu3.android.connection.Connected
+import org.secu3.android.connection.Disconnected
+import org.secu3.android.connection.Reconnecting
+import org.secu3.android.connection.UsbReconnectingAwaitingEcu
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository.Companion.DEFAULT_DESIGN_ID
 import org.secu3.android.ui.DASHBOARD_ROUTE
 import org.secu3.android.ui.DASHBOARD_EDITOR_ROUTE
@@ -32,6 +39,27 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
 class DashboardOrientationTest {
+    @Test
+    fun screenStaysOnUntilBothConnectionAndExternalPowerAreGone() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.updateScreenOn(Disconnected, plugged = false)
+                assertFalse(screenKeptOn(activity))
+                activity.updateScreenOn(Connected, plugged = false)
+                assertTrue(screenKeptOn(activity))
+                activity.updateScreenOn(Connected, plugged = true)
+                assertTrue(screenKeptOn(activity))
+                activity.updateScreenOn(Disconnected, plugged = true)
+                assertTrue(screenKeptOn(activity))
+                activity.updateScreenOn(Reconnecting, plugged = false)
+                assertFalse(screenKeptOn(activity))
+                activity.updateScreenOn(Connected, plugged = false)
+                activity.updateScreenOn(UsbReconnectingAwaitingEcu, plugged = false)
+                assertFalse(screenKeptOn(activity))
+            }
+        }
+    }
+
     @Test
     fun startupDashboardStaysVisibleOfflineAndBackReturnsToStart() {
         lateinit var prefs: UserPrefs
@@ -64,7 +92,7 @@ class DashboardOrientationTest {
     }
 
     @Test
-    fun settingsAndEditorShowBarsWithoutReleasingLandscapeOrKeepScreenOn() {
+    fun settingsAndEditorShowBarsAndPreserveLandscapeAndScreenPolicy() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitNavigationReady(scenario)
             scenario.onActivity { activity ->
@@ -81,10 +109,10 @@ class DashboardOrientationTest {
                 scenario.onActivity { activity ->
                     val route = activity.rootNavigationController?.currentDestination?.route
                     val bars = systemBarsVisibilityMask(activity)
-                    val keepFlag = activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+                    val keepFlag = screenKeptOn(activity)
                     observedHomeState = "route=$route orientation=${activity.requestedOrientation} bars=$bars keepScreenOn=$keepFlag"
                     if (route == HOME_ROUTE && activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED &&
-                        (bars and WindowInsetsCompat.Type.statusBars()) != 0 && keepFlag
+                        (bars and WindowInsetsCompat.Type.statusBars()) != 0 && keepFlag == pluggedIn(activity)
                     ) {
                         homeSystemBarsMask = bars
                     }
@@ -127,7 +155,7 @@ class DashboardOrientationTest {
     }
 
     @Test
-    fun dashboardRestoresWindowStateAndKeepsScreenOnAfterRecreation() {
+    fun dashboardRestoresWindowStateAndScreenPolicyAfterRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitNavigationReady(scenario)
             scenario.onActivity { activity ->
@@ -206,8 +234,16 @@ class DashboardOrientationTest {
                 else WindowInsetsControllerCompat.BEHAVIOR_DEFAULT,
                 WindowInsetsControllerCompat(activity.window, activity.window.decorView).systemBarsBehavior,
             )
-            assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
+            assertEquals(pluggedIn(activity), screenKeptOn(activity))
         }
+    }
+
+    private fun screenKeptOn(activity: MainActivity) =
+        activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+
+    private fun pluggedIn(activity: MainActivity): Boolean {
+        val battery = activity.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        return (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
     }
 
     private fun systemBarsVisibilityMask(activity: MainActivity): Int {
@@ -235,7 +271,7 @@ class DashboardOrientationTest {
             scenario.onActivity { activity ->
                 ready = activity.rootNavigationController?.currentDestination?.route == route &&
                     (systemBarsVisibilityMask(activity) and primarySystemBarsMask) == expectedBars &&
-                    activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+                    screenKeptOn(activity) == pluggedIn(activity)
             }
             if (ready) return
             SystemClock.sleep(50L)
@@ -253,7 +289,7 @@ class DashboardOrientationTest {
         do {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             scenario.onActivity { activity ->
-                val keepFlag = activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+                val keepFlag = screenKeptOn(activity)
                 val route = activity.rootNavigationController?.currentDestination?.route
                 val requestedOrientation = activity.requestedOrientation
                 val visibleMask = systemBarsVisibilityMask(activity)
@@ -261,7 +297,7 @@ class DashboardOrientationTest {
                     "(expected=$expectedSystemBarsMask), " +
                     "keepScreenOn=$keepFlag, requestedOrientation=$requestedOrientation"
                 ready = route == org.secu3.android.ui.HOME_ROUTE &&
-                    visibleMask == expectedSystemBarsMask && keepFlag &&
+                    visibleMask == expectedSystemBarsMask && keepFlag == pluggedIn(activity) &&
                     requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
             if (ready) return
