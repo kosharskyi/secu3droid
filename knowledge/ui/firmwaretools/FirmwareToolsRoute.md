@@ -21,3 +21,7 @@ The manual option is retained on the screen after a detected manual startup. The
 ## A pending write belongs to the original selection and USB attachment
 
 The write action captures the prepared file instance, boot mode and USB device before opening the confirmation dialog. While this dialog is pending, even a pre-existing USB grant on resume cannot start the write. Bind each answer to its own token across rotation. Both resume and the broadcast can deliver the same grant after confirmation. Consume the token before launching the operation, and reject a changed selection or ambiguous attachment. The route must guard Back immediately, even before the first recomposition following a tap.
+
+## Calibration preservation is part of the confirmed operation
+
+Freeze the checkbox from the confirmation dialog through USB permission and completion. It applies independently of manual boot entry. Reading calibrations is a stage of writing, so its progress and failures belong to the write card and never involve choosing a save destination.

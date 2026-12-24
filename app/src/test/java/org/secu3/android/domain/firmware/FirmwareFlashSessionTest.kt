@@ -12,6 +12,8 @@ import org.secu3.android.connection.UsbFirmwareConnection
 import java.io.IOException
 
 class FirmwareFlashSessionTest {
+    private val firmware = FirmwareImage()
+
     @Test fun threeChecksumMismatchesDoNotAdvanceOrExit() = runBlocking {
         val file = preparedFile()
         for (mode in BootLoaderStartMode.entries) {
@@ -27,7 +29,7 @@ class FirmwareFlashSessionTest {
             })
             val error = runCatching {
                 UsbFirmwareConnection.completeOperation(loader, mode) {
-                    FirmwareFlashSession.writePages(it, file) { pages -> progress += pages }
+                    FirmwareFlashSession.writePages(it, file, firmware, false) { state -> progress += (state as FlashState.Writing).pages }
                 }
             }.exceptionOrNull() as FirmwareConnectionException
             assertEquals(FirmwareFailure.Operation, error.stage)
@@ -48,7 +50,7 @@ class FirmwareFlashSessionTest {
             })
             val error = runCatching {
                 UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
-                    FirmwareFlashSession.writePages(it, file) { pages -> progress += pages }
+                    FirmwareFlashSession.writePages(it, file, firmware, false) { state -> progress += (state as FlashState.Writing).pages }
                 }
             }.exceptionOrNull() as FirmwareConnectionException
             assertEquals(FirmwareFailure.Operation, error.stage)
@@ -64,7 +66,7 @@ class FirmwareFlashSessionTest {
         val loader = BootLoader({ commands += String(it); throw IOException("detached") }, { _, _ -> error("read") })
         val error = runCatching {
             UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
-                FirmwareFlashSession.writePages(it, preparedFile()) { pages -> progress += pages }
+                FirmwareFlashSession.writePages(it, preparedFile(), firmware, false) { state -> progress += (state as FlashState.Writing).pages }
             }
         }.exceptionOrNull() as FirmwareConnectionException
         assertEquals(FirmwareFailure.Operation, error.stage)
@@ -75,11 +77,99 @@ class FirmwareFlashSessionTest {
     private fun preparedFile(): FirmwareFileResult.Valid {
         val source = ByteArray(131072) { (it * 13 + it / 256).toByte() }.apply {
             fill(0xff.toByte(), 255 * 256, 256 * 256)
+            this[129020] = 0x76
+            this[129021] = 0x40
             "1284".toByteArray().copyInto(this, size - 4)
         }
-        val file = FirmwareImage().prepareForWrite(source, "firmware.bin") as FirmwareFileResult.Valid
+        val file = firmware.prepareForWrite(source, "firmware.bin") as FirmwareFileResult.Valid
         source.fill(0)
         return file
+    }
+
+    private fun calibrationLoader(ecu: ByteArray, commands: MutableList<String>, failFirst: Boolean = false): BootLoader {
+        var reply = ""
+        return BootLoader({ message ->
+            val text = String(message)
+            if (text.startsWith("!")) commands += text
+            reply = when {
+                text.startsWith("!R") && failFirst -> "?"
+                text.startsWith("!R") -> {
+                    val offset = text.substring(2).toInt(16) * 256
+                    val data = ecu.copyOfRange(offset, offset + 256)
+                    val xor = data.fold(0) { sum, byte -> sum xor (byte.toInt() and 255) }
+                    "<" + data.toHexString(HexFormat.UpperCase) + "%02X".format(xor)
+                }
+                text.startsWith("!P") -> ""
+                text == "!T" -> "<@"
+                else -> {
+                    val offset = commands.last().substring(2).toInt(16) * 256
+                    val data = text.hexToByteArray()
+                    data.copyInto(ecu, offset)
+                    "<%02X".format(data.fold(0) { sum, byte -> sum xor (byte.toInt() and 255) })
+                }
+            }
+        }, { buffer, _ ->
+            reply.toByteArray().copyInto(buffer)
+            reply.length.also { reply = "" }
+        })
+    }
+
+    @Test fun preservesCalibrationsInOneManualSessionWithoutChangingSelection() = runBlocking {
+        val file = preparedFile()
+        val original = file.preparedBytes()
+        val ecu = original.copyOf().apply {
+            fill(0, 0, 112522)
+            fill(42, 112522, 129020)
+            fill(55, 129024)
+        }
+        val expected = original.copyOf()
+        ecu.copyInto(expected, 112522, 112522)
+        firmware.updateCrc(expected)
+        val commands = mutableListOf<String>()
+        val progress = mutableListOf<FlashState.WriteInProgress>()
+        UsbFirmwareConnection.completeOperation(calibrationLoader(ecu, commands), BootLoaderStartMode.Manual) {
+            FirmwareFlashSession.writePages(it, file, firmware, true) { state -> progress += state }
+        }
+        assertEquals((435..503).map { "!R%03X".format(it) } + (0..503).map { "!P%03X".format(it) }, commands)
+        assertEquals((0..69).map { FlashState.ReadingCalibrations(it, 69) }, progress.filterIsInstance<FlashState.ReadingCalibrations>())
+        assertEquals((0..504).map { FlashState.Writing(it) }, progress.filterIsInstance<FlashState.Writing>())
+        assertArrayEquals(expected, ecu)
+        assertArrayEquals(original, file.preparedBytes())
+    }
+
+    @Test fun failedCalibrationReadOrMergeNeverErasesOrExits() = runBlocking {
+        val file = preparedFile()
+        for (failFirst in listOf(true, false)) {
+            val commands = mutableListOf<String>()
+            val loader = calibrationLoader(ByteArray(131072), commands, failFirst)
+            var state: FlashState = FlashState.Starting
+            val error = runCatching {
+                UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
+                    FirmwareFlashSession.writePages(it, file, firmware, true) { next -> state = next }
+                }
+            }.exceptionOrNull() as FirmwareConnectionException
+            assertEquals(FirmwareFailure.Operation, error.stage)
+            assertEquals(if (failFirst) 1 else 69, commands.size)
+            assertTrue(commands.all { it.startsWith("!R") })
+            assertEquals(FlashState.CalibrationFailed, FirmwareFlashSession.interruptedWrite(state))
+        }
+    }
+
+    @Test fun cancellationBetweenReadAndWriteLeavesTheLoaderRunning() = runBlocking {
+        val file = preparedFile()
+        val commands = mutableListOf<String>()
+        val loader = calibrationLoader(file.preparedBytes(), commands)
+        val job = launch {
+            UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
+                FirmwareFlashSession.writePages(it, file, firmware, true) { state ->
+                    if (state == FlashState.PreparingCalibrations && commands.size == 69) cancel()
+                }
+            }
+        }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(69, commands.size)
+        assertEquals("!R1F7", commands.last())
     }
 
     @Test fun writesEveryPreparedApplicationPageAndExitsOnlyAfterFinalAck() = runBlocking {
@@ -110,7 +200,7 @@ class FirmwareFlashSessionTest {
             reply.length.also { reply = "" }
         })
         UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
-            FirmwareFlashSession.writePages(it, file) { pages -> progress += pages }
+            FirmwareFlashSession.writePages(it, file, firmware, false) { state -> progress += (state as FlashState.Writing).pages }
         }
         assertEquals(1009, sent)
         assertEquals((0..504).toList(), progress)
@@ -127,7 +217,8 @@ class FirmwareFlashSessionTest {
                     if (cancelOnErase) cancel()
                 }, { buffer, _ -> "<00".toByteArray().copyInto(buffer); 3 })
                 UsbFirmwareConnection.completeOperation(loader, BootLoaderStartMode.Software) {
-                    FirmwareFlashSession.writePages(it, file) { pages ->
+                    FirmwareFlashSession.writePages(it, file, firmware, false) { state ->
+                        val pages = (state as FlashState.Writing).pages
                         progress += pages
                         if (pages == 1) cancel()
                     }
@@ -195,7 +286,7 @@ class FirmwareFlashSessionTest {
             count
         })
         val pages = mutableListOf<Int>()
-        val image = FirmwareFlashSession.readPages(loader) { if (it is FlashState.Reading) pages += it.pages }
+        val image = FirmwareFlashSession.readPages(loader) { pages += it }
         assertEquals(131072, image.size)
         assertEquals((1..512).toList(), pages)
         assertEquals("!R000", commands.first())

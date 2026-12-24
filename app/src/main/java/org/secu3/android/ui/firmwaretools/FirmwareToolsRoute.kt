@@ -123,6 +123,7 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
         onRead = { retry = false; choosing = true },
         onRetry = { retry = true; choosing = true }, onManual = vm::setManual,
         onInfo = { vm.beginInfo()?.let(::requestPermission) },
+        onPreserveCalibrations = vm::setPreserveCalibrations,
         onWrite = vm::beginWrite,
         onWriteAnswer = { token, confirmed -> vm.answerWrite(token, confirmed)?.let(::requestPermission) })
     if (choosing) {
@@ -160,6 +161,7 @@ internal fun FirmwareToolsScreen(
     state: FirmwareToolsState, onBack: () -> Unit, onSelect: () -> Unit, onClear: () -> Unit,
     onRead: () -> Unit = {}, onRetry: () -> Unit = {}, onManual: (Boolean) -> Unit = {},
     onInfo: () -> Unit = {}, onWrite: () -> Unit = {},
+    onPreserveCalibrations: (Boolean) -> Unit = {},
     onWriteAnswer: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     Scaffold(topBar = {
@@ -175,14 +177,14 @@ internal fun FirmwareToolsScreen(
                         ReadCard(state, onRead, onRetry)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FileCard(state, onSelect, onClear, onWrite)
+                        FileCard(state, onSelect, onClear, onWrite, onPreserveCalibrations)
                     }
                 }
             } else {
                 Column(content, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     UsbCard(state, onManual, onInfo)
                     ReadCard(state, onRead, onRetry)
-                    FileCard(state, onSelect, onClear, onWrite)
+                    FileCard(state, onSelect, onClear, onWrite, onPreserveCalibrations)
                 }
             }
         }
@@ -197,7 +199,7 @@ internal fun FirmwareToolsScreen(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.firmware_name, file.name))
                     file.version?.let { Text(stringResource(R.string.firmware_version, it)) }
-                    Text(stringResource(R.string.firmware_full_write))
+                    Text(stringResource(if (state.preserveCalibrations) R.string.firmware_preserve_write else R.string.firmware_full_write))
                 }
             },
             confirmButton = {
@@ -207,6 +209,19 @@ internal fun FirmwareToolsScreen(
                 TextButton(onClick = { onWriteAnswer(token, false) }) { Text(stringResource(android.R.string.cancel)) }
             },
         )
+    }
+}
+
+@Composable
+private fun FirmwareCheckbox(text: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+            value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange,
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Text(text, Modifier.padding(start = 12.dp))
     }
 }
 
@@ -226,10 +241,7 @@ private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onIn
                     else -> R.string.firmware_single_adapter
                 }))
             }
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = state.manual, enabled = !state.busy, role = Role.Checkbox, onValueChange = onManual), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = state.manual, onCheckedChange = null, enabled = !state.busy)
-                Text(stringResource(R.string.firmware_manual), Modifier.padding(start = 12.dp))
-            }
+            FirmwareCheckbox(stringResource(R.string.firmware_manual), state.manual, !state.busy, onManual)
             Text(stringResource(R.string.firmware_manual_hint), style = MaterialTheme.typography.bodySmall)
             state.signature?.let { Text(it) }
             if (state.flash == FlashState.ReadingInfo) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -244,7 +256,10 @@ private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onIn
 }
 
 @Composable
-private fun FileCard(state: FirmwareToolsState, onSelect: () -> Unit, onClear: () -> Unit, onWrite: () -> Unit) {
+private fun FileCard(
+    state: FirmwareToolsState, onSelect: () -> Unit, onClear: () -> Unit, onWrite: () -> Unit,
+    onPreserveCalibrations: (Boolean) -> Unit,
+) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.firmware_write_section), style = MaterialTheme.typography.titleMedium)
@@ -264,6 +279,11 @@ private fun FileCard(state: FirmwareToolsState, onSelect: () -> Unit, onClear: (
             if (state.file != null || state.error != null || state.loading) {
                 TextButton(onClick = onClear, enabled = !state.busy) { Text(stringResource(R.string.firmware_clear_file)) }
             }
+            FirmwareCheckbox(
+                stringResource(R.string.firmware_preserve_calibrations),
+                state.preserveCalibrations, !state.busy, onPreserveCalibrations,
+            )
+            Text(stringResource(R.string.firmware_preserve_hint), style = MaterialTheme.typography.bodySmall)
             if (state.file != null) WriteStatus(state.flash, state.error)
             OutlinedButton(onClick = onWrite, enabled = state.canOperate && state.file != null, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.firmware_write))
@@ -273,28 +293,38 @@ private fun FileCard(state: FirmwareToolsState, onSelect: () -> Unit, onClear: (
 }
 
 @Composable
+private fun PageProgress(pages: Int, total: Int) {
+    LinearProgressIndicator(progress = { pages.toFloat() / total }, modifier = Modifier.fillMaxWidth())
+    Text("$pages / $total")
+}
+
+@Composable
 private fun WriteStatus(flash: FlashState, error: Int?) {
-    if (error == null && flash !is FlashState.WriteInProgress && flash !is FlashState.WriteFailed && flash != FlashState.Written) return
+    if (error == null && flash !is FlashState.WriteInProgress && flash !is FlashState.WriteResult) return
     val requester = remember { BringIntoViewRequester() }
     LaunchedEffect(flash::class, error) { requester.bringIntoView() }
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             error != null -> Text(stringResource(error), color = MaterialTheme.colorScheme.error)
             flash is FlashState.WriteInProgress -> {
-                if (flash is FlashState.Writing || flash == FlashState.Exiting) {
-                    val pages = (flash as? FlashState.Writing)?.pages ?: BootLoader.APPLICATION_PAGES
-                    LinearProgressIndicator(progress = { pages.toFloat() / BootLoader.APPLICATION_PAGES }, modifier = Modifier.fillMaxWidth())
-                    Text("$pages / ${BootLoader.APPLICATION_PAGES}")
-                } else LinearProgressIndicator(Modifier.fillMaxWidth())
+                when (flash) {
+                    is FlashState.ReadingCalibrations -> PageProgress(flash.pages, flash.total)
+                    is FlashState.Writing -> PageProgress(flash.pages, BootLoader.APPLICATION_PAGES)
+                    FlashState.Exiting -> PageProgress(BootLoader.APPLICATION_PAGES, BootLoader.APPLICATION_PAGES)
+                    else -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
                 Text(stringResource(when (flash) {
                     FlashState.Opening -> R.string.firmware_opening
                     FlashState.Starting -> R.string.firmware_starting
+                    is FlashState.ReadingCalibrations -> R.string.firmware_reading_calibrations
+                    FlashState.PreparingCalibrations -> R.string.firmware_preparing_calibrations
                     is FlashState.Writing -> R.string.firmware_writing
                     FlashState.Exiting -> R.string.firmware_exiting
                 }))
                 Text(stringResource(R.string.firmware_read_warning))
             }
             flash == FlashState.Written -> Text(stringResource(R.string.firmware_written), color = LocalSecuPalette.current.success)
+            flash == FlashState.CalibrationFailed -> Text(stringResource(R.string.firmware_calibration_failed), color = MaterialTheme.colorScheme.error)
             flash is FlashState.WriteFailed -> when (flash.stage) {
                 FirmwareFailure.Operation -> Text(
                     stringResource(R.string.firmware_write_partial, flash.pages, BootLoader.APPLICATION_PAGES),
@@ -313,8 +343,7 @@ private fun ReadCard(state: FirmwareToolsState, onRead: () -> Unit, onRetry: () 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.firmware_read_section), style = MaterialTheme.typography.titleMedium)
             (state.flash as? FlashState.Reading)?.let {
-                LinearProgressIndicator(progress = { it.pages.toFloat() / BootLoader.PAGE_COUNT }, modifier = Modifier.fillMaxWidth())
-                Text("${it.pages} / ${BootLoader.PAGE_COUNT}")
+                PageProgress(it.pages, BootLoader.PAGE_COUNT)
                 Text(stringResource(R.string.firmware_read_warning))
             }
             if (state.flash == FlashState.Saving) {

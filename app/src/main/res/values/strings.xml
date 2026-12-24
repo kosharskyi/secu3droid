@@ -735,6 +735,12 @@
     <string name="firmware_write_question">Write firmware?</string>
     <string name="firmware_confirm_write">Write</string>
     <string name="firmware_full_write">Full write replaces the firmware code and all calibrations in FLASH.</string>
+    <string name="firmware_preserve_calibrations">Keep calibrations</string>
+    <string name="firmware_preserve_hint">Use only for updates within the same firmware release.</string>
+    <string name="firmware_preserve_write">The new code will use the calibrations from the ECU. If the I/O layouts are incompatible, the pin assignments from the file will be used.</string>
+    <string name="firmware_reading_calibrations">Reading calibrations from the ECU…</string>
+    <string name="firmware_preparing_calibrations">Preparing calibrations…</string>
+    <string name="firmware_calibration_failed">Could not preserve the calibrations. FLASH writing did not start.</string>
     <string name="firmware_opening">Opening USB connection…</string>
     <string name="firmware_starting">Preparing boot loader…</string>
     <string name="firmware_writing">Writing FLASH…</string>

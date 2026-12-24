@@ -17,3 +17,7 @@ Direct firmware selection requires the trailing `1284` marker and checks configu
 ## HEX and A90 use the same Manager segment convention
 
 Manager reads Intel HEX record types 00 through 03, interprets 02 as a segment address shifted left by four bits, and fills omitted flash bytes with FF. Validate record checksums and EOF before applying the operation's image checks. For firmware selection, a named HEX or A90 file must pass the text decoder even if its length equals a BIN image. Manager writes 16-byte uppercase records with CRLF and switches to segment 1000 at byte 10000 (hex). The final address must reach the end of the image.
+
+## Manager preserves the data tail and translates I/O function pointers separately
+
+The selected image's little-endian size at 129020 controls the copy from the end of the ECU application. The tail includes the ECU tag and structure version. Recalculate the CRC after copying. The firmware version, build options and slot tables belong to the new code. Locate each image's code data relative to its own data boundary. When the two code-data size words match, translate the 108 plugs by their old logical slot, inversion or stub into the new function addresses. Keep the file's assignments for unmatched or absent plugs, or for all plugs when the size words differ. Leave the file's `io_info` unchanged.

@@ -21,6 +21,7 @@ import org.secu3.android.domain.firmware.*
 internal data class FirmwareToolsState(
     val signature: String? = null,
     val manual: Boolean = false,
+    val preserveCalibrations: Boolean = false,
     val usbDeviceCount: Int? = 0,
     val file: FirmwareFileDetails? = null,
     val error: Int? = null,
@@ -51,6 +52,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
         val mode: BootLoaderStartMode,
         val format: FirmwareExportFormat?,
         val file: FirmwareFileResult.Valid?,
+        val preserveCalibrations: Boolean,
         val token: String = UUID.randomUUID().toString(),
         var uri: Uri? = null,
     )
@@ -61,6 +63,12 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun setManual(value: Boolean) {
         if (!mutableState.value.busy) mutableState.value = mutableState.value.copy(manual = value)
+    }
+
+    fun setPreserveCalibrations(value: Boolean) {
+        if (mutableState.value.busy) return
+        session.clearWriteResult()
+        mutableState.value = mutableState.value.copy(preserveCalibrations = value)
     }
 
     private fun devices() = usb.attachedDevicesSnapshot().getOrNull()?.filter(usb::supportsSerialConnection)
@@ -87,7 +95,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
             finishRequest(writing = file != null)
             return null
         }
-        val request = Request(device, current.mode, format, file)
+        val request = Request(device, current.mode, format, file, current.preserveCalibrations)
         pending = request
         mutableState.value = current.copy(
             busy = true, readError = null, error = current.error.takeIf { current.file == null },
@@ -182,7 +190,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 when {
-                    request.file != null -> session.write(attached, request.mode, request.file)
+                    request.file != null -> session.write(attached, request.mode, request.file, request.preserveCalibrations)
                     request.format != null -> session.readAndSave(attached, resolver, requireNotNull(uri), request.format, request.mode)
                     else -> session.readSignature(attached, request.mode)
                 }

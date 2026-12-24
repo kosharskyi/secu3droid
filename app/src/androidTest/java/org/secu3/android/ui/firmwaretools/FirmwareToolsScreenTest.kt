@@ -35,18 +35,29 @@ class FirmwareToolsScreenTest {
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
                 SecuComposeTheme {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().testTag("write-screen")) {
-                        FirmwareToolsScreen(state, {}, {}, {}, onWrite = {
-                            state = ready.copy(writeConfirmation = "pending", busy = true)
+                        FirmwareToolsScreen(state, {}, {}, {}, onPreserveCalibrations = {
+                            state = state.copy(preserveCalibrations = it)
+                        }, onWrite = {
+                            state = state.copy(writeConfirmation = "pending", busy = true)
                         }, onWriteAnswer = { token, confirmed ->
                             assertEquals("pending", token)
                             if (confirmed) writes++
-                            state = if (confirmed) ready.copy(flash = FlashState.Writing(308), busy = true) else ready
+                            val stage = if (state.preserveCalibrations) FlashState.ReadingCalibrations(22, 69) else FlashState.Writing(308)
+                            state = state.copy(flash = if (confirmed) stage else FlashState.Idle, busy = confirmed, writeConfirmation = null)
                         })
                     }
                 }
             }
         }
         val write = compose.onNodeWithText(context.getString(R.string.firmware_write))
+        val preserve = compose.onNodeWithText(context.getString(R.string.firmware_preserve_calibrations))
+        fun capture(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("captureFirmwareScreenshots") != "true") return
+            val bitmap = compose.onNodeWithTag("write-screen").captureToImage().asAndroidBitmap()
+            File(context.getExternalFilesDir(null) ?: context.cacheDir, "firmware-$name.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
         for ((size, name) in listOf(
             DpSize(360.dp, 800.dp) to "phone", DpSize(800.dp, 360.dp) to "phone-landscape",
             DpSize(800.dp, 1280.dp) to "tablet", DpSize(1280.dp, 800.dp) to "tablet-landscape",
@@ -58,6 +69,7 @@ class FirmwareToolsScreenTest {
             compose.runOnIdle { state = ready.copy(loading = true) }
             write.assertIsNotEnabled()
             compose.runOnIdle { state = ready }
+            preserve.assertIsOff()
             write.performScrollTo().assertIsEnabled().performClick()
             compose.onNodeWithText(context.getString(R.string.firmware_write_question)).assertIsDisplayed()
             for (text in listOf(context.getString(R.string.firmware_name, "secu3_1284.hex"),
@@ -76,12 +88,8 @@ class FirmwareToolsScreenTest {
                 R.string.firmware_boot_info, R.string.firmware_read, R.string.firmware_manual)) {
                 compose.onNodeWithText(context.getString(id)).assertIsNotEnabled()
             }
-            if (InstrumentationRegistry.getArguments().getString("captureFirmwareScreenshots") == "true") {
-                val bitmap = compose.onNodeWithTag("write-screen").captureToImage().asAndroidBitmap()
-                File(context.getExternalFilesDir(null) ?: context.cacheDir, "firmware-write-$name.png").outputStream().use {
-                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-                }
-            }
+            preserve.assertIsNotEnabled()
+            capture("write-$name")
             compose.runOnIdle { state = ready.copy(flash = FlashState.WriteFailed(FirmwareFailure.Operation, 308)) }
             compose.onNodeWithText(context.getString(R.string.firmware_write_partial, 308, 504)).assertIsDisplayed()
             compose.runOnIdle { state = ready.copy(flash = FlashState.WriteFailed(FirmwareFailure.Exit, 504)) }
@@ -91,8 +99,26 @@ class FirmwareToolsScreenTest {
             compose.runOnIdle { state = ready.copy(error = R.string.firmware_read_device_error) }
             compose.onNodeWithText(context.getString(R.string.firmware_read_device_error)).assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_written)).assertDoesNotExist()
+            compose.runOnIdle { state = ready }
+            preserve.performScrollTo().performClick().assertIsOn()
+            compose.onNodeWithText(context.getString(R.string.firmware_preserve_hint)).performScrollTo().assertIsDisplayed()
+            write.performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.firmware_full_write)).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.firmware_preserve_write)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_confirm_write)).performClick()
+            preserve.assertIsNotEnabled().assertIsOn()
+            write.assertIsNotEnabled()
+            compose.onNodeWithText("22 / 69").assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_reading_calibrations)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.firmware_read_warning)).assertIsDisplayed()
+            capture("preserve-$name")
+            compose.runOnIdle { state = state.copy(flash = FlashState.PreparingCalibrations) }
+            compose.onNodeWithText(context.getString(R.string.firmware_preparing_calibrations)).assertIsDisplayed()
+            compose.runOnIdle { state = state.copy(flash = FlashState.CalibrationFailed, busy = false) }
+            compose.onNodeWithText(context.getString(R.string.firmware_calibration_failed)).assertIsDisplayed()
+            write.assertIsEnabled()
         }
-        compose.runOnIdle { assertEquals(4, writes) }
+        compose.runOnIdle { assertEquals(8, writes) }
     }
 
     @Test fun captureReadingScreen() {

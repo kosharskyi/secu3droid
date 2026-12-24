@@ -149,6 +149,60 @@ internal class FirmwareImage @Inject constructor() {
             value or ((bytes[CONFIG_OFFSET + index].toLong() and 0xff) shl (index * 8))
         }
 
+    internal fun calibrationReadStart(bytes: ByteArray): Int {
+        val size = readU16(bytes, FW_SIZE_OFFSET)
+        require(size >= 4) // The data includes at least its size and the application CRC.
+        return CRC_OFFSET + 2 - size - CODE_OVERLAP
+    }
+
+    internal fun mergeCalibrations(bytes: ByteArray, ecu: ByteArray) {
+        val dataSize = readU16(bytes, FW_SIZE_OFFSET)
+        require(ecu.size >= dataSize + CODE_OVERLAP)
+        val oldSize = readU16(ecu, ecu.size - 4)
+        val target = calibrationReadStart(bytes) + CODE_OVERLAP
+        val source = ecu.size - oldSize
+        // Ignore any prefix introduced by rounding the read down to a whole page.
+        require(oldSize >= 4 && oldSize + CODE_DATA_SIZE <= dataSize + CODE_OVERLAP)
+        if (readU16(ecu, source - 2) == readU16(bytes, target - 2)) {
+            transferIoAssignments(ecu, source - CODE_DATA_SIZE, bytes, target - CODE_DATA_SIZE)
+        }
+        ecu.copyInto(bytes, target, ecu.size - dataSize)
+        updateCrc(bytes)
+    }
+
+    // The same logical slot may point to different functions in the two builds.
+    private fun transferIoAssignments(ecu: ByteArray, old: Int, bytes: ByteArray, new: Int) {
+        fun assign(plug: Int, slot: Int) {
+            bytes.copyInto(bytes, new + plug, new + slot, new + slot + 2)
+        }
+        val stub = readU16(ecu, old + OUTPUT_STUB)
+        val inputStub = readU16(ecu, old + INPUT_STUB)
+        for (plug in 0 until PLUGS) {
+            val init = INIT_PLUGS + plug * 2
+            val value = VALUE_PLUGS + plug * 2
+            val pointer = readU16(ecu, old + init)
+            if (pointer == 0) continue
+            if (pointer == stub) {
+                val stubOffset = if (readU16(ecu, old + value) == inputStub) INPUT_STUB else OUTPUT_STUB
+                assign(init, OUTPUT_STUB)
+                assign(value, stubOffset)
+                continue
+            }
+            for (slot in 0 until SLOTS) {
+                val normal = slot * 2
+                val inverted = normal + SLOTS * 2
+                val index = when (pointer) {
+                    readU16(ecu, old + normal) -> normal
+                    readU16(ecu, old + inverted) -> inverted
+                    else -> continue
+                }
+                assign(init, index)
+                assign(value, index + SLOTS * 4)
+                break
+            }
+        }
+    }
+
     fun updateCrc(bytes: ByteArray) {
         require(bytes.size == FLASH_SIZE)
         val crc = crc16(bytes, 0, CRC_OFFSET)
@@ -244,6 +298,13 @@ internal class FirmwareImage @Inject constructor() {
         private const val FW_DATA_SIZE = 16502
         private const val CODE_DATA_SIZE = 890
         private const val IOREM_SIZE = 880
+        private const val CODE_OVERLAP = 1024
+        private const val SLOTS = 49
+        private const val PLUGS = 108
+        private const val INIT_PLUGS = 4 * SLOTS * 2
+        private const val VALUE_PLUGS = INIT_PLUGS + PLUGS * 2
+        private const val OUTPUT_STUB = VALUE_PLUGS + PLUGS * 2 + SLOTS
+        private const val INPUT_STUB = OUTPUT_STUB + 2
         private const val IOREM_MAJOR_VERSION = 4
         private const val FLASH_SIZE = 131072
         private const val FW_SIZE_OFFSET = 129020

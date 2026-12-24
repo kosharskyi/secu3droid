@@ -8,6 +8,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,10 +33,14 @@ internal sealed interface FlashState {
     sealed interface WriteInProgress : Active
     data object Opening : WriteInProgress
     data object Starting : WriteInProgress
+    data class ReadingCalibrations(val pages: Int, val total: Int) : WriteInProgress
+    data object PreparingCalibrations : WriteInProgress
     data class Writing(val pages: Int) : WriteInProgress
     data object Exiting : WriteInProgress
-    data object Written : FlashState
-    data class WriteFailed(val stage: FirmwareFailure, val pages: Int = 0) : FlashState
+    sealed interface WriteResult : FlashState
+    data object CalibrationFailed : WriteResult
+    data object Written : WriteResult
+    data class WriteFailed(val stage: FirmwareFailure, val pages: Int = 0) : WriteResult
 }
 
 @ViewModelScoped
@@ -61,9 +66,7 @@ internal class FirmwareFlashSession @Inject constructor(
     }
 
     fun clearWriteResult() {
-        if (mutableState.value == FlashState.Written || mutableState.value is FlashState.WriteFailed) {
-            mutableState.value = FlashState.Idle
-        }
+        if (mutableState.value is FlashState.WriteResult) mutableState.value = FlashState.Idle
     }
 
     private var unsavedImage: ByteArray? = null
@@ -124,7 +127,7 @@ internal class FirmwareFlashSession @Inject constructor(
     suspend fun readAndSave(device: UsbDevice, resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat, mode: BootLoaderStartMode = BootLoaderStartMode.Software) {
         val image = try {
             withLoader(device, mode, FlashState.Reading(0)) { loader ->
-                readPages(loader) { mutableState.value = it }
+                readPages(loader) { mutableState.value = FlashState.Reading(it) }
             }
         } catch (e: CancellationException) {
             mutableState.value = FlashState.ReadFailed
@@ -139,11 +142,13 @@ internal class FirmwareFlashSession @Inject constructor(
         saveDump(resolver, uri, format, image)
     }
 
-    suspend fun write(device: UsbDevice, mode: BootLoaderStartMode, file: FirmwareFileResult.Valid) {
+    suspend fun write(
+        device: UsbDevice, mode: BootLoaderStartMode, file: FirmwareFileResult.Valid, preserveCalibrations: Boolean,
+    ) {
         if (file !== selectedFile || unsavedImage != null || mutableState.value is FlashState.Active) return
         try {
             withLoader(device, mode, FlashState.Opening) { loader ->
-                writePages(loader, file) { mutableState.value = FlashState.Writing(it) }
+                writePages(loader, file, files, preserveCalibrations) { mutableState.value = it }
                 if (mutableMode.value == BootLoaderStartMode.Software) mutableState.value = FlashState.Exiting
             }
             mutableState.value = FlashState.Written
@@ -173,32 +178,50 @@ internal class FirmwareFlashSession @Inject constructor(
         internal fun interruptedWrite(state: FlashState): FlashState = when (state) {
             FlashState.Opening -> FlashState.WriteFailed(FirmwareFailure.Open)
             FlashState.Starting -> FlashState.WriteFailed(FirmwareFailure.Start)
+            is FlashState.ReadingCalibrations, FlashState.PreparingCalibrations -> FlashState.CalibrationFailed
             FlashState.Exiting -> FlashState.WriteFailed(FirmwareFailure.Exit, BootLoader.APPLICATION_PAGES)
             is FlashState.Writing -> if (state.pages == BootLoader.APPLICATION_PAGES) FlashState.Written
                 else FlashState.WriteFailed(FirmwareFailure.Operation, state.pages)
             else -> state
         }
 
-        internal suspend fun writePages(loader: BootLoader, file: FirmwareFileResult.Valid, progress: (Int) -> Unit) {
+        internal suspend fun writePages(
+            loader: BootLoader, file: FirmwareFileResult.Valid, files: FirmwareImage, preserveCalibrations: Boolean,
+            progress: (FlashState.WriteInProgress) -> Unit,
+        ) {
             val bytes = file.preparedBytes()
             require(bytes.size == BootLoader.PAGE_SIZE * BootLoader.PAGE_COUNT)
+            if (preserveCalibrations) {
+                progress(FlashState.PreparingCalibrations)
+                val first = files.calibrationReadStart(bytes) / BootLoader.PAGE_SIZE
+                val total = BootLoader.APPLICATION_PAGES - first
+                progress(FlashState.ReadingCalibrations(0, total))
+                val ecu = readPages(loader, first, BootLoader.APPLICATION_PAGES) {
+                    progress(FlashState.ReadingCalibrations(it, total))
+                }
+                progress(FlashState.PreparingCalibrations)
+                files.mergeCalibrations(bytes, ecu)
+                delay(250)
+            }
             currentCoroutineContext().ensureActive()
             // !P erases the page before the loader receives the payload or acknowledges it.
-            progress(0)
+            progress(FlashState.Writing(0))
             for (page in 0 until BootLoader.APPLICATION_PAGES) {
                 currentCoroutineContext().ensureActive()
                 val offset = page * BootLoader.PAGE_SIZE
                 loader.writePage(page, bytes.copyOfRange(offset, offset + BootLoader.PAGE_SIZE))
-                progress(page + 1)
+                progress(FlashState.Writing(page + 1))
             }
         }
 
-        internal suspend fun readPages(loader: BootLoader, progress: (FlashState) -> Unit): ByteArray {
-            val bytes = ByteArray(BootLoader.PAGE_SIZE * BootLoader.PAGE_COUNT)
-            for (page in 0 until BootLoader.PAGE_COUNT) {
+        internal suspend fun readPages(
+            loader: BootLoader, first: Int = 0, end: Int = BootLoader.PAGE_COUNT, progress: (Int) -> Unit,
+        ): ByteArray {
+            val bytes = ByteArray(BootLoader.PAGE_SIZE * (end - first))
+            for (page in first until end) {
                 currentCoroutineContext().ensureActive()
-                loader.readPage(page).copyInto(bytes, page * BootLoader.PAGE_SIZE)
-                progress(FlashState.Reading(page + 1))
+                loader.readPage(page).copyInto(bytes, (page - first) * BootLoader.PAGE_SIZE)
+                progress(page - first + 1)
             }
             return bytes
         }

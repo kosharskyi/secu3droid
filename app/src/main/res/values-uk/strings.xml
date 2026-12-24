@@ -553,6 +553,12 @@
     <string name="firmware_write_question">Записати прошивку?</string>
     <string name="firmware_confirm_write">Записати</string>
     <string name="firmware_full_write">Повний запис замінить програмний код і всі калібрування у FLASH.</string>
+    <string name="firmware_preserve_calibrations">Зберегти калібрування</string>
+    <string name="firmware_preserve_hint">Використовуйте лише для оновлень у межах одного релізу прошивки.</string>
+    <string name="firmware_preserve_write">Новий код використовуватиме калібрування з блока. Якщо структури входів і виходів несумісні, залишаться призначення з файла.</string>
+    <string name="firmware_reading_calibrations">Зчитування калібрувань із блока…</string>
+    <string name="firmware_preparing_calibrations">Підготовка калібрувань…</string>
+    <string name="firmware_calibration_failed">Не вдалося зберегти калібрування. Запис FLASH не розпочато.</string>
     <string name="firmware_opening">Відкриваємо USB-з’єднання…</string>
     <string name="firmware_starting">Підготовка завантажувача…</string>
     <string name="firmware_writing">Запис FLASH…</string>

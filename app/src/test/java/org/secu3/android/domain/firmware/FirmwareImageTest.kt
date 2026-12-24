@@ -10,6 +10,105 @@ import org.junit.Test
 class FirmwareImageTest {
     private val firmware = FirmwareImage()
 
+    private fun putWord(bytes: ByteArray, offset: Int, value: Int) {
+        bytes[offset] = value.toByte()
+        bytes[offset + 1] = (value ushr 8).toByte()
+    }
+
+    @Test fun transfersLogicalIoAssignmentsAndCopiesTheEntireCalibrationTail() {
+        val target = managerImage()
+        val old = managerImage()
+        val io = 111632
+        val init = io + 392
+        val value = io + 608
+        val outputStub = io + 873
+        val inputStub = io + 875
+        for (index in 0 until 196) {
+            putWord(old, io + index * 2, 0x8000 + index)
+            putWord(target, io + index * 2, 0x9000 + index)
+        }
+        putWord(old, outputStub, 0x1234)
+        putWord(old, inputStub, 0x1235)
+        putWord(target, outputStub, 0x5678)
+        putWord(target, inputStub, 0x5679)
+        putWord(old, init, 0x8000 + 48) // normal slot
+        putWord(old, init + 2, 0x8000 + 49) // inverted slot 0
+        putWord(old, init + 4, 0x1234)
+        putWord(old, value + 4, 0x1235)
+        putWord(old, init + 6, 0x1234)
+        putWord(old, init + 8, 0x4444) // unmapped pointer
+        putWord(old, init + 214, 0x8000 + 97) // last plug and last inverted slot
+        target.fill(0x55, init, io + 873)
+        old[112519] = 0x53
+        old[112512] = 0x12
+        old.fill(0x41, 112522, 129020)
+
+        val expected = target.copyOf()
+        for ((plug, pair) in mapOf(
+            0 to (0x9030 to 0x9092), 1 to (0x9031 to 0x9093), 2 to (0x5678 to 0x5679),
+            3 to (0x5678 to 0x5678), 107 to (0x9061 to 0x90c3),
+        )) {
+            putWord(expected, init + plug * 2, pair.first)
+            putWord(expected, value + plug * 2, pair.second)
+        }
+        old.copyInto(expected, 112522, 112522, 129024)
+        firmware.updateCrc(expected)
+        assertEquals(111498, firmware.calibrationReadStart(target))
+        firmware.mergeCalibrations(target, old.copyOfRange(435 * 256, 129024))
+        assertArrayEquals(expected, target)
+    }
+
+    @Test fun differingCodeDataSizesKeepFileAssignmentsAndStillTransferCalibrations() {
+        val target = managerImage()
+        val old = managerImage()
+        putWord(old, 112520, 888)
+        putWord(old, 111632, 0x1111)
+        putWord(old, 112024, 0x1111)
+        putWord(target, 111632, 0x2222)
+        old[112522] = 42
+        val expected = target.copyOf().apply { this[112522] = 42 }
+        firmware.updateCrc(expected)
+        firmware.mergeCalibrations(target, old.copyOfRange(111498, 129024))
+        assertArrayEquals(expected, target)
+    }
+
+    @Test fun invalidCalibrationBoundsLeaveTheFileUntouched() {
+        val target = managerImage()
+        val ecu = managerImage().copyOfRange(435 * 256, 129024)
+        val original = target.copyOf()
+        for (size in listOf(0, 16502 + 135, 65535)) {
+            putWord(ecu, ecu.size - 4, size)
+            assertTrue(runCatching { firmware.mergeCalibrations(target, ecu) }.exceptionOrNull() is IllegalArgumentException)
+            assertArrayEquals(original, target)
+        }
+        putWord(target, 129020, 0)
+        assertTrue(runCatching { firmware.calibrationReadStart(target) }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun legacyImageUsesFileSizeForCopyAndEachImagesOwnCodeBoundaryForAssignments() {
+        val target = managerImage()
+        val old = managerImage()
+        putWord(target, 129020, 16384)
+        putWord(old, 129020, 16384 + 134)
+        val targetData = 129024 - 16384
+        val targetIo = targetData - 890
+        val oldIo = targetData - 1024
+        putWord(old, oldIo + 888, 890)
+        putWord(target, targetIo + 888, 890)
+        putWord(old, oldIo, 0x1234)
+        putWord(old, oldIo + 392, 0x1234)
+        putWord(target, targetIo, 0x2345)
+        old[targetData - 1] = 0x66
+        old[targetData] = 0x77
+        val expected = target.copyOf()
+        putWord(expected, targetIo + 392, 0x2345)
+        old.copyInto(expected, targetData, targetData, 129024)
+        firmware.updateCrc(expected)
+        assertEquals(oldIo, firmware.calibrationReadStart(target))
+        firmware.mergeCalibrations(target, old.copyOfRange(oldIo, 129024))
+        assertArrayEquals(expected, target)
+    }
+
     @Test
     fun preparesBinHexAndA90WithoutChangingInputOrBootSection() {
         val source = managerImage()
