@@ -64,7 +64,6 @@ class SettingsViewModel @Inject constructor(
             when (keyResource) {
                 R.string.pref_auto_connect_key -> userPrefs.setAutoConnectEnabled(value)
                 R.string.pref_dashboard_mode_key -> userPrefs.setDashboardModeEnabled(value)
-                R.string.pref_keep_screen_key -> userPrefs.setKeepScreenAliveActive(value)
                 R.string.pref_usage_analytics_key -> usageAnalytics.setUserConsent(value)
             }
         })
@@ -137,7 +136,6 @@ class SettingsViewModel @Inject constructor(
     private fun readSettings(settings: UserPrefs.Settings, correction: Float?): SettingsUiState =
         SettingsUiState(
             connectionRetries = settings.connectionRetriesText,
-            keepScreenOn = settings.isKeepScreenAliveActive,
             wakeLock = settings.isWakeLockEnabled,
             appearanceMode = settings.appearanceMode,
             tripCorrection = correction,

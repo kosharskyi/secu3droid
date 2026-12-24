@@ -62,7 +62,6 @@ class UserPrefs @Inject constructor(
     private val writeBinaryKey = booleanPreferencesKey(context.getString(R.string.pref_write_binary_log_key))
     private val csvTitleKey = booleanPreferencesKey(context.getString(R.string.pref_log_csv_write_title_key))
     private val csvDelimiterKey = stringPreferencesKey(context.getString(R.string.pref_log_csv_delimeter_key))
-    private val keepScreenKey = booleanPreferencesKey(context.getString(R.string.pref_keep_screen_key))
     private val wakeLockKey = booleanPreferencesKey(context.getString(R.string.pref_wakelock_key))
     private val bluetoothAutoLaunchKey = booleanPreferencesKey("bluetooth_auto_launch")
     private val legacyConnectOnPowerKey = booleanPreferencesKey("connect_on_power")
@@ -112,7 +111,6 @@ class UserPrefs @Inject constructor(
         isBinaryLogFormatEnabled = preferences[writeBinaryKey] ?: false,
         isCsvTitleEnabled = preferences[csvTitleKey] ?: false,
         csvDelimiter = preferences[csvDelimiterKey] ?: ";",
-        isKeepScreenAliveActive = preferences[keepScreenKey] ?: false,
         isWakeLockEnabled = preferences[wakeLockKey] ?: false,
         isBluetoothAutoLaunchEnabled = preferences[bluetoothAutoLaunchKey] ?: false,
         autoConnect = readAutoConnect(preferences),
@@ -159,7 +157,6 @@ class UserPrefs @Inject constructor(
     suspend fun setBinaryLogFormatEnabled(value: Boolean) = update { this[writeBinaryKey] = value }
     suspend fun setCsvTitleEnabled(value: Boolean) = update { this[csvTitleKey] = value }
     suspend fun setCsvDelimiter(value: String) = update { this[csvDelimiterKey] = value }
-    suspend fun setKeepScreenAliveActive(value: Boolean) = update { this[keepScreenKey] = value }
     suspend fun setWakeLockEnabled(value: Boolean) = update { this[wakeLockKey] = value }
     suspend fun setBluetoothAutoLaunchEnabled(value: Boolean) = update { this[bluetoothAutoLaunchKey] = value }
     suspend fun setAutoConnectEnabled(value: Boolean) = update { this[autoConnectKey] = value }
@@ -237,7 +234,6 @@ class UserPrefs @Inject constructor(
         val isBinaryLogFormatEnabled: Boolean,
         val isCsvTitleEnabled: Boolean,
         val csvDelimiter: String,
-        val isKeepScreenAliveActive: Boolean,
         val isWakeLockEnabled: Boolean,
         val isBluetoothAutoLaunchEnabled: Boolean,
         private val autoConnect: Boolean,

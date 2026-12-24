@@ -60,7 +60,7 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 class SettingsScreenTest {
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val initial = SettingsUiState(connectionRetries = "3", keepScreenOn = true, wakeLock = false)
+    private val initial = SettingsUiState(connectionRetries = "3", wakeLock = false)
 
     @Test fun appearanceChoiceReportsSelectionAndLeavesDismissalToPreferenceOwner() {
         val current = mutableStateOf(initial)
@@ -136,7 +136,6 @@ class SettingsScreenTest {
                     onNavigateUp = { back = true },
                     onToggle = { key, value ->
                         state.value = when (key) {
-                            R.string.pref_keep_screen_key -> state.value.copy(keepScreenOn = value)
                             R.string.pref_wakelock_key -> state.value.copy(wakeLock = value)
                             else -> state.value
                         }
@@ -153,11 +152,6 @@ class SettingsScreenTest {
 
         compose.onNodeWithText(context.getString(R.string.pref_connection_retries_summary, "3"))
             .performScrollTo().assertIsDisplayed()
-        val keepScreen = compose.onNodeWithTag("settings-toggle-${R.string.pref_keep_screen_key}")
-        keepScreen.performScrollTo().assertIsOn()
-        compose.onNodeWithText(context.getString(R.string.pref_keep_screen_title)).performClick()
-        keepScreen.assertIsOff()
-
         val backgroundWork = compose.onNodeWithTag("settings-toggle-${R.string.pref_wakelock_key}")
         backgroundWork.performScrollTo().assertIsOff()
         compose.onNodeWithText(context.getString(R.string.pref_wakelock_title)).performClick()

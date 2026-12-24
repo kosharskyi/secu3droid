@@ -45,7 +45,6 @@ class PreferencesMigrations @Inject constructor(
             context.getString(R.string.pref_write_binary_log_key),
             context.getString(R.string.pref_log_csv_write_title_key),
             context.getString(R.string.pref_log_csv_delimeter_key),
-            context.getString(R.string.pref_keep_screen_key),
             context.getString(R.string.pref_wakelock_key),
             context.getString(R.string.connection_notifications_permission_requested_key),
             context.getString(R.string.pref_night_mode_key),

@@ -67,10 +67,7 @@ class DashboardOrientationTest {
     fun settingsAndEditorShowBarsWithoutReleasingLandscapeOrKeepScreenOn() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitNavigationReady(scenario)
-            var keepScreenOnPreference = false
             scenario.onActivity { activity ->
-                val prefs = activity.userPrefs
-                keepScreenOnPreference = runBlocking { prefs.settings.first().isKeepScreenAliveActive }
                 requireNotNull(activity.rootNavigationController).navigate(HOME_ROUTE)
                 activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             }
@@ -85,9 +82,9 @@ class DashboardOrientationTest {
                     val route = activity.rootNavigationController?.currentDestination?.route
                     val bars = systemBarsVisibilityMask(activity)
                     val keepFlag = activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
-                    observedHomeState = "route=$route orientation=${activity.requestedOrientation} bars=$bars keepScreenOn=$keepFlag expectedKeep=$keepScreenOnPreference"
+                    observedHomeState = "route=$route orientation=${activity.requestedOrientation} bars=$bars keepScreenOn=$keepFlag"
                     if (route == HOME_ROUTE && activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED &&
-                        (bars and WindowInsetsCompat.Type.statusBars()) != 0 && keepFlag == keepScreenOnPreference
+                        (bars and WindowInsetsCompat.Type.statusBars()) != 0 && keepFlag
                     ) {
                         homeSystemBarsMask = bars
                     }
@@ -95,7 +92,7 @@ class DashboardOrientationTest {
                 if (homeSystemBarsMask == null) SystemClock.sleep(50L)
             } while (homeSystemBarsMask == null && SystemClock.elapsedRealtime() < homeTimeoutAt)
             assertTrue("Home must settle to normal bars before Dashboard entry ($observedHomeState)", homeSystemBarsMask != null)
-            awaitHomeWindowState(scenario, keepScreenOnPreference, requireNotNull(homeSystemBarsMask))
+            awaitHomeWindowState(scenario, requireNotNull(homeSystemBarsMask))
             scenario.onActivity { it.openDashboard() }
             awaitDashboardUiState(scenario)
             assertDashboardActive(scenario)
@@ -125,81 +122,64 @@ class DashboardOrientationTest {
             awaitDashboardUiState(scenario)
             assertDashboardActive(scenario)
             scenario.onActivity { requireNotNull(it.rootNavigationController).popBackStack() }
-            awaitHomeWindowState(scenario, keepScreenOnPreference, requireNotNull(homeSystemBarsMask))
+            awaitHomeWindowState(scenario, requireNotNull(homeSystemBarsMask))
         }
     }
 
     @Test
-    fun dashboardRestoresLandscapeLockImmersiveBarsAndKeepScreenPolicy() {
-        var originalPreference: Boolean? = null
-        var preferences: UserPrefs? = null
-        try {
-            listOf(false, true).forEach { keepScreenOn ->
-                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                    awaitNavigationReady(scenario)
-                    lateinit var currentPreferences: UserPrefs
-                    scenario.onActivity { currentPreferences = it.userPrefs }
-                    preferences = currentPreferences
-                    if (originalPreference == null) {
-                        originalPreference = runBlocking { currentPreferences.settings.first().isKeepScreenAliveActive }
-                    }
-                    runBlocking { currentPreferences.setKeepScreenAliveActive(keepScreenOn) }
-                    scenario.onActivity { activity ->
-                        val host = requireNotNull(activity.rootNavigationController)
-                        host.navigate(org.secu3.android.ui.HOME_ROUTE)
-                    }
-                    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-                    scenario.onActivity { activity ->
-                        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                    }
-                    awaitConfigurationOrientation(scenario, Configuration.ORIENTATION_PORTRAIT)
-
-                    var originalStatusColor = 0
-                    var originalNavigationColor = 0
-                    var originalLightStatus = false
-                    var originalLightNavigation = false
-                    var originalBarsBehavior = 0
-                    var originalSystemBarsMask = 0
-                    scenario.onActivity { activity ->
-                        val controller = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-                        originalStatusColor = activity.window.statusBarColor
-                        originalNavigationColor = activity.window.navigationBarColor
-                        originalLightStatus = controller.isAppearanceLightStatusBars
-                        originalLightNavigation = controller.isAppearanceLightNavigationBars
-                        originalBarsBehavior = controller.systemBarsBehavior
-                        originalSystemBarsMask = systemBarsVisibilityMask(activity)
-                        // Large-screen taskbars can be stashed when the Activity is in portrait.
-                        assertTrue(originalSystemBarsMask and WindowInsetsCompat.Type.statusBars() != 0)
-                        activity.openDashboard()
-                    }
-
-                    awaitConfigurationOrientation(scenario, Configuration.ORIENTATION_LANDSCAPE)
-                    awaitDashboardUiState(scenario)
-                    assertDashboardActive(scenario)
-                    scenario.recreate()
-                    awaitConfigurationOrientation(scenario, Configuration.ORIENTATION_LANDSCAPE)
-                    awaitDashboardUiState(scenario)
-                    assertDashboardActive(scenario)
-
-                    scenario.onActivity { activity -> requireNotNull(activity.rootNavigationController).popBackStack() }
-                    awaitHomeWindowState(scenario, keepScreenOn, originalSystemBarsMask)
-                    scenario.onActivity { activity ->
-                        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, activity.requestedOrientation)
-                        assertEquals(org.secu3.android.ui.HOME_ROUTE, activity.rootNavigationController?.currentDestination?.route)
-                        val controller = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-                        assertEquals(originalStatusColor, activity.window.statusBarColor)
-                        assertEquals(originalNavigationColor, activity.window.navigationBarColor)
-                        assertEquals(originalLightStatus, controller.isAppearanceLightStatusBars)
-                        assertEquals(originalLightNavigation, controller.isAppearanceLightNavigationBars)
-                        assertEquals(originalBarsBehavior, controller.systemBarsBehavior)
-                        assertEquals(originalSystemBarsMask, systemBarsVisibilityMask(activity))
-                        val keepScreenOnFlag = activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
-                        assertEquals(keepScreenOn, keepScreenOnFlag)
-                    }
-                }
+    fun dashboardRestoresWindowStateAndKeepsScreenOnAfterRecreation() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            awaitNavigationReady(scenario)
+            scenario.onActivity { activity ->
+                val host = requireNotNull(activity.rootNavigationController)
+                host.navigate(org.secu3.android.ui.HOME_ROUTE)
             }
-        } finally {
-            originalPreference?.let { value -> runBlocking { preferences?.setKeepScreenAliveActive(value) } }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            scenario.onActivity { activity ->
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+            awaitConfigurationOrientation(scenario, Configuration.ORIENTATION_PORTRAIT)
+
+            var originalStatusColor = 0
+            var originalNavigationColor = 0
+            var originalLightStatus = false
+            var originalLightNavigation = false
+            var originalBarsBehavior = 0
+            var originalSystemBarsMask = 0
+            scenario.onActivity { activity ->
+                val controller = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                originalStatusColor = activity.window.statusBarColor
+                originalNavigationColor = activity.window.navigationBarColor
+                originalLightStatus = controller.isAppearanceLightStatusBars
+                originalLightNavigation = controller.isAppearanceLightNavigationBars
+                originalBarsBehavior = controller.systemBarsBehavior
+                originalSystemBarsMask = systemBarsVisibilityMask(activity)
+                // Large-screen taskbars can be stashed when the Activity is in portrait.
+                assertTrue(originalSystemBarsMask and WindowInsetsCompat.Type.statusBars() != 0)
+                activity.openDashboard()
+            }
+
+            awaitConfigurationOrientation(scenario, Configuration.ORIENTATION_LANDSCAPE)
+            awaitDashboardUiState(scenario)
+            assertDashboardActive(scenario)
+            scenario.recreate()
+            awaitConfigurationOrientation(scenario, Configuration.ORIENTATION_LANDSCAPE)
+            awaitDashboardUiState(scenario)
+            assertDashboardActive(scenario)
+
+            scenario.onActivity { activity -> requireNotNull(activity.rootNavigationController).popBackStack() }
+            awaitHomeWindowState(scenario, originalSystemBarsMask)
+            scenario.onActivity { activity ->
+                assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, activity.requestedOrientation)
+                assertEquals(org.secu3.android.ui.HOME_ROUTE, activity.rootNavigationController?.currentDestination?.route)
+                val controller = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                assertEquals(originalStatusColor, activity.window.statusBarColor)
+                assertEquals(originalNavigationColor, activity.window.navigationBarColor)
+                assertEquals(originalLightStatus, controller.isAppearanceLightStatusBars)
+                assertEquals(originalLightNavigation, controller.isAppearanceLightNavigationBars)
+                assertEquals(originalBarsBehavior, controller.systemBarsBehavior)
+                assertEquals(originalSystemBarsMask, systemBarsVisibilityMask(activity))
+            }
         }
     }
 
@@ -265,7 +245,6 @@ class DashboardOrientationTest {
 
     private fun awaitHomeWindowState(
         scenario: ActivityScenario<MainActivity>,
-        keepScreenOn: Boolean,
         expectedSystemBarsMask: Int,
     ) {
         val timeoutAt = SystemClock.elapsedRealtime() + 10_000L
@@ -282,7 +261,7 @@ class DashboardOrientationTest {
                     "(expected=$expectedSystemBarsMask), " +
                     "keepScreenOn=$keepFlag, requestedOrientation=$requestedOrientation"
                 ready = route == org.secu3.android.ui.HOME_ROUTE &&
-                    visibleMask == expectedSystemBarsMask && keepFlag == keepScreenOn &&
+                    visibleMask == expectedSystemBarsMask && keepFlag &&
                     requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
             if (ready) return

@@ -7,7 +7,6 @@
     <string name="dashboard_theme_switch_to_light">Включить светлую тему</string>
     <string name="log_settings_title">Настройки записи логов</string>
     <string name="settings_group_connection">Подключение</string>
-    <string name="settings_group_display">Экран и питание</string>
     <string name="pref_auto_launch_title">Автозапуск</string>
     <string name="pref_auto_launch_summary">Открывает Secu3Droid после запуска устройства или подключения зарядного устройства.</string>
     <string name="auto_launch_permission_title">Разрешение на автозапуск</string>

@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         uiMessageQueue.onActivityAttached()
         registerUsbLifecycle()
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
@@ -82,10 +83,6 @@ class MainActivity : ComponentActivity() {
                 uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
             }.collect { settings ->
                 dashboardMode = settings.isDashboardModeEnabled
-                if (!isDashboardActive()) {
-                    if (settings.isKeepScreenAliveActive) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
             }
         }
         lifecycleScope.launch {
@@ -293,8 +290,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { autoLaunch.onAppResumed() }
-        if (isDashboardActive()) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else applyKeepScreenOnPreference()
         if (!isDeviceUnlocked()) {
             automaticStartJob?.cancel()
             startRouteForegroundHandler?.invoke(false)
@@ -369,25 +364,6 @@ class MainActivity : ComponentActivity() {
     internal fun isDashboardRoute(route: String?): Boolean = when (route) {
         DASHBOARD_ROUTE, DASHBOARD_SETTINGS_ROUTE, DASHBOARD_TRIP_ROUTE, DASHBOARD_EDITOR_ROUTE -> true
         else -> false
-    }
-
-    private fun isDashboardActive() = isDashboardRoute(activeComposeRoute)
-
-    internal fun applyKeepScreenOnPreference() {
-        lifecycleScope.launch {
-            try {
-                val keepScreenOn = viewModel.prefs.settings.first().isKeepScreenAliveActive
-                if (isDashboardActive() || keepScreenOn) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: java.io.IOException) {
-                uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
-            }
-        }
     }
 
     internal fun applyAppearance(dark: Boolean) {

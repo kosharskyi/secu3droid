@@ -29,8 +29,6 @@
     <string name="connection_notifications_settings_message">Настройте уведомления Secu3Droid в настройках Android.</string>
     <string name="connection_notifications_open_settings">Открыть настройки</string>
     <string name="connection_notification_channel">Фоновый сервис</string>
-    <string name="pref_keep_screen_title">Не выключать экран</string>
-    <string name="pref_keep_screen_summary">Экран остаётся включённым, пока приложение открыто</string>
     <string name="pref_about_title">О программе</string>
 
 

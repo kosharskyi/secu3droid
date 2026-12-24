@@ -29,8 +29,6 @@
     <string name="connection_notifications_settings_message">Налаштуйте сповіщення Secu3Droid у налаштуваннях Android.</string>
     <string name="connection_notifications_open_settings">Відкрити налаштування</string>
     <string name="connection_notification_channel">Фоновий сервіс</string>
-    <string name="pref_keep_screen_title">Не вимикати екран</string>
-    <string name="pref_keep_screen_summary">Екран залишається ввімкненим, поки застосунок відкритий</string>
     <string name="pref_about_title">Про програму</string>
 
     <string name="status_connecting">Підключення</string>

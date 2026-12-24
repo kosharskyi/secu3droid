@@ -11,7 +11,6 @@ package org.secu3.android.ui.dashboard
 
 import android.content.pm.ActivityInfo
 import android.view.Window
-import android.view.WindowManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -153,7 +152,6 @@ internal fun DashboardWindowEffect(activity: MainActivity) {
                 kotlinx.coroutines.awaitCancellation()
             } finally {
                 previous.restore(activity.window)
-                activity.applyKeepScreenOnPreference()
             }
         }
     }
@@ -182,7 +180,6 @@ private data class DashboardWindowState(
 ) {
     fun enterDashboard(window: Window) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     fun restore(window: Window) {

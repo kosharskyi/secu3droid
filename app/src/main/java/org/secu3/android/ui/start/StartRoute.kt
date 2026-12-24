@@ -173,7 +173,6 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
         }
     }
     val resumeStartRoute: () -> Unit = {
-        activity.applyKeepScreenOnPreference()
         val visibleStart = startRouteIsCurrent()
         if (visibleStart && vm.isStartRouteActive && pendingBluetoothContinuation.value) {
             pendingBluetoothContinuation.value = false

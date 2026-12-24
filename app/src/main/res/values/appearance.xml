@@ -8,7 +8,6 @@
     <string name="dashboard_theme_switch_to_light">Switch to light theme</string>
     <string name="log_settings_title">Log settings</string>
     <string name="settings_group_connection">Connection</string>
-    <string name="settings_group_display">Display and power</string>
     <string name="pref_auto_launch_title">Auto-launch</string>
     <string name="pref_auto_launch_summary">Opens Secu3Droid when the device starts or a charger is connected.</string>
     <string name="auto_launch_permission_title">Auto-launch permission</string>

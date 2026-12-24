@@ -49,7 +49,6 @@ import org.secu3.android.utils.prefs.AppearanceMode
 
 data class SettingsUiState(
     val connectionRetries: String,
-    val keepScreenOn: Boolean,
     val wakeLock: Boolean,
     val appearanceMode: AppearanceMode = AppearanceMode.System,
     val fuelFlowPulsesPerLitre: String = "16000",
@@ -169,14 +168,6 @@ internal fun SettingsContent(
                     onClick = { onSelectDialog(SettingsDialog.InjectionTimingMode) },
                     testTag = "injection-timing-mode",
                 )
-            }
-            SettingsSection(title = stringResource(R.string.settings_group_display)) {
-                SettingsToggleRow(
-                    title = stringResource(R.string.pref_keep_screen_title),
-                    summary = stringResource(R.string.pref_keep_screen_summary),
-                    checked = state.keepScreenOn,
-                    testTag = "settings-toggle-${R.string.pref_keep_screen_key}",
-                ) { onToggle(R.string.pref_keep_screen_key, it) }
             }
             SettingsSection(title = stringResource(R.string.settings_group_auto_launch)) {
                 SettingsToggleRow(

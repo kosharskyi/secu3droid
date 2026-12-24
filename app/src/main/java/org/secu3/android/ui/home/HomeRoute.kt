@@ -47,11 +47,8 @@ internal fun HomeRoute(
         vm.dismissDialog()
     }
     DisposableEffect(lifecycle, vm) {
-        val observer = LifecycleEventObserver { _, event ->
+        val observer = LifecycleEventObserver { _, _ ->
             resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-            if (event == Lifecycle.Event.ON_RESUME) {
-                activity.applyKeepScreenOnPreference()
-            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }

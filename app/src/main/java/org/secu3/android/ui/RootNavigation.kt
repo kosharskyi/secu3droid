@@ -149,7 +149,6 @@ internal fun RootNavigation(activity: MainActivity) {
     SideEffect { activity.updateActiveComposeRoute(currentEntry?.destination?.route) }
     LaunchedEffect(currentEntry) {
         activity.onRootDestinationChanged(currentEntry?.destination)
-        activity.applyKeepScreenOnPreference()
         val entryId = currentEntry?.id
         val screen = when (currentEntry?.destination?.route) {
             FIRMWARE_TOOLS_ROUTE -> "firmware_tools"
