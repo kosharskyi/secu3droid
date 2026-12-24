@@ -13,6 +13,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -31,7 +34,9 @@ import androidx.navigation.compose.dialog
 import org.secu3.android.ui.start.StartRoute
 import org.secu3.android.ui.start.ConnectionEntryEffect
 import org.secu3.android.ui.home.HomeRoute
+import org.secu3.android.ui.appupdate.AppUpdateBanner
 import org.secu3.android.ui.appupdate.AppUpdateRoute
+import org.secu3.android.ui.appupdate.AppUpdateViewModel
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.navigation
@@ -51,6 +56,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.flow.collect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.secu3.android.utils.prefs.AppearanceMode
 import org.secu3.android.utils.prefs.UserPrefs
@@ -147,12 +155,34 @@ internal fun RootNavigation(activity: MainActivity) {
     }
     val navController = rememberNavController()
     val currentEntry by navController.currentBackStackEntryAsState()
+    // Start ↔ Home may replace the entire graph, including its ViewModelStore.
+    val updates: AppUpdateViewModel = viewModel(viewModelStoreOwner = activity)
+    val update by updates.uiState.collectAsStateWithLifecycle()
+    val tag = update.release?.tagName
+    val route = currentEntry?.destination?.route
+    val allowsBanner = route == START_ROUTE || route == HOME_ROUTE || route == DASHBOARD_ROUTE
+    val lifecycleState by activity.lifecycle.currentStateAsState()
+    var bannerBlocked by remember(currentEntry) { mutableStateOf(false) }
+    val openUpdate: (() -> Unit)? = tag?.let { releaseTag ->
+        {
+            updates.dismissBanner(releaseTag)
+            navController.navigate(APP_UPDATE_ROUTE) { launchSingleTop = true }
+        }
+    }
+    LaunchedEffect(route, bannerBlocked) {
+        if (route == null) return@LaunchedEffect
+        if (!allowsBanner || bannerBlocked) updates.hideShownBanner()
+        if (route != APP_UPDATE_ROUTE) updates.cancelPendingPermission()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (!activity.isChangingConfigurations) updates.hideShownBanner()
+    }
     var trackedEntryId by rememberSaveable { mutableStateOf<String?>(null) }
-    SideEffect { activity.updateActiveComposeRoute(currentEntry?.destination?.route) }
+    SideEffect { activity.updateActiveComposeRoute(route) }
     LaunchedEffect(currentEntry) {
         activity.onRootDestinationChanged(currentEntry?.destination)
         val entryId = currentEntry?.id
-        val screen = when (currentEntry?.destination?.route) {
+        val screen = when (route) {
             FIRMWARE_TOOLS_ROUTE -> "firmware_tools"
             START_ROUTE -> "start"
             APP_UPDATE_ROUTE -> "app_update"
@@ -187,9 +217,8 @@ internal fun RootNavigation(activity: MainActivity) {
         }
     }
     SideEffect { activity.applyAppearance(dark) }
-    if (activity.isDashboardRoute(currentEntry?.destination?.route)) {
+    if (activity.isDashboardRoute(route)) {
         DashboardWindowEffect(activity)
-        val route = currentEntry?.destination?.route
         if (route != DASHBOARD_EDITOR_ROUTE) {
             DashboardSystemBars(activity.window, fullscreen = route == DASHBOARD_ROUTE)
         }
@@ -206,7 +235,9 @@ internal fun RootNavigation(activity: MainActivity) {
             popExitTransition = { ExitTransition.None },
         ) {
             composable(START_ROUTE) { entry ->
-                StartRoute(entry, activity)
+                StartRoute(entry, activity, onAppUpdate = openUpdate) { blocked ->
+                    if (currentEntry === entry) bannerBlocked = blocked
+                }
             }
             composable(FIRMWARE_TOOLS_ROUTE) { entry ->
                 org.secu3.android.ui.firmwaretools.FirmwareToolsRoute(entry, activity, onBack = { activity.openStart() })
@@ -214,7 +245,8 @@ internal fun RootNavigation(activity: MainActivity) {
             composable(HOME_ROUTE) { entry ->
                 HomeRoute(
                     entry, activity, activeRoute = currentEntry?.destination?.route,
-                    onAppUpdate = { navController.navigate(APP_UPDATE_ROUTE) { launchSingleTop = true } },
+                    onAppUpdate = openUpdate,
+                    onBannerBlocked = { if (currentEntry === entry) bannerBlocked = it },
                     onStart = { activity.openStart() },
                     onDashboard = { activity.openDashboard() },
                     onSensors = { activity.openSensors() },
@@ -226,8 +258,8 @@ internal fun RootNavigation(activity: MainActivity) {
                     onDiagnostics = { activity.openDiagnostics() },
                 )
             }
-            composable(APP_UPDATE_ROUTE) { entry ->
-                AppUpdateRoute(entry, activity, onBack = { navController.popBackStack() })
+            composable(APP_UPDATE_ROUTE) {
+                AppUpdateRoute(updates, activity, onBack = { navController.popBackStack() })
             }
             composable(PARAMETERS_ROUTE) { entry ->
                 ParametersRoute(
@@ -313,6 +345,7 @@ internal fun RootNavigation(activity: MainActivity) {
                 DashboardRoute(
                     entry = entry,
                     isCurrent = currentEntry === entry,
+                    onBannerBlocked = { if (currentEntry === entry) bannerBlocked = it },
                     showTripSummary = settings!!.isDashboardModeEnabled && settings!!.showTripSummary,
                     activity = activity,
                     darkTheme = darkTheme,
@@ -418,6 +451,16 @@ internal fun RootNavigation(activity: MainActivity) {
                     }
                 }
             }
+        }
+        if (allowsBanner && !bannerBlocked && tag != null && openUpdate != null) {
+            AppUpdateBanner(
+                tag = tag,
+                visible = lifecycleState == Lifecycle.State.RESUMED && update.bannerTag == tag,
+                onShown = updates::markShown,
+                onDismiss = { updates.dismissBanner(tag) },
+                onOpen = openUpdate,
+                modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing),
+            )
         }
         if (loadFailed) {
             Text(

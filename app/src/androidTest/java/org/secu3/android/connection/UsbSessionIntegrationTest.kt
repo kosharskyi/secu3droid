@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.app.DownloadManager
 import android.location.LocationManager
 import android.hardware.usb.UsbConfiguration
 import android.hardware.usb.UsbConstants
@@ -88,7 +87,6 @@ import org.secu3.android.utils.logger.SensorLogEncoder
 import org.secu3.android.utils.Task
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
-import org.secu3.android.utils.prefs.AppPrefs
 import org.secu3.android.domain.firmware.FirmwareFileStore
 import org.secu3.android.domain.firmware.FirmwareMemory
 import org.secu3.android.domain.firmware.FirmwareExportFormat
@@ -103,10 +101,6 @@ import org.secu3.android.ui.START_ROUTE
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.ui.start.StartScreenViewModel
 import org.secu3.android.ui.home.HomeViewModel
-import org.secu3.android.network.releases.ReleaseRepository
-import org.secu3.android.network.ApiService
-import org.secu3.android.network.models.GitHubRelease
-import retrofit2.Response
 
 /** Exercises the production coordinator with an isolated serial port, never a physical ECU. */
 class UsbSessionIntegrationTest {
@@ -302,20 +296,8 @@ class UsbSessionIntegrationTest {
     }
 
     @Test fun homeExitKeepsConfirmedUsbSessionLocked() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val fixture = Fixture()
-        val appPrefsFixture = IsolatedUserPrefs(context, "home-usb-exit-${UUID.randomUUID()}")
-        val appPrefs = AppPrefs(appPrefsFixture.dataStore)
-        val api = object : ApiService {
-            override suspend fun getReleases(): Result<List<GitHubRelease>> = Result.success(emptyList())
-            override suspend fun getLatestRelease(): Response<GitHubRelease> = throw IOException("Offline test")
-        }
-        val viewModel = HomeViewModel(
-            fixture.manager,
-            ReleaseRepository(api, context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager, appPrefs,
-                true, "0.19.2-debug", { org.threeten.bp.LocalDate.now() }),
-            UiMessageQueue(),
-        )
+        val viewModel = HomeViewModel(fixture.manager)
         val viewModelStore = ViewModelStore()
         InstrumentationRegistry.getInstrumentation().runOnMainSync { viewModelStore.put("home", viewModel) }
         try {
@@ -332,7 +314,6 @@ class UsbSessionIntegrationTest {
         } finally {
             InstrumentationRegistry.getInstrumentation().runOnMainSync { viewModelStore.clear() }
             fixture.close()
-            appPrefsFixture.close()
         }
     }
 

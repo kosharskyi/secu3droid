@@ -48,7 +48,12 @@ import java.io.IOException
 
 
 @Composable
-internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
+internal fun StartRoute(
+    entry: NavBackStackEntry,
+    activity: MainActivity,
+    onAppUpdate: (() -> Unit)?,
+    onBannerBlocked: (Boolean) -> Unit,
+) {
     val vm: StartScreenViewModel = viewModel(viewModelStoreOwner = entry, factory = activity.defaultViewModelProviderFactory, extras = entry.defaultViewModelCreationExtras)
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -205,8 +210,12 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
             runCatching { context.unregisterReceiver(btReceiver) }
         }
     }
+    val showTimeout = searchTimedOut.value && !state.usbDeviceDetected
+    SideEffect {
+        onBannerBlocked(showTimeout || state.bluetoothDevices != null || state.bluetoothPermissionStep != null)
+    }
     SecuComposeTheme {
-        if (searchTimedOut.value && !state.usbDeviceDetected) {
+        if (showTimeout) {
             ConfirmationDialog(
                 title = R.string.bluetooth_search_timeout_title,
                 message = R.string.bluetooth_search_timeout_message,
@@ -221,6 +230,7 @@ internal fun StartRoute(entry: NavBackStackEntry, activity: MainActivity) {
         StartScreenContent(
             state,
             StartScreenActions(
+                onAppUpdate = onAppUpdate,
                 onConnectOrCancel = { inProgress ->
                     if (inProgress) vm.cancelConnection()
                     else if (vm.selectedUsbDevice() != null) requestUsbPermissionOrConnect(vm.selectedUsbDevice())

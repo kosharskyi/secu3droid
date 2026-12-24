@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
+import org.secu3.android.ui.appupdate.AppUpdateIndicator
 import org.secu3.android.ui.compose.ConfirmationDialog
 import org.secu3.android.ui.compose.SecuComposeTheme
 
@@ -86,6 +87,7 @@ data class StartScreenActions(
     val onLogs: () -> Unit = {},
     val onFirmware: () -> Unit = {},
     val onSettings: () -> Unit = {},
+    val onAppUpdate: (() -> Unit)? = null,
     val onBluetoothDeviceSelected: (id: String) -> Unit = {},
     val onBluetoothSheetDismissed: () -> Unit = {},
     val onOpenBluetoothSettings: () -> Unit = {},
@@ -110,15 +112,18 @@ fun StartScreenContent(
                             .fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        IconButton(
-                            onClick = actions.onSettings,
-                            modifier = Modifier.align(Alignment.End).size(64.dp).testTag("start-settings"),
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_settings),
-                                contentDescription = stringResource(R.string.title_activity_settings),
-                                modifier = Modifier.size(32.dp),
-                            )
+                        Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                            actions.onAppUpdate?.let { AppUpdateIndicator(it) }
+                            IconButton(
+                                onClick = actions.onSettings,
+                                modifier = Modifier.size(64.dp).testTag("start-settings"),
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_settings),
+                                    contentDescription = stringResource(R.string.title_activity_settings),
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            }
                         }
                         Spacer(Modifier.weight(1f))
                         if (wide) {

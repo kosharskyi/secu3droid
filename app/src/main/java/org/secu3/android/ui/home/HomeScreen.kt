@@ -49,12 +49,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.foundation.Image
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,6 +69,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
+import org.secu3.android.ui.appupdate.AppUpdateIndicator
 import org.secu3.android.ui.compose.SecuComposeTheme
 import org.secu3.android.ui.compose.ConfirmationDialog
 import org.secu3.android.ui.compose.ConnectionStatusIndicator
@@ -89,8 +87,6 @@ data class HomeScreenState(
     val connectionRunning: Boolean = false,
     val usbSessionLocked: Boolean = false,
     val dialog: HomeDialog? = null,
-    val releaseTag: String? = null,
-    val showBanner: Boolean = false,
 )
 
 data class HomeScreenActions(
@@ -108,9 +104,7 @@ data class HomeScreenActions(
     val onDiagnosticsRequested: () -> Unit = {},
     val onDialogDismissed: () -> Unit = {},
     val onDiagnosticsConfirmed: () -> Unit = {},
-    val onAppUpdate: () -> Unit = {},
-    val onBannerShown: (String) -> Unit = {},
-    val onBannerDismissed: () -> Unit = {},
+    val onAppUpdate: (() -> Unit)? = null,
 )
 
 enum class HomeDialog { EXIT, DIAGNOSTICS }
@@ -153,13 +147,7 @@ fun HomeScreen(
                     Text(stringResource(R.string.exit), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 8.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                if (state.releaseTag != null) {
-                    IconButton(actions.onAppUpdate, Modifier.testTag("update-indicator")) {
-                        BadgedBox(badge = { Badge() }) {
-                            Icon(painterResource(R.drawable.ic_download), stringResource(R.string.app_update_available))
-                        }
-                    }
-                }
+                actions.onAppUpdate?.let { AppUpdateIndicator(it) }
                 val statusDescription = when (state.connectionStatus) {
                     Connected -> stringResource(
                         if (state.firmwareAvailable) R.string.home_connection_connected_firmware else R.string.home_connection_connected,
@@ -232,13 +220,6 @@ fun HomeScreen(
                 }
             }
             }
-          }
-          state.releaseTag?.let { tag ->
-              AppUpdateBanner(
-                  tag, state.showBanner && dialog == null,
-                  actions.onBannerShown, actions.onBannerDismissed, actions.onAppUpdate,
-                  Modifier.align(Alignment.TopCenter).windowInsetsPadding(contentInsets),
-              )
           }
           when (dialog) {
         HomeDialog.EXIT -> ConfirmationDialog(

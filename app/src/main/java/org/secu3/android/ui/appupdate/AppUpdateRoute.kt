@@ -12,8 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.secu3.android.R
 import org.secu3.android.ui.APP_UPDATE_ROUTE
 import org.secu3.android.ui.MainActivity
@@ -21,11 +20,13 @@ import org.secu3.android.ui.compose.ConfirmationDialog
 import org.secu3.android.ui.messages.UiMessageDuration
 
 @Composable
-internal fun AppUpdateRoute(entry: NavBackStackEntry, activity: MainActivity, onBack: () -> Unit) {
-    val vm: AppUpdateViewModel = viewModel(
-        viewModelStoreOwner = entry, factory = activity.defaultViewModelProviderFactory, extras = entry.defaultViewModelCreationExtras,
-    )
+internal fun AppUpdateRoute(vm: AppUpdateViewModel, activity: MainActivity, onBack: () -> Unit) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val tag = state.release?.tagName
+    LifecycleResumeEffect(tag) {
+        if (tag != null) vm.dismissBanner(tag)
+        onPauseOrDispose { }
+    }
     val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), vm::completePermission)
     AppUpdateScreen(

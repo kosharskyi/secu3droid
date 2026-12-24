@@ -12,10 +12,6 @@ Tablet tiles keep the full localized label and grow with the current font scale;
 
 The check-engine vector is also a dashboard lamp, where its untinted version is white. Tint every menu vector from the card foreground. Use `onSurface` in light appearance and the softer `onSurfaceVariant` in dark appearance for both icons and labels; keep the card fill on `surface` in both modes.
 
-## Banner eligibility must be checked on return to Home
-
-The toolbar may already show a cached release while the daily request is in flight. Wait for the check to finish before choosing the banner tag. Read it again on resume because the details screen can display a newer release during that request. A deferred banner under a dialog has not been seen. A completed entrance, explicit dismissal during entrance, or opening the details counts as seen. None of these clears the toolbar indicator.
-
 ## The ECU toolbar icon keeps its firmware action description
 
 Home shares the fixed toolbar status slot and state colors with feature screens, but its connected accessibility label must continue to announce that firmware information opens when an update is available. Only make the slot clickable when firmware information is available.

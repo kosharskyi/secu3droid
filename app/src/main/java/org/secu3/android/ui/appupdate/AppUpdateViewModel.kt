@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -20,6 +22,7 @@ import org.secu3.android.ui.messages.UiMessageQueue
 internal data class AppUpdateState(
     val loading: Boolean = true,
     val release: GitHubRelease? = null,
+    val bannerTag: String? = null,
     val hasApk: Boolean = false,
     val busy: Boolean = false,
     val rationale: Boolean = false,
@@ -34,20 +37,52 @@ internal class AppUpdateViewModel @Inject constructor(
     private val state = MutableStateFlow(AppUpdateState())
     val uiState = state.asStateFlow()
 
+    private var acknowledgedTag: String? = null
+
     init {
+        releaseTask {
+            repository.availableRelease.collect { release ->
+                state.update {
+                    it.copy(loading = false, release = release, hasApk = release?.let(repository::findReleaseApkAsset) != null)
+                }
+            }
+        }
+        releaseTask {
+            withContext(Dispatchers.IO) { repository.refresh() }
+            val tag = repository.pendingBannerTag()
+            // Details may have been opened from the cache while the request was in flight.
+            if (tag != acknowledgedTag) state.update { it.copy(bannerTag = tag) }
+        }
+    }
+
+    private fun releaseTask(block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                repository.availableRelease.collect { release ->
-                    state.update {
-                        it.copy(loading = false, release = release, hasApk = release?.let(repository::findReleaseApkAsset) != null)
-                    }
-                    if (release != null) repository.markShown(release.tagName)
-                }
+                block()
             } catch (_: IOException) {
                 state.update { it.copy(loading = false) }
                 messages.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
             }
         }
+    }
+
+    fun markShown(tag: String) {
+        if (acknowledgedTag == tag) return
+        acknowledgedTag = tag
+        releaseTask { repository.markShown(tag) }
+    }
+
+    fun dismissBanner(tag: String) {
+        markShown(tag)
+        hideShownBanner()
+    }
+
+    fun hideShownBanner() {
+        if (state.value.bannerTag == acknowledgedTag) state.update { it.copy(bannerTag = null) }
+    }
+
+    fun cancelPendingPermission() {
+        if (pending.cancel()) state.update { it.copy(busy = false, rationale = false) }
     }
 
     fun beginDownload(needsRationale: Boolean): Boolean {

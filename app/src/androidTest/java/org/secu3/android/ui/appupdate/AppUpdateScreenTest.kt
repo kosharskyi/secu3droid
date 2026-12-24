@@ -30,7 +30,7 @@ class AppUpdateScreenTest {
             "> Update notes\n\n---\n\n1. First\n2. Second\n\n`Code`\n\n" + "More details.\n\n".repeat(40))
         compose.setContent {
             SecuComposeTheme(dark) {
-                AppUpdateScreen(AppUpdateState(false, item, true), { backs++ }, { downloads++ }, { link = it })
+                AppUpdateScreen(AppUpdateState(loading = false, release = item, hasApk = true), { backs++ }, { downloads++ }, { link = it })
             }
         }
         compose.onNodeWithText("Improvements").assertExists()

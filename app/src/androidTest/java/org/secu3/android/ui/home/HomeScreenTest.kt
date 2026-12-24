@@ -27,8 +27,6 @@ package org.secu3.android.ui.home
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -153,57 +151,12 @@ class HomeScreenTest {
         compose.onNodeWithText(context.getString(R.string.diagnostics_not_supported_title)).assertDoesNotExist()
     }
 
-    @Test fun updateBannerOpensDetailsAndIndicatorSurvivesDismissal() {
+    @Test fun updateIndicatorOpensDetailsWithoutReplacingEcuStatus() {
         var opens = 0
-        var shown = 0
-        var state by mutableStateOf(HomeScreenState(releaseTag = "v2.0.0", showBanner = true))
-        compose.setContent {
-            HomeScreen(state, HomeScreenActions(
-                onAppUpdate = { opens++ },
-                onBannerShown = { shown++ },
-                onBannerDismissed = { state = state.copy(showBanner = false) },
-            ))
-        }
-        compose.onNodeWithTag("update-banner").assertIsDisplayed()
-        InstrumentationRegistry.getArguments().getString("updateScreenshot")?.let { name ->
-            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-            File(context.getExternalFilesDir(null), "$name-banner.png").outputStream().use {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
-        }
-        compose.onNodeWithTag("update-banner").performClick()
-        compose.onNodeWithTag("update-details").performClick()
-        compose.onNodeWithTag("update-dismiss").performClick()
-        compose.onNodeWithTag("update-banner").assertDoesNotExist()
+        compose.setContent { HomeScreen(HomeScreenState(), HomeScreenActions(onAppUpdate = { opens++ })) }
         compose.onNodeWithTag("update-indicator").assertIsDisplayed().performClick()
-        compose.runOnIdle {
-            assertEquals(3, opens)
-            assertEquals(1, shown)
-        }
-    }
-
-    @Test fun updateWaitsForDialogAndCanBeSwipedAway() {
-        var state by mutableStateOf(HomeScreenState(dialog = HomeDialog.EXIT, releaseTag = "v2.0", showBanner = true))
-        compose.setContent {
-            HomeScreen(state, HomeScreenActions(onBannerDismissed = { state = state.copy(showBanner = false) }))
-        }
-        compose.onNodeWithTag("update-banner").assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(dialog = null) }
-        compose.onNodeWithTag("update-banner").assertIsDisplayed().performTouchInput { swipeUp() }
-        compose.onNodeWithTag("update-banner").assertDoesNotExist()
-        compose.onNodeWithTag("update-indicator").assertIsDisplayed()
-    }
-
-    @Test fun updateTimeoutLeavesHomeAccessible() {
-        var visible by mutableStateOf(true)
-        compose.setContent {
-            HomeScreen(HomeScreenState(releaseTag = "v2.0", showBanner = visible),
-                HomeScreenActions(onBannerDismissed = { visible = false }))
-        }
-        compose.onNodeWithTag("update-banner").assertIsDisplayed()
-        compose.mainClock.advanceTimeBy(11_000)
-        compose.onNodeWithTag("update-banner").assertDoesNotExist()
         compose.onNodeWithTag("home-ecu-status", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(1, opens)
     }
 
     @Test fun layoutUsesGridForPortraitAndTabletAndScrollingColumnsForLandscape() {

@@ -2,6 +2,7 @@ package org.secu3.android.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,7 +23,8 @@ import org.secu3.android.ui.messages.UiMessageDuration
 @Composable
 internal fun HomeRoute(
     entry: NavBackStackEntry, activity: MainActivity, activeRoute: String?,
-    onAppUpdate: () -> Unit, onStart: () -> Boolean, onDashboard: () -> Unit, onSensors: () -> Unit,
+    onAppUpdate: (() -> Unit)?, onBannerBlocked: (Boolean) -> Unit,
+    onStart: () -> Boolean, onDashboard: () -> Unit, onSensors: () -> Unit,
     onParameters: () -> Unit, onErrors: () -> Unit, onLogs: () -> Unit,
     onSettings: () -> Unit, onFirmware: () -> Unit, onDiagnostics: () -> Unit,
 ) {
@@ -49,10 +51,7 @@ internal fun HomeRoute(
             if (shouldReturn && onStart()) vm.consumeReturnToStart()
         }
     }
-    var bannerTag by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(resumed, activeRoute, ui.releaseChecked) {
-        bannerTag = if (resumed && activeRoute == HOME_ROUTE && ui.releaseChecked) vm.pendingBannerTag() else null
-    }
+    SideEffect { onBannerBlocked(ui.dialog != null) }
     HomeScreen(
         state = HomeScreenState(
             connectionStatus = ui.connectionStatus,
@@ -60,8 +59,6 @@ internal fun HomeRoute(
             connectionRunning = vm.isConnectionRunning,
             usbSessionLocked = ui.usbSessionLocked,
             dialog = ui.dialog,
-            releaseTag = ui.releaseTag,
-            showBanner = resumed && activeRoute == HOME_ROUTE && bannerTag != null && bannerTag == ui.releaseTag,
         ),
         actions = HomeScreenActions(
             onDashboard = onDashboard, onSensors = onSensors, onParameters = onParameters,
@@ -75,16 +72,7 @@ internal fun HomeRoute(
                 if (firmware?.isDiagnosticsEnabled == true) onDiagnostics()
                 else activity.uiMessageQueue.publish(R.string.diagnostics_not_supported_title, UiMessageDuration.LONG, scope = HOME_ROUTE)
             },
-            onBannerShown = vm::markShown,
-            onBannerDismissed = {
-                bannerTag?.let(vm::markShown)
-                bannerTag = null
-            },
-            onAppUpdate = {
-                ui.releaseTag?.let(vm::markShown)
-                bannerTag = null
-                onAppUpdate()
-            },
+            onAppUpdate = onAppUpdate,
         ),
     )
 }

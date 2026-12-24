@@ -19,6 +19,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +57,7 @@ internal fun DashboardRoute(
     entry: NavBackStackEntry,
     isCurrent: Boolean,
     showTripSummary: Boolean,
+    onBannerBlocked: (Boolean) -> Unit,
     activity: MainActivity,
     darkTheme: Boolean?,
     onOpenSettings: () -> Unit,
@@ -83,11 +85,12 @@ internal fun DashboardRoute(
             }
         }
     }
+    val result = summary.takeIf { showTripSummary && isCurrent }
+    SideEffect { onBannerBlocked(result != null) }
     DashboardTheme(darkTheme = darkTheme) {
         TripMessages(viewModel)
         Surface(color = MaterialTheme.colorScheme.background) {
-            val result = summary
-            if (showTripSummary && isCurrent && result != null) {
+            if (result != null) {
                 DashboardTripSummary(result, viewModel::dismissSummary)
                 return@Surface
             }

@@ -73,3 +73,11 @@ Choose firmware tools as the initial destination of a new task when a transfer o
 ## Only the live dashboard in dashboard mode can show an automatic trip summary
 
 Opening the same route from Home with dashboard mode off must not activate the stored summary choice. Keep the live subscription running under the summary so the first packet can dismiss it. The summary uses the existing window policy even when an adapter remains Connected without sending packets.
+
+## The app update must outlive the root graph entry
+
+Start and Home can replace the entire graph with an inclusive pop. Use the Activity store for the shared update ViewModel and keep a single banner outside the NavHost. Keying the banner by destination restarts its animation and timeout. Only Start, Home and the live Dashboard may show it. Dashboard settings, editor and trip routes share the landscape window policy but are ineligible.
+
+## Only the current entry can block the app update banner
+
+Outgoing destinations can still be composed. Ignore their modal callbacks and reset the blocking flag for each new entry. Remove the overlay immediately on a blocked or ineligible route so its exit animation cannot intercept taps. An unseen release stays pending. A visible banner retains its deadline during configuration changes.

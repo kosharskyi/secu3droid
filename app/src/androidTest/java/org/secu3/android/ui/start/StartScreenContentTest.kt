@@ -306,6 +306,26 @@ class StartScreenContentTest {
         }
     }
 
+    @Test fun updateIndicatorDoesNotMoveSettingsOrConnect() {
+        var available by mutableStateOf(false)
+        var opened = false
+        compose.setContent {
+            StartScreenContent(StartScreenState(), StartScreenActions(
+                onAppUpdate = if (available) ({ opened = true }) else null,
+            ))
+        }
+        val settings = compose.onNodeWithTag("start-settings")
+        val connect = compose.onNodeWithTag("start-connect-button")
+        val originalSettings = settings.getUnclippedBoundsInRoot()
+        val originalConnect = connect.getUnclippedBoundsInRoot()
+        compose.onNodeWithTag("update-indicator").assertDoesNotExist()
+        compose.runOnIdle { available = true }
+        compose.onNodeWithTag("update-indicator").assertIsDisplayed().performClick()
+        assertTrue(opened)
+        assertEquals(originalSettings, settings.getUnclippedBoundsInRoot())
+        assertEquals(originalConnect, connect.getUnclippedBoundsInRoot())
+    }
+
     @Test fun logsAndSettingsInvokeTheirCallbacks() {
         val calls = mutableListOf<String>()
         compose.setContent {

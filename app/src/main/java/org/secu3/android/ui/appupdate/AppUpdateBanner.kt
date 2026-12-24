@@ -1,4 +1,4 @@
-package org.secu3.android.ui.home
+package org.secu3.android.ui.appupdate
 
 import android.os.SystemClock
 import androidx.compose.animation.*
@@ -37,17 +37,17 @@ internal fun AppUpdateBanner(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val transition = remember(tag) { MutableTransitionState(false) }
+    var started by rememberSaveable(tag) { mutableLongStateOf(0L) }
+    val transition = remember(tag) { MutableTransitionState(visible && started != 0L) }
     transition.targetState = visible
     val accessibility = LocalAccessibilityManager.current
-    var started by rememberSaveable(tag) { mutableLongStateOf(0L) }
     val dismiss by rememberUpdatedState(onDismiss)
     LaunchedEffect(tag, visible, transition.currentState) {
         if (!visible || !transition.currentState) return@LaunchedEffect
         if (started == 0L) {
             started = SystemClock.elapsedRealtime()
-            onShown(tag)
         }
+        onShown(tag)
         val timeout = accessibility?.calculateRecommendedTimeoutMillis(
             10_000L, containsIcons = true, containsText = true, containsControls = true,
         ) ?: 10_000L

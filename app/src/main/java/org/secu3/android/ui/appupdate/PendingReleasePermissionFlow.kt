@@ -6,5 +6,9 @@ internal class PendingReleasePermissionFlow {
     private var requestedRelease: GitHubRelease? = null
     fun begin(release: GitHubRelease) { requestedRelease = release }
     fun complete(granted: Boolean): GitHubRelease? = requestedRelease.also { requestedRelease = null }.takeIf { granted }
-    fun cancel() { requestedRelease = null }
+    fun cancel(): Boolean {
+        val wasPending = requestedRelease != null
+        requestedRelease = null
+        return wasPending
+    }
 }

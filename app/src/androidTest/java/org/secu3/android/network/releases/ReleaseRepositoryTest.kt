@@ -295,23 +295,36 @@ class ReleaseRepositoryTest {
     }
 
     @Test
-    fun deferredBannerRemainsPendingUntilSeenAndDetailsAcknowledgeRefresh() = runBlocking {
-        val first = release("v2.0.0", emptyList())
-        val cached = repository(CountingApi(first))
-        cached.refresh()
-        assertEquals(first.tagName, cached.pendingBannerTag())
-        assertEquals(first.tagName, cached.pendingBannerTag())
+    fun sharedViewModelChecksOnceAndOnlyAcknowledgesVisibleUpdates() = runBlocking {
+        val item = release("v2.0.0", listOf(asset("Secu3Droid-v2.0.0.apk")))
+        val api = CountingApi(item)
+        val cached = repository(api)
         val store = ViewModelStore()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        lateinit var vm: AppUpdateViewModel
         instrumentation.runOnMainSync {
-            store.put("update", AppUpdateViewModel(cached, UiMessageQueue()))
+            vm = AppUpdateViewModel(cached, UiMessageQueue())
+            store.put("update", vm)
         }
         try {
-            withTimeout(5_000) { appPrefs.lastShownTag.first { it == first.tagName } }
-            val next = first.copy(tagName = "v2.1.0")
-            repository(CountingApi(next)).refresh()
-            withTimeout(5_000) { appPrefs.lastShownTag.first { it == next.tagName } }
+            withTimeout(5_000) { vm.uiState.first { it.bannerTag == item.tagName && it.hasApk } }
+            instrumentation.runOnMainSync { vm.hideShownBanner() }
+            assertNull(appPrefs.lastShownTag.first())
+            assertEquals(item.tagName, vm.uiState.value.bannerTag)
+            instrumentation.runOnMainSync { vm.markShown(item.tagName) }
+            withTimeout(5_000) { appPrefs.lastShownTag.first { it == item.tagName } }
+            assertEquals(item.tagName, vm.uiState.value.bannerTag)
+            instrumentation.runOnMainSync {
+                vm.hideShownBanner()
+                assertNull(vm.uiState.value.bannerTag)
+                assertEquals(true, vm.beginDownload(needsRationale = true))
+                assertEquals(false, vm.beginDownload(needsRationale = true))
+                vm.cancelPendingPermission()
+                assertEquals(false, vm.uiState.value.rationale)
+                assertEquals(false, vm.uiState.value.busy)
+            }
             assertNull(cached.pendingBannerTag())
+            assertEquals(1, api.calls)
         } finally {
             instrumentation.runOnMainSync { store.clear() }
         }
