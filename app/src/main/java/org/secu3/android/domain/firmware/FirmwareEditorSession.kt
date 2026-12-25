@@ -1,0 +1,120 @@
+/*
+ *    SecuDroid  - An open source, free manager for SECU-3 engine control unit
+ *    Copyright (C) 2026 Vitalii O. Kosharskyi. Ukraine, Kyiv
+ *
+ *    SECU-3  - An open source, free engine control unit
+ *    Copyright (C) 2007-2026 Alexey A. Shabelnikov. Ukraine, Kyiv
+ *
+ *    This program is free software: you can redistribute it and/or modify
+ *    it under the terms of the GNU General Public License as published by
+ *    the Free Software Foundation, either version 3 of the License, or
+ *    (at your option) any later version.
+ *
+ *    This program is distributed in the hope that it will be useful,
+ *    but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *    GNU General Public License for more details.
+ *
+ *    You should have received a copy of the GNU General Public License
+ *    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ *    contacts:
+ *                    http://secu-3.org
+ *                    email: vetalkosharskiy@gmail.com
+ */
+package org.secu3.android.domain.firmware
+
+import android.content.ContentResolver
+import android.net.Uri
+import dagger.hilt.android.scopes.ViewModelScoped
+import java.io.IOException
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+
+@ViewModelScoped
+internal class FirmwareEditorSession @Inject constructor(
+    private val firmware: FirmwareImage,
+    private val files: FirmwareFileStore,
+) {
+    // A null URI identifies an ECU dump. A discard decision applies to this exact revision.
+    class State(val image: FirmwareInspection, val uri: Uri?, val modified: Boolean)
+
+    enum class Result { Success, Busy, UnsavedChanges, NoImage, ReadOnly, Invalid, Unreadable, SaveFailed }
+
+    private val operation = Mutex()
+    private val current = MutableStateFlow<State?>(null)
+    val state = current.asStateFlow()
+    private var baseline: FirmwareInspection? = null
+
+    suspend fun openFile(resolver: ContentResolver, uri: Uri, discard: State? = null): Result =
+        replace(uri, discard) { files.readForEditor(resolver, uri) }
+
+    suspend fun openDump(bytes: ByteArray, discard: State? = null): Result =
+        replace(null, discard) { withContext(Dispatchers.Default) { firmware.inspectForEditor(bytes) } }
+
+    private suspend fun replace(uri: Uri?, discard: State?, read: suspend () -> FirmwareInspection?): Result =
+        exclusive {
+            if (requiresConfirmation(discard)) return@exclusive Result.UnsavedChanges
+            val image = try {
+                read() ?: return@exclusive Result.Invalid
+            } catch (_: IOException) {
+                return@exclusive Result.Unreadable
+            }
+            accept(image, uri)
+        }
+
+    suspend fun close(discard: State? = null): Result = exclusive {
+        if (requiresConfirmation(discard)) return@exclusive Result.UnsavedChanges
+        baseline = null
+        current.value = null
+        Result.Success
+    }
+
+    private fun requiresConfirmation(discard: State?): Boolean {
+        val active = current.value ?: return false
+        return active.modified && active !== discard
+    }
+
+    suspend fun editData(offset: Int, data: ByteArray): Result = exclusive {
+        val active = current.value ?: return@exclusive Result.NoImage
+        if (!active.image.editable) return@exclusive Result.ReadOnly
+        val edited = withContext(Dispatchers.Default) {
+            firmware.editData(active.image, offset, data)
+        } ?: return@exclusive Result.Invalid
+        current.value = State(edited, active.uri, !edited.sameContent(checkNotNull(baseline)))
+        Result.Success
+    }
+
+    suspend fun save(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat): Result = exclusive {
+        val active = current.value ?: return@exclusive Result.NoImage
+        val name = files.displayName(resolver, uri)
+        val outputFormat = firmware.fileFormat(name) ?: format
+        val prepared = withContext(Dispatchers.Default) { firmware.prepareEditorSave(active.image) }
+        val dump = FirmwareDump(FirmwareMemory.Flash, prepared.originalBytes())
+        if (!files.save(resolver, uri, dump, outputFormat)) return@exclusive Result.SaveFailed
+        accept(prepared.asFile(name, outputFormat), uri)
+    }
+
+    private suspend fun accept(image: FirmwareInspection, uri: Uri?): Result {
+        currentCoroutineContext().ensureActive()
+        baseline = image
+        current.value = State(image, uri, modified = false)
+        return Result.Success
+    }
+
+    private suspend inline fun exclusive(action: () -> Result): Result {
+        if (!operation.tryLock()) return Result.Busy
+        try {
+            currentCoroutineContext().ensureActive()
+            return action()
+        } finally {
+            operation.unlock()
+        }
+    }
+}

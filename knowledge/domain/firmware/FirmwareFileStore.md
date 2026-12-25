@@ -13,3 +13,7 @@ Opening a provider stream with `wt` can truncate a document immediately. Validat
 ## Format eligibility is shared with service admission
 
 A document picker URI can have any suffix. Use the same memory and format rule at admission and at export, including during save retries, which bypass USB and service admission entirely.
+
+## The editor reopens documents by their provider display names
+
+The system picker may rename a document after the format was chosen. For editor saves, use a recognized final display name suffix to match the decoder, including A90 as HEX. An opaque name keeps the requested format. Direct transfers keep their explicitly selected format regardless of the name.

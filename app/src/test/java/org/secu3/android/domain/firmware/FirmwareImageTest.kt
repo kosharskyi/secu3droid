@@ -24,12 +24,15 @@
  */
 package org.secu3.android.domain.firmware
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.secu3.android.domain.firmware.FirmwareEditorSession.Result
 
 class FirmwareImageTest {
     private val firmware = FirmwareImage()
@@ -40,6 +43,102 @@ class FirmwareImageTest {
         banner.copyInto(this, 71394)
         this[112519] = 0x50
         this[112509] = 0x45
+    }
+
+    @Test fun editorSaveRebuildsManagerIoInfoBeforeCrcAndKeepsTheEntireBootSection() {
+        val source = editorImage().apply {
+            fill(0x55, 112456, 112505)
+            putWord(this, 111632, 0x1234)
+            putWord(this, 111730, 0x1234) // same pointer, normal wins
+            putWord(this, 111634, 0x1234)
+            putWord(this, 111732, 0x5678) // earlier inverted beats a later normal
+            putWord(this, 111734, 0x5678) // zero normal, skip this slot
+            putWord(this, 111638, 0x7654) // value plug only
+            putWord(this, 112240, 0x7654)
+            putWord(this, 111728, 0x9876)
+            putWord(this, 111826, 0xabcd)
+            putWord(this, 112026, 0x5678)
+            putWord(this, 112028, 0x1234)
+            putWord(this, 112238, 0xabcd)
+            this[129024] = 42
+        }
+        val inspected = checkNotNull(firmware.inspectForEditor(source))
+        val saved = firmware.prepareEditorSave(inspected)
+        val expected = source.copyOf().apply {
+            fill(127, 112456, 112505)
+            this[112456] = 2
+            this[112457] = 0x81.toByte()
+            this[112504] = 0xeb.toByte()
+            firmware.updateCrc(this)
+        }
+        assertArrayEquals(expected, saved.originalBytes())
+        assertEquals(firmware.readU16(expected, 129022), saved.details.storedCrc)
+        assertTrue(saved.details.crcVerified)
+        assertArrayEquals(source, inspected.originalBytes())
+        assertArrayEquals(expected, firmware.prepareEditorSave(saved).originalBytes())
+    }
+
+    @Test fun editorComparesAllBytesEvenOnCrcCollisionAndClearsChangesOnRevert() = runBlocking {
+        val session = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
+        val source = editorImage()
+        val original = source.copyOf()
+        assertEquals(Result.NoImage, session.editData(112522, byteArrayOf(1)))
+        assertEquals(Result.Success, session.openDump(source))
+        source.fill(0)
+        val initial = checkNotNull(session.state.value)
+        initial.image.originalBytes().fill(1)
+        assertArrayEquals(original, initial.image.originalBytes())
+        assertNull(initial.uri)
+        assertFalse(initial.modified)
+        val collision = byteArrayOf(1, 0xc1.toByte(), 0xc0.toByte())
+        assertEquals(Result.Success, session.editData(112522, collision))
+        collision.fill(0)
+        val changed = checkNotNull(session.state.value)
+        assertEquals(initial.image.details, changed.image.details)
+        assertTrue(changed.modified)
+        assertEquals(Result.Success, session.editData(112522, ByteArray(3)))
+        assertFalse(checkNotNull(session.state.value).modified)
+        assertArrayEquals(original, session.state.value!!.image.originalBytes())
+        assertEquals(Result.Success, session.close())
+        assertNull(session.state.value)
+    }
+
+    @Test fun editorRequiresCurrentDiscardDecisionAndKeepsTheImageOnRejection() = runBlocking {
+        val session = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
+        val source = editorImage()
+        assertEquals(Result.Success, session.openDump(source))
+        for (offset in listOf(Int.MIN_VALUE, 0, 112521, 129018, 129019, 129022, 129024, Int.MAX_VALUE)) {
+            assertEquals(Result.Invalid, session.editData(offset, byteArrayOf(1, 2)))
+        }
+        assertEquals(Result.Success, session.editData(128967, byteArrayOf(65)))
+        val old = checkNotNull(session.state.value)
+        assertEquals("ACU test", old.image.details.tag)
+        assertEquals(0, old.image.details.storedCrc)
+        assertEquals(firmware.crc16(old.image.originalBytes(), 0, 129022), old.image.details.calculatedCrc)
+        assertEquals(Result.UnsavedChanges, session.close())
+        assertEquals(Result.UnsavedChanges, session.openDump(source))
+        assertEquals(Result.Invalid, session.openDump(source.copyOf(129024), discard = old))
+        assertSame(old, session.state.value)
+        assertEquals(Result.Success, session.editData(128967, byteArrayOf(66)))
+        assertEquals(Result.UnsavedChanges, session.close(discard = old))
+        assertEquals(Result.UnsavedChanges, session.openDump(source, discard = old))
+        assertEquals(Result.Success, session.openDump(source, discard = session.state.value))
+        assertFalse(session.state.value!!.modified)
+        assertArrayEquals(source, session.state.value!!.image.originalBytes())
+        assertEquals(Result.Success, session.editData(129018, byteArrayOf(1)))
+        assertEquals(Result.Success, session.close(discard = session.state.value))
+        assertNull(session.state.value)
+    }
+
+    @Test fun editorOnlyCopiesUnknownLayoutsAndOldReleases() = runBlocking {
+        val session = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
+        for (source in listOf(editorImage().apply { this[112519] = 0x49 }, editorImage().apply { this[129020] = 0 })) {
+            assertEquals(Result.Success, session.openDump(source))
+            val initial = checkNotNull(session.state.value)
+            assertEquals(Result.ReadOnly, session.editData(112522, byteArrayOf(1)))
+            assertSame(initial, session.state.value)
+            assertArrayEquals(source, firmware.prepareEditorSave(initial.image).originalBytes())
+        }
     }
 
     @Test

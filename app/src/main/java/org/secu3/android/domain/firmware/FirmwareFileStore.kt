@@ -66,35 +66,49 @@ internal class FirmwareFileStore @Inject constructor(private val firmware: Firmw
         resolver: ContentResolver, uri: Uri, memory: FirmwareMemory,
     ): FirmwareFileResult = withContext(Dispatchers.IO) {
         try {
-            val displayName = try {
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                    val column = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (column >= 0 && it.moveToFirst()) it.getString(column) else null
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: RuntimeException) {
-                null
-            }
-            val name = displayName?.takeIf(String::isNotBlank)
-                ?: if (uri.scheme == ContentResolver.SCHEME_FILE) uri.lastPathSegment ?: "firmware" else "firmware"
-            val input = resolver.openInputStream(uri) ?: throw IOException()
-            val limit = if (memory == FirmwareMemory.Flash) FirmwareImage.MAX_HEX_FILE_SIZE else memory.size
-            val bytes = input.use { readBounded(it, limit) } ?: return@withContext FirmwareFileResult.Invalid
+            val name = displayName(resolver, uri)
+            val bytes = readBytes(resolver, uri, memory) ?: return@withContext FirmwareFileResult.Invalid
             when (memory) {
                 FirmwareMemory.Flash -> firmware.prepareForWrite(bytes, name)
                 FirmwareMemory.Eeprom -> if (bytes.size == memory.size) FirmwareFileResult.Eeprom(name, bytes)
                     else FirmwareFileResult.Invalid
             }
-        } catch (e: CancellationException) {
-            throw e
         } catch (_: IOException) {
             FirmwareFileResult.Unreadable
-        } catch (_: SecurityException) {
-            FirmwareFileResult.Unreadable
-        } catch (_: IllegalArgumentException) {
-            FirmwareFileResult.Unreadable
         }
+    }
+
+    suspend fun readForEditor(resolver: ContentResolver, uri: Uri): FirmwareInspection? = withContext(Dispatchers.IO) {
+        val name = displayName(resolver, uri)
+        val bytes = readBytes(resolver, uri, FirmwareMemory.Flash) ?: return@withContext null
+        firmware.inspectForEditor(bytes, name)
+    }
+
+    private fun readBytes(resolver: ContentResolver, uri: Uri, memory: FirmwareMemory): ByteArray? {
+        val limit = if (memory == FirmwareMemory.Flash) FirmwareImage.MAX_HEX_FILE_SIZE else memory.size
+        try {
+            val input = resolver.openInputStream(uri) ?: throw IOException()
+            return input.use { readBounded(it, limit) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            throw IOException(e)
+        }
+    }
+
+    suspend fun displayName(resolver: ContentResolver, uri: Uri): String = withContext(Dispatchers.IO) {
+        val name = try {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                val column = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (column >= 0 && it.moveToFirst()) it.getString(column) else null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: RuntimeException) {
+            null
+        }
+        name?.takeIf(String::isNotBlank)
+            ?: if (uri.scheme == ContentResolver.SCHEME_FILE) uri.lastPathSegment ?: "firmware" else "firmware"
     }
 
     suspend fun save(

@@ -45,6 +45,10 @@ internal data class FirmwareFileDetails(
 internal class FirmwareInspection(val details: FirmwareFileDetails, private val image: ByteArray) {
     val editable: Boolean get() = details.version != null
     fun originalBytes(): ByteArray = image.copyOf()
+    fun sameContent(other: FirmwareInspection): Boolean = image.contentEquals(other.image)
+
+    fun asFile(name: String, format: FirmwareExportFormat) =
+        FirmwareInspection(details.copy(name = name, format = format.extension.uppercase()), image)
 }
 
 @Singleton
@@ -80,6 +84,41 @@ internal class FirmwareImage @Inject constructor() {
         return FirmwareInspection(details(image, name.orEmpty(), format, editable), image)
     }
 
+    internal fun editData(source: FirmwareInspection, offset: Int, data: ByteArray): FirmwareInspection? {
+        if (!source.editable || offset !in DATA_START until STRUCTURE_VERSION_OFFSET ||
+            data.isEmpty() || data.size > STRUCTURE_VERSION_OFFSET - offset
+        ) return null
+        val image = source.originalBytes()
+        data.copyInto(image, offset)
+        if (!hasFirmwareSignature(image)) return null
+        return FirmwareInspection(details(image, source.details.name, source.details.format, true), image)
+    }
+
+    internal fun prepareEditorSave(inspection: FirmwareInspection): FirmwareInspection {
+        if (!inspection.editable) return inspection
+        val image = inspection.originalBytes()
+        // Manager's IORemUpdateInfo uses the first matching init plug, including inverted matches.
+        val io = DATA_START - CODE_DATA_SIZE
+        for (slot in 0 until SLOTS) {
+            val normal = readU16(image, io + slot * 2)
+            val inverted = readU16(image, io + (slot + SLOTS) * 2)
+            image[io + IO_INFO + slot] = 127
+            if (normal == 0) continue
+            for (plug in 0 until PLUGS) {
+                image[io + IO_INFO + slot] = when (readU16(image, io + INIT_PLUGS + plug * 2)) {
+                    0 -> continue
+                    normal -> plug.toByte()
+                    inverted -> (plug or 0x80).toByte()
+                    else -> continue
+                }
+                break
+            }
+        }
+        val crc = crc16(image, 0, CRC_OFFSET)
+        writeCrc(image, crc)
+        return FirmwareInspection(inspection.details.copy(storedCrc = crc, calculatedCrc = crc), image)
+    }
+
     // Manager's CheckFirmwareIntegrity searches the entire FLASH for either exact ASCII banner.
     private fun hasFirmwareSignature(image: ByteArray): Boolean {
         val text = String(image, Charsets.ISO_8859_1)
@@ -96,12 +135,17 @@ internal class FirmwareImage @Inject constructor() {
         return FirmwareFileResult.Flash(details, image)
     }
 
+    internal fun fileFormat(name: String): FirmwareExportFormat? = when (name.substringAfterLast('.', "").lowercase()) {
+        "bin" -> FirmwareExportFormat.Bin
+        "hex", "a90" -> FirmwareExportFormat.Hex
+        else -> null
+    }
+
     private fun decodeImage(bytes: ByteArray, name: String?): Pair<ByteArray, String>? {
-        val isBinary = when {
-            name == null -> true
-            name.endsWith(".bin", ignoreCase = true) -> true
-            name.endsWith(".hex", ignoreCase = true) || name.endsWith(".a90", ignoreCase = true) -> false
-            else -> bytes.size == FLASH_SIZE && hasPlatformMarker(bytes)
+        val isBinary = when (name?.let(::fileFormat)) {
+            FirmwareExportFormat.Bin -> true
+            FirmwareExportFormat.Hex -> false
+            null -> name == null || (bytes.size == FLASH_SIZE && hasPlatformMarker(bytes))
         }
         if (isBinary && bytes.size != FLASH_SIZE) return null
         val image = if (isBinary) bytes.copyOf() else decodeHex(bytes) ?: return null
@@ -292,7 +336,8 @@ internal class FirmwareImage @Inject constructor() {
         private const val PLUGS = 108
         private const val INIT_PLUGS = 4 * SLOTS * 2
         private const val VALUE_PLUGS = INIT_PLUGS + PLUGS * 2
-        private const val OUTPUT_STUB = VALUE_PLUGS + PLUGS * 2 + SLOTS
+        private const val IO_INFO = VALUE_PLUGS + PLUGS * 2
+        private const val OUTPUT_STUB = IO_INFO + SLOTS
         private const val INPUT_STUB = OUTPUT_STUB + 2
         private const val IOREM_MAJOR_VERSION = 4
         private val FLASH_SIZE = FirmwareMemory.Flash.size
@@ -303,6 +348,7 @@ internal class FirmwareImage @Inject constructor() {
         private const val CONFIG_OFFSET = 112512
         private const val ATMEGA1284_BIT = 1
         private const val CRC_OFFSET = 129022
+        private const val DATA_START = CRC_OFFSET + 2 - FW_DATA_SIZE
         const val MAX_HEX_FILE_SIZE = 524288
         private const val HEX_RECORD_BYTES = 16
         private const val HEX_DIGITS = "0123456789ABCDEF"

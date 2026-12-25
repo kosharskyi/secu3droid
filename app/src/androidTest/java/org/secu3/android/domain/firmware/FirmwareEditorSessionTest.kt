@@ -1,0 +1,199 @@
+/*
+ *    SecuDroid  - An open source, free manager for SECU-3 engine control unit
+ *    Copyright (C) 2026 Vitalii O. Kosharskyi. Ukraine, Kyiv
+ *
+ *    SECU-3  - An open source, free engine control unit
+ *    Copyright (C) 2007-2026 Alexey A. Shabelnikov. Ukraine, Kyiv
+ *
+ *    This program is free software: you can redistribute it and/or modify
+ *    it under the terms of the GNU General Public License as published by
+ *    the Free Software Foundation, either version 3 of the License, or
+ *    (at your option) any later version.
+ *
+ *    This program is distributed in the hope that it will be useful,
+ *    but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *    GNU General Public License for more details.
+ *
+ *    You should have received a copy of the GNU General Public License
+ *    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ *    contacts:
+ *                    http://secu-3.org
+ *                    email: vetalkosharskiy@gmail.com
+ */
+package org.secu3.android.domain.firmware
+
+import android.content.ContentProvider
+import android.content.ContentResolver
+import android.content.ContentValues
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.secu3.android.domain.firmware.FirmwareEditorSession.Result
+
+class FirmwareEditorSessionTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val resolver = context.contentResolver
+    private val firmware = FirmwareImage()
+    private val session = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
+    private val missing = Uri.parse("content://missing.firmware.test/editor")
+
+    @Test fun fileReplacementAndSaveCommitOnlyOnSuccess() = runBlocking {
+        val input = File.createTempFile("editor-", ".A90", context.cacheDir)
+        val output = File.createTempFile("saved-", ".BiN", context.cacheDir)
+        val src = Uri.fromFile(input)
+        val dest = Uri.fromFile(output)
+        try {
+            val bytes = source()
+            input.writeBytes(firmware.encodeHex(bytes))
+            assertEquals(Result.NoImage, session.save(resolver, dest, FirmwareExportFormat.Bin))
+            assertEquals(Result.Success, session.openFile(resolver, src))
+            val initial = checkNotNull(session.state.value)
+            assertEquals(src, initial.uri)
+            assertEquals(input.name, initial.image.details.name)
+            assertEquals("HEX", initial.image.details.format)
+            assertArrayEquals(bytes, initial.image.originalBytes())
+            assertEquals(Result.Success, session.editData(112522, byteArrayOf(42)))
+            val edited = checkNotNull(session.state.value)
+            assertTrue(edited.modified)
+            assertEquals(Result.UnsavedChanges, session.openFile(resolver, src))
+            assertEquals(Result.Unreadable, session.openFile(resolver, missing, discard = edited))
+            input.writeBytes(ByteArray(FirmwareImage.MAX_HEX_FILE_SIZE + 1))
+            assertEquals(Result.Invalid, session.openFile(resolver, src, discard = edited))
+            assertEquals(Result.SaveFailed, session.save(resolver, missing, FirmwareExportFormat.Hex))
+            assertSame(edited, session.state.value)
+            bytes[112522] = 42
+            assertArrayEquals(bytes, edited.image.originalBytes())
+
+            assertEquals(Result.Success, session.save(resolver, dest, FirmwareExportFormat.Hex))
+            val saved = checkNotNull(session.state.value)
+            val expected = bytes.copyOf().apply {
+                fill(127, 112456, 112505)
+                firmware.updateCrc(this)
+            }
+            assertEquals(dest, saved.uri)
+            assertEquals(output.name, saved.image.details.name)
+            assertEquals("BIN", saved.image.details.format)
+            assertTrue(saved.image.details.crcVerified)
+            assertFalse(saved.modified)
+            assertArrayEquals(expected, output.readBytes())
+            assertArrayEquals(expected, saved.image.originalBytes())
+            assertArrayEquals(bytes, edited.image.originalBytes())
+            assertEquals(Result.Success, session.editData(112522, byteArrayOf(0)))
+            assertTrue(session.state.value!!.modified)
+            assertEquals(Result.Success, session.editData(112522, byteArrayOf(42)))
+            assertFalse(session.state.value!!.modified)
+            assertEquals(Result.Success, session.editData(112522, byteArrayOf(1)))
+            assertEquals(Result.Success, session.openFile(resolver, dest, discard = session.state.value))
+            assertArrayEquals(expected, session.state.value!!.image.originalBytes())
+        } finally {
+            input.delete()
+            output.delete()
+        }
+    }
+
+    @Test fun readOnlyCopiesReopenWithTheFinalDocumentFormat() = runBlocking {
+        val bytes = source().apply { this[129020] = 0 }
+        assertEquals(Result.Success, session.openDump(bytes))
+        for ((suffix, requested) in listOf(
+            ".HeX" to FirmwareExportFormat.Bin, ".A90" to FirmwareExportFormat.Bin,
+            ".raw" to FirmwareExportFormat.Hex, ".bin" to FirmwareExportFormat.Hex,
+        )) {
+            val output = File.createTempFile("copy-", suffix, context.cacheDir)
+            val uri = Uri.fromFile(output)
+            try {
+                assertEquals(Result.Success, session.save(resolver, uri, requested))
+                val saved = checkNotNull(session.state.value)
+                assertFalse(saved.image.editable)
+                assertFalse(saved.image.details.crcVerified)
+                assertEquals(output.name, saved.image.details.name)
+                assertEquals(if (suffix == ".bin") "BIN" else "HEX", saved.image.details.format)
+                assertArrayEquals(if (suffix == ".bin") bytes else firmware.encodeHex(bytes), output.readBytes())
+                assertEquals(Result.Success, session.openFile(resolver, uri))
+                assertArrayEquals(bytes, session.state.value!!.image.originalBytes())
+            } finally {
+                output.delete()
+            }
+        }
+    }
+
+    @Test fun providerCancellationAndConcurrentActionsKeepThePendingRevision() = runBlocking {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val output = File.createTempFile("document-", ".bin", context.cacheDir)
+        val provider = Document(output)
+        val wrapped = ContentResolver.wrap(provider)
+        val uri = Uri.parse("content://editor.test/document/123")
+        try {
+            assertEquals(Result.Success, session.openDump(source()))
+            assertEquals(Result.Success, session.editData(112522, byteArrayOf(42)))
+            val active = checkNotNull(session.state.value)
+            assertEquals(Result.Unreadable, session.openFile(wrapped, uri, discard = active))
+            val saving = launch(Dispatchers.Default) { session.save(wrapped, uri, FirmwareExportFormat.Bin) }
+            try {
+                assertTrue(provider.opened.await(5, TimeUnit.SECONDS))
+                assertEquals(Result.Busy, session.close(discard = active))
+                assertEquals(Result.Busy, session.editData(112522, byteArrayOf(1)))
+                assertEquals(Result.Busy, session.openDump(source(), discard = active))
+                assertEquals(Result.Busy, session.save(wrapped, uri, FirmwareExportFormat.Bin))
+                saving.cancel()
+            } finally {
+                provider.resume.countDown()
+            }
+            saving.join()
+            assertSame(active, session.state.value)
+            assertEquals(Result.Success, session.save(wrapped, uri, FirmwareExportFormat.Bin))
+            val saved = checkNotNull(session.state.value)
+            assertEquals("renamed.HEX", saved.image.details.name)
+            assertEquals("HEX", saved.image.details.format)
+            assertArrayEquals(firmware.encodeHex(saved.image.originalBytes()), output.readBytes())
+            assertEquals(Result.Success, session.openFile(wrapped, uri))
+            assertArrayEquals(saved.image.originalBytes(), session.state.value!!.image.originalBytes())
+        } finally {
+            output.delete()
+        }
+    }
+
+    private class Document(val file: File) : ContentProvider() {
+        val opened = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            if (mode == "r" && opened.count != 0L) error("Provider unavailable")
+            opened.countDown()
+            check(resume.await(10, TimeUnit.SECONDS))
+            return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
+        }
+
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+            selectionArgs: Array<out String>?, sortOrder: String?) =
+            MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf("renamed.HEX")) }
+
+        override fun onCreate() = true
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+    }
+
+    private fun source() = ByteArray(131072).apply {
+        "SECU-3 Firmware, Copyright (C) 2007 A. Shabelnikov, http://secu-3.org".toByteArray().copyInto(this, 20)
+        byteArrayOf(0x40, 0x70, 3, 2).copyInto(this, 112509)
+        byteArrayOf(0x50, 0x7a, 3).copyInto(this, 112519)
+        byteArrayOf(0x76, 0x40, 0x34, 0x12).copyInto(this, 129020)
+        fill(0x61, 129024, size - 4)
+        "1284".toByteArray().copyInto(this, size - 4)
+    }
+}

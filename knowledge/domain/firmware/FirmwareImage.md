@@ -4,7 +4,11 @@ For ATmega1284 the 52-byte tag at offset 128967 uses IBM866 and ends at the firs
 
 ## The editor can inspect a build before its CRC is finalized
 
-Use the original decoded FLASH bytes for both inspection and subsequent edits. Manager checks either exact copyright banner anywhere in the image, including both spaces around the older banner. This check is specific to the editor. A failed application CRC can describe a valid build with a placeholder. Only write preparation replaces that word. An unnamed input here is a raw ECU dump, so it must have the exact FLASH length even if its first byte looks like an Intel HEX record.
+Use the original decoded FLASH bytes for both inspection and subsequent edits. Manager checks either exact copyright banner anywhere in the image, including both spaces around the older banner. This check is specific to the editor. A failed application CRC can describe a valid build with a placeholder. Only write or save preparation replaces that word. An unnamed input here is a raw ECU dump, so it must have the exact FLASH length even if its first byte looks like an Intel HEX record.
+
+## Editor save rebuilds io_info before the application CRC
+
+Manager's IORemUpdateInfo sets unmapped slots to 127. A zero normal init pointer disables even the inverted slot. Scan nonzero init plugs in ascending order. The first match wins, including an inverted match (bit 7) before a later normal match. Value pointers and stubs play no role. A read-only copy, a USB dump export and a calibration transfer all preserve the existing io_info bytes.
 
 ## Read the version and configuration only after proving the layout
 
