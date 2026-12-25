@@ -17,8 +17,11 @@
  *
  *    You should have received a copy of the GNU General Public License
  *    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ *    contacts:
+ *                    http://secu-3.org
+ *                    email: vetalkosharskiy@gmail.com
  */
-
 package org.secu3.android.ui.start
 
 import androidx.compose.foundation.clickable

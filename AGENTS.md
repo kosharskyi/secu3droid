@@ -60,6 +60,8 @@ Do not put display-state ownership into a connection manager: no latest-packet c
 
 ## Working Rules For Agents
 
+- Start every new Kotlin file, including tests, with the complete GPL header from `app/src/main/java/org/secu3/android/models/packets/input/SensorsPacket.kt`. Use the current year for SecuDroid and `2007-<current year>` for SECU-3. Keep both credits, the license text, contacts, and formatting intact.
+
 - Before implementing a non-trivial task, write and present an implementation specification and wait for the user's explicit approval. Include the problem, scope, expected behavior and edge cases, affected files and components, shared contracts and consumers, risks, acceptance criteria, and validation steps. For trivial tasks, get approval for a brief description of the change. Read-only investigation is allowed before approval. Do not edit project files or delegate implementation before approval.
 - Work only within the approved scope. If the solution requires expanding scope or introducing additional architectural or core changes, revise the specification and obtain approval before proceeding.
 - Treat changes to core modules (including connection handling, packet/protocol infrastructure, persistence, and shared utilities) as project-wide changes. Inspect all consumers and call sites, prefer a common solution that accounts for them, and update affected consumers and tests together. Screen-specific methods or infrastructure are allowed only when the functionality is unnecessary for other consumers or a shared solution would overcomplicate them. Explain that tradeoff in the specification and obtain approval before implementation.

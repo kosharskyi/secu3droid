@@ -1,0 +1,6 @@
+<component name="CopyrightManager">
+  <copyright>
+    <option name="notice" value="   SecuDroid  - An open source, free manager for SECU-3 engine control unit&#10;   Copyright (C) &amp;#36;today.year Vitalii O. Kosharskyi. Ukraine, Kyiv&#10;   &#10;   SECU-3  - An open source, free engine control unit&#10;   Copyright (C) 2007-&amp;#36;today.year Alexey A. Shabelnikov. Ukraine, Kyiv&#10;   &#10;   This program is free software: you can redistribute it and/or modify&#10;   it under the terms of the GNU General Public License as published by&#10;   the Free Software Foundation, either version 3 of the License, or&#10;   (at your option) any later version.&#10;   &#10;   This program is distributed in the hope that it will be useful,&#10;   but WITHOUT ANY WARRANTY; without even the implied warranty of&#10;   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the&#10;   GNU General Public License for more details.&#10;   &#10;   You should have received a copy of the GNU General Public License&#10;   along with this program.  If not, see &lt;http://www.gnu.org/licenses/&gt;.&#10;   &#10;   contacts:&#10;                   http://secu-3.org&#10;                   email: vetalkosharskiy@gmail.com" />
+    <option name="myName" value="GPLv3" />
+  </copyright>
+</component>

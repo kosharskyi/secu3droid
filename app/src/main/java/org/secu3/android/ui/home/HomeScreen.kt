@@ -22,7 +22,6 @@
  *                    http://secu-3.org
  *                    email: vetalkosharskiy@gmail.com
  */
-
 package org.secu3.android.ui.home
 
 import androidx.annotation.DrawableRes

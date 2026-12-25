@@ -38,7 +38,11 @@ Thumbs.db
 
 # Android Studio
 *.iml
-.idea
+/.idea/*
+!/.idea/copyright/
+/.idea/copyright/*
+!/.idea/copyright/GPLv3.xml
+!/.idea/copyright/profiles_settings.xml
 #.idea/workspace.xml - remove # and delete .idea if it better suit your needs.
 .gradle
 build/
