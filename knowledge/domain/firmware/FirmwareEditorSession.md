@@ -17,3 +17,7 @@ Check revision identity again after obtaining the lock. An earlier discard decis
 ## A parameter edit is authorized by identity under the operation lock
 
 A draft holds a copy of all editable parameter bytes. Check its original state with reference equality inside the same lock as saves and USB reservations, including after the user returns from settings. Even reloading identical bytes replaces that authority. An unchanged draft keeps the exact state instance, so an unrelated dirty baseline and a valid USB result survive a round trip.
+
+## A displayed value can correspond to several different encoded words
+
+Keep the original comparison image available to a parameter draft even when the working revision is already modified. The fan controller needs the exact period from that image to undo an earlier frequency edit after leaving and reopening parameters. A successful document save establishes a new comparison image.

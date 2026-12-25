@@ -449,8 +449,11 @@ class ParametersNavigationIntegrationTest {
         compose.waitForIdle()
         assertFullScreenComposeRoute(host, FIRMWARE_PARAMETERS_ROUTE, FIRMWARE_EDITOR_ROUTE)
         compose.onNodeWithText(title).assertExists()
-        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_start_title)).assertIsSelected()
-        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_angles_title)).assertDoesNotExist()
+        val starter = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_start_title))
+        val angles = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_angles_title))
+        starter.assertIsSelected()
+        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_functions_title)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_adc_errors_corr_title)).assertDoesNotExist()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.parameter_eeprom_save)).assertDoesNotExist()
         compose.onNodeWithTag("parameters-unavailable").assertDoesNotExist()
         compose.onNodeWithContentDescription(help).performClick()
@@ -461,12 +464,29 @@ class ParametersNavigationIntegrationTest {
         compose.onNodeWithTag("numeric_increase").performClick()
         compose.onNodeWithTag("numeric_confirm").performClick()
         value.assertTextContains("610", substring = true)
+        angles.performClick()
+        compose.onNodeWithTag("angles_max").performClick()
+        compose.onNodeWithTag("numeric_increase").performClick()
+        compose.onNodeWithTag("numeric_confirm").performClick()
         compose.onNodeWithTag("parameters-settings").performClick()
         compose.onNodeWithTag("parameter-primary-fuel-density").assertExists()
         compose.activityRule.scenario.recreate()
         compose.onNodeWithContentDescription(back).performClick()
-        value.assertTextContains("610", substring = true)
+        angles.assertIsSelected()
+        compose.onNodeWithTag("angles_max-value", useUnmergedTree = true).assertTextContains("25", substring = true)
         compose.activityRule.scenario.recreate()
+        angles.assertIsSelected()
+        listOf(
+            R.string.params_tab_idling_title to "idling_ifac1",
+            R.string.params_tab_temperature_title to "temperature_fan_on",
+            R.string.params_tab_fuel_cutoff_title to "carbur_idle_low",
+            R.string.params_tab_ckps_title to "ckps_wheel",
+            R.string.params_tab_knock_title to "knock_enable",
+        ).forEach { (titleRes, tag) ->
+            compose.onNodeWithText(compose.activity.getString(titleRes)).performClick().assertIsSelected()
+            compose.onNodeWithTag(tag).assertExists()
+        }
+        starter.performClick()
         value.assertTextContains("610", substring = true)
         assertSame(initial, firmwareEditor().document.value)
 
@@ -475,6 +495,7 @@ class ParametersNavigationIntegrationTest {
         compose.waitForIdle()
         assertFullScreenComposeRoute(nativeHost(), FIRMWARE_EDITOR_ROUTE, FIRMWARE_TOOLS_ROUTE)
         input[112522] = 0x62
+        input[112522 + 42] = 8 // 0.25 degrees
         assertArrayEquals(input, editor.document.value!!.image.originalBytes())
         compose.onNodeWithText(params).performScrollTo().performClick()
         value.assertTextContains("610", substring = true)

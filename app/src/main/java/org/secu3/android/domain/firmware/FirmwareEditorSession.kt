@@ -124,13 +124,15 @@ internal class FirmwareEditorSession @Inject constructor(
     fun beginParameters(): ParameterEdit? {
         val revision = current.value ?: return null
         if (!revision.image.editable || operation.isLocked) return null
-        return ParameterEdit(revision)
+        return ParameterEdit(revision, baseline ?: return null)
     }
 
-    inner class ParameterEdit internal constructor(private val revision: State) {
+    inner class ParameterEdit internal constructor(private val revision: State, private val saved: FirmwareInspection) {
         val fields = FirmwareParameters(revision.image)
         val options = checkNotNull(revision.image.details.options)
         val isCurrent get() = current.value === revision
+
+        fun savedValue(field: FirmwareParameters.Field) = FirmwareParameters(saved).read(field)
 
         suspend fun apply(): Result = exclusive {
             if (!isCurrent) return@exclusive Result.Invalid
