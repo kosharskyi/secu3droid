@@ -386,6 +386,118 @@ class DashboardLayoutRepositoryTest {
         }
     }
 
+    @Test
+    fun archiveRoundTripRemapsSharedIconsAndSurvivesSourceDeletionAndRestart() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val directory = Files.createTempDirectory(app.cacheDir.toPath(), "transfer").toFile()
+        val context = object : ContextWrapper(app) {
+            override fun getCacheDir() = directory
+            override fun getFilesDir() = directory
+        }
+        var fixture = IsolatedUserPrefs(context, "transfer")
+        try {
+            val repo = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            val archive = DashboardDesignArchive(context, repo)
+            val file = File(directory, "Панель.s3dd")
+            val uri = Uri.fromFile(file)
+            val png = writePng(directory)
+            val shared = repo.importIcon(Uri.fromFile(png))
+            val original = DashboardLayout.factory()
+            val layout = original.copy(elements = original.elements.map {
+                if (it.id in listOf("check-engine", "oil")) it.copy(customIcon = shared) else it
+            })
+            repo.save(DEFAULT_DESIGN_ID, layout)
+            archive.export(uri, DEFAULT_DESIGN_ID, "Панель")
+            val design = archive.read(uri)
+            assertEquals("Панель", design.name)
+            assertEquals(layout, design.layout)
+            assertEquals(setOf(shared), design.icons.keys)
+            assertEquals(1, repo.designCatalog.first().designs.size)
+            val icons = File(directory, DashboardLayoutRepository.ICON_DIRECTORY)
+            val before = icons.listFiles()!!.toSet()
+            val catalogKey = stringPreferencesKey("dashboard_designs_v1")
+            fixture.dataStore.edit { it[catalogKey] = "invalid catalog" }
+            assertTrue(runCatching { repo.importDesign("Copy", design) }.exceptionOrNull() is IOException)
+            assertEquals(before, icons.listFiles()!!.toSet())
+            fixture.dataStore.edit { it.remove(catalogKey) }
+            val filler = File(icons, "filler")
+            java.io.RandomAccessFile(filler, "rw").use { it.setLength(DashboardLayoutRepository.MAX_ICONS.toLong()) }
+            assertTrue(runCatching { repo.importDesign("Copy", design) }.exceptionOrNull() is IOException)
+            assertTrue(filler.delete())
+            assertEquals(before, icons.listFiles()!!.toSet())
+            assertEquals(1, repo.designCatalog.first().designs.size)
+            repeat(2) { repo.importDesign("Copy", design) }
+            assertEquals(DEFAULT_DESIGN_ID, repo.designCatalog.first().activeDesignId)
+            assertTrue(file.delete())
+            repo.deleteDesign(DEFAULT_DESIGN_ID)
+            fixture.close()
+            fixture = IsolatedUserPrefs(context, "transfer")
+            val restored = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            val copies = restored.designGallery.first()
+            assertEquals(2, copies.size)
+            val ids = copies.map { item ->
+                val saved = requireNotNull(item.layout)
+                val icon = saved.elements.mapNotNull { it.customIcon }.distinct().single()
+                assertTrue(icon != shared)
+                assertTrue(File(directory, "dashboard-icons/$icon.png").readBytes().contentEquals(png.readBytes()))
+                assertEquals(layout, saved.copy(elements = saved.elements.map {
+                    if (it.customIcon == null) it else it.copy(customIcon = shared)
+                }))
+                icon
+            }
+            assertEquals(2, ids.distinct().size)
+        } finally {
+            fixture.close()
+            directory.deleteRecursively()
+        }
+        Unit
+    }
+
+    @Test
+    fun emptyArchiveAndMalformedInputsLeaveTheCatalogAloneUntilConfirmed() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val fixture = IsolatedUserPrefs(context, "archive-${System.nanoTime()}")
+        val file = File.createTempFile("archive", ".s3dd", context.cacheDir)
+        val uri = Uri.fromFile(file)
+        try {
+            val repo = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            val archive = DashboardDesignArchive(context, repo)
+            repo.createDesign("Empty", DashboardTemplate.Empty)
+            val before = repo.designCatalog.first()
+            archive.export(uri, before.designs.last().id, "Main")
+            assertEquals(DashboardLayout(), archive.read(uri).layout)
+            assertTrue(runCatching { archive.read(uri, external = true) }.isFailure)
+            file.writeText("not a zip")
+            assertTrue(runCatching { archive.read(uri) }.isFailure)
+            val valid = """{"version":1,"name":"Test","layout":{"elements":[]}}"""
+            suspend fun reject(json: String, extra: String? = null) {
+                java.util.zip.ZipOutputStream(file.outputStream()).use { zip ->
+                    zip.putNextEntry(java.util.zip.ZipEntry("design.json"))
+                    zip.write(json.toByteArray())
+                    if (extra != null) {
+                        zip.putNextEntry(java.util.zip.ZipEntry(extra))
+                        zip.write(byteArrayOf(1))
+                    }
+                }
+                assertTrue(runCatching { archive.read(uri) }.isFailure)
+            }
+            reject(valid.replace("1", "2"))
+            reject(valid, "icons/extra.png")
+            reject(" ".repeat(2 * 1024 * 1024) + valid)
+            val id = java.util.UUID.randomUUID().toString()
+            val layout = DashboardLayout.factory()
+            val icon = layout.elements.first().copy(customIcon = id)
+            val missing = valid.replace("""{"elements":[]}""", repo.encodeLayout(layout.change(icon)).toString())
+            reject(missing)
+            reject(missing, "icons/$id.png")
+            assertEquals(before, repo.designCatalog.first())
+        } finally {
+            fixture.close()
+            file.delete()
+        }
+        Unit
+    }
+
     private fun writePng(directory: File): File {
         val png = File(directory, "source.png")
         val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)

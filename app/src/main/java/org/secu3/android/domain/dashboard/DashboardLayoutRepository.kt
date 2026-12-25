@@ -40,6 +40,7 @@ import com.google.gson.stream.JsonToken
 import com.google.gson.stream.JsonWriter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -114,17 +115,22 @@ class DashboardLayoutRepository @Inject constructor(
 
     suspend fun createDesign(name: String, source: DashboardDesignSource = DashboardTemplate.Classic) {
         require(isValidDesignName(name))
-        val design = DashboardDesign(UUID.randomUUID().toString(), name.trim())
-        store.edit { preferences ->
-            val catalog = readCatalog(preferences)
-            val layout = when (source) {
+        addDesign(name) { preferences, catalog ->
+            when (source) {
                 is DashboardTemplate -> source.layout()
                 is DashboardDesignSource.Copy -> {
                     requireDesign(catalog, source.id)
                     readLayout(preferences, source.id)
                 }
             }
-            preferences[layoutKey(design.id)] = gson.toJson(layout)
+        }
+    }
+
+    private suspend fun addDesign(name: String, resolve: (Preferences, DashboardDesignCatalog) -> DashboardLayout) {
+        val design = DashboardDesign(UUID.randomUUID().toString(), name.trim())
+        store.edit { preferences ->
+            val catalog = readCatalog(preferences)
+            preferences[layoutKey(design.id)] = gson.toJson(resolve(preferences, catalog))
             preferences[catalogKey] = gson.toJson(catalog.copy(designs = catalog.designs + design))
         }
     }
@@ -224,7 +230,7 @@ class DashboardLayoutRepository @Inject constructor(
         return DashboardLayout.factory(legacy.dashboardLeftGauge, legacy.dashboardRightGauge, legacy.dashboardGaugeStyle)
     }
 
-    private fun decode(json: String): DashboardLayout = try {
+    internal fun decode(json: String): DashboardLayout = try {
         val layout = gson.fromJson(json, DashboardLayout::class.java)
         // Gson skips DashboardElement's constructor for older documents. Explicit zero must survive reload.
         layout.copy(elements = layout.elements.map { element ->
@@ -293,11 +299,18 @@ class DashboardLayoutRepository @Inject constructor(
             while (true) {
                 val count = stream.read(buffer)
                 if (count == -1) break
-                if (output.size() + count > 2 * 1024 * 1024) throw IOException("PNG exceeds 2 MiB")
+                if (output.size() + count > MAX_PNG) throw IOException("PNG exceeds 2 MiB")
                 output.write(buffer, 0, count)
             }
             output.toByteArray()
         } ?: throw IOException("Image unavailable")
+        validateIcon(bytes)
+        checkCapacity(bytes.size)
+        return storeIcon(bytes)
+    }
+
+    internal fun validateIcon(bytes: ByteArray) {
+        require(bytes.size <= MAX_PNG)
         val info = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, info)
         if (info.outMimeType != "image/png" || info.outWidth !in 1..1024 || info.outHeight !in 1..1024) {
@@ -306,13 +319,20 @@ class DashboardLayoutRepository @Inject constructor(
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             ?: throw IOException("Invalid PNG")
         decoded.recycle()
-        val id = UUID.randomUUID().toString()
+    }
+
+    private fun checkCapacity(required: Int) {
         val directory = File(context.filesDir, ICON_DIRECTORY)
         if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
             throw IOException("Could not create icon directory")
         }
         val size = directory.listFiles()?.sumOf { it.length() } ?: 0L
-        if (size + bytes.size > 32L * 1024 * 1024) throw IOException("Dashboard icon storage is full")
+        if (size + required > MAX_ICONS) throw IOException("Dashboard icon storage is full")
+    }
+
+    private fun storeIcon(bytes: ByteArray): String {
+        val directory = File(context.filesDir, ICON_DIRECTORY)
+        val id = UUID.randomUUID().toString()
         val file = File(directory, "$id.png")
         try {
             file.writeBytes(bytes)
@@ -322,6 +342,42 @@ class DashboardLayoutRepository @Inject constructor(
         }
         return id
     }
+
+    internal suspend fun exportSnapshot(id: String, defaultName: String): DashboardDesignArchive.Design =
+        iconStorage.withLock {
+            val snapshot = store.data.first()
+            val design = readCatalog(snapshot).designs.firstOrNull { it.id == id } ?: throw IOException("Missing design")
+            val layout = readLayout(snapshot, id)
+            val icons = layout.elements.mapNotNull { it.customIcon }.distinct().associateWith { key ->
+                val file = File(context.filesDir, "$ICON_DIRECTORY/$key.png")
+                if (file.length() > MAX_PNG) throw IOException("Oversized icon")
+                file.readBytes().also(::validateIcon)
+            }
+            DashboardDesignArchive.Design(design.name ?: defaultName, layout, icons)
+        }
+
+    internal suspend fun importDesign(name: String, design: DashboardDesignArchive.Design) {
+        require(isValidDesignName(name))
+        iconStorage.withLock {
+            // Cancellation between the DataStore commit and cleanup must never delete committed icons.
+            withContext(Dispatchers.IO + NonCancellable) {
+                if (design.icons.isNotEmpty()) checkCapacity(design.icons.values.sumOf { it.size })
+                val ids = mutableMapOf<String, String>()
+                try {
+                    design.icons.forEach { (key, bytes) -> ids[key] = storeIcon(bytes) }
+                    val layout = design.layout.copy(elements = design.layout.elements.map {
+                        it.copy(customIcon = it.customIcon?.let(ids::getValue))
+                    })
+                    addDesign(name) { _, _ -> layout }
+                } catch (failure: Exception) {
+                    ids.values.forEach { File(context.filesDir, "$ICON_DIRECTORY/$it.png").delete() }
+                    throw failure
+                }
+            }
+        }
+    }
+
+    internal fun encodeLayout(layout: DashboardLayout) = gson.toJsonTree(layout)
 
     class InvalidDashboardLayout(cause: RuntimeException) : IOException("Invalid dashboard layout", cause)
 
@@ -341,6 +397,8 @@ class DashboardLayoutRepository @Inject constructor(
     }
 
     companion object {
+        internal const val MAX_PNG = 2 * 1024 * 1024
+        internal const val MAX_ICONS = 32 * 1024 * 1024
         const val ICON_DIRECTORY = "dashboard-icons"
         const val DEFAULT_DESIGN_ID = "default"
         private val uuid = Regex("[0-9a-f-]{36}")

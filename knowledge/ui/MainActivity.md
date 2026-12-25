@@ -17,3 +17,7 @@ Use EXTRA_PLUGGED from the sticky ACTION_BATTERY_CHANGED broadcast so a charger 
 ## Automatic Start requests must leave the editor on screen
 
 An offline disconnect can be delivered on return from the system picker. Apply the firmware tools exemption to its editor, firmware parameters and settings opened from firmware parameters. The shared settings route above live parameters still follows connection navigation. Popping to Start would destroy the only copy of unsaved edits before the document result reaches the editor.
+
+## Opening a design must not replay the original launch
+
+The singleTask Activity receives a fresh ACTION_VIEW in onNewIntent even if a different design was opened on cold start. Consume the launch URI once and suppress replay during Activity recreation. Providers may use an opaque content URI and application/octet-stream, so check the display name when the path and MIME type do not identify a design. The archive still needs full validation and user confirmation.

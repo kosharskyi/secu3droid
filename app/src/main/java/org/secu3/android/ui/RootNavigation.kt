@@ -94,6 +94,7 @@ import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.settings.AboutScreen
 import org.secu3.android.ui.settings.SettingsRoute
 import org.secu3.android.ui.dashboard.DASHBOARD_DESIGN_ID_ARGUMENT
+import org.secu3.android.ui.dashboard.DashboardTransferDialog
 import org.secu3.android.ui.dashboard.DashboardRoute
 import org.secu3.android.ui.dashboard.DashboardSettingsRoute
 import org.secu3.android.ui.dashboard.DashboardTripRoute
@@ -245,6 +246,7 @@ internal fun RootNavigation(activity: MainActivity) {
         }
     }
     SecuComposeTheme(darkTheme = dark) {
+      DashboardTransferDialog(activity.dashboardTransfer, settings!!.injectionTimingMode)
       Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,

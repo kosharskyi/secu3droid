@@ -80,4 +80,12 @@
     <string name="fuel_calibration_positive">Enter a volume greater than zero.</string>
     <string name="fuel_calibration_range">Allowed range: 0.500–1.500</string>
     <string name="fuel_calibration_changed">The factor changed. Reopen calibration and try again.</string>
+    <string name="dashboard_import">Import design</string>
+    <string name="dashboard_export">Export</string>
+    <string name="dashboard_imported">Design imported</string>
+    <string name="dashboard_exported">Design exported</string>
+    <string name="dashboard_import_failed">Cannot read the design. Check the .s3dd file and access permissions.</string>
+    <string name="dashboard_export_failed">Could not export the design</string>
+    <string name="dashboard_import_save_failed">Cannot save the design. Check available storage and the 32 MiB icon limit.</string>
+    <string name="dashboard_transfer_busy">Finish the current design transfer first</string>
 </resources>

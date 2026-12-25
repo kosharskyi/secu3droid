@@ -81,4 +81,12 @@
     <string name="fuel_calibration_positive">Gib eine Menge größer als null ein.</string>
     <string name="fuel_calibration_range">Zulässiger Bereich: 0,500–1,500</string>
     <string name="fuel_calibration_changed">Der Faktor hat sich geändert. Öffne die Kalibrierung erneut und versuche es noch einmal.</string>
+    <string name="dashboard_import">Design importieren</string>
+    <string name="dashboard_export">Exportieren</string>
+    <string name="dashboard_imported">Design importiert</string>
+    <string name="dashboard_exported">Design exportiert</string>
+    <string name="dashboard_import_failed">Design nicht lesbar. Prüfen Sie die .s3dd-Datei und die Zugriffsrechte.</string>
+    <string name="dashboard_export_failed">Design konnte nicht exportiert werden</string>
+    <string name="dashboard_import_save_failed">Speichern fehlgeschlagen. Prüfen Sie den freien Speicher und das Limit von 32 MiB für Symbole.</string>
+    <string name="dashboard_transfer_busy">Schließen Sie zuerst die aktuelle Designübertragung ab</string>
 </resources>

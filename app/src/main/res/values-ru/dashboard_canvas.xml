@@ -80,4 +80,12 @@
     <string name="fuel_calibration_positive">Введите объём больше нуля.</string>
     <string name="fuel_calibration_range">Допустимый диапазон — 0,500–1,500</string>
     <string name="fuel_calibration_changed">Коэффициент изменился. Откройте калибровку заново и повторите расчёт.</string>
+    <string name="dashboard_import">Импортировать дизайн</string>
+    <string name="dashboard_export">Экспортировать</string>
+    <string name="dashboard_imported">Дизайн импортирован</string>
+    <string name="dashboard_exported">Дизайн экспортирован</string>
+    <string name="dashboard_import_failed">Не удалось прочитать дизайн. Проверьте файл .s3dd и доступ к нему.</string>
+    <string name="dashboard_export_failed">Не удалось экспортировать дизайн</string>
+    <string name="dashboard_import_save_failed">Не удалось сохранить дизайн. Проверьте свободное место и лимит значков в 32 МиБ.</string>
+    <string name="dashboard_transfer_busy">Сначала завершите текущий перенос дизайна</string>
 </resources>

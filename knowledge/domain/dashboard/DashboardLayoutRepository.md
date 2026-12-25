@@ -41,3 +41,7 @@ The template used for the preview supplies a complete layout in the existing des
 ## Missing averaging intervals inherit legacy fuel settings only once
 
 Gson leaves a missing boxed `averageMillis` null on a layer. Normalize this on decode to the old design interval for numeric fuel level layers and zero elsewhere. Explicit zero must be saved even when the reserve lamp still uses a nonzero `fuelAverageSeconds`. New layers start at zero.
+
+## An archive UUID is local to one transfer
+
+Never resolve an incoming icon ID against the device's private files. Multiple layers with the same archive ID share a single new file after confirmation. Hold the pruning mutex through the catalog commit and remove only the files created by this attempt if it fails. Cancellation after a successful DataStore write must not remove the new files.

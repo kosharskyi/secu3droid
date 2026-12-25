@@ -81,4 +81,12 @@
     <string name="fuel_calibration_positive">Wpisz objętość większą od zera.</string>
     <string name="fuel_calibration_range">Dozwolony zakres: 0,500–1,500</string>
     <string name="fuel_calibration_changed">Współczynnik się zmienił. Otwórz kalibrację ponownie i spróbuj jeszcze raz.</string>
+    <string name="dashboard_import">Importuj projekt</string>
+    <string name="dashboard_export">Eksportuj</string>
+    <string name="dashboard_imported">Zaimportowano projekt</string>
+    <string name="dashboard_exported">Wyeksportowano projekt</string>
+    <string name="dashboard_import_failed">Nie można odczytać projektu. Sprawdź plik .s3dd i uprawnienia dostępu.</string>
+    <string name="dashboard_export_failed">Nie udało się wyeksportować projektu</string>
+    <string name="dashboard_import_save_failed">Nie można zapisać projektu. Sprawdź wolne miejsce i limit 32 MiB na ikony.</string>
+    <string name="dashboard_transfer_busy">Najpierw zakończ bieżące przenoszenie projektu</string>
 </resources>

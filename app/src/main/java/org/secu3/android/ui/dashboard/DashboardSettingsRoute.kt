@@ -24,11 +24,18 @@
  */
 package org.secu3.android.ui.dashboard
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import org.secu3.android.R
+import org.secu3.android.domain.dashboard.DashboardDesignArchive
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.MainActivity
 
@@ -49,7 +56,22 @@ internal fun DashboardSettingsRoute(
         extras = entry.defaultViewModelCreationExtras,
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val transfer = activity.dashboardTransfer
+    var exportId by rememberSaveable { mutableStateOf<String?>(null) }
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(DashboardDesignArchive.MIME)) { uri ->
+        val id = exportId
+        exportId = null
+        if (uri != null && id != null) transfer.export(uri, id, activity.getString(R.string.dashboard_default_design))
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) transfer.open(uri)
+    }
     DashboardSettingsScreen(
+        onImport = { open.launch(arrayOf("*/*")) },
+        onExport = { id, name ->
+            exportId = id
+            create.launch(name.replace('/', '_').replace('\\', '_').take(80) + ".s3dd")
+        },
         state = state,
         darkTheme = darkTheme,
         timingMode = timingMode,

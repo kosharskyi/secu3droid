@@ -76,6 +76,9 @@ class DashboardSettingsScreenTest {
     private var selectedId: String? = null
     private val submittedNames = mutableListOf<String>()
 
+    private var importing = false
+    private var exported: String? = null
+
     private fun show(vararg items: DashboardDesignPreview, dark: Boolean = false) {
         state.value = DashboardSettingsState(gallery = items.toList(), errorHoldMillis = 3_000)
         val catalog = SensorPresentationCatalog()
@@ -97,6 +100,8 @@ class DashboardSettingsScreenTest {
                 onSelectDesign = { selectedId = it },
                 onDeleteDesign = { deletedId = it },
                 onOpenEditor = { editedId = it },
+                onImport = { importing = true },
+                onExport = { id, _ -> exported = id },
                 onNavigateUp = {},
             )
         }
@@ -262,6 +267,20 @@ class DashboardSettingsScreenTest {
     }
 
     @Test
+    fun transferActionsTargetTheSelectedCardWithoutActivatingIt() {
+        show(main, track)
+        compose.onNodeWithTag("dashboard-import").performScrollTo().performClick()
+        scrollTo("track")
+        compose.onNodeWithTag("dashboard-design-menu-track").performScrollTo().performClick()
+        compose.onNodeWithTag("dashboard-export-track").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(true, importing)
+            assertEquals("track", exported)
+            assertNull(selectedId)
+        }
+    }
+
+    @Test
     fun brokenPreviewStillOffersRecoveryAndKeepsOtherDesignsVisible() {
         show(main, track.copy(layout = null))
         compose.onNodeWithTag("dashboard-select-design-$DEFAULT_DESIGN_ID").assertIsDisplayed()
@@ -271,6 +290,7 @@ class DashboardSettingsScreenTest {
         compose.runOnIdle { assertEquals("track", editedId) }
         compose.onNodeWithTag("dashboard-design-menu-track").performClick()
         compose.onNodeWithTag("dashboard-duplicate-design-track").assertIsNotEnabled()
+        compose.onNodeWithTag("dashboard-export-track").assertIsNotEnabled()
         compose.onNodeWithTag("dashboard-delete-design-track").assertIsDisplayed()
     }
 }

@@ -66,6 +66,7 @@ import org.secu3.android.connection.Connected
 import org.secu3.android.connection.ConnectionState
 import org.secu3.android.domain.firmware.FirmwareTransferService
 import org.secu3.android.domain.firmware.FirmwareTransferSession
+import org.secu3.android.ui.dashboard.DashboardTransferViewModel
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.utils.analytics.UsageAnalytics
@@ -76,6 +77,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var usageAnalytics: UsageAnalytics
     @Inject internal lateinit var firmwareSession: FirmwareTransferSession
     @Inject lateinit var autoLaunch: AutoLaunchController
+    internal val dashboardTransfer: DashboardTransferViewModel by viewModels()
     private val viewModel: MainActivityViewModel by viewModels()
     internal val userPrefs get() = viewModel.prefs
     // This exported Activity accepts a navigation hint only. Never start USB or displace a connection.
@@ -135,8 +137,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (savedInstanceState == null && intent.action == Intent.ACTION_VIEW) {
+            intent.data?.let { dashboardTransfer.open(it, external = true) }
+        }
         pendingAutomaticToken = savedInstanceState?.getString(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
-            ?: intent.getStringExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
+            ?: intent.takeUnless { it.action == Intent.ACTION_VIEW }?.getStringExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
         if (savedInstanceState == null) viewModel.connectionManager.onAppLaunch()
         setContent { RootNavigation(this) }
         lifecycleScope.launch {
@@ -288,6 +293,10 @@ class MainActivity : ComponentActivity() {
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_VIEW) {
+            intent.data?.let { dashboardTransfer.open(it, external = true) }
+            return
+        }
         if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked()) {
                 usbAttachmentHandler?.invoke()

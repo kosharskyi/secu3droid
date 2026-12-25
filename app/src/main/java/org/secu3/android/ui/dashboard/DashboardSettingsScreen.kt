@@ -24,6 +24,7 @@
  */
 package org.secu3.android.ui.dashboard
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -53,8 +54,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -74,14 +75,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -98,20 +103,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardDesign
+import org.secu3.android.domain.dashboard.DashboardDesignArchive
 import org.secu3.android.domain.dashboard.DashboardDesignPreview
 import org.secu3.android.domain.dashboard.DashboardDesignSource
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardTemplate
 import org.secu3.android.models.InjectionTimingMode
-import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.ui.compose.clearFocusOnBackgroundTap
 import org.secu3.android.ui.compose.clearFocusOnDone
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
+import org.secu3.android.utils.prefs.UserPrefs
 
 @Composable
 internal fun DashboardSettingsScreen(
@@ -129,6 +138,8 @@ internal fun DashboardSettingsScreen(
     onDeleteDesign: (String) -> Unit,
     onOpenEditor: (String) -> Unit,
     onNavigateUp: () -> Unit,
+    onImport: () -> Unit,
+    onExport: (String, String) -> Unit,
     onOpenTrip: () -> Unit = {},
 ) {
     DashboardTheme(darkTheme = darkTheme) {
@@ -198,7 +209,7 @@ internal fun DashboardSettingsScreen(
                     LaunchedEffect(gallery.size) {
                         val added = gallery.size > previousCount
                         previousCount = gallery.size
-                        if (added) grid.animateScrollToItem(gallery.size)
+                        if (added) grid.animateScrollToItem(gallery.size + 1)
                     }
                     LazyVerticalGrid(
                         state = grid,
@@ -225,9 +236,16 @@ internal fun DashboardSettingsScreen(
                                 }
                             }
                         }
+                        item(key = "import", span = { GridItemSpan(maxLineSpan) }) {
+                            FilledTonalButton(
+                                onClick = onImport, enabled = !state.saving,
+                                modifier = Modifier.testTag("dashboard-import"),
+                            ) { Text(stringResource(R.string.dashboard_import)) }
+                        }
                         items(gallery, key = { it.design.id }) { item ->
                             DesignCard(
                                 item, previewHeight, canDelete = !item.active || hasReplacement, enabled = !state.saving,
+                                onExport = onExport,
                                 onSelect = { onSelectDesign(item.design.id) },
                                 onEdit = { onOpenEditor(item.design.id) },
                                 onShowDialog = onShowDialog,
@@ -352,6 +370,7 @@ private fun DesignCard(
     canDelete: Boolean,
     enabled: Boolean,
     onSelect: () -> Unit,
+    onExport: (String, String) -> Unit,
     onEdit: () -> Unit,
     onShowDialog: (DashboardSettingsDialog) -> Unit,
     preview: @Composable () -> Unit,
@@ -423,6 +442,13 @@ private fun DesignCard(
                             onClick = { menu = false; onShowDialog(DashboardSettingsDialog.RenameDesign(design)) },
                             modifier = Modifier.testTag("dashboard-rename-design-${design.id}"),
                         )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.dashboard_export)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_export), null) },
+                            enabled = available,
+                            onClick = { menu = false; onExport(design.id, name) },
+                            modifier = Modifier.testTag("dashboard-export-${design.id}"),
+                        )
                         if (canDelete) DropdownMenuItem(
                             text = { Text(stringResource(R.string.delete), color = colors.error) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null, tint = colors.error) },
@@ -442,6 +468,7 @@ private fun DesignNameDialog(
     isValidDesignName: (String) -> Boolean,
     onSave: (String) -> Unit,
     onShowDialog: (DashboardSettingsDialog?) -> Unit,
+    imported: DashboardDesignArchive.Design? = null,
     thumbnail: @Composable (DashboardLayout) -> Unit,
 ) {
     val rename = (state.dialog as? DashboardSettingsDialog.RenameDesign)?.design
@@ -449,6 +476,7 @@ private fun DesignNameDialog(
     val gallery = remember(state.gallery) { state.gallery.orEmpty().filter { it.layout != null } }
     val original = gallery.find { it.design.id == (source as? DashboardDesignSource.Copy)?.id }
     val initialName = when {
+        imported != null -> imported.name
         rename != null -> dashboardDesignName(rename)
         original != null -> stringResource(R.string.dashboard_copy_name, dashboardDesignName(original.design))
         else -> ""
@@ -469,7 +497,11 @@ private fun DesignNameDialog(
             val iconActions = typing && maxWidth < 480.dp
             val inline = typing || source != null && maxWidth >= 380.dp
             val canSave = !state.saving && isValidDesignName(name) && (rename == null || name.trim() != initialName)
-            val saveLabel = if (rename == null) R.string.dashboard_create_design else R.string.save
+            val saveLabel = when {
+                imported != null -> R.string.dashboard_import
+                rename == null -> R.string.dashboard_create_design
+                else -> R.string.save
+            }
             val actions: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (iconActions) {
@@ -502,13 +534,18 @@ private fun DesignNameDialog(
                 ) {
                     if (!typing && !compact) {
                         Text(
-                            stringResource(if (rename == null) R.string.dashboard_add_design else R.string.dashboard_rename_design),
+                            stringResource(when {
+                                imported != null -> R.string.dashboard_import
+                                rename == null -> R.string.dashboard_add_design
+                                else -> R.string.dashboard_rename_design
+                            }),
                             style = MaterialTheme.typography.titleLarge,
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
-                            value = name, onValueChange = { name = it },
+                            value = name,
+                            onValueChange = { if (imported == null || it.length <= DashboardDesignArchive.MAX_NAME) name = it },
                             label = { Text(stringResource(R.string.dashboard_design_name)) },
                             singleLine = true, enabled = !state.saving,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -518,6 +555,11 @@ private fun DesignNameDialog(
                         if (inline) actions()
                     }
                     if (!typing) {
+                        if (imported != null) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(DashboardLayout.ASPECT_RATIO), contentAlignment = Alignment.Center) {
+                                thumbnail(imported.layout)
+                            }
+                        }
                         if (state.saveFailed) DashboardSettingsStorageError()
                         if (source != null) {
                             DesignSourcePicker(
@@ -671,3 +713,45 @@ private fun DashboardSettingsStorageError() {
 @Composable
 private fun dashboardDesignName(design: DashboardDesign): String =
     design.name ?: stringResource(R.string.dashboard_default_design)
+
+@Composable
+internal fun DashboardTransferDialog(model: DashboardTransferViewModel, timingMode: InjectionTimingMode) {
+    val preview by model.preview.collectAsStateWithLifecycle()
+    val busy by model.busy.collectAsStateWithLifecycle()
+    val design = preview
+    if (design != null) {
+        DashboardTheme(darkTheme = null) {
+            DesignNameDialog(
+                state = DashboardSettingsState(saving = busy),
+                isValidDesignName = model::validName,
+                onSave = model::confirm,
+                onShowDialog = { model.dismiss() },
+                imported = design,
+            ) { layout ->
+                // Bound total preview memory and share one bitmap across every layer using the same icon.
+                val icons by produceState<Map<String, ImageBitmap>>(emptyMap(), design) {
+                    value = withContext(Dispatchers.Default) {
+                        val pixelBudget = 4_194_304 / design.icons.size.coerceAtLeast(1)
+                        design.icons.mapValues { (_, bytes) ->
+                            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                            options.inJustDecodeBounds = false
+                            options.inSampleSize = 1
+                            while (options.outWidth * options.outHeight / options.inSampleSize / options.inSampleSize > pixelBudget) {
+                                options.inSampleSize *= 2
+                            }
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options).asImageBitmap()
+                        }
+                    }
+                }
+                CompositionLocalProvider(LocalDashboardPreviewIcons provides icons) {
+                    DesignThumbnail(layout, model.catalog, model.renderer, timingMode)
+                }
+            }
+        }
+    } else if (busy) {
+        Dialog(onDismissRequest = {}) {
+            Surface(shape = MaterialTheme.shapes.large) { CircularProgressIndicator(Modifier.padding(24.dp)) }
+        }
+    }
+}

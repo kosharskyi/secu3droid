@@ -54,6 +54,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -1065,6 +1066,8 @@ internal fun dashboardIconResources(icon: DashboardIcon) = when (icon) {
     DashboardIcon.Connection -> R.drawable.ic_ecu to R.string.dashboard_icon_ecu
 }
 
+internal val LocalDashboardPreviewIcons = staticCompositionLocalOf<Map<String, ImageBitmap>?> { null }
+
 @Composable
 internal fun DashboardIconImage(element: DashboardElement, color: Color, alignment: Alignment) {
     val custom = element.customIcon
@@ -1081,12 +1084,13 @@ internal fun DashboardIconImage(element: DashboardElement, color: Color, alignme
     val modifier = Modifier.fillMaxSize()
     if (custom != null) {
         val directory = LocalContext.current.filesDir
-        val bitmap by produceState<ImageBitmap?>(null, custom, directory) {
+        val preview = LocalDashboardPreviewIcons.current
+        val bitmap = if (preview != null) preview[custom] else produceState<ImageBitmap?>(null, custom, directory) {
             value = withContext(Dispatchers.IO) {
                 val file = File(File(directory, DashboardLayoutRepository.ICON_DIRECTORY), "$custom.png")
                 BitmapFactory.decodeFile(file.path)?.asImageBitmap()
             }
-        }
+        }.value
         bitmap?.let { Image(it, contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment) }
     } else {
         Image(painterResource(icon), contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment)

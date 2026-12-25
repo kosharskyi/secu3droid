@@ -93,3 +93,7 @@ A retained editor document identifies the destination in the running process. Pu
 ## Firmware parameters need two distinct back stack owners
 
 Resolve the document from the retained firmware editor entry even for a file opened before any USB transfer. Only the parent knows whether it adopted an earlier editor session from a service. Keep the parameter ViewModel on the child entry, which carries its source selector and survives the shared settings destination. After process death a restored route lacks the in-memory image and must return to the editor.
+
+## External design previews can arrive over any destination
+
+The gallery picker and ACTION_VIEW share an Activity-scoped transfer ViewModel. Opening a file must not replace the current back stack or require a retained Dashboard entry. Keep PNGs out of saved instance state. Process death discards an unconfirmed preview.

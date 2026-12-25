@@ -114,3 +114,7 @@ Use the current unfiltered reading in display units for threshold colors, includ
 ## A bound indicator paints one surface even with a translucent state color
 
 Resolve the state background before painting the element so transparency reveals the parent directly. Other layer kinds share the same appearance model but ignore its state background. Keep foreground resolution independent so automatic universal output colors still follow telemetry.
+
+## Import previews must not fall back to local icons
+
+An empty preview map means images are still decoding. Only a null map allows reading the private PNG directory. Reuse each decoded image across repeated layers and limit the whole preview to about four million pixels.
