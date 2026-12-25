@@ -99,6 +99,7 @@ internal class FirmwareParameterSource : ParameterSource {
     }
 
     val changed get() = draft?.isCurrent == false
+    val cylindersChanged get() = draft?.cylindersChanged == true
 
     suspend fun apply(): Result {
         val edit = draft ?: return Result.NoImage
@@ -162,9 +163,11 @@ internal class FirmwareParameterSource : ParameterSource {
         send(ParameterSessionEvent.Invalidated)
     }
 
+    private fun activeEdit(packet: InputPacket) =
+        draft?.takeIf { !applying && it.isCurrent && packet === activePacket }
+
     override fun <P> write(parameters: P, kind: ParameterWrite): Boolean where P : InputPacket, P : OutputPacket {
-        val edit = draft ?: return false
-        if (applying || !edit.isCurrent || parameters !== activePacket) return false
+        val edit = activeEdit(parameters) ?: return false
         if (kind != ParameterWrite.Configuration && !(kind == ParameterWrite.Key && parameters is SecurityParamPacket)) return false
         when (parameters) {
             is StarterParamPacket -> writeStarter(edit.fields, parameters)
@@ -508,9 +511,13 @@ internal class FirmwareParameterSource : ParameterSource {
             if (ve2MapFunc != old.ve2MapFunc) data.write(VE2_MAP_FUNC, ve2MapFunc.toLong())
             if (gasVUni != old.gasVUni) data.write(GAS_V_UNI, gasVUni.toLong())
             val displacement = (injCylDisp * 16384f).protocolRoundToInt().toLong()
-            if (displacement != data.read(INJ_CYL_DISP)) {
+            // MAF confirmation can change total displacement without changing the per-cylinder Q14 word.
+            if (displacement != data.read(INJ_CYL_DISP) ||
+                (edit.cylindersChanged && !currentCapabilities.fuelInjection && mafload_const != old.mafload_const)
+            ) {
                 data.write(INJ_CYL_DISP, displacement)
                 data.writeRounded(MAFLOAD_CONST, mafload_const.toFloat())
+                edit.constantCylinders = data.read(CKPS_ENGINE_CYL)
                 restoreSavedConstants(edit)
             }
             if (mapCurveOffset != old.mapCurveOffset) data.writeRounded(MAP_CURVE_OFFSET, curveOffsetEncoding(mapCurveOffset))
@@ -697,37 +704,50 @@ internal class FirmwareParameterSource : ParameterSource {
     // The last input restored may be on CKPS, Functions or either injection bank.
     private fun restoreSavedConstants(edit: FirmwareEditorSession.ParameterEdit) {
         val data = edit.fields
-        if (data.read(CKPS_ENGINE_CYL) != edit.savedValue(CKPS_ENGINE_CYL)) return
+        if (data.read(CKPS_ENGINE_CYL) != edit.savedConstantCylinders) return
         val savedGeometry = data.read(INJ_CYL_DISP) == edit.savedValue(INJ_CYL_DISP)
+        fun savedBank(bank: Int) = data.read(INJ_FLOW_RATE, bank) == edit.savedValue(INJ_FLOW_RATE, bank) &&
+            data.read(INJ_CONFIG, bank) == edit.savedValue(INJ_CONFIG, bank)
+        // Until the next calculation the constants must still describe a single cylinder count.
+        if (edit.cylindersChanged && (!savedGeometry || currentCapabilities.fuelInjection && !(0..1).all(::savedBank))) return
+        edit.constantCylinders = edit.savedConstantCylinders
         if (savedGeometry) data.write(MAFLOAD_CONST, edit.savedValue(MAFLOAD_CONST))
         if (!currentCapabilities.fuelInjection) return
         repeat(2) { bank ->
-            if (data.read(INJ_FLOW_RATE, bank) == edit.savedValue(INJ_FLOW_RATE, bank) &&
-                data.read(INJ_CONFIG, bank) == edit.savedValue(INJ_CONFIG, bank)
-            ) {
+            if (savedBank(bank)) {
                 data.write(INJ_MAF_CONST, edit.savedValue(INJ_MAF_CONST, bank), bank)
                 if (savedGeometry) data.write(INJ_SD_IGL_CONST, edit.savedValue(INJ_SD_IGL_CONST, bank), bank)
             }
         }
     }
 
-    private fun writeInjection(edit: FirmwareEditorSession.ParameterEdit, packet: InjctrParPacket) {
+    fun writeAfterCylinderChange(packet: InjctrParPacket, calculatedBanks: BooleanArray): Boolean {
+        val edit = activeEdit(packet) ?: return false
+        writeInjection(edit, packet, calculatedBanks)
+        return true
+    }
+
+    private fun writeInjection(
+        edit: FirmwareEditorSession.ParameterEdit, packet: InjctrParPacket, calculatedBanks: BooleanArray? = null,
+    ) {
         val data = edit.fields
         val old = readInjection(data)
         with(packet) {
             val displacement = (cylDisp * 16384f).protocolRoundToInt().toLong()
             val displacementChanged = displacement != data.read(INJ_CYL_DISP)
-            if (displacementChanged) {
+            if (displacementChanged || calculatedBanks != null) {
                 data.write(INJ_CYL_DISP, displacement)
                 data.write(MAFLOAD_CONST, mafloadConst.toLong())
+                edit.constantCylinders = data.read(CKPS_ENGINE_CYL)
             }
             data.writeBits(INJ_FLAGS, 0x7f, flags and 0x7f)
             repeat(2) { bank ->
                 val flow = (flowRate[bank] * 64f).protocolRoundToInt().toLong()
                 val cfg = config[bank].toLong()
                 val bankChanged = flow != data.read(INJ_FLOW_RATE, bank) || cfg != data.read(INJ_CONFIG, bank)
-                if (bankChanged || displacementChanged) data.write(INJ_SD_IGL_CONST, sdIglConst[bank].toLong(), bank)
-                if (bankChanged) {
+                val recalculate = bankChanged || calculatedBanks?.get(bank) == true
+                if (recalculate || displacementChanged) data.write(INJ_SD_IGL_CONST, sdIglConst[bank].toLong(), bank)
+                if (recalculate) {
                     data.write(INJ_CONFIG, cfg, bank)
                     data.write(INJ_FLOW_RATE, flow, bank)
                     data.write(INJ_MAF_CONST, injMafConst[bank].toLong(), bank)
@@ -739,7 +759,7 @@ internal class FirmwareParameterSource : ParameterSource {
                 val width = (minPw shr shift) and 255
                 if (width != ((old.minPw shr shift) and 255)) data.write(INJ_MIN_PW, width.toLong(), bank)
             }
-            if (displacementChanged || !config.contentEquals(old.config) || !flowRate.contentEquals(old.flowRate)) {
+            if (calculatedBanks != null || displacementChanged || !config.contentEquals(old.config) || !flowRate.contentEquals(old.flowRate)) {
                 restoreSavedConstants(edit)
             }
             if (angleSpec != old.angleSpec) data.write(INJ_ANGLESPEC, angleSpec.toLong())

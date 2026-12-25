@@ -179,6 +179,40 @@ class FirmwareEditorSessionTest {
         }
     }
 
+    @Test fun savingAfterCkpsAloneDoesNotTreatOldConstantsAsCalculatedForTheNewCount() = runBlocking {
+        val file = File.createTempFile("ckps-", ".hex", context.cacheDir)
+        try {
+            val bytes = source().apply {
+                this[112515] = 0x10
+                this[112522 + 111] = 4
+                byteArrayOf(0x12, 0x12, 0, 50, 0, 50, 0, 24).copyInto(this, 112522 + 232)
+            }
+            assertEquals(Result.Success, session.openDump(bytes))
+            val draft = checkNotNull(session.beginParameters())
+            draft.fields.write(FirmwareParameters.Field.CKPS_ENGINE_CYL, 6)
+            assertEquals(Result.Success, draft.apply())
+            assertEquals(Result.Success, session.save(resolver, Uri.fromFile(file), FirmwareExportFormat.Hex))
+            assertEquals(0L, session.beginParameters()!!.fields.read(FirmwareParameters.Field.MAFLOAD_CONST))
+            val source = FirmwareParameterSource()
+            val control = FuelInjectionControl(MutableStateFlow(FuelDensities(.710f, .536f)), source)
+            assertTrue(source.open(session))
+            source.start(this) {
+                if (it is ParameterSessionEvent.PageLoaded) {
+                    control.receive((it.result as ParameterReadResult.Packet).packet as InjctrParPacket)
+                }
+            }
+            source.activatePage(ParameterPage.FUEL_INJECTION)
+            assertTrue(control.editTiming(0, 12f))
+            assertEquals(Result.Success, source.apply())
+            val fields = session.beginParameters()!!.fields
+            assertEquals(20632L, fields.read(FirmwareParameters.Field.INJ_MAF_CONST, 0))
+            assertEquals(27329L, fields.read(FirmwareParameters.Field.INJ_MAF_CONST, 1))
+            assertEquals(574606L, fields.read(FirmwareParameters.Field.MAFLOAD_CONST))
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun parameterWarningIsBoundToTheOriginalRevisionAndTheTransferReservation() = runBlocking {
         val dump = File.createTempFile("eeprom-", ".bin", context.cacheDir)
         val uri = Uri.fromFile(dump)

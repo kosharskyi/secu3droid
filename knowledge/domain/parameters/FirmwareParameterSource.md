@@ -40,7 +40,11 @@ The image has no electronic throttle option bit. Allow editing on non-SECU3T bui
 
 ## Restoring the last injector input can happen on a different page
 
-Compare encoded inputs against the saved image. MAFLOAD depends on per-cylinder displacement and CKPS cylinders. SD additionally depends on the corresponding flow and configuration byte. The per-bank MAF constant is independent of displacement. CKPS edits alone preserve the current constants, but undoing a cylinder edit may restore the exact saved words once all relevant inputs match, even when the last edit happened in Functions. Ignore the calculation packet’s stale synthetic-load value on a later unrelated edit.
+Compare encoded inputs against the saved or imported reference. MAFLOAD depends on per-cylinder displacement and CKPS cylinders. SD additionally depends on the corresponding flow and configuration byte. The per-bank MAF constant is independent of displacement. On a CKPS-only undo, restore the exact coefficients together only if all inputs match. Restoring just one bank before the next calculation can leave coefficients for two different cylinder counts.
+
+## MAF confirmation can leave the per-cylinder word unchanged
+
+Without injection, changing from four to six cylinders at 0.375 L each leaves the Q14 word unchanged. Confirming 2.25 L in Functions must still update MAFLOAD. Selecting the load source or dismissing the editor alone must preserve the original value.
 
 ## FLASH injection minimum widths occupy distinct bytes
 

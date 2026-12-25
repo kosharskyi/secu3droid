@@ -38,6 +38,7 @@ import org.secu3.android.domain.firmware.FirmwareEditorSession
 import org.secu3.android.domain.firmware.FirmwareEditorSession.Result
 import org.secu3.android.domain.firmware.FirmwareFileStore
 import org.secu3.android.domain.firmware.FirmwareImage
+import org.secu3.android.domain.firmware.FirmwareParameters
 import org.secu3.android.models.packets.out.params.AccelerationParamPacket
 import org.secu3.android.models.packets.out.params.AdcCorrectionsParamPacket
 import org.secu3.android.models.packets.out.params.AnglesParamPacket
@@ -1476,6 +1477,162 @@ class FirmwareParameterSourceTest {
             putWord(this, 234, 6400)
             putLong(this, 240, 524288)
             putLong(this, 405, 412800)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun cylinderChangeRecalculatesBothBanksOnceOnTheNextInjectionEdit() = runBlocking {
+        val bytes = injectionImage()
+        load(this, bytes)
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(6))
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertEquals(2.25f, injection.values.value!!.engineDisplacement)
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply { this[112522 + 111] = 6 }, editor.state.value!!.image.originalBytes())
+
+        val reopened = FirmwareParameterSource()
+        val control = FuelInjectionControl(densities, reopened)
+        assertTrue(reopened.open(editor))
+        reopened.start(this) {
+            val result = (it as ParameterSessionEvent.PageLoaded).result as ParameterReadResult.Packet
+            control.receive(result.packet as InjctrParPacket)
+        }
+        reopened.activatePage(ParameterPage.FUEL_INJECTION)
+        assertTrue(control.editFlow(0, 210f))
+        densities.value = FuelDensities(.75f, .5f)
+        reopened.refreshPage(ParameterPage.FUEL_INJECTION)
+        assertTrue(control.setAirDensity(true))
+        assertEquals(Result.Success, reopened.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            this[112522 + 111] = 6
+            this[112522 + 231] = 0x88.toByte()
+            putWord(this, 234, 13440)
+            putLong(this, 240, 82102)
+            putLong(this, 244, 114192)
+            putLong(this, 405, 19649)
+            putLong(this, 409, 27329)
+            putLong(this, 413, 574606)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun cylinderChangeAndDisplacementRecalculateBothMafConstantsWithNoTimingLeakWhileDensityLoads() = runBlocking {
+        val bytes = injectionImage()
+        load(this, bytes)
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(6))
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        densities.value = null
+        assertFalse(injection.editTiming(0, 10f))
+        assertEquals(InjectionWarning.INVALID_INPUT, injection.values.value!!.warning)
+        densities.value = FuelDensities(.710f, .536f)
+        assertTrue(injection.editEngineDisplacement(3f))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            this[112522 + 111] = 6
+            putWord(this, 238, 8192)
+            putLong(this, 240, 114943)
+            putLong(this, 244, 152256)
+            putLong(this, 405, 20632)
+            putLong(this, 409, 27329)
+            putLong(this, 413, 430954)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun revertingCylindersBeforeAnyCalculationKeepsTheOriginalWordsWithoutDensities() = runBlocking {
+        val bytes = injectionImage()
+        load(this, bytes)
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(6))
+        assertTrue(ckps.selectCylinders(4))
+        densities.value = null
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertTrue(injection.editTiming(0, 10f))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply { putWord(this, 272, 160) }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun returningToFourCylindersRestoresOnlyMatchingInputsAndRecomputesChangedBank() = runBlocking {
+        val bytes = injectionImage()
+        load(this, bytes)
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(6))
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertTrue(injection.editFlow(0, 210f))
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(4))
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertTrue(injection.editTiming(0, 10f))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            putWord(this, 234, 13440)
+            putWord(this, 272, 160)
+            putLong(this, 240, 82102)
+            putLong(this, 405, 29474)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun switchingBackAndForthBeforeTheNextCalculationKeepsOneConsistentSetOfConstants() = runBlocking {
+        load(this, injectionImage())
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(6))
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertTrue(injection.editFlow(0, 210f))
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(4))
+        assertTrue(ckps.selectCylinders(6))
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertTrue(injection.editTiming(0, 10f))
+        assertEquals(Result.Success, source.apply())
+        val fields = editor.beginParameters()!!.fields
+        assertEquals(27329L, fields.read(FirmwareParameters.Field.INJ_MAF_CONST, 1))
+        assertEquals(574606L, fields.read(FirmwareParameters.Field.MAFLOAD_CONST))
+    }
+
+    @Test fun aCylinderChangeCanInvalidateBothPulseSelectorsWithoutPreventingIndividualRepairs() = runBlocking {
+        val bytes = injectionImage().apply {
+            this[112522 + 232] = 0x14
+            this[112522 + 233] = 0x14
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(6))
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertFalse(injection.editFlow(0, 210f))
+        assertTrue(injection.changePulses(0, 2))
+        source.refreshPage(ParameterPage.FUEL_INJECTION)
+        assertEquals(4, injection.values.value!!.banks[1].pulses)
+        assertTrue(injection.changePulses(1, 2))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            this[112522 + 111] = 6
+            this[112522 + 232] = 0x12
+            this[112522 + 233] = 0x12
+            putLong(this, 240, 86207)
+            putLong(this, 244, 114192)
+            putLong(this, 405, 20632)
+            putLong(this, 409, 27329)
+            putLong(this, 413, 574606)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun mafConfirmationAfterCylinderChangeStoresLoadEvenWhenPerCylinderWordIsUnchanged() = runBlocking {
+        val bytes = injectionImage().apply { this[112515] = 0 }
+        load(this, bytes)
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(6))
+        source.activatePage(ParameterPage.FUNCTIONS)
+        assertTrue(functions.selectLoadSource(4))
+        source.refreshPage(ParameterPage.FUNCTIONS)
+        assertEquals(0x11112222.toDouble(), functions.values.value!!.mafLoadConstant, 0.0)
+        assertEquals(2.25f, functions.engineDisplacementForMafEditor())
+        assertTrue(functions.updateMafEngineDisplacement(2.25f))
+        source.refreshPage(ParameterPage.FUNCTIONS)
+        assertEquals(574606.0, functions.values.value!!.mafLoadConstant, 0.0)
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            this[112522 + 111] = 6
+            this[112522 + 296] = 4
+            putLong(this, 413, 574606)
         }, editor.state.value!!.image.originalBytes())
     }
 

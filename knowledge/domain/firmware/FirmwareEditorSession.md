@@ -25,3 +25,7 @@ Fan, auxiliary PWM and VSS need the original period to undo a frequency or pulse
 ## An EEPROM import changes the reference for parameter edits
 
 Retain the imported values for undo until the next import, save or replacement. The file baseline still determines unsaved changes. Two sets of injector coefficients can differ even with identical geometry and flow rates. Using the file baseline during a later edit to one bank could restore old coefficients in the other bank.
+
+## Save As can precede the calculation for a new cylinder count
+
+The CKPS byte can change while the coefficients still correspond to the previous cylinder count. Carry that count across parameter visits and remember it alongside the saved reference. Otherwise undo can silently restore coefficients for a different engine after Save As. There is no marker in the image, so a newly opened image or imported parameter set establishes its own reference.

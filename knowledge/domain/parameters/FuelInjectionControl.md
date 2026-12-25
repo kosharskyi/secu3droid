@@ -18,6 +18,10 @@ Use `InjctrParPacket.validConfigurations()` and `validPulses(config)` for choice
 
 The ECU control keeps wire truncation and its existing calculation scope. FLASH compares the raw Float against the SD and MAF limits before rounding, and reports any limit it applies. A changed bank depends on its own current fuel density. A displacement edit needs both valid banks for SD and updates the shared synthetic-load constant. A rejected edit restores all inputs and constants from the same snapshot.
 
+## A cylinder change can invalidate both pulse lists
+
+In FLASH the next accepted injection edit, even timing, must recalculate SD and MAF for both valid banks and the shared MAFLOAD. Browsing leaves them untouched. Wait for both densities before mutating the packet. Preserve an invalid bank's original words while the other bank is repaired, or changing the cylinder count could leave both selectors impossible to fix.
+
 ## Use the desktop pulse list before assigning a new bank configuration
 
 When FLASH changes a configuration, retain the previous pulse count if allowed, otherwise use the middle entry of the new list. Manager has no seven-cylinder pulse list, including for full sequential. Leave loaded codes visible and permit unrelated fields, while blocking unsupported dependent calculations.

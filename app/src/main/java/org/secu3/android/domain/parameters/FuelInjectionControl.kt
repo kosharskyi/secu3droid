@@ -266,9 +266,23 @@ class FuelInjectionControl internal constructor(
         return sendOrdinary(current)
     }
 
-    private fun canControl() = source.currentCapabilities.fuelInjection
+    private fun canControl(): Boolean {
+        if (!source.currentCapabilities.fuelInjection) return false
+        if (densities.value == null && packet?.needsCylinderCalculation() == true) {
+            warning = InjectionWarning.INVALID_INPUT
+            publishValues()
+            return false
+        }
+        return true
+    }
+
+    private fun InjctrParPacket.needsCylinderCalculation() = source is FirmwareParameterSource &&
+        source.cylindersChanged && supportedCylinders() && cylDisp > 0f
 
     private fun sendOrdinary(current: InjctrParPacket): Boolean {
+        if (current.needsCylinderCalculation()) {
+            return sendDerived(current, current.snapshotCalculation(), densities.value ?: return false, ordinary = true)
+        }
         publishValues()
         return source.write(current)
     }
@@ -284,17 +298,22 @@ class FuelInjectionControl internal constructor(
         density: FuelDensities,
         bank: Int? = null,
         flowChanged: Boolean = false,
+        ordinary: Boolean = false,
     ): Boolean {
+        val firmware = (source as? FirmwareParameterSource)?.takeIf { it.cylindersChanged }
+        val calculatedBanks = firmware?.let { BooleanArray(2) }
         if (source.ecu != null) {
             if (bank == null || flowChanged) current.recalculateDerivedConstants(density.primary, density.secondary)
             else current.recalculateBankConstants(bank, density.forBank(bank))
-        } else if (!calculateFlash(current, density, bank)) {
+        } else if (!calculateFlash(current, density, bank, calculatedBanks, ordinary)) {
             current.restoreCalculation(old)
             warning = InjectionWarning.INVALID_INPUT
             publishValues()
             return false
         }
-        if (!source.write(current)) {
+        val written = if (firmware != null) firmware.writeAfterCylinderChange(current, checkNotNull(calculatedBanks))
+            else source.write(current)
+        if (!written) {
             current.restoreCalculation(old)
             return false
         }
@@ -302,27 +321,35 @@ class FuelInjectionControl internal constructor(
         return true
     }
 
-    private fun calculateFlash(current: InjctrParPacket, density: FuelDensities, bank: Int?): Boolean {
+    private fun calculateFlash(
+        current: InjctrParPacket, density: FuelDensities, bank: Int?, calculatedBanks: BooleanArray?, ordinary: Boolean,
+    ): Boolean {
         if (!current.supportedCylinders() || !current.cylDisp.isFinite() ||
             current.cylDisp <= 0f || (current.cylDisp * 16384f).protocolRoundToInt() !in 1..65535
         ) return false
         var sdLimited = false
         var mafLimited = false
         repeat(2) { index ->
-            if (bank != null && index != bank) return@repeat
+            if (calculatedBanks == null && bank != null && index != bank) return@repeat
             val flow = current.flowRate[index]
-            if (!flow.isFinite() || (flow * 64f).protocolRoundToInt() !in 1..65535) return false
             val pulses = current.config[index] and 15
-            val constants = current.bankConstants(index, pulses, density.forBank(index)) ?: return false
-            if (!constants.sd.isFinite() || !constants.maf.isFinite()) return false
+            val constants = current.bankConstants(index, pulses, density.forBank(index))
+            if (!flow.isFinite() || (flow * 64f).protocolRoundToInt() !in 1..65535 ||
+                constants == null || !constants.sd.isFinite() || !constants.maf.isFinite()
+            ) {
+                // A new count can invalidate both pulse lists. Let the user repair one bank at a time.
+                if (ordinary || (bank != null && bank != index)) return@repeat
+                return false
+            }
+            calculatedBanks?.set(index, true)
             sdLimited = sdLimited || constants.sd > InjctrParPacket.SD_LIMIT
             current.sdIglConst[index] = constants.sd.coerceAtMost(InjctrParPacket.SD_LIMIT.toFloat()).protocolRoundToInt()
-            if (bank != null) {
-                mafLimited = constants.maf > InjctrParPacket.MAF_LIMIT
+            if (bank != null || calculatedBanks != null) {
+                mafLimited = mafLimited || constants.maf > InjctrParPacket.MAF_LIMIT
                 current.injMafConst[index] = constants.maf.coerceAtMost(InjctrParPacket.MAF_LIMIT.toFloat()).protocolRoundToInt()
             }
         }
-        if (bank == null) current.mafloadConst = current.calculateMafLoad().toFloat().protocolRoundToInt()
+        if (bank == null || calculatedBanks != null) current.mafloadConst = current.calculateMafLoad().toFloat().protocolRoundToInt()
         warning = when {
             sdLimited && mafLimited -> InjectionWarning.BOTH_LIMITS
             sdLimited -> InjectionWarning.SD_LIMIT

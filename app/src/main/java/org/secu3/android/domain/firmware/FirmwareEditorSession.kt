@@ -66,6 +66,9 @@ internal class FirmwareEditorSession @Inject constructor(
     val state = current.asStateFlow()
     private var baseline: FirmwareInspection? = null
     private var importedParameters: FirmwareInspection? = null
+    // A CKPS edit can be saved before either of the pages that recalculate the constants is edited.
+    private var calculationCylinders: Long? = null
+    private var savedCalculationCylinders: Long? = null
 
     fun usbRead(revision: State?, discard: State? = null): Transfer? =
         if (revision === current.value && !requiresConfirmation(discard)) Transfer(revision, writing = false, discard) else null
@@ -144,6 +147,9 @@ internal class FirmwareEditorSession @Inject constructor(
         val fields = FirmwareParameters(revision.image)
         val options = checkNotNull(revision.image.details.options)
         val isCurrent get() = current.value === revision
+        var constantCylinders = calculationCylinders ?: fields.read(FirmwareParameters.Field.CKPS_ENGINE_CYL)
+        val savedConstantCylinders get() = savedCalculationCylinders ?: savedValue(FirmwareParameters.Field.CKPS_ENGINE_CYL)
+        val cylindersChanged get() = constantCylinders != fields.read(FirmwareParameters.Field.CKPS_ENGINE_CYL)
 
         val tableNames get() = revision.image.tableNames(firmware)
         private val savedFields by lazy { FirmwareParameters(saved) }
@@ -154,6 +160,7 @@ internal class FirmwareEditorSession @Inject constructor(
             if (!isCurrent) return@exclusive Result.Invalid
             val edited = withContext(Dispatchers.Default) { fields.editedImage(firmware) }
                 ?: return@exclusive Result.Invalid
+            calculationCylinders = constantCylinders
             if (!edited.sameContent(revision.image)) update(edited, revision)
             Result.Success
         }
@@ -184,6 +191,8 @@ internal class FirmwareEditorSession @Inject constructor(
         if (edited.sameContent(revision.image)) return Result.Unchanged
         // Reverting a derived value must recover the imported bytes. Save still compares to the original document.
         importedParameters = edited
+        calculationCylinders = null
+        savedCalculationCylinders = null
         update(edited, revision)
         return Result.Success
     }
@@ -209,13 +218,15 @@ internal class FirmwareEditorSession @Inject constructor(
         val prepared = withContext(Dispatchers.Default) { firmware.prepareEditorSave(active.image) }
         val dump = FirmwareDump(FirmwareMemory.Flash, prepared.originalBytes())
         if (!files.save(resolver, uri, dump, outputFormat)) return@exclusive Result.SaveFailed
-        accept(prepared.asFile(name, outputFormat), uri)
+        accept(prepared.asFile(name, outputFormat), uri, calculationCylinders)
     }
 
-    private suspend fun accept(image: FirmwareInspection, uri: Uri?): Result {
+    private suspend fun accept(image: FirmwareInspection, uri: Uri?, cylinders: Long? = null): Result {
         currentCoroutineContext().ensureActive()
         baseline = image
         importedParameters = null
+        calculationCylinders = cylinders
+        savedCalculationCylinders = cylinders
         current.value = State(image, uri, modified = false)
         return Result.Success
     }
