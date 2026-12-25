@@ -88,6 +88,21 @@ data class UniOutParamPacket(
 
 ) : Secu3Packet(), InputPacket, OutputPacket {
 
+    private var flashThresholds = false
+
+    internal fun loadFlashFields(words: IntArray) {
+        for (base in 0 until UNI_OUTPUT_NUM * 7 step 7) {
+            for (slot in 0..1) {
+                val condition = words[base + 1 + slot]
+                val on = base + 3 + 2 * slot
+                words[on] = words[on].signedIfNeeded(condition)
+                words[on + 1] = words[on + 1].signedIfNeeded(condition)
+            }
+        }
+        restoreRawFields(words)
+        flashThresholds = true
+    }
+
     override fun pack(): IntArray {
         var data = intArrayOf(DESCRIPTOR.code)
 
@@ -542,6 +557,11 @@ data class UniOutParamPacket(
         }
     }
 
+    // Manager promotes the reciprocal to double before multiplying the entered voltage.
+    private fun voltageCounts(value: Float): Int =
+        if (flashThresholds) (value * (1.0 / ADC_DISCRETE)).roundToInt()
+        else (value * (1f / ADC_DISCRETE)).roundToInt()
+
     private fun encodeCondVal(value: Float, condition: Int): Int {
         return when (condition) {
             CONDITION.COOLANT_TEMPER.id -> (value * TEMPERATURE_MULTIPLIER).protocolRoundToInt()
@@ -554,14 +574,15 @@ data class UniOutParamPacket(
             CONDITION.TMR.id, CONDITION.ITTMR.id, CONDITION.ESTMR.id -> (value * 100.0f).roundToInt()
             CONDITION.CPOS.id -> (value * CHOKE_MULTIPLIER).roundToInt()
             CONDITION.AANG.id -> (value * ANGLE_DIVIDER).protocolRoundToInt()
-            CONDITION.KLEV.id -> (value * 1.0f.div(ADC_DISCRETE)).roundToInt()
+            CONDITION.KLEV.id -> voltageCounts(value)
             CONDITION.TPS.id -> (value * TPS_MULTIPLIER).roundToInt()
             CONDITION.ATS.id -> (value * TEMPERATURE_MULTIPLIER).protocolRoundToInt()
 
-            CONDITION.AI1.id, CONDITION.AI2.id, CONDITION.AI3.id, CONDITION.AI4.id, CONDITION.AI5.id, CONDITION.AI6.id, CONDITION.AI7.id, CONDITION.AI8.id -> (value * 1.0f.div(ADC_DISCRETE)).roundToInt()
+            CONDITION.AI1.id, CONDITION.AI2.id, CONDITION.AI3.id, CONDITION.AI4.id, CONDITION.AI5.id, CONDITION.AI6.id, CONDITION.AI7.id, CONDITION.AI8.id -> voltageCounts(value)
 
             CONDITION.GASV.id -> value.roundToInt()
-            CONDITION.IPW.id -> ((value * 1000.0f) / 3.2f).roundToInt()
+            CONDITION.IPW.id -> if (flashThresholds) ((value * 1000f) / 3.2).roundToInt()
+                else ((value * 1000f) / 3.2f).roundToInt()
             CONDITION.CE.id -> value.roundToInt()
             CONDITION.OFTMR.id, CONDITION.LOOPTMR.id -> (value * 100.0f).roundToInt()
 
@@ -642,6 +663,7 @@ data class UniOutParamPacket(
         if (condition in SIGNED_CONDITIONS && (this and 0x8000) != 0) this - 0x10000 else this
 
     override fun parse(data: IntArray): InputPacket {
+        flashThresholds = false
         rawOutput1Flags = data.get1Byte()
         output1Condition1 = data.get1Byte()
         output1Condition2 = data.get1Byte()

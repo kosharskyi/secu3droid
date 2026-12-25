@@ -434,6 +434,7 @@ class ParametersNavigationIntegrationTest {
             byteArrayOf(0x76, 0x40, 0x34, 0x12).copyInto(this, 129020)
             this[112522] = 0x58
             this[112523] = 2
+            "First table".toByteArray().copyInto(this, 117635)
             fill(0x61, 129024, size - 4)
             "1284".toByteArray().copyInto(this, size - 4)
         }
@@ -444,7 +445,14 @@ class ParametersNavigationIntegrationTest {
         val back = compose.activity.getString(R.string.back)
         val help = compose.activity.getString(R.string.editor_parameter_help_title)
         val row = compose.onNodeWithTag("starter_starter_off")
-        val value = compose.onNodeWithTag("starter_starter_off-value", useUnmergedTree = true)
+        fun assertStarterValue(expected: String) {
+            val tag = "starter_starter_off-value"
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithTag(tag, useUnmergedTree = true)
+                .assertIsDisplayed().assertTextContains(expected, substring = true)
+        }
         compose.onNodeWithText(params).performScrollTo().performClick()
         compose.waitForIdle()
         assertFullScreenComposeRoute(host, FIRMWARE_PARAMETERS_ROUTE, FIRMWARE_EDITOR_ROUTE)
@@ -452,19 +460,19 @@ class ParametersNavigationIntegrationTest {
         val starter = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_start_title))
         val angles = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_angles_title))
         starter.assertIsSelected()
-        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_functions_title)).assertDoesNotExist()
-        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_adc_errors_corr_title)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_security_title)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_lambda_control_title)).assertDoesNotExist()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.parameter_eeprom_save)).assertDoesNotExist()
         compose.onNodeWithTag("parameters-unavailable").assertDoesNotExist()
         compose.onNodeWithContentDescription(help).performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.editor_parameters_help)).assertExists()
         compose.onNodeWithText(compose.activity.getString(android.R.string.ok)).performClick()
-        value.assertTextContains("600", substring = true)
+        assertStarterValue("600")
         row.performClick()
         compose.onNodeWithTag("numeric_increase").performClick()
         compose.onNodeWithTag("numeric_confirm").performClick()
-        value.assertTextContains("610", substring = true)
-        angles.performClick()
+        assertStarterValue("610")
+        angles.performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
         compose.onNodeWithTag("angles_max").performClick()
         compose.onNodeWithTag("numeric_increase").performClick()
         compose.onNodeWithTag("numeric_confirm").performClick()
@@ -478,16 +486,37 @@ class ParametersNavigationIntegrationTest {
         angles.assertIsSelected()
         listOf(
             R.string.params_tab_idling_title to "idling_ifac1",
+            R.string.params_tab_functions_title to "functions_gasoline",
             R.string.params_tab_temperature_title to "temperature_fan_on",
             R.string.params_tab_fuel_cutoff_title to "carbur_idle_low",
+            R.string.params_tab_adc_errors_corr_title to "adc_map_factor",
             R.string.params_tab_ckps_title to "ckps_wheel",
             R.string.params_tab_knock_title to "knock_enable",
+            R.string.params_tab_miscellaneous_title to "misc-period",
+            R.string.params_tab_universal_outputs_title to "output-1-use",
         ).forEach { (titleRes, tag) ->
-            compose.onNodeWithText(compose.activity.getString(titleRes)).performClick().assertIsSelected()
-            compose.onNodeWithTag(tag).assertExists()
+            compose.onNodeWithText(compose.activity.getString(titleRes))
+                .performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
+            val field = compose.onNodeWithTag(tag).assertExists()
+            when (titleRes) {
+                R.string.params_tab_functions_title -> {
+                    compose.onNodeWithTag("tps_learning_open").assertDoesNotExist()
+                    compose.onNodeWithTag("apps1_learning_open").assertDoesNotExist()
+                    field.performScrollTo().performClick()
+                    compose.onNodeWithTag("functions_option_0").assertExists()
+                    compose.onNodeWithTag("functions_option_4").performClick()
+                    compose.onNodeWithTag("functions_gasoline-value", useUnmergedTree = true).assertTextContains("eeprom_set1")
+                }
+                R.string.params_tab_adc_errors_corr_title, R.string.params_tab_miscellaneous_title -> {
+                    field.performScrollTo().performClick()
+                    compose.onNodeWithTag("numeric_increase").performClick()
+                    compose.onNodeWithTag("numeric_confirm").performClick()
+                }
+                R.string.params_tab_universal_outputs_title -> field.performClick()
+            }
         }
-        starter.performClick()
-        value.assertTextContains("610", substring = true)
+        starter.performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
+        assertStarterValue("610")
         assertSame(initial, firmwareEditor().document.value)
 
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
@@ -496,9 +525,13 @@ class ParametersNavigationIntegrationTest {
         assertFullScreenComposeRoute(nativeHost(), FIRMWARE_EDITOR_ROUTE, FIRMWARE_TOOLS_ROUTE)
         input[112522] = 0x62
         input[112522 + 42] = 8 // 0.25 degrees
+        input[112522 + 49] = 4 // eeprom_set1
+        input[112522 + 73] = 16 // 0.001 * 16384
+        input[112522 + 126] = 1 // 10 ms
+        input[112522 + 164] = 4 // first output enabled
         assertArrayEquals(input, editor.document.value!!.image.originalBytes())
         compose.onNodeWithText(params).performScrollTo().performClick()
-        value.assertTextContains("610", substring = true)
+        assertStarterValue("610")
         compose.onNodeWithContentDescription(back).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(params).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription(back).performClick()

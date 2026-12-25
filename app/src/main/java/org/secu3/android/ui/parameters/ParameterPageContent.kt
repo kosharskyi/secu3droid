@@ -127,7 +127,7 @@ internal fun ParameterPageContent(
                                 R.string.injctr_par_enjine_displacement_title,
                                 value,
                                 .0001f,
-                                8f,
+                                viewModel.functionsControl.maxMafDisplacement,
                                 .01f,
                                 4,
                                 viewModel::updateFunctionsMafEngineDisplacement,
@@ -253,7 +253,7 @@ internal fun ParameterPageContent(
                     MiscField.END -> Triple(R.string.miscel_evap_ending_air_flow_title, current.end, MiscellaneousControl.EVAP_END_RANGE)
                     MiscField.PWM0 -> Triple(R.string.miscel_pwmfrq1_title, current.pwm0, MiscellaneousControl.PWM_MIN..MiscellaneousControl.PWM_MAX)
                     MiscField.PWM1 -> Triple(R.string.miscel_pwmfrq2_title, current.pwm1, MiscellaneousControl.PWM_MIN..MiscellaneousControl.PWM_MAX)
-                    MiscField.VSS -> Triple(R.string.miscel_num_vss_pulsed_per_dist_title, current.vss.roundToInt(), MiscellaneousControl.VSS_MIN..MiscellaneousControl.VSS_MAX)
+                    MiscField.VSS -> Triple(R.string.miscel_num_vss_pulsed_per_dist_title, current.vss.roundToInt(), control.vssRange)
                     MiscField.TIMEOUT -> error("Float parameter routed through integer editor")
                 }
                 intEdit(title, value.coerceIn(range), if (key == MiscField.PERIOD) 10 else 1, range.last, range.first) {

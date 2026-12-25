@@ -106,3 +106,7 @@ The screen reports one switch, condition, inversion, logic, or threshold intent 
 ## Actuator tests, sensor learning and Bluetooth credentials require ECU actions
 
 A source may expose ordinary choke, gas-dose, sensor or security settings while the corresponding device cannot be operated. Keep the use-Bluetooth flag and iButton editing separate from the write-only name/password controls. Sensor learning and manual movement also check source actions at the point of execution, even for callbacks retained by adjacent pages.
+
+## The MAF and VSS editors use bounds from the active control
+
+The offline upper displacement bound depends on the current cylinder count. The minimum VSS pulse count depends on whether the target is FLASH. Read both when opening the numeric editor so its accepted inputs fit the selected source.

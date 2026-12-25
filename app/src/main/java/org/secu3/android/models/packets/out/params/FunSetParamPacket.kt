@@ -90,15 +90,15 @@ data class FunSetParamPacket(
         return offsetWord in -32768..32767 && gradientWord in -32768..32767 && gradientWord != 0
     }
 
-    private fun curveOffsetEncoding(volts: Float): Float = volts / ADC_DISCRETE
+    internal fun curveOffsetEncoding(volts: Float): Float = volts / ADC_DISCRETE
 
-    private fun pressureGradientEncoding(kpaPerVolt: Float): Float =
+    internal fun pressureGradientEncoding(kpaPerVolt: Float): Float =
         kpaPerVolt * 128f * MAP_MULTIPLIER * ADC_DISCRETE
 
-    private fun tpsGradientEncoding(percentPerVolt: Float): Float =
+    internal fun tpsGradientEncoding(percentPerVolt: Float): Float =
         percentPerVolt * 128f * (TPS_MULTIPLIER * 2f) * ADC_DISCRETE
 
-    private fun apps1GradientEncoding(percentPerVolt: Float): Float =
+    internal fun apps1GradientEncoding(percentPerVolt: Float): Float =
         percentPerVolt * 128f * (APPS_MULT * 2) * ADC_DISCRETE
 
     override fun pack(): IntArray {

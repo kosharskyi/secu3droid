@@ -22,4 +22,4 @@ The receive contract preserves raw selector codes, including unknown value `6`; 
 
 ## The MAF load constant retains all 32 unsigned bits
 
-Keep the incoming word exact through the packet and the Functions edit snapshot. A signed conversion makes high-bit words negative, and a Float can round away low bits on an unrelated edit. When encoding, truncate the newly calculated value toward zero before serializing the low 32 bits.
+Keep the incoming word exact through the packet and the Functions edit snapshot. A signed conversion makes high-bit words negative, and a Float can round away low bits on an unrelated edit. For a wire packet, truncate the newly calculated value toward zero before serializing the low 32 bits. FLASH uses the rounded value from Manager instead. Both paths share the signed curve encoders.

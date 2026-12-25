@@ -21,3 +21,7 @@ SECU-3 Manager compares the entered numbers before converting point units. With 
 ## TPS and APPS1 measurements leave the editable FUNSET snapshot intact
 
 After each position is confirmed, wait for the Manager's one-second settling interval and read only the selected sensor's voltage from a fresh FUNSET. The rest of the measurement reply is not loaded into the editor. The signed voltage difference gives the gradient's polarity, and a span slightly above Manager's 0.1 V threshold can still overflow a signed gradient word. Reuse the selected sensor's packet scale. APPS1 requires confirmed DBW both during capture and when applying the result.
+
+## The offline MAF displacement limit depends on cylinder count
+
+INJ_CYL_DISP is one unsigned Q14 word per cylinder. Four liters per cylinder rounds to 65536. Bound the total displacement to the last representable four-decimal input before writing either member of the MAF pair. FLASH rounds the computed constant to the nearest integer, while the live packet truncates it.

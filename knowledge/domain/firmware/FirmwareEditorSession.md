@@ -20,4 +20,4 @@ A draft holds a copy of all editable parameter bytes. Check its original state w
 
 ## A displayed value can correspond to several different encoded words
 
-Keep the original comparison image available to a parameter draft even when the working revision is already modified. The fan controller needs the exact period from that image to undo an earlier frequency edit after leaving and reopening parameters. A successful document save establishes a new comparison image.
+Keep the original comparison image available to a parameter draft even when the working revision is already modified. Fan, auxiliary PWM and VSS need the original period to undo a frequency or pulse count edit after reopening parameters. Keep both PWM indices distinct. ADC reversion also needs the original factor, correction word and mode together. A successful document save establishes a new comparison image.

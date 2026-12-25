@@ -41,3 +41,7 @@ The Manager configuration word comes from the same four bytes as FWINFO options,
 ## The calculated file CRC precedes any calibration transfer
 
 The details contain the CRC stored in the source and the CRC calculated from its unmodified application bytes. A later preservation operation may change this value again after the ECU data is merged. Do not use the merged checksum to describe the selected file.
+
+## FLASH table names use the full OEM field until the first NUL
+
+The four 16-byte IBM866 fields are 2833 bytes apart. Retain spaces in the shared decoder. Manager recognizes an all-space entry as unnamed, while LTFT trims every displayed name. Reading the names requires a recognized FLASH layout even when an application CRC is still a placeholder.

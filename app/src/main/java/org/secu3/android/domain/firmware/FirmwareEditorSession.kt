@@ -132,7 +132,10 @@ internal class FirmwareEditorSession @Inject constructor(
         val options = checkNotNull(revision.image.details.options)
         val isCurrent get() = current.value === revision
 
-        fun savedValue(field: FirmwareParameters.Field) = FirmwareParameters(saved).read(field)
+        val tableNames get() = revision.image.tableNames(firmware)
+        private val savedFields by lazy { FirmwareParameters(saved) }
+
+        fun savedValue(field: FirmwareParameters.Field, index: Int = 0) = savedFields.read(field, index)
 
         suspend fun apply(): Result = exclusive {
             if (!isCurrent) return@exclusive Result.Invalid

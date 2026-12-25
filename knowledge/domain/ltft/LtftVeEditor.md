@@ -9,3 +9,7 @@ After [shared FLASH validation](../firmware/FirmwareImage.md), LTFT requires bit
 ## LTFT detects the image type after reading
 
 The shared bounded reader must allow the full HEX limit here. The selected document can contain FLASH or EEPROM and only the LTFT parser checks whether the contents are editable.
+
+## LTFT keeps its own name trimming and injection checks
+
+The shared FLASH decoder also serves Functions on carburetor images. LTFT still requires fuel injection for FLASH, trims both FLASH and EEPROM names, and offers only sets physically present in the selected file.

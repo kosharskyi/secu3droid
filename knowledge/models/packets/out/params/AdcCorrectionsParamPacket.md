@@ -9,3 +9,7 @@ In multiply mode a zero factor has no inverse correction. Display finite zero an
 ## Refused ADC edits restore the packet's private raw-word history
 
 `pack()` can retire zero-factor correction fallback by observing factor changes, and mode changes invalidate the parsed mode marker. ADC edit admission therefore checkpoints and restores the packet itself, including its parsed mode, raw factor/correction words, edited-channel flags, public payload fields, and protocol flags. Restoring only visible fields would allow a later unrelated accepted edit to rewrite previously received raw words.
+
+## An explicit ADC edit can leave the visible value unchanged
+
+FLASH writes consume the marker for the edited channel once. This distinguishes explicit zero-factor edits from unrelated changes without running the packet serializer. A mode change must still consider every channel.

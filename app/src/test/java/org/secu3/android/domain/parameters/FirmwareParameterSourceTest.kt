@@ -37,13 +37,16 @@ import org.secu3.android.domain.firmware.FirmwareEditorSession
 import org.secu3.android.domain.firmware.FirmwareEditorSession.Result
 import org.secu3.android.domain.firmware.FirmwareFileStore
 import org.secu3.android.domain.firmware.FirmwareImage
+import org.secu3.android.models.packets.out.params.AdcCorrectionsParamPacket
 import org.secu3.android.models.packets.out.params.AnglesParamPacket
 import org.secu3.android.models.packets.out.params.CarburParamPacket
 import org.secu3.android.models.packets.out.params.CkpsParamPacket
 import org.secu3.android.models.packets.out.params.IdlingParamPacket
 import org.secu3.android.models.packets.out.params.KnockParamPacket
+import org.secu3.android.models.packets.out.params.MiscellaneousParamPacket
 import org.secu3.android.models.packets.out.params.StarterParamPacket
 import org.secu3.android.models.packets.out.params.TemperatureParamPacket
+import org.secu3.android.models.packets.out.params.UniOutParamPacket
 
 class FirmwareParameterSourceTest {
     private val firmware = FirmwareImage()
@@ -56,9 +59,14 @@ class FirmwareParameterSourceTest {
     private val fuelCutoff = CarburControl(source)
     private val ckps = CkpsControl(source)
     private val knock = KnockControl(source)
+    private val functions = FunctionsControl(source)
+    private val adc = AdcCorrectionsControl(source)
+    private val misc = MiscellaneousControl(source)
+    private val outputs = UniversalOutputsControl(UniversalOutputConditions(), source)
     private val pages = listOf(
         ParameterPage.STARTER, ParameterPage.ANGLES, ParameterPage.IDLING, ParameterPage.TEMPERATURE,
-        ParameterPage.FUEL_CUTOFF, ParameterPage.CKPS, ParameterPage.KNOCK,
+        ParameterPage.FUEL_CUTOFF, ParameterPage.CKPS, ParameterPage.ADC_ERRORS, ParameterPage.KNOCK,
+        ParameterPage.FUNCTIONS, ParameterPage.MISCELLANEOUS, ParameterPage.UNIVERSAL_OUTPUTS,
     )
 
     private suspend fun load(scope: CoroutineScope, bytes: ByteArray = image()) {
@@ -66,6 +74,11 @@ class FirmwareParameterSourceTest {
         assertTrue(source.open(editor))
         source.start(scope) { event ->
             if (event is ParameterSessionEvent.PageLoaded) {
+                if (event.result is ParameterReadResult.Functions) {
+                    assertEquals(ParameterPage.FUNCTIONS, event.page)
+                    functions.receive(event.result.parameters)
+                    return@start
+                }
                 val packet = (event.result as ParameterReadResult.Packet).packet
                 when (event.page) {
                     ParameterPage.STARTER -> control.receive(packet as StarterParamPacket)
@@ -75,6 +88,9 @@ class FirmwareParameterSourceTest {
                     ParameterPage.FUEL_CUTOFF -> fuelCutoff.receive(packet as CarburParamPacket)
                     ParameterPage.CKPS -> ckps.receive(packet as CkpsParamPacket)
                     ParameterPage.KNOCK -> knock.receive(packet as KnockParamPacket)
+                    ParameterPage.ADC_ERRORS -> adc.receive(packet as AdcCorrectionsParamPacket)
+                    ParameterPage.MISCELLANEOUS -> misc.receive(packet as MiscellaneousParamPacket)
+                    ParameterPage.UNIVERSAL_OUTPUTS -> outputs.receive(packet as UniOutParamPacket)
                     else -> error("Unexpected page: ${event.page}")
                 }
             }
@@ -144,7 +160,7 @@ class FirmwareParameterSourceTest {
         assertEquals(Result.UnsavedChanges, editor.close())
     }
 
-    @Test fun sevenPagesCanBeInspectedWithoutNormalizingUnsupportedOrOutOfRangeFields() = runBlocking {
+    @Test fun elevenPagesCanBeInspectedWithoutNormalizingUnsupportedOrOutOfRangeFields() = runBlocking {
         val bytes = image().apply {
             this[112515] = 0
             fill(0xff.toByte(), 112522, 112522 + 568)
@@ -569,6 +585,349 @@ class FirmwareParameterSourceTest {
         assertFalse(source.write(active, ParameterWrite.Operational))
         assertEquals(Result.Success, source.apply())
         assertSame(initial, editor.state.value)
+    }
+
+    @Test fun functionsReadCurrentOemNamesAndOnlyChangeSettingsAndCurveFields() = runBlocking {
+        val bytes = image().apply {
+            "Газ\u0000Unused".toByteArray(charset("IBM866")).copyInto(this, 117635)
+            "                ".toByteArray().copyInto(this, 117635 + 2833)
+            "123456789ABCDEFG".toByteArray().copyInto(this, 117635 + 3 * 2833)
+            this[112522 + 296] = 0xb0.toByte()
+            this[112522 + 395] = 0xa4.toByte()
+            putWord(this, 6, -64)
+            putLong(this, 413, -1)
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.FUNCTIONS)
+        with(functions) {
+            val initial = values.value!!
+            assertEquals(listOf("Газ", "<no name>", "<no name>", "123456789ABCDEFG", "eeprom_set1"), initial.functionNames)
+            assertEquals(4294967295.0, initial.mafLoadConstant, 0.0)
+            assertEquals(-1f, initial.loadUpper)
+            assertFalse(selectGasolineMap(5))
+            assertTrue(selectGasolineMap(4))
+            assertTrue(selectGasMap(1))
+            assertTrue(editLoadLower(22.25f))
+            assertTrue(editLoadUpper(200.25f))
+            assertTrue(selectLoadSource(1))
+            assertFalse(editLoadUpper(20f))
+            assertTrue(setUseLoadGrid(true))
+            assertFalse(editLoadLower(90f))
+            assertTrue(selectMapsForPetrol(15))
+            assertTrue(selectMapsForGas(4))
+            assertTrue(selectBarometricCorrection(3))
+            assertTrue(selectGasVoltageInput(5))
+            assertTrue(selectVe2Function(2))
+            for (sensor in PressureSensor.entries) {
+                val input = pressureCurveInput(sensor)!!.copy(pressure1 = "25", voltage1 = "2", gradient = "25")
+                assertFalse(applyPressureCurve(sensor, input.copy(gradient = "0")))
+                assertTrue(applyPressureCurve(sensor, input))
+            }
+            for (sensor in PositionSensor.entries) {
+                startPositionLearning(sensor)
+                assertNull(positionLearning.value)
+            }
+            assertTrue(editTpsCurveOffset(-.5f))
+            assertTrue(editTpsCurveGradient(-25f))
+            assertTrue(editApps1CurveOffset(1f))
+            assertTrue(editApps1CurveGradient(50f))
+        }
+        source.refreshPage(ParameterPage.FUNCTIONS)
+        assertEquals(-25f, functions.values.value!!.tpsCurveGradient)
+        assertEquals(50f, functions.values.value!!.apps1CurveGradient)
+        assertEquals(Result.Success, source.apply())
+        val expected = bytes.copyOf().apply {
+            putWord(this, 4, 1424)
+            putWord(this, 6, 12816)
+            for (offset in listOf(8, 12, 438, 447)) {
+                putWord(this, offset, -400)
+                putWord(this, offset + 2, 512)
+            }
+            putWord(this, 17, -200)
+            putWord(this, 19, -1024)
+            putWord(this, 475, 400)
+            putWord(this, 477, 2048)
+            this[112522 + 49] = 4
+            this[112522 + 50] = 1
+            this[112522 + 296] = 0xb1.toByte()
+            this[112522 + 352] = 0x4f
+            this[112522 + 353] = 3
+            this[112522 + 395] = 0xa5.toByte()
+            this[112522 + 397] = 2
+            this[112522 + 420] = 5
+        }
+        assertArrayEquals(expected, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun mafUsesTheDraftCylinderCountAndRoundsBothSharedFieldsWithoutOverflow() = runBlocking {
+        val bytes = image().apply {
+            this[112515] = 0
+            this[112522 + 111] = 1
+            this[112522 + 296] = 4
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.FUNCTIONS)
+        assertEquals("eeprom_set1", functions.values.value!!.functionNames.last())
+        assertFalse(functions.selectVe2Function(1))
+        assertFalse(functions.updateMafEngineDisplacement(4f))
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(4))
+        assertFalse(functions.updateMafEngineDisplacement(1.3f))
+        source.activatePage(ParameterPage.FUNCTIONS)
+        assertEquals(4, functions.values.value!!.engineCylinderCount)
+        assertTrue(functions.updateMafEngineDisplacement(1.3f))
+        source.refreshPage(ParameterPage.FUNCTIONS)
+        assertEquals(5325f / 16384f, functions.values.value!!.engineDisplacementPerCylinder)
+        assertEquals(994510.0, functions.values.value!!.mafLoadConstant, 0.0)
+        assertEquals(Result.Success, source.apply())
+        val expected = bytes.copyOf().apply {
+            this[112522 + 111] = 4
+            putWord(this, 238, 5325)
+            putLong(this, 413, 994510)
+        }
+        assertArrayEquals(expected, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun adcMapsAllTwelveChannelsAndRescalesSignedOffsetsWithCompensation() = runBlocking {
+        val offsets = listOf(73, 79, 85, 91, 97, 103, 328, 334, 371, 377, 383, 389)
+        val bytes = image().apply {
+            this[112512] = 0x22
+            this[112522 + 417] = 0xaa.toByte()
+            offsets.forEach {
+                putWord(this, it, 24576)
+                putLong(this, it + 2, 8192)
+            }
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.ADC_ERRORS)
+        val edits = with(adc) {
+            listOf(
+                ::editMapCorrection, ::editVoltageCorrection, ::editCtsCorrection, ::editTpsCorrection,
+                ::editAddI1Correction, ::editAddI2Correction, ::editAddI3Correction, ::editAddI4Correction,
+                ::editAddI5Correction, ::editAddI6Correction, ::editAddI7Correction, ::editAddI8Correction,
+            )
+        }
+        edits.forEachIndexed { index, edit -> assertTrue(edit((index - 6) * .0025f)) }
+        assertTrue(adc.setCompensationMode(true))
+        assertFalse(adc.editMapFactor(4f))
+        assertTrue(adc.editMapFactor(2f))
+        source.refreshPage(ParameterPage.ADC_ERRORS)
+        assertEquals(-.015f, adc.values.value!!.mapCorrection, .0000001f)
+        assertEquals(Result.Success, source.apply())
+        val expected = bytes.copyOf().apply {
+            this[112522 + 417] = 0xab.toByte()
+            putWord(this, 73, 32768)
+            offsets.forEachIndexed { index, offset ->
+                putLong(this, offset + 2, 8192 + (index - 6) * (if (index == 0) 32768 else 24576))
+            }
+        }
+        assertArrayEquals(expected, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun zeroAdcFactorsHideTpsAndAiOffsetsUntilReactivatedWithoutRevealingGarbage() = runBlocking {
+        val bytes = image().apply {
+            putLong(this, 75, 24576)
+            putLong(this, 93, 0x12345678)
+            putLong(this, 99, -1234567)
+            putLong(this, 105, 0x12345678)
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.ADC_ERRORS)
+        assertEquals(.0025f, adc.values.value!!.mapCorrection)
+        assertEquals(0f, adc.values.value!!.tpsCorrection)
+        assertEquals(0f, adc.values.value!!.addI1Correction)
+        assertTrue(adc.editTpsFactor(1f))
+        assertTrue(adc.editAddI1Factor(1f))
+        source.activatePage(ParameterPage.STARTER)
+        source.activatePage(ParameterPage.ADC_ERRORS)
+        assertEquals(0f, adc.values.value!!.tpsCorrection)
+        assertEquals(0f, adc.values.value!!.addI1Correction)
+        assertEquals(Result.Success, source.apply())
+        val expected = bytes.copyOf().apply {
+            putWord(this, 91, 16384)
+            putWord(this, 97, 16384)
+            putLong(this, 93, 8192)
+            putLong(this, 99, 8192)
+        }
+        assertArrayEquals(expected, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun revertingCompensationAfterPageSwitchRestoresNoncanonicalAdcWords() = runBlocking {
+        val bytes = image().apply {
+            this[112522 + 417] = 1
+            putWord(this, 73, 32768)
+            putLong(this, 75, 8193)
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.ADC_ERRORS)
+        assertTrue(adc.setCompensationMode(false))
+        source.activatePage(ParameterPage.STARTER)
+        source.activatePage(ParameterPage.ADC_ERRORS)
+        assertEquals(0f, adc.values.value!!.mapCorrection)
+        assertTrue(adc.setCompensationMode(true))
+        assertEquals(Result.Success, source.apply())
+        assertFalse(editor.state.value!!.modified)
+        assertArrayEquals(bytes, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun miscellaneousUsesUnsignedCutoffSignedHallAndTheManagerReciprocals() = runBlocking {
+        val bytes = image().apply {
+            this[112514] = 8 // HALL_OUTPUT
+            putWord(this, 118, 65535)
+            this[112522 + 276] = 0xd0.toByte()
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.MISCELLANEOUS)
+        with(misc) {
+            assertFalse(values.value!!.hasValidationError)
+            assertEquals(65535, values.value!!.cutoff)
+            assertEquals(5000, values.value!!.pwm1)
+            assertEquals(0f, values.value!!.vss)
+            assertTrue(selectBaudDivisor(0x0040))
+            assertTrue(editPeriod(145))
+            assertFalse(editCutoff(7500))
+            assertTrue(setIgnitionCutoff(true))
+            assertTrue(editCutoff(7500))
+            assertTrue(editStart(-3))
+            assertTrue(editDuration(60))
+            assertTrue(setPumpOffOnGas(true))
+            assertTrue(setInjectorsOffOnGas(true))
+            assertTrue(setInjectorsOffOnPetrol(true))
+            assertTrue(editTimeout(2.5f))
+            assertTrue(editPwm0(100))
+            assertTrue(editPwm1(200))
+            assertFalse(editVss(500))
+            assertFalse(values.value!!.hasValidationError)
+            assertTrue(editVss(6000))
+            assertTrue(editEvapBegin(32768))
+            assertTrue(editEvapEnd(65536))
+        }
+        source.refreshPage(ParameterPage.MISCELLANEOUS)
+        assertEquals(140, misc.values.value!!.period)
+        assertEquals(65536, misc.values.value!!.end)
+        assertEquals(Result.Success, source.apply())
+        val expected = bytes.copyOf().apply {
+            this[112522 + 117] = 1
+            putWord(this, 118, 7500)
+            putWord(this, 120, -96)
+            putWord(this, 122, 1920)
+            putWord(this, 124, 64)
+            this[112522 + 126] = 14
+            this[112522 + 276] = 0xd7.toByte()
+            putWord(this, 320, 5461)
+            putWord(this, 323, 1024)
+            putWord(this, 325, 32768)
+            this[112522 + 358] = 25
+            putWord(this, 367, 5243)
+            putWord(this, 369, 2621)
+        }
+        assertArrayEquals(expected, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun miscellaneousReturnsOriginalPeriodsAndDoesNotNormalizeAnUnusedEvapPair() = runBlocking {
+        val bytes = image().apply {
+            putWord(this, 367, 10000)
+            putWord(this, 320, 32769)
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.MISCELLANEOUS)
+        assertTrue(misc.editPwm0(200))
+        assertTrue(misc.editPwm1(400))
+        assertTrue(misc.editVss(501))
+        source.activatePage(ParameterPage.STARTER)
+        assertFalse(misc.editPeriod(240))
+        assertEquals(0, misc.values.value!!.period)
+        source.activatePage(ParameterPage.MISCELLANEOUS)
+        assertTrue(misc.editPwm0(52))
+        assertTrue(misc.editPwm1(5000))
+        assertTrue(misc.editVss(1000))
+        assertEquals(Result.Success, source.apply())
+        assertFalse(editor.state.value!!.modified)
+        assertArrayEquals(bytes, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun outputsKeepUnknownCodesAndDecodeAllSignedConditionsBeforeEditingRawWords() = runBlocking {
+        val bytes = image().apply {
+            listOf(0, 11, 14, 28, 30, 34, 39, 40).forEachIndexed { index, id ->
+                val base = 164 + (index / 2) * 11
+                this[112522 + base + 1 + index % 2] = id.toByte()
+                putWord(this, base + 3 + (index % 2) * 4, -32)
+                putWord(this, base + 5 + (index % 2) * 4, -16)
+            }
+            this[112522 + 164 + 44 + 1] = 0xfe.toByte()
+            putWord(this, 164 + 44 + 3, 0xfffe)
+            putWord(this, 164 + 55 + 9, -9)
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.UNIVERSAL_OUTPUTS)
+        with(outputs) {
+            val fields = values.value!!.outputs
+            assertEquals(-8f, fields[0].onThreshold1)
+            assertEquals(-1f, fields[0].onThreshold2)
+            assertEquals(-32f, fields[2].onThreshold2)
+            assertTrue(fields.take(4).all { it.offThreshold1 == -4f && it.offThreshold2 < 0f })
+            assertFalse(selectPairFunction(15))
+            for (i in 1..6) assertTrue(setOutputEnabled(i, true))
+            assertTrue(selectPairFunction(15))
+            assertFalse(editOnThreshold(1, 1, 1, 100f))
+            assertTrue(editOnThreshold(1, 1, 0, -20.25f))
+            assertTrue(editOffThreshold(1, 2, 11, -3f))
+            assertTrue(setConditionInverted(1, 1, true))
+            assertTrue(setConditionInverted(1, 2, true))
+            assertTrue(setResultInverted(1, true))
+            assertTrue(selectLogicFunction(1, 15))
+            assertFalse(editOffThreshold(1, 2, 11, 6f))
+            assertFalse(selectCondition(6, 1, 7))
+            assertTrue(selectCondition(6, 2, 7))
+            assertTrue(editOnThreshold(6, 2, 7, 600f))
+        }
+        source.activatePage(ParameterPage.STARTER)
+        assertFalse(outputs.editOnThreshold(1, 1, 0, 55f))
+        assertEquals(-20.25f, outputs.values.value!!.outputs.first().onThreshold1)
+        source.activatePage(ParameterPage.UNIVERSAL_OUTPUTS)
+        assertEquals(600f, outputs.values.value!!.outputs.last().onThreshold2)
+        assertEquals(Result.Success, source.apply())
+        val expected = bytes.copyOf().apply {
+            this[112522 + 164] = 0xff.toByte()
+            for (i in 1..5) this[112522 + 164 + 11 * i] = 4
+            putWord(this, 167, -81)
+            putWord(this, 173, -96)
+            this[112522 + 221] = 7
+            putWord(this, 226, 60000)
+            putWord(this, 228, 500)
+            this[112522 + 230] = 15
+        }
+        assertArrayEquals(expected, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun outputsUseManagerPrecisionForFlashAndKeepLivePrecisionForWireThresholds() = runBlocking {
+        val bytes = image().apply {
+            this[112522 + 164] = 4
+            this[112522 + 165] = 15
+            this[112522 + 166] = 18
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.UNIVERSAL_OUTPUTS)
+        assertTrue(outputs.editOnThreshold(1, 1, 15, .01625f))
+        assertTrue(outputs.editOnThreshold(1, 2, 18, .0112f))
+        assertEquals(Result.Success, source.apply())
+        val expected = bytes.copyOf().apply {
+            putWord(this, 167, 6)
+            putWord(this, 171, 3)
+        }
+        assertArrayEquals(expected, editor.state.value!!.image.originalBytes())
+
+        val live = UniOutParamPacket(output1Condition1 = 15, output1Condition2 = 18).apply {
+            output1OnThrd1 = .01625f
+            output1OnThrd2 = .0112f
+        }.checkpointRawFields()
+        assertEquals(7, live[3])
+        assertEquals(4, live[5])
+    }
+
+    private fun putLong(bytes: ByteArray, offset: Int, value: Int) {
+        putWord(bytes, offset, value)
+        putWord(bytes, offset + 2, value ushr 16)
     }
 
     private fun putWord(bytes: ByteArray, offset: Int, value: Int) {

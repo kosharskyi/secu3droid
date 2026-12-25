@@ -390,11 +390,19 @@ class FunctionsControl @Inject constructor(private val source: ParameterSource) 
         return current.injCylDisp * current.ckpsEngineCyl
     }
 
+    // Each cylinder displacement occupies one unsigned Q14 word in FLASH.
+    val maxMafDisplacement: Float
+        get() = if (source.ecu != null) 8f else when (packet?.ckpsEngineCyl) {
+            1 -> 3.9999f
+            2 -> 7.9999f
+            else -> 8f
+        }
+
     fun updateMafEngineDisplacement(value: Float): Boolean {
         val current = packet ?: return false
         val firmwareSupportsFuelInjection = source.currentCapabilities.fuelInjection
         if (current.loadSrcCfg != MAF_LOAD_SOURCE || firmwareSupportsFuelInjection || current.ckpsEngineCyl <= 0 ||
-            !value.isFinite() || value !in .01f..8f
+            !value.isFinite() || value !in .01f..maxMafDisplacement
         ) return false
         return edit(change = {
             it.injCylDisp = value / it.ckpsEngineCyl

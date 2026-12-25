@@ -1,6 +1,6 @@
 ## Rollback must restore the received packet in place
 
-`MiscellaneousParamPacket.copy()` does not copy the inherited unknown-parameter tail. Keep a scalar backup only for rollback, restore those fields on the original packet, and validate the EVAP pair before passing the edited fields to the source. The live session owns the immutable command bytes.
+`MiscellaneousParamPacket.copy()` does not copy the inherited unknown-parameter tail. Keep a scalar backup only for rollback, restore those fields on the original packet, and validate the EVAP pair before submitting a complete live packet. The live session owns the immutable command bytes.
 
 ## EVAP edits validate typed and encoded starts together
 
@@ -15,3 +15,7 @@ Manager moves the other endpoint when a change would leave less than 16,500 RxL 
 ## Miscellaneous display values retain packet precision
 
 Hop angles and VSS stay raw Floats in `MiscellaneousValues`. Round only when presenting or opening an integer editor, so unrelated writes preserve one-thirty-second-degree and reciprocal VSS wire values.
+
+## Editing a FLASH field does not transmit a complete packet
+
+An unused EVAP pair can contain zero slope in an image. Preserve that pair while editing other FLASH fields. Validate both endpoints for explicit EVAP changes and every live packet. FLASH VSS uses a 16-bit period, so 500 pulses/km already produces 65536. The integer editor must begin at 501 in this mode.

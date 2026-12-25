@@ -122,6 +122,13 @@ data class AdcCorrectionsParamPacket(
         if (channelIndex in editedChannels.indices) editedChannels[channelIndex] = true
     }
 
+    /** Local edits are consumed synchronously, including an explicit zero on an undefined channel. */
+    internal fun takeEditedChannel(): Int {
+        val channel = editedChannels.indexOf(true)
+        if (channel >= 0) editedChannels[channel] = false
+        return channel
+    }
+
     var adcCompMode: Boolean
         get() = adcFlags.getBitValue(0) > 0
         set(value) {
@@ -181,7 +188,7 @@ data class AdcCorrectionsParamPacket(
         return this
     }
 
-    private fun adcChannels(): List<Pair<Float, Float>> = listOf(
+    internal fun adcChannels(): List<Pair<Float, Float>> = listOf(
         mapAdcFactor to mapAdcCorrection,
         ubatAdcFactor to ubatAdcCorrection,
         tempAdcFactor to tempAdcCorrection,
@@ -196,7 +203,7 @@ data class AdcCorrectionsParamPacket(
         ai8AdcFactor to ai8AdcCorrection,
     )
 
-    private fun setChannel(index: Int, factor: Float, correction: Float) {
+    internal fun setChannel(index: Int, factor: Float, correction: Float) {
         when (index) {
             0 -> { mapAdcFactor = factor; mapAdcCorrection = correction }
             1 -> { ubatAdcFactor = factor; ubatAdcCorrection = correction }
@@ -213,13 +220,13 @@ data class AdcCorrectionsParamPacket(
         }
     }
 
-    private fun encodeCorrection(correction: Float, factor: Float): Int {
+    internal fun encodeCorrection(correction: Float, factor: Float): Int {
         if (factor == 0f) return FACTOR_DIVIDER / 2
         val correctionDiscrete = (-correction / ADC_DISCRETE).protocolRoundToInt()
         return (FACTOR_DIVIDER * (0.5f - correctionDiscrete * factor)).protocolRoundToInt()
     }
 
-    private fun decodeCorrection(rawCorrection: Int, factor: Float): Float =
+    internal fun decodeCorrection(rawCorrection: Int, factor: Float): Float =
         ((rawCorrection.toFloat() / FACTOR_DIVIDER - 0.5f) / factor) * ADC_DISCRETE
 
     companion object {

@@ -133,9 +133,15 @@ class MiscellaneousControl @Inject constructor(private val source: ParameterSour
         packet.pwmFrq1 = value
     }
 
-    fun editVss(value: Int) = edit { packet ->
-        require(value in VSS_MIN..VSS_MAX)
-        packet.vssPeriodDist = value.toFloat()
+    // At 500 pulses/km the reciprocal reaches 65536, one count beyond the FLASH word.
+    val vssRange = (if (source.ecu == null) 501 else VSS_MIN)..VSS_MAX
+
+    fun editVss(value: Int): Boolean {
+        if (source.ecu == null && value !in vssRange) return false
+        return edit {
+            require(value in vssRange)
+            it.vssPeriodDist = value.toFloat()
+        }
     }
 
     fun setIgnitionCutoff(value: Boolean) = edit { it.ignCutoff = if (value) 1 else 0 }
@@ -153,7 +159,7 @@ class MiscellaneousControl @Inject constructor(private val source: ParameterSour
     ): Boolean {
         val current = packet ?: return false
         if (!capability(source.currentCapabilities)) return false
-        if (!allowInvalidEvap && !current.hasValidEvapRange()) {
+        if (source.ecu != null && !allowInvalidEvap && !current.hasValidEvapRange()) {
             publishValues(validationError = true)
             return false
         }
@@ -161,7 +167,7 @@ class MiscellaneousControl @Inject constructor(private val source: ParameterSour
         val before = current.copy()
         val admitted = try {
             change(current)
-            require(current.hasValidEvapRange())
+            if (source.ecu != null || allowInvalidEvap) require(current.hasValidEvapRange())
             source.write(current)
         } catch (_: IllegalArgumentException) {
             restore(current, before)
@@ -169,6 +175,7 @@ class MiscellaneousControl @Inject constructor(private val source: ParameterSour
             return false
         }
 
+        if (!admitted && source.ecu == null) restore(current, before)
         publishValues()
         return admitted
     }

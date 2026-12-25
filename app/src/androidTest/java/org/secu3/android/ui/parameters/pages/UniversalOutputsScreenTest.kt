@@ -30,6 +30,9 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -202,7 +205,8 @@ class UniversalOutputsScreenTest {
         compose.onNodeWithTag("output-1-condition-1-group").assertIsDisplayed()
         compose.onNodeWithTag("output-1-threshold-on-1").assertIsDisplayed().assertHasClickAction().performClick()
         val onValueLabel = targetContext.getString(R.string.unioutput1_condition1_on_value_title)
-        compose.onNodeWithText(targetContext.getString(R.string.uniout_threshold_edit_title, onValueLabel)).assertIsDisplayed()
+        val title = targetContext.getString(R.string.uniout_threshold_edit_title, onValueLabel)
+        compose.onNode(hasText(title) and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNodeWithText(targetContext.getString(android.R.string.cancel)).performClick()
         compose.onAllNodesWithTag("output-1-condition-2-picker").assertCountEquals(0)
         val condition1Bounds = compose.onNodeWithTag("output-1-condition-1-group").fetchSemanticsNode().boundsInRoot

@@ -13,3 +13,15 @@ Both 10000 and 10082 encode 52 Hz. Compare the frequency with the current draft 
 ## FLASH and ECU frames disagree on some high bits
 
 The dead band MINEFR and differential coefficient IDL_REG_D are signed words in FLASH. HALL_DEGREES_BTDC is unsigned, unlike HALL_WND_WIDTH. The crank sensor control accepts finite Hall and MTTF inputs beyond the UI limits and publishes them before admission. Reject an unrepresentable value before changing any bytes and reload the accepted page so the next edit cannot carry the rejected value.
+
+## Function names and engine geometry come from the working revision
+
+The first four choices are FLASH table names, including on carburetor builds. Empty or space-only names become `<no name>`. Manager appends `eeprom_set1` as index 4 without reading EEPROM. Refresh the cylinder count from the shared parameter draft when entering Functions so MAF uses the latest accepted CKPS edit. Only the low nibble of LOAD_SRC_CFG belongs to this page.
+
+## Zero periods have different meanings in the three controls
+
+The fan uses a saturated integer, both auxiliary PWM channels use 5000 Hz, and VSS uses zero to avoid an undefined reciprocal. Preserve the exact saved period on return to a previously displayed integer. A raw zero or an unsupported loaded value must survive changes to other fields.
+
+## Restoring an ADC setting requires comparing discrete corrections
+
+The saved offset may contain a fraction of an ADC step. A mode change followed by leaving the page can lose that fraction on re-read. Compare corrections in ADC counts before restoring the saved word. Manager displays zero for TPS and auxiliary inputs with a zero factor in both modes. When a nonzero factor reactivates one of those inputs, encode its visible correction so an old hidden offset cannot become active.

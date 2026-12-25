@@ -30,7 +30,6 @@ import org.secu3.android.domain.firmware.FirmwareMemory
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
-import java.nio.charset.Charset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,13 +62,13 @@ internal class LtftVeEditor @Inject constructor(
         val flash = firmware.parse(bytes)
         if (flash != null) {
             if ((firmware.config(flash) and (1L shl FUEL_INJECTION_BIT)) == 0L) return null
-            return Image(true, (0 until SET_COUNT).map { decodeName(flash, FLASH_SET_NAME_BASES[it]) }, flash)
+            return Image(true, firmware.tableNames(flash).map { it.trim() }, flash)
         }
         if (bytes.size != FirmwareMemory.Eeprom.size || !hasMagic(bytes)) return null
         if (readU16(bytes, EEPROM_PARAMS_CRC_OFFSET) != firmware.crc16(bytes, EEPROM_PARAMS_START, EEPROM_PARAMS_CRC_OFFSET - EEPROM_PARAMS_START) ||
             readU16(bytes, EEPROM_TABLES_CRC_OFFSET) != firmware.crc16(bytes, EEPROM_TABLES_START, EEPROM_TABLES_CRC_OFFSET - EEPROM_TABLES_START)
         ) return null
-        return Image(false, listOf(decodeName(bytes, EEPROM_TABLES_START)), bytes.copyOf())
+        return Image(false, listOf(firmware.tableName(bytes, EEPROM_TABLES_START).trim()), bytes.copyOf())
     }
 
     fun apply(
@@ -163,12 +162,6 @@ internal class LtftVeEditor @Inject constructor(
 
     private fun hasMagic(bytes: ByteArray) = bytes.copyOfRange(bytes.size - MAGIC.size, bytes.size).contentEquals(MAGIC)
 
-    private fun decodeName(bytes: ByteArray, start: Int): String {
-        val nameBytes = bytes.copyOfRange(start, start + NAME_SIZE)
-        val length = nameBytes.indexOf(0).let { if (it < 0) nameBytes.size else it }
-        return String(nameBytes, 0, length, WINDOWS_OEM).trim()
-    }
-
     private fun readPacked12(bytes: ByteArray, start: Int, index: Int): Int {
         val offset = start + index + (index shr 1)
         val first = bytes[offset].toInt() and 0xff
@@ -194,21 +187,17 @@ internal class LtftVeEditor @Inject constructor(
     }
 
     companion object {
-        private const val SET_COUNT = 4
         private const val VE_CELL_COUNT = 256
         private const val VE_SCALE = 2048.0f
         private const val VE_MIN = 0.01f
         private const val VE_MAX = 1.99f
-        private const val NAME_SIZE = 16
         private const val EEPROM_PARAMS_START = 1
         private const val EEPROM_PARAMS_CRC_OFFSET = 567
         private const val EEPROM_TABLES_START = 587
         private const val EEPROM_VE_START = 907
         private const val EEPROM_TABLES_CRC_OFFSET = 3418
         private const val FUEL_INJECTION_BIT = 28
-        private val FLASH_SET_NAME_BASES = intArrayOf(117635, 120468, 123301, 126134)
         private val FLASH_VE_BASES = intArrayOf(117955, 120788, 123621, 126454)
         private val MAGIC = byteArrayOf('1'.code.toByte(), '2'.code.toByte(), '8'.code.toByte(), '4'.code.toByte())
-        private val WINDOWS_OEM: Charset = Charset.forName("IBM866")
     }
 }

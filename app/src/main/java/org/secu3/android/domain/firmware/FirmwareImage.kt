@@ -47,6 +47,11 @@ internal class FirmwareInspection(val details: FirmwareFileDetails, private val 
     fun originalBytes(): ByteArray = image.copyOf()
     fun sameContent(other: FirmwareInspection): Boolean = image.contentEquals(other.image)
 
+    fun tableNames(firmware: FirmwareImage): List<String> {
+        require(editable)
+        return firmware.tableNames(image)
+    }
+
     fun copyParameterFields(): ByteArray {
         require(editable)
         val start = FirmwareImage.DATA_START
@@ -59,6 +64,13 @@ internal class FirmwareInspection(val details: FirmwareFileDetails, private val 
 
 @Singleton
 internal class FirmwareImage @Inject constructor() {
+    fun tableNames(bytes: ByteArray) = List(4) { index ->
+        tableName(bytes, 117635 + index * 2833)
+    }
+
+    fun tableName(bytes: ByteArray, offset: Int): String =
+        String(bytes, offset, 16, charset("IBM866")).substringBefore('\u0000')
+
     fun parse(bytes: ByteArray): ByteArray? {
         if (bytes.size == FLASH_SIZE && isValid(bytes)) return bytes.copyOf()
         val binary = decodeHex(bytes) ?: return null

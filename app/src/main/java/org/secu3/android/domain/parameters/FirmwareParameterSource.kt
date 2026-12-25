@@ -33,23 +33,30 @@ import org.secu3.android.domain.firmware.FirmwareEditorSession.Result
 import org.secu3.android.domain.firmware.FirmwareParameters
 import org.secu3.android.domain.firmware.FirmwareParameters.Field
 import org.secu3.android.domain.firmware.FirmwareParameters.Field.*
+import org.secu3.android.models.FnName
 import org.secu3.android.models.packets.base.InputPacket
 import org.secu3.android.models.packets.base.OutputPacket
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.ADC_DISCRETE
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.ANGLE_DIVIDER
+import org.secu3.android.models.packets.base.Secu3Packet.Companion.APPS_MULT
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.LOAD_PHYSICAL_MAGNITUDE_MULTIPLIER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.MAP_MULTIPLIER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.TEMPERATURE_MULTIPLIER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.TPS_MULTIPLIER
 import org.secu3.android.models.packets.base.protocolRoundToInt
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
+import org.secu3.android.models.packets.input.FnNameDatPacket
+import org.secu3.android.models.packets.out.params.AdcCorrectionsParamPacket
 import org.secu3.android.models.packets.out.params.AnglesParamPacket
 import org.secu3.android.models.packets.out.params.CarburParamPacket
 import org.secu3.android.models.packets.out.params.CkpsParamPacket
+import org.secu3.android.models.packets.out.params.FunSetParamPacket
 import org.secu3.android.models.packets.out.params.IdlingParamPacket
 import org.secu3.android.models.packets.out.params.KnockParamPacket
+import org.secu3.android.models.packets.out.params.MiscellaneousParamPacket
 import org.secu3.android.models.packets.out.params.StarterParamPacket
 import org.secu3.android.models.packets.out.params.TemperatureParamPacket
+import org.secu3.android.models.packets.out.params.UniOutParamPacket
 
 /** One local draft survives page lifecycles, but can only replace its original editor revision. */
 internal class FirmwareParameterSource : ParameterSource {
@@ -63,7 +70,8 @@ internal class FirmwareParameterSource : ParameterSource {
         dbwConfirmed = true,
         availablePages = setOf(
             ParameterPage.STARTER, ParameterPage.ANGLES, ParameterPage.IDLING, ParameterPage.TEMPERATURE,
-            ParameterPage.FUEL_CUTOFF, ParameterPage.CKPS, ParameterPage.KNOCK,
+            ParameterPage.FUEL_CUTOFF, ParameterPage.CKPS, ParameterPage.KNOCK, ParameterPage.FUNCTIONS,
+            ParameterPage.ADC_ERRORS, ParameterPage.MISCELLANEOUS, ParameterPage.UNIVERSAL_OUTPUTS,
         ),
     )
 
@@ -109,10 +117,22 @@ internal class FirmwareParameterSource : ParameterSource {
             ParameterPage.FUEL_CUTOFF -> readFuelCutoff(edit.fields)
             ParameterPage.CKPS -> readCkps(edit.fields)
             ParameterPage.KNOCK -> readKnock(edit.fields)
+            ParameterPage.FUNCTIONS -> readFunctions(edit.fields)
+            ParameterPage.ADC_ERRORS -> readAdc(edit.fields)
+            ParameterPage.MISCELLANEOUS -> readMiscellaneous(edit.fields)
+            ParameterPage.UNIVERSAL_OUTPUTS -> readUniversalOutputs(edit.fields)
             else -> return
         }
         activePacket = packet
-        send(ParameterSessionEvent.PageLoaded(page, ParameterReadResult.Packet(packet)))
+        val result = if (packet is FunSetParamPacket) {
+            val names = edit.tableNames + "eeprom_set1"
+            val tables = FnNameDatPacket(names.size)
+            names.mapIndexedTo(tables.fnNameList) { index, name ->
+                FnName(index, if (name.all { it == ' ' }) "<no name>" else name)
+            }
+            ParameterReadResult.Functions(FunctionParameters(tables, packet))
+        } else ParameterReadResult.Packet(packet)
+        send(ParameterSessionEvent.PageLoaded(page, result))
     }
 
     override fun refreshPage(page: ParameterPage) = activatePage(page)
@@ -140,6 +160,10 @@ internal class FirmwareParameterSource : ParameterSource {
             is CarburParamPacket -> writeFuelCutoff(edit.fields, parameters)
             is CkpsParamPacket -> return writeCkps(edit.fields, parameters)
             is KnockParamPacket -> writeKnock(edit.fields, parameters)
+            is FunSetParamPacket -> writeFunctions(edit.fields, parameters)
+            is AdcCorrectionsParamPacket -> writeAdc(edit, parameters)
+            is MiscellaneousParamPacket -> writeMiscellaneous(edit, parameters)
+            is UniOutParamPacket -> writeUniversalOutputs(edit.fields, parameters)
             else -> return false
         }
         return true
@@ -269,14 +293,22 @@ internal class FirmwareParameterSource : ParameterSource {
         }
     }
 
-    private fun fanFrequency(period: Long): Int =
-        if (period == 0L) Int.MAX_VALUE else (524288.0 / period).roundToInt()
+    private fun pwmFrequency(period: Long, zero: Int = 5000): Int =
+        if (period == 0L) zero else (524288.0 / period).roundToInt()
+
+    private fun writePwm(edit: FirmwareEditorSession.ParameterEdit, field: Field, frequency: Int, index: Int = 0) {
+        // Several periods can represent the same displayed frequency. Undo must recover the original bytes.
+        val original = edit.savedValue(field, index)
+        val zero = if (field == VENT_PWMFRQ) Int.MAX_VALUE else 5000
+        val period = if (frequency == pwmFrequency(original, zero)) original else (524288.0 / frequency).roundToInt().toLong()
+        edit.fields.write(field, period, index)
+    }
 
     private fun readTemperature(data: FirmwareParameters) = TemperatureParamPacket(
         tmpFlags = data.read(TMP_FLAGS).toInt(),
         ventOn = data.read(VENT_ON).toFloat() / TEMPERATURE_MULTIPLIER,
         ventOff = data.read(VENT_OFF).toFloat() / TEMPERATURE_MULTIPLIER,
-        ventPwmFrq = fanFrequency(data.read(VENT_PWMFRQ)),
+        ventPwmFrq = pwmFrequency(data.read(VENT_PWMFRQ), Int.MAX_VALUE),
         condPvtOn = data.read(COND_PVT_ON) * ADC_DISCRETE,
         condPvtOff = data.read(COND_PVT_OFF) * ADC_DISCRETE,
         condMinRpm = data.read(COND_MIN_RPM).toInt(),
@@ -290,16 +322,7 @@ internal class FirmwareParameterSource : ParameterSource {
             if (tmpFlags != old.tmpFlags) data.writeBits(TMP_FLAGS, 0x07, tmpFlags and 0x07)
             if (ventOn != old.ventOn) data.writeRounded(VENT_ON, ventOn * TEMPERATURE_MULTIPLIER)
             if (ventOff != old.ventOff) data.writeRounded(VENT_OFF, ventOff * TEMPERATURE_MULTIPLIER)
-            if (ventPwmFrq != old.ventPwmFrq) {
-                // Several periods can represent the same displayed frequency. Undo must recover the original bytes.
-                val original = edit.savedValue(VENT_PWMFRQ)
-                val period = if (ventPwmFrq == fanFrequency(original)) {
-                    original
-                } else {
-                    (524288.0 / ventPwmFrq).roundToInt().toLong()
-                }
-                data.write(VENT_PWMFRQ, period)
-            }
+            if (ventPwmFrq != old.ventPwmFrq) writePwm(edit, VENT_PWMFRQ, ventPwmFrq)
             if (condPvtOn != old.condPvtOn) data.writeRounded(COND_PVT_ON, condPvtOn / ADC_DISCRETE)
             if (condPvtOff != old.condPvtOff) data.writeRounded(COND_PVT_OFF, condPvtOff / ADC_DISCRETE)
             if (condMinRpm != old.condMinRpm) data.write(COND_MIN_RPM, condMinRpm.toLong())
@@ -413,6 +436,192 @@ internal class FirmwareParameterSource : ParameterSource {
             if (recoveryDelay != old.recoveryDelay) data.write(KNOCK_RECOVERY_DELAY, recoveryDelay.toLong())
             if (selectedChanels != old.selectedChanels) data.write(KNOCK_SELCH, selectedChanels.toLong())
             if (knkctlThrd != old.knkctlThrd) data.writeRounded(KNKCLT_THRD, knkctlThrd * TEMPERATURE_MULTIPLIER)
+        }
+    }
+
+    private fun readFunctions(data: FirmwareParameters) = FunSetParamPacket(
+        fnGasoline = data.read(FN_GASOLINE).toInt(),
+        fnGas = data.read(FN_GAS).toInt(),
+        loadLower = data.read(LOAD_LOWER).toFloat() / MAP_MULTIPLIER,
+        loadUpper = data.read(LOAD_UPPER).toFloat() / MAP_MULTIPLIER,
+        loadSrcCfg = data.read(LOAD_SRC_CFG).toInt() and 0x0f,
+        mapselUni = data.read(MAPSEL_UNI).toInt(),
+        barocorrType = data.read(BAROCORR_TYPE).toInt(),
+        funcFlags = data.read(FUNC_FLAGS).toInt(),
+        ve2MapFunc = data.read(VE2_MAP_FUNC).toInt(),
+        gasVUni = data.read(GAS_V_UNI).toInt(),
+        ckpsEngineCyl = data.read(CKPS_ENGINE_CYL).toInt(),
+        injCylDisp = data.read(INJ_CYL_DISP) / 16384f,
+        mafload_const = data.read(MAFLOAD_CONST).toDouble(),
+        mapCurveOffset = data.read(MAP_CURVE_OFFSET) * ADC_DISCRETE,
+        mapCurveGradient = data.read(MAP_CURVE_GRADIENT) / (MAP_MULTIPLIER * ADC_DISCRETE * 128f),
+        map2CurveOffset = data.read(MAP2_CURVE_OFFSET) * ADC_DISCRETE,
+        map2CurveGradient = data.read(MAP2_CURVE_GRADIENT) / (MAP_MULTIPLIER * ADC_DISCRETE * 128f),
+        tpsCurveOffset = data.read(TPS_CURVE_OFFSET) * ADC_DISCRETE,
+        tpsCurveGradient = data.read(TPS_CURVE_GRADIENT) / ((TPS_MULTIPLIER * 2) * ADC_DISCRETE * 128f),
+        gpsCurveOffset = data.read(GPS_CURVE_OFFSET) * ADC_DISCRETE,
+        gpsCurveGradient = data.read(GPS_CURVE_GRADIENT) / (MAP_MULTIPLIER * ADC_DISCRETE * 128f),
+        fpsCurveOffset = data.read(FPS_CURVE_OFFSET) * ADC_DISCRETE,
+        fpsCurveGradient = data.read(FPS_CURVE_GRADIENT) / (MAP_MULTIPLIER * ADC_DISCRETE * 128f),
+        apps1CurveOffset = data.read(APPS1_CURVE_OFFSET) * ADC_DISCRETE,
+        apps1CurveGradient = data.read(APPS1_CURVE_GRADIENT) / ((APPS_MULT * 2) * ADC_DISCRETE * 128f),
+    )
+
+    private fun writeFunctions(data: FirmwareParameters, packet: FunSetParamPacket) {
+        val old = readFunctions(data)
+        with(packet) {
+            if (fnGasoline != old.fnGasoline) data.write(FN_GASOLINE, fnGasoline.toLong())
+            if (fnGas != old.fnGas) data.write(FN_GAS, fnGas.toLong())
+            if (loadLower != old.loadLower) data.writeRounded(LOAD_LOWER, loadLower * MAP_MULTIPLIER)
+            if (loadUpper != old.loadUpper) data.writeRounded(LOAD_UPPER, loadUpper * MAP_MULTIPLIER)
+            if (loadSrcCfg != old.loadSrcCfg) data.writeBits(LOAD_SRC_CFG, 0x0f, loadSrcCfg)
+            if (mapselUni != old.mapselUni) data.write(MAPSEL_UNI, mapselUni.toLong())
+            if (barocorrType != old.barocorrType) data.write(BAROCORR_TYPE, barocorrType.toLong())
+            if (funcFlags != old.funcFlags) data.writeBits(FUNC_FLAGS, 1, funcFlags and 1)
+            if (ve2MapFunc != old.ve2MapFunc) data.write(VE2_MAP_FUNC, ve2MapFunc.toLong())
+            if (gasVUni != old.gasVUni) data.write(GAS_V_UNI, gasVUni.toLong())
+            if (injCylDisp != old.injCylDisp) data.writeRounded(INJ_CYL_DISP, injCylDisp * 16384f)
+            if (mafload_const != old.mafload_const) data.writeRounded(MAFLOAD_CONST, mafload_const.toFloat())
+            if (mapCurveOffset != old.mapCurveOffset) data.writeRounded(MAP_CURVE_OFFSET, curveOffsetEncoding(mapCurveOffset))
+            if (mapCurveGradient != old.mapCurveGradient) data.writeRounded(MAP_CURVE_GRADIENT, pressureGradientEncoding(mapCurveGradient))
+            if (map2CurveOffset != old.map2CurveOffset) data.writeRounded(MAP2_CURVE_OFFSET, curveOffsetEncoding(map2CurveOffset))
+            if (map2CurveGradient != old.map2CurveGradient) data.writeRounded(MAP2_CURVE_GRADIENT, pressureGradientEncoding(map2CurveGradient))
+            if (tpsCurveOffset != old.tpsCurveOffset) data.writeRounded(TPS_CURVE_OFFSET, curveOffsetEncoding(tpsCurveOffset))
+            if (tpsCurveGradient != old.tpsCurveGradient) data.writeRounded(TPS_CURVE_GRADIENT, tpsGradientEncoding(tpsCurveGradient))
+            if (gpsCurveOffset != old.gpsCurveOffset) data.writeRounded(GPS_CURVE_OFFSET, curveOffsetEncoding(gpsCurveOffset))
+            if (gpsCurveGradient != old.gpsCurveGradient) data.writeRounded(GPS_CURVE_GRADIENT, pressureGradientEncoding(gpsCurveGradient))
+            if (fpsCurveOffset != old.fpsCurveOffset) data.writeRounded(FPS_CURVE_OFFSET, curveOffsetEncoding(fpsCurveOffset))
+            if (fpsCurveGradient != old.fpsCurveGradient) data.writeRounded(FPS_CURVE_GRADIENT, pressureGradientEncoding(fpsCurveGradient))
+            if (apps1CurveOffset != old.apps1CurveOffset) data.writeRounded(APPS1_CURVE_OFFSET, curveOffsetEncoding(apps1CurveOffset))
+            if (apps1CurveGradient != old.apps1CurveGradient) data.writeRounded(APPS1_CURVE_GRADIENT, apps1GradientEncoding(apps1CurveGradient))
+        }
+    }
+
+    private val adcFields = listOf(
+        MAP_ADC_FACTOR to MAP_ADC_CORRECTION, UBAT_ADC_FACTOR to UBAT_ADC_CORRECTION,
+        TEMP_ADC_FACTOR to TEMP_ADC_CORRECTION, TPS_ADC_FACTOR to TPS_ADC_CORRECTION,
+        AI1_ADC_FACTOR to AI1_ADC_CORRECTION, AI2_ADC_FACTOR to AI2_ADC_CORRECTION,
+        AI3_ADC_FACTOR to AI3_ADC_CORRECTION, AI4_ADC_FACTOR to AI4_ADC_CORRECTION,
+        AI5_ADC_FACTOR to AI5_ADC_CORRECTION, AI6_ADC_FACTOR to AI6_ADC_CORRECTION,
+        AI7_ADC_FACTOR to AI7_ADC_CORRECTION, AI8_ADC_FACTOR to AI8_ADC_CORRECTION,
+    )
+
+    private fun AdcCorrectionsParamPacket.correction(channel: Int, factor: Float, word: Long, mode: Boolean): Float {
+        // Manager guards TPS and the additional inputs even when multiplication is off.
+        if (factor == 0f && (mode || channel >= 3)) return 0f
+        return decodeCorrection(word.toInt(), if (mode) factor else 1f)
+    }
+
+    private fun readAdc(data: FirmwareParameters) = AdcCorrectionsParamPacket(data.read(ADC_FLAGS).toInt()).apply {
+        adcFields.forEachIndexed { index, (scale, offset) ->
+            val factor = data.read(scale) / 16384f
+            setChannel(index, factor, correction(index, factor, data.read(offset), adcCompMode))
+        }
+    }
+
+    private fun writeAdc(edit: FirmwareEditorSession.ParameterEdit, packet: AdcCorrectionsParamPacket) {
+        val data = edit.fields
+        val oldMode = data.read(ADC_FLAGS) and 1L != 0L
+        val newMode = packet.adcCompMode
+        val changedChannel = packet.takeEditedChannel()
+        val savedMode = edit.savedValue(ADC_FLAGS) and 1L != 0L
+        packet.adcChannels().forEachIndexed { index, (factor, correction) ->
+            if (changedChannel >= 0 && index != changedChannel) return@forEachIndexed
+            val (scale, offset) = adcFields[index]
+            val oldFactor = data.read(scale) / 16384f
+            val oldCorrection = packet.correction(index, oldFactor, data.read(offset), oldMode)
+            val newFactor = (factor * 16384f).protocolRoundToInt().toLong()
+            if (newFactor != data.read(scale)) data.write(scale, newFactor)
+            val divisor = if (newMode) factor else 1f
+            val previous = if (oldMode) oldFactor else 1f
+            val explicitZero = changedChannel == index && newMode && factor == 0f && oldFactor == 0f
+            val zeroGuardChanged = index >= 3 && (oldFactor == 0f) != (newFactor == 0L)
+            if (divisor == previous && correction == oldCorrection && !explicitZero && !zeroGuardChanged) return@forEachIndexed
+
+            // Restore noncanonical words when a mode or factor change is undone.
+            val savedFactor = edit.savedValue(scale)
+            val savedOffset = edit.savedValue(offset)
+            val original = packet.correction(index, savedFactor / 16384f, savedOffset, savedMode)
+            val sameCount = (original / ADC_DISCRETE).protocolRoundToInt() == (correction / ADC_DISCRETE).protocolRoundToInt()
+            val word = if (!explicitZero && savedMode == newMode && newFactor == savedFactor && sameCount) {
+                savedOffset
+            } else {
+                packet.encodeCorrection(correction, divisor).toLong()
+            }
+            data.write(offset, word)
+        }
+        if (oldMode != newMode) data.writeBits(ADC_FLAGS, 1, packet.adcFlags and 1)
+    }
+
+    private fun readMiscellaneous(data: FirmwareParameters) = MiscellaneousParamPacket(
+        uartDivisor = data.read(UART_DIVISOR).toInt(),
+        uartPeriodTms = data.read(UART_PERIOD_T_MS).toInt() * 10,
+        ignCutoff = data.read(IGN_CUTOFF).toInt(),
+        ignCutoffThrd = data.read(IGN_CUTOFF_THRD).toInt(),
+        hopStartAng = data.read(HOP_START_ANG).toFloat() / ANGLE_DIVIDER,
+        hopDuratAng = data.read(HOP_DURAT_ANG).toFloat() / ANGLE_DIVIDER,
+        flpmpFlags = data.read(FLPMP_FLAGS).toInt(),
+        evapAfbegin = data.read(EVAP_AFBEGIN).toInt() * 32,
+        evapAfslope = data.read(EVAP_AFSLOPE) / 1048576f / 32f,
+        fpTimeoutStrt = data.read(FP_TIMEOUT_STRT) / 10f,
+        pwmFrq0 = pwmFrequency(data.read(PWMFRQ, 0)),
+        pwmFrq1 = pwmFrequency(data.read(PWMFRQ, 1)),
+        vssPeriodDist = vssPulses(data.read(VSS_PERIOD_DIST)),
+    )
+
+    private fun vssPulses(period: Long) = if (period == 0L) 0f else 32768000f / period
+
+    private fun writeMiscellaneous(edit: FirmwareEditorSession.ParameterEdit, packet: MiscellaneousParamPacket) {
+        val data = edit.fields
+        val old = readMiscellaneous(data)
+        with(packet) {
+            if (uartDivisor != old.uartDivisor) data.write(UART_DIVISOR, uartDivisor.toLong())
+            if (uartPeriodTms != old.uartPeriodTms) data.write(UART_PERIOD_T_MS, uartPeriodTms / 10L)
+            if (ignCutoff != old.ignCutoff) data.write(IGN_CUTOFF, ignCutoff.toLong())
+            if (ignCutoffThrd != old.ignCutoffThrd) data.write(IGN_CUTOFF_THRD, ignCutoffThrd.toLong())
+            if (hopStartAng != old.hopStartAng) data.writeRounded(HOP_START_ANG, hopStartAng * ANGLE_DIVIDER)
+            if (hopDuratAng != old.hopDuratAng) data.writeRounded(HOP_DURAT_ANG, hopDuratAng * ANGLE_DIVIDER)
+            if (flpmpFlags != old.flpmpFlags) data.writeBits(FLPMP_FLAGS, 7, flpmpFlags and 7)
+            if (evapAfbegin != old.evapAfbegin) data.writeRounded(EVAP_AFBEGIN, evapAfbegin / 32f)
+            if (evapAfslope != old.evapAfslope) data.writeRounded(EVAP_AFSLOPE, evapAfslope * 1048576f * 32f)
+            if (fpTimeoutStrt != old.fpTimeoutStrt) data.writeRounded(FP_TIMEOUT_STRT, fpTimeoutStrt * 10f)
+            if (pwmFrq0 != old.pwmFrq0) writePwm(edit, PWMFRQ, pwmFrq0, 0)
+            if (pwmFrq1 != old.pwmFrq1) writePwm(edit, PWMFRQ, pwmFrq1, 1)
+            if (vssPeriodDist != old.vssPeriodDist) {
+                val original = edit.savedValue(VSS_PERIOD_DIST)
+                if (vssPeriodDist == vssPulses(original).roundToInt().toFloat()) {
+                    data.write(VSS_PERIOD_DIST, original)
+                } else data.writeRounded(VSS_PERIOD_DIST, 32768000f / vssPeriodDist)
+            }
+        }
+    }
+
+    // The packet checkpoint uses seven raw integers per output, followed by the paired logic code.
+    private val outputFields = listOf(
+        UNI_FLAGS, UNI_CONDITION1, UNI_CONDITION2, UNI_ON_THRD_1, UNI_OFF_THRD_1, UNI_ON_THRD_2, UNI_OFF_THRD_2,
+    )
+
+    private fun readUniversalOutputs(data: FirmwareParameters) = UniOutParamPacket().apply {
+        val words = IntArray(UniOutParamPacket.UNI_OUTPUT_NUM * outputFields.size + 1)
+        repeat(UniOutParamPacket.UNI_OUTPUT_NUM) { output ->
+            outputFields.forEachIndexed { index, field ->
+                words[output * outputFields.size + index] = data.read(field, output).toInt()
+            }
+        }
+        words[words.lastIndex] = data.read(UNIOUT_12LF).toInt()
+        loadFlashFields(words)
+    }
+
+    private fun writeUniversalOutputs(data: FirmwareParameters, packet: UniOutParamPacket) {
+        val words = packet.checkpointRawFields()
+        repeat(UniOutParamPacket.UNI_OUTPUT_NUM) { output ->
+            outputFields.forEachIndexed { index, field ->
+                val value = (words[output * outputFields.size + index] and 0xffff).toLong()
+                if (value != data.read(field, output)) data.write(field, value, output)
+            }
+        }
+        if (packet.logicFunction_1_2.toLong() != data.read(UNIOUT_12LF)) {
+            data.write(UNIOUT_12LF, packet.logicFunction_1_2.toLong())
         }
     }
 }
