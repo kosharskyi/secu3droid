@@ -1,6 +1,10 @@
 <resources>
     <string name="editor_editing">Редактирование</string>
     <string name="editor_parameters">Параметры прошивки</string>
+    <string name="editor_import_parameters">Импорт параметров из файла EEPROM</string>
+    <string name="editor_import_crc">Контрольная сумма параметров EEPROM (CRC16) не совпадает. Параметры могут быть повреждены. Всё равно импортировать их в прошивку?</string>
+    <string name="editor_import">Импортировать</string>
+    <string name="editor_imported">Параметры из EEPROM импортированы в прошивку</string>
     <string name="editor_parameter_help_title">О резервных параметрах</string>
     <string name="editor_parameters_help">Изменения применяются к рабочему образу FLASH. Обычно ЭБУ загружает параметры из EEPROM. Резервные параметры используются после сброса EEPROM, при ошибке контрольной суммы параметров или если включена постоянная загрузка из FLASH.</string>
     <string name="editor_parameters_stale">Образ прошивки изменился. Применить эти правки невозможно. Вернитесь в редактор, чтобы просмотреть текущий образ.</string>

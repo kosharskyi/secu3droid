@@ -47,6 +47,44 @@ class FirmwareImageTest {
         this[112509] = 0x45
     }
 
+    @Test fun eepromImportChecksExactlyTheParameterBlockBeforeSettingTheBaudFlag() {
+        val dump = ByteArray(4096) { (it * 47 + 13).toByte() }.apply {
+            this[567] = 0x96.toByte()
+            this[568] = 0x9a.toByte()
+        }
+        val original = editorImage().apply {
+            fill(0x44, 112522, 113090)
+            this[129022] = 0x22
+            this[129023] = 0x33
+        }
+        val source = checkNotNull(firmware.inspectForEditor(original, "source.bin"))
+        val expected = original.copyOf().apply {
+            dump.copyInto(this, 112522, 1, 567)
+            this[112522 + 151] = 0xf7.toByte()
+        }
+        assertTrue(firmware.hasValidParameterCrc(dump))
+        val imported = checkNotNull(firmware.importParameters(source, dump))
+        assertEquals(0xf5.toByte(), dump[152])
+        assertArrayEquals(original, source.originalBytes())
+        assertArrayEquals(expected, imported.originalBytes())
+        assertEquals(source.details.copy(calculatedCrc = firmware.crc16(expected, 0, 129022)), imported.details)
+        dump[0] = 0
+        dump.fill(0, 569)
+        assertTrue(firmware.hasValidParameterCrc(dump))
+        assertArrayEquals(expected, firmware.importParameters(imported, dump)!!.originalBytes())
+        for (index in listOf(1, 152, 504, 566, 567, 568)) {
+            val damaged = dump.copyOf().apply { this[index] = (this[index] + 1).toByte() }
+            assertFalse(firmware.hasValidParameterCrc(damaged))
+        }
+        for (size in listOf(0, 569, 4095, 4097, 131072)) {
+            val invalid = dump.copyOf(size)
+            assertFalse(firmware.hasValidParameterCrc(invalid))
+            assertNull(firmware.importParameters(source, invalid))
+        }
+        val legacy = checkNotNull(firmware.inspectForEditor(original.apply { this[112519] = 0x49 }))
+        assertNull(firmware.importParameters(legacy, dump))
+    }
+
     @Test fun parameterFieldsCoverOnlyThePackedDataBeforeReservedBytesAndEepromCrc() {
         val bytes = editorImage().apply {
             for (i in 0 until 568) this[112522 + i] = (i * 37 + 11).toByte()

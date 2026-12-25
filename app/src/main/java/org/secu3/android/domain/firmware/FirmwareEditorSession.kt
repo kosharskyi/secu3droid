@@ -48,12 +48,24 @@ internal class FirmwareEditorSession @Inject constructor(
     // A null URI identifies an ECU dump. A discard decision applies to this exact revision.
     class State(val image: FirmwareInspection, val uri: Uri?, val modified: Boolean)
 
-    enum class Result { Success, Busy, UnsavedChanges, NoImage, ReadOnly, Invalid, Unreadable, SaveFailed }
+    sealed interface Result {
+        data object Success : Result
+        data object Unchanged : Result
+        data object Busy : Result
+        data object UnsavedChanges : Result
+        data object NoImage : Result
+        data object ReadOnly : Result
+        data object Invalid : Result
+        data object Unreadable : Result
+        data object SaveFailed : Result
+        class ParameterCrcMismatch internal constructor(val revision: State, val dump: FirmwareFileResult.Eeprom) : Result
+    }
 
     private val operation = Mutex()
     private val current = MutableStateFlow<State?>(null)
     val state = current.asStateFlow()
     private var baseline: FirmwareInspection? = null
+    private var importedParameters: FirmwareInspection? = null
 
     fun usbRead(revision: State?, discard: State? = null): Transfer? =
         if (revision === current.value && !requiresConfirmation(discard)) Transfer(revision, writing = false, discard) else null
@@ -112,6 +124,7 @@ internal class FirmwareEditorSession @Inject constructor(
     suspend fun close(discard: State? = null): Result = exclusive {
         if (requiresConfirmation(discard)) return@exclusive Result.UnsavedChanges
         baseline = null
+        importedParameters = null
         current.value = null
         Result.Success
     }
@@ -124,7 +137,7 @@ internal class FirmwareEditorSession @Inject constructor(
     fun beginParameters(): ParameterEdit? {
         val revision = current.value ?: return null
         if (!revision.image.editable || operation.isLocked) return null
-        return ParameterEdit(revision, baseline ?: return null)
+        return ParameterEdit(revision, importedParameters ?: baseline ?: return null)
     }
 
     inner class ParameterEdit internal constructor(private val revision: State, private val saved: FirmwareInspection) {
@@ -144,6 +157,35 @@ internal class FirmwareEditorSession @Inject constructor(
             if (!edited.sameContent(revision.image)) update(edited, revision)
             Result.Success
         }
+    }
+
+    suspend fun importParameters(revision: State, resolver: ContentResolver, uri: Uri): Result = exclusive {
+        if (current.value !== revision) return@exclusive Result.Busy
+        if (!revision.image.editable) return@exclusive Result.ReadOnly
+        when (val file = files.readForWrite(resolver, uri, FirmwareMemory.Eeprom)) {
+            FirmwareFileResult.Unreadable -> Result.Unreadable
+            is FirmwareFileResult.Eeprom -> {
+                val bytes = file.preparedBytes()
+                if (firmware.hasValidParameterCrc(bytes)) applyImport(revision, bytes)
+                else Result.ParameterCrcMismatch(revision, file)
+            }
+            else -> Result.Invalid
+        }
+    }
+
+    suspend fun confirmImport(prompt: Result.ParameterCrcMismatch): Result = exclusive {
+        if (current.value !== prompt.revision) return@exclusive Result.Busy
+        applyImport(prompt.revision, prompt.dump.preparedBytes())
+    }
+
+    private suspend fun applyImport(revision: State, bytes: ByteArray): Result {
+        val edited = withContext(Dispatchers.Default) { firmware.importParameters(revision.image, bytes) }
+            ?: return Result.Invalid
+        if (edited.sameContent(revision.image)) return Result.Unchanged
+        // Reverting a derived value must recover the imported bytes. Save still compares to the original document.
+        importedParameters = edited
+        update(edited, revision)
+        return Result.Success
     }
 
     suspend fun editData(offset: Int, data: ByteArray): Result = exclusive {
@@ -173,6 +215,7 @@ internal class FirmwareEditorSession @Inject constructor(
     private suspend fun accept(image: FirmwareInspection, uri: Uri?): Result {
         currentCoroutineContext().ensureActive()
         baseline = image
+        importedParameters = null
         current.value = State(image, uri, modified = false)
         return Result.Success
     }

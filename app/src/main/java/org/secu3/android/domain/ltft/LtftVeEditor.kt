@@ -65,7 +65,7 @@ internal class LtftVeEditor @Inject constructor(
             return Image(true, firmware.tableNames(flash).map { it.trim() }, flash)
         }
         if (bytes.size != FirmwareMemory.Eeprom.size || !hasMagic(bytes)) return null
-        if (readU16(bytes, EEPROM_PARAMS_CRC_OFFSET) != firmware.crc16(bytes, EEPROM_PARAMS_START, EEPROM_PARAMS_CRC_OFFSET - EEPROM_PARAMS_START) ||
+        if (!firmware.hasValidParameterCrc(bytes) ||
             readU16(bytes, EEPROM_TABLES_CRC_OFFSET) != firmware.crc16(bytes, EEPROM_TABLES_START, EEPROM_TABLES_CRC_OFFSET - EEPROM_TABLES_START)
         ) return null
         return Image(false, listOf(firmware.tableName(bytes, EEPROM_TABLES_START).trim()), bytes.copyOf())
@@ -191,8 +191,6 @@ internal class LtftVeEditor @Inject constructor(
         private const val VE_SCALE = 2048.0f
         private const val VE_MIN = 0.01f
         private const val VE_MAX = 1.99f
-        private const val EEPROM_PARAMS_START = 1
-        private const val EEPROM_PARAMS_CRC_OFFSET = 567
         private const val EEPROM_TABLES_START = 587
         private const val EEPROM_VE_START = 907
         private const val EEPROM_TABLES_CRC_OFFSET = 3418

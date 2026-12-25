@@ -1,6 +1,10 @@
 <resources>
     <string name="editor_editing">Edición</string>
     <string name="editor_parameters">Parámetros del firmware</string>
+    <string name="editor_import_parameters">Importar parámetros de un archivo EEPROM</string>
+    <string name="editor_import_crc">La suma de comprobación (CRC16) de los parámetros de la EEPROM no coincide. Los parámetros podrían estar dañados. ¿Importarlos al firmware de todos modos?</string>
+    <string name="editor_import">Importar</string>
+    <string name="editor_imported">Parámetros de la EEPROM importados al firmware</string>
     <string name="editor_parameter_help_title">Acerca de los parámetros de reserva</string>
     <string name="editor_parameters_help">Los cambios se aplican a la imagen FLASH abierta. Normalmente la ECU carga los parámetros de la EEPROM. Usa los parámetros de reserva al restablecer la EEPROM, si falla la suma de comprobación de los parámetros o si se fuerza la carga desde FLASH.</string>
     <string name="editor_parameters_stale">La imagen de firmware ha cambiado. No se pueden aplicar estas modificaciones. Vuelve al editor para revisar la imagen actual.</string>

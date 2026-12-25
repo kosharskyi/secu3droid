@@ -93,7 +93,7 @@ internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, usb: FirmwareTools
         if (picker != null && vm.beginPicker(picker)) {
             try {
                 when (picker) {
-                    is EditorStep.Open -> source.launch(arrayOf("*/*"))
+                    is EditorStep.Open, is EditorStep.Import -> source.launch(arrayOf("*/*"))
                     is EditorStep.Save -> destination.launch(picker.name)
                 }
             } catch (_: ActivityNotFoundException) {
@@ -111,6 +111,8 @@ internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, usb: FirmwareTools
     FirmwareEditorScreen(
         document, step, state, onBack = leave,
         onParameters = { revision -> if (!usb.busy && vm.canOpenParameters(revision)) onParameters() },
+        onImport = { revision -> if (!usb.busy) vm.importParameters(revision) },
+        onConfirmImport = { vm.confirmImport(it, usb::clearEditorErrors) },
         onOpen = { if (!usb.busy) vm.request(EditorStep.Next.Open) },
         onSave = { if (!usb.busy) vm.saveAs() },
         onChoose = vm::chooseFormat, onDiscard = vm::discard, onDismiss = vm::dismiss,
@@ -129,6 +131,7 @@ internal fun FirmwareEditorScreen(
     onChoose: (FirmwareExportFormat) -> Unit, onDiscard: (EditorStep.Confirm) -> Unit, onDismiss: (EditorStep) -> Unit,
     onRead: () -> Unit, onWrite: (State) -> Unit, onWriteAnswer: (String, Boolean) -> Unit,
     onManual: (Boolean) -> Unit, onPreserve: (Boolean) -> Unit, onParameters: (State) -> Unit = {},
+    onImport: (State) -> Unit, onConfirmImport: (EditorStep.ImportWarning) -> Unit,
 ) {
     val ready = step === EditorStep.Ready && !usb.busy
     Scaffold(topBar = {
@@ -172,6 +175,13 @@ internal fun FirmwareEditorScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.title_activity_param))
                             }
+                            OutlinedButton(
+                                onClick = { onImport(document) }, enabled = ready, modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.editor_import_parameters))
+                            }
                         }
                     }
                 }
@@ -198,6 +208,13 @@ internal fun FirmwareEditorScreen(
     FirmwareWriteConfirmation(usb, onWriteAnswer)
     val cancel = { onDismiss(step) }
     when (step) {
+        is EditorStep.ImportWarning -> AlertDialog(
+            onDismissRequest = cancel,
+            title = { Text(stringResource(R.string.editor_import_parameters)) },
+            text = { Text(stringResource(R.string.editor_import_crc), Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { onConfirmImport(step) }) { Text(stringResource(R.string.editor_import)) } },
+            dismissButton = { TextButton(onClick = cancel) { Text(stringResource(android.R.string.cancel)) } },
+        )
         is EditorStep.Error -> AlertDialog(
             onDismissRequest = cancel,
             text = { Text(stringResource(step.message)) },

@@ -13,3 +13,7 @@ Only the Save As branch needs a destination. Carry the exact revision through th
 ## A USB result describes the revision that was transferred
 
 Clear the retained transfer result after parameter changes replace that revision. Simply inspecting parameters and leaving the original bytes intact preserves the result. Keep the calibration choice independent of this reset.
+
+## A CRC override accepts the bytes that produced the warning
+
+Keep the selected dump and its target revision together during the dialog. A provider can replace the contents behind a URI before confirmation. Release the session lock while waiting for a decision and recheck the revision under that lock when confirming.

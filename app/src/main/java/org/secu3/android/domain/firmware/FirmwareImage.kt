@@ -112,6 +112,19 @@ internal class FirmwareImage @Inject constructor() {
         return FirmwareInspection(details(image, source.details.name, source.details.format, true), image)
     }
 
+    fun hasValidParameterCrc(eeprom: ByteArray): Boolean =
+        eeprom.size == FirmwareMemory.Eeprom.size &&
+            readU16(eeprom, EEPROM_PARAMS_START + PARAMS_BYTES) == crc16(eeprom, EEPROM_PARAMS_START, PARAMS_BYTES)
+
+    internal fun importParameters(source: FirmwareInspection, eeprom: ByteArray): FirmwareInspection? {
+        if (!source.editable || eeprom.size != FirmwareMemory.Eeprom.size) return null
+        val parameters = eeprom.copyOfRange(EEPROM_PARAMS_START, EEPROM_PARAMS_START + PARAMS_BYTES)
+        // The ECU clears BTF_SET_BBR in EEPROM after setting the Bluetooth baud rate.
+        val flags = FirmwareParameters.Field.BT_FLAGS.offset(0)
+        parameters[flags] = (parameters[flags].toInt() or 0x02).toByte()
+        return editData(source, DATA_START, parameters)
+    }
+
     internal fun prepareEditorSave(inspection: FirmwareInspection): FirmwareInspection {
         if (!inspection.editable) return inspection
         val image = inspection.originalBytes()
@@ -341,6 +354,8 @@ internal class FirmwareImage @Inject constructor() {
     }
 
     companion object {
+        private const val EEPROM_PARAMS_START = 1
+        private const val PARAMS_BYTES = 568 - 2 // Include the reserved tail. The checksum belongs to EEPROM.
         private const val VERSION_OFFSET = 112519
         private const val STRUCTURE_VERSION_OFFSET = 129019
         private const val FIRST_EDITOR_VERSION = 0x50

@@ -20,4 +20,8 @@ A draft holds a copy of all editable parameter bytes. Check its original state w
 
 ## A displayed value can correspond to several different encoded words
 
-Keep the original comparison image available to a parameter draft even when the working revision is already modified. Fan, auxiliary PWM and VSS need the original period to undo a frequency or pulse count edit after reopening parameters. Keep both PWM indices distinct. ADC reversion also needs the original factor, correction word and mode together. A successful document save establishes a new comparison image.
+Fan, auxiliary PWM and VSS need the original period to undo a frequency or pulse count edit after reopening parameters. Keep both PWM indices distinct. ADC reversion also needs the original factor, correction word and mode together.
+
+## An EEPROM import changes the reference for parameter edits
+
+Retain the imported values for undo until the next import, save or replacement. The file baseline still determines unsaved changes. Two sets of injector coefficients can differ even with identical geometry and flow rates. Using the file baseline during a later edit to one bank could restore old coefficients in the other bank.

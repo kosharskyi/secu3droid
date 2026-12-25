@@ -45,3 +45,7 @@ The details contain the CRC stored in the source and the CRC calculated from its
 ## FLASH table names use the full OEM field until the first NUL
 
 The four 16-byte IBM866 fields are 2833 bytes apart. Retain spaces in the shared decoder. Manager recognizes an all-space entry as unnamed, while LTFT trims every displayed name. Reading the names requires a recognized FLASH layout even when an application CRC is still a placeholder.
+
+## Check the EEPROM parameter CRC before setting the Bluetooth flag
+
+The little-endian word at 567 covers EEPROM bytes 1–566 inclusive. Manager imports this entire range, including the 63 reserved bytes, then forces bit 1 of `bt_flags` because the ECU may have cleared it in EEPROM. Leave the two checksum bytes in `def_param` intact. The application CRC is finalized separately on save or write. Only the LTFT editor also requires a platform marker and valid table checksum.

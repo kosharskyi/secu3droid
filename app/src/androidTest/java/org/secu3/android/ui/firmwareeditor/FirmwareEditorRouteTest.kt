@@ -248,6 +248,46 @@ class FirmwareEditorRouteTest {
         }
     }
 
+    @Test fun importKeepsTheSelectedBytesAcrossRotationAndAllowsCancelOrExplicitOverride() {
+        val dump = File.createTempFile("reserve-", ".raw", context.cacheDir)
+        try {
+            runBlocking { session.openDump(source()) }
+            val restoration = launchEditor()
+            edit()
+            val dirty = checkNotNull(session.state.value)
+            click(R.string.editor_import_parameters)
+            compose.runOnIdle { assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.intent.action) }
+            respond(null)
+            assertSame(dirty, session.state.value)
+            click(R.string.editor_import_parameters)
+            respond(Uri.fromFile(dump))
+            compose.onNodeWithText(context.getString(R.string.firmware_invalid_eeprom)).assertExists()
+            answer(android.R.string.ok)
+            assertSame(dirty, session.state.value)
+
+            dump.writeBytes(ByteArray(4096))
+            click(R.string.editor_import_parameters)
+            restoration.emulateSavedInstanceStateRestore()
+            compose.runOnIdle { assertEquals(3, picker.launches) }
+            respond(Uri.fromFile(dump))
+            compose.onNodeWithText(context.getString(R.string.editor_import_crc)).assertExists()
+            answer(android.R.string.cancel)
+            assertSame(dirty, session.state.value)
+            click(R.string.editor_import_parameters)
+            respond(Uri.fromFile(dump))
+            restoration.emulateSavedInstanceStateRestore()
+            dump.delete()
+            answer(R.string.editor_import)
+            compose.waitUntil(timeoutMillis = 5_000) { vm.step.value === EditorStep.Ready }
+            val updated = checkNotNull(session.state.value)
+            assertTrue(updated.modified)
+            assertArrayEquals(source().apply { this[112522 + 151] = 2 }, updated.image.originalBytes())
+            assertEquals(4, picker.launches)
+        } finally {
+            dump.delete()
+        }
+    }
+
     @Test fun usbActionsAndConfirmationAreBoundToTheEditorDocument() {
         runBlocking { session.openDump(source()) }
         val original = checkNotNull(session.state.value)
@@ -260,6 +300,7 @@ class FirmwareEditorRouteTest {
             SecuComposeTheme {
                 FirmwareEditorScreen(
                     document, EditorStep.Ready, state, {}, {}, {}, {}, {}, {},
+                    onImport = {}, onConfirmImport = {},
                     onRead = { reads++ }, onWrite = { write = it },
                     onWriteAnswer = { token, yes -> if (yes) confirmed = token },
                     onManual = { state = state.copy(manual = it) },
@@ -306,6 +347,7 @@ class FirmwareEditorRouteTest {
             compose.runOnIdle { window = size }
             for (text in listOf(
                 context.getString(R.string.editor_save_as), context.getString(R.string.firmware_replace_file),
+                context.getString(R.string.editor_import_parameters),
                 context.getString(R.string.editor_read), context.getString(R.string.firmware_write),
                 context.getString(R.string.firmware_version, "5.0"), context.getString(R.string.editor_structure, "0.0"),
                 context.getString(R.string.editor_io, "4.0"), "Test 5.0",
@@ -331,6 +373,7 @@ class FirmwareEditorRouteTest {
         compose.onNodeWithText(context.getString(R.string.firmware_write)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.editor_save_as)).performScrollTo().assertIsEnabled()
         compose.onNodeWithText(context.getString(R.string.title_activity_param)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.editor_import_parameters)).assertDoesNotExist()
     }
 
     private fun source() = ByteArray(131072).apply {

@@ -1,6 +1,10 @@
 <resources>
     <string name="editor_editing">Edycja</string>
     <string name="editor_parameters">Parametry oprogramowania</string>
+    <string name="editor_import_parameters">Importuj parametry z pliku EEPROM</string>
+    <string name="editor_import_crc">Suma kontrolna (CRC16) parametrów EEPROM jest niezgodna. Parametry mogą być uszkodzone. Mimo to zaimportować je do oprogramowania?</string>
+    <string name="editor_import">Importuj</string>
+    <string name="editor_imported">Zaimportowano parametry EEPROM do oprogramowania</string>
     <string name="editor_parameter_help_title">Informacje o parametrach zapasowych</string>
     <string name="editor_parameters_help">Zmiany dotyczą roboczego obrazu FLASH. Sterownik zazwyczaj wczytuje parametry z EEPROM. Używa parametrów zapasowych po resecie EEPROM, w razie błędu sumy kontrolnej parametrów lub po wymuszeniu wczytywania z FLASH.</string>
     <string name="editor_parameters_stale">Obraz oprogramowania uległ zmianie. Nie można zastosować tych poprawek. Wróć do edytora, aby sprawdzić bieżący obraz.</string>

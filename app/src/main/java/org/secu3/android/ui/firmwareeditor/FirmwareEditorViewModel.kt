@@ -53,6 +53,8 @@ internal sealed interface EditorStep {
     class Format(val next: Next?) : EditorStep
     sealed interface Picker : EditorStep
     class Open(val discard: State?) : Picker
+    class Import(val revision: State) : Picker
+    class ImportWarning(val prompt: Result.ParameterCrcMismatch) : EditorStep
     class Save(val format: FirmwareExportFormat, val next: Next?, val name: String) : Picker
     class Waiting(val picker: Picker) : EditorStep
     data object Working : EditorStep
@@ -113,6 +115,15 @@ internal class FirmwareEditorViewModel @Inject constructor(
     fun canOpenParameters(revision: State) =
         current.value === EditorStep.Ready && document.value === revision && revision.image.editable
 
+    fun importParameters(revision: State) {
+        if (canOpenParameters(revision)) current.value = EditorStep.Import(revision)
+    }
+
+    fun confirmImport(warning: EditorStep.ImportWarning, onSuccess: () -> Unit = {}) {
+        if (!current.compareAndSet(warning, EditorStep.Working)) return
+        viewModelScope.launch { finishImport(session.confirmImport(warning.prompt), onSuccess) }
+    }
+
     fun parametersApplied() = transfers.clearEditorResult(session)
 
     val hasTransfer get() = transfers.editor === session
@@ -147,6 +158,7 @@ internal class FirmwareEditorViewModel @Inject constructor(
             val result = when (request) {
                 is EditorStep.Open -> session.openFile(resolver, uri, request.discard)
                 is EditorStep.Save -> session.save(resolver, uri, request.format)
+                is EditorStep.Import -> return@launch finishImport(session.importParameters(request.revision, resolver, uri), onSuccess)
             }
             if (result != Result.Success) current.value = failure(result)
             else {
@@ -157,6 +169,22 @@ internal class FirmwareEditorViewModel @Inject constructor(
                 }
                 proceed((request as? EditorStep.Save)?.next)
             }
+        }
+    }
+
+    private fun finishImport(result: Result, onSuccess: () -> Unit) {
+        current.value = when (result) {
+            is Result.ParameterCrcMismatch -> EditorStep.ImportWarning(result)
+            Result.Invalid -> EditorStep.Error(R.string.firmware_invalid_eeprom)
+            Result.Success, Result.Unchanged -> {
+                if (result == Result.Success) {
+                    transfers.clearEditorResult(session)
+                    onSuccess()
+                }
+                messages.publish(R.string.editor_imported, UiMessageDuration.SHORT, FIRMWARE_EDITOR_ROUTE)
+                EditorStep.Ready
+            }
+            else -> failure(result)
         }
     }
 

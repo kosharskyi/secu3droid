@@ -37,12 +37,20 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.secu3.android.domain.firmware.FirmwareEditorSession.Result
+import org.secu3.android.domain.parameters.FirmwareParameterSource
+import org.secu3.android.domain.parameters.FuelInjectionControl
+import org.secu3.android.domain.parameters.ParameterPage
+import org.secu3.android.domain.parameters.ParameterReadResult
+import org.secu3.android.domain.parameters.ParameterSessionEvent
+import org.secu3.android.models.packets.out.params.InjctrParPacket
+import org.secu3.android.utils.prefs.FuelDensities
 
 class FirmwareEditorSessionTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -102,6 +110,107 @@ class FirmwareEditorSessionTest {
         } finally {
             input.delete()
             output.delete()
+        }
+    }
+
+    @Test fun parameterImportPreservesTheFileAndUsesImportedCoefficientsForLaterEdits() = runBlocking {
+        val flash = File.createTempFile("firmware-", ".bin", context.cacheDir)
+        val dump = File.createTempFile("parameters-", ".hex", context.cacheDir)
+        val parameters = FirmwareParameterSource()
+        val control = FuelInjectionControl(MutableStateFlow(FuelDensities(.710f, .536f)), parameters)
+        try {
+            val original = source().apply {
+                this[112515] = 0x10
+                this[112522 + 111] = 4
+                byteArrayOf(0x12, 0x12, 0, 50, 0, 50, 0, 32).copyInto(this, 112522 + 232)
+                this[112522 + 151] = 2
+            }
+            flash.writeBytes(original)
+            val bytes = ByteArray(4096)
+            fun writeDump(image: ByteArray) {
+                image.copyInto(bytes, 1, 112522, 112522 + 566)
+                val crc = firmware.crc16(bytes, 1, 566)
+                bytes[567] = crc.toByte()
+                bytes[568] = (crc shr 8).toByte()
+                dump.writeBytes(bytes)
+            }
+            val uri = Uri.fromFile(dump)
+            assertEquals(Result.Success, session.openFile(resolver, Uri.fromFile(flash)))
+            val initial = checkNotNull(session.state.value)
+            val draft = checkNotNull(session.beginParameters())
+            writeDump(original)
+            assertEquals(Result.Unchanged, session.importParameters(initial, resolver, uri))
+            assertSame(initial, session.state.value)
+            assertTrue(draft.isCurrent)
+            val imported = original.copyOf().apply {
+                this[112522 + 244] = 17
+                this[112522 + 409] = 23
+                this[112522 + 413] = 36
+            }
+            writeDump(imported)
+            assertEquals(Result.Success, session.importParameters(initial, resolver, uri))
+            val edited = checkNotNull(session.state.value)
+            assertEquals(initial.uri, edited.uri)
+            assertTrue(edited.modified)
+            assertArrayEquals(imported, edited.image.originalBytes())
+            assertEquals(Result.Invalid, draft.apply())
+            assertTrue(parameters.open(session))
+            parameters.start(this) {
+                if (it is ParameterSessionEvent.PageLoaded) {
+                    control.receive((it.result as ParameterReadResult.Packet).packet as InjctrParPacket)
+                }
+            }
+            parameters.activatePage(ParameterPage.FUEL_INJECTION)
+            assertTrue(control.editFlow(0, 210f))
+            assertEquals(Result.Success, parameters.apply())
+            val fields = session.beginParameters()!!.fields
+            assertEquals(17L, fields.read(FirmwareParameters.Field.INJ_SD_IGL_CONST, 1))
+            assertEquals(23L, fields.read(FirmwareParameters.Field.INJ_MAF_CONST, 1))
+            assertEquals(36L, fields.read(FirmwareParameters.Field.MAFLOAD_CONST))
+            writeDump(original)
+            assertEquals(Result.Success, session.importParameters(session.state.value!!, resolver, uri))
+            assertFalse(session.state.value!!.modified)
+            assertArrayEquals(original, session.state.value!!.image.originalBytes())
+            assertArrayEquals(bytes, dump.readBytes())
+            assertArrayEquals(original, flash.readBytes())
+        } finally {
+            flash.delete()
+            dump.delete()
+        }
+    }
+
+    @Test fun parameterWarningIsBoundToTheOriginalRevisionAndTheTransferReservation() = runBlocking {
+        val dump = File.createTempFile("eeprom-", ".bin", context.cacheDir)
+        val uri = Uri.fromFile(dump)
+        try {
+            assertEquals(Result.Success, session.openDump(source()))
+            val revision = checkNotNull(session.state.value)
+            assertEquals(Result.Unreadable, session.importParameters(revision, resolver, missing))
+            for (size in listOf(4095, 4097)) {
+                dump.writeBytes(ByteArray(size))
+                assertEquals(Result.Invalid, session.importParameters(revision, resolver, uri))
+            }
+            dump.writeBytes(ByteArray(4096))
+            val prompt = session.importParameters(revision, resolver, uri) as Result.ParameterCrcMismatch
+            assertSame(revision, session.state.value)
+            val transfer = checkNotNull(session.usbWrite(revision))
+            assertTrue(transfer.reserve())
+            try {
+                assertEquals(Result.Busy, session.confirmImport(prompt))
+                assertEquals(Result.Busy, session.importParameters(revision, resolver, uri))
+            } finally {
+                transfer.release()
+            }
+            assertSame(revision, session.state.value)
+            assertEquals(Result.Success, session.openDump(source()))
+            val newer = checkNotNull(session.state.value)
+            assertEquals(Result.Busy, session.confirmImport(prompt))
+            assertEquals(Result.Busy, session.importParameters(revision, resolver, uri))
+            assertSame(newer, session.state.value)
+            assertEquals(Result.Success, session.openDump(source().apply { this[112519] = 0x49 }))
+            assertEquals(Result.ReadOnly, session.importParameters(session.state.value!!, resolver, uri))
+        } finally {
+            dump.delete()
         }
     }
 
