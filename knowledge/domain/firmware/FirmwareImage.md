@@ -2,6 +2,14 @@
 
 For ATmega1284 the 52-byte tag at offset 128967 uses IBM866 and ends at the first NUL. The firmware version at 112519 stores major and minor in the high and low nibbles. Byte 129019 identifies the structure version.
 
+## The editor can inspect a build before its CRC is finalized
+
+Use the original decoded FLASH bytes for both inspection and subsequent edits. Manager checks either exact copyright banner anywhere in the image, including both spaces around the older banner. This check is specific to the editor. A failed application CRC can describe a valid build with a placeholder. Only write preparation replaces that word. An unnamed input here is a raw ECU dump, so it must have the exact FLASH length even if its first byte looks like an Intel HEX record.
+
+## Read the version and configuration only after proving the layout
+
+The data, code-data and I/O sizes and I/O major identify the offsets. Releases 4.9 and 5.0 both use structure byte zero, and the text tag can be changed. The editor exposes only format, size, source bytes and CRCs for an unknown layout or a release before 5.0. Do not read the configuration bit at the v5 offset until the layout matches. The platform marker, application boundary and CRC location remain fixed for a complete ATmega1284 image.
+
 ## LTFT requires a finalized image and a recognized layout
 
 LTFT reads fixed offsets. It requires the known layout, matching `1284` marker and configuration bit 1, and a matching application CRC.

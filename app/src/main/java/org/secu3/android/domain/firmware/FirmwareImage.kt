@@ -36,8 +36,15 @@ internal data class FirmwareFileDetails(
     val storedCrc: Int,
     val calculatedCrc: Int,
     val options: Int?,
+    val structureVersion: String? = null,
+    val ioVersion: String? = null,
 ) {
     val crcVerified: Boolean get() = storedCrc == calculatedCrc
+}
+
+internal class FirmwareInspection(val details: FirmwareFileDetails, private val image: ByteArray) {
+    val editable: Boolean get() = details.version != null
+    fun originalBytes(): ByteArray = image.copyOf()
 }
 
 @Singleton
@@ -63,34 +70,62 @@ internal class FirmwareImage @Inject constructor() {
 
     private fun hasPlatformOption(bytes: ByteArray): Boolean = config(bytes) and (1L shl ATMEGA1284_BIT) != 0L
 
+    /** A missing file name denotes a raw dump read from the ECU. */
+    internal fun inspectForEditor(bytes: ByteArray, name: String? = null): FirmwareInspection? {
+        val (image, format) = decodeImage(bytes, name) ?: return null
+        if (!hasFirmwareSignature(image)) return null
+        val knownLayout = hasKnownLayout(image)
+        if (knownLayout && !hasPlatformOption(image)) return null
+        val editable = knownLayout && (image[VERSION_OFFSET].toInt() and 0xff) >= FIRST_EDITOR_VERSION
+        return FirmwareInspection(details(image, name.orEmpty(), format, editable), image)
+    }
+
+    // Manager's CheckFirmwareIntegrity searches the entire FLASH for either exact ASCII banner.
+    private fun hasFirmwareSignature(image: ByteArray): Boolean {
+        val text = String(image, Charsets.ISO_8859_1)
+        return text.contains(" SECU-3 Firmware (C) 2007 A. Shabelnikov, http://secu-3.org ") ||
+            text.contains("SECU-3 Firmware, Copyright (C) 2007 A. Shabelnikov, http://secu-3.org")
+    }
+
     internal fun prepareForWrite(bytes: ByteArray, name: String): FirmwareFileResult {
+        val (image, format) = decodeImage(bytes, name) ?: return FirmwareFileResult.Invalid
+        val knownLayout = hasKnownLayout(image)
+        if (knownLayout && !hasPlatformOption(image)) return FirmwareFileResult.Invalid
+        val details = details(image, name, format, knownLayout)
+        writeCrc(image, details.calculatedCrc)
+        return FirmwareFileResult.Flash(details, image)
+    }
+
+    private fun decodeImage(bytes: ByteArray, name: String?): Pair<ByteArray, String>? {
         val isBinary = when {
+            name == null -> true
             name.endsWith(".bin", ignoreCase = true) -> true
             name.endsWith(".hex", ignoreCase = true) || name.endsWith(".a90", ignoreCase = true) -> false
             else -> bytes.size == FLASH_SIZE && hasPlatformMarker(bytes)
         }
-        if (isBinary && bytes.size != FLASH_SIZE) return FirmwareFileResult.Invalid
-        val image = if (isBinary) bytes.copyOf() else decodeHex(bytes) ?: return FirmwareFileResult.Invalid
-        if (!hasPlatformMarker(image)) return FirmwareFileResult.Invalid
-        val knownLayout = hasKnownLayout(image)
-        if (knownLayout && !hasPlatformOption(image)) return FirmwareFileResult.Invalid
+        if (isBinary && bytes.size != FLASH_SIZE) return null
+        val image = if (isBinary) bytes.copyOf() else decodeHex(bytes) ?: return null
+        if (!hasPlatformMarker(image)) return null
+        return image to if (isBinary) "BIN" else "HEX"
+    }
 
-        val storedCrc = readU16(image, CRC_OFFSET)
-        updateCrc(image)
+    private fun details(image: ByteArray, name: String, format: String, knownLayout: Boolean): FirmwareFileDetails {
         val tag = if (knownLayout) {
             String(image, TAG_OFFSET, TAG_SIZE, charset("IBM866")).substringBefore('\u0000').trim()
         } else ""
-        val version = if (knownLayout) {
-            val packed = image[VERSION_OFFSET].toInt() and 255
-            "${packed ushr 4}.${packed and 15}"
-        } else null
-        val details = FirmwareFileDetails(
-            name, if (isBinary) "BIN" else "HEX", image.size, tag, version,
-            storedCrc = storedCrc,
-            calculatedCrc = readU16(image, CRC_OFFSET),
+        fun version(offset: Int): String? {
+            if (!knownLayout) return null
+            val packed = image[offset].toInt() and 255
+            return "${packed ushr 4}.${packed and 15}"
+        }
+        return FirmwareFileDetails(
+            name, format, image.size, tag, version(VERSION_OFFSET),
+            storedCrc = readU16(image, CRC_OFFSET),
+            calculatedCrc = crc16(image, 0, CRC_OFFSET),
             options = if (knownLayout) config(image).toInt() else null,
+            structureVersion = version(STRUCTURE_VERSION_OFFSET),
+            ioVersion = version(IOREM_VERSION_OFFSET),
         )
-        return FirmwareFileResult.Flash(details, image)
     }
 
     fun config(bytes: ByteArray): Long =
@@ -154,7 +189,10 @@ internal class FirmwareImage @Inject constructor() {
 
     fun updateCrc(bytes: ByteArray) {
         require(bytes.size == FLASH_SIZE)
-        val crc = crc16(bytes, 0, CRC_OFFSET)
+        writeCrc(bytes, crc16(bytes, 0, CRC_OFFSET))
+    }
+
+    private fun writeCrc(bytes: ByteArray, crc: Int) {
         bytes[CRC_OFFSET] = crc.toByte()
         bytes[CRC_OFFSET + 1] = (crc ushr 8).toByte()
     }
@@ -242,6 +280,8 @@ internal class FirmwareImage @Inject constructor() {
 
     companion object {
         private const val VERSION_OFFSET = 112519
+        private const val STRUCTURE_VERSION_OFFSET = 129019
+        private const val FIRST_EDITOR_VERSION = 0x50
         private const val TAG_OFFSET = 128967
         private const val TAG_SIZE = 52
         private const val FW_DATA_SIZE = 16502

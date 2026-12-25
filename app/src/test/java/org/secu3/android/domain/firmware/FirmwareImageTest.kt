@@ -33,6 +33,154 @@ import org.junit.Test
 
 class FirmwareImageTest {
     private val firmware = FirmwareImage()
+    private val oldBanner = " SECU-3 Firmware (C) 2007 A. Shabelnikov, http://secu-3.org ".toByteArray()
+    private val banner = "SECU-3 Firmware, Copyright (C) 2007 A. Shabelnikov, http://secu-3.org".toByteArray()
+
+    private fun editorImage() = managerImage().apply {
+        banner.copyInto(this, 71394)
+        this[112519] = 0x50
+        this[112509] = 0x45
+    }
+
+    @Test
+    fun editorReadsOriginalFlashAndAllMetadataFromDumpBinHexAndA90() {
+        val source = editorImage().apply {
+            this[129019] = 0x12
+            byteArrayOf(0xa3.toByte(), 0xf7.toByte(), 0x6d, 0xb0.toByte()).copyInto(this, 112512)
+            "  Датчик\u0000hidden".toByteArray(charset("IBM866")).copyInto(this, 128967)
+        }
+        val original = source.copyOf()
+        val hex = firmware.encodeHex(source)
+        val calculated = firmware.crc16(original, 0, 129022)
+        for ((name, bytes) in listOf(
+            null to source, "build.BIN" to source, "dump" to source,
+            "build.hEx" to hex, "build.A90" to hex, "document" to hex,
+        )) {
+            val inspection = checkNotNull(firmware.inspectForEditor(bytes, name))
+            assertTrue(inspection.editable)
+            val details = inspection.details
+            assertEquals(name.orEmpty(), details.name)
+            assertEquals(if (bytes === source) "BIN" else "HEX", details.format)
+            assertEquals(131072, details.size)
+            assertEquals("Датчик", details.tag)
+            assertEquals("5.0", details.version)
+            assertEquals("1.2", details.structureVersion)
+            assertEquals("4.5", details.ioVersion)
+            assertEquals(0xb06df7a3.toInt(), details.options)
+            assertEquals(0, details.storedCrc)
+            assertEquals(calculated, details.calculatedCrc)
+            assertFalse(details.crcVerified)
+            assertArrayEquals(original, inspection.originalBytes())
+        }
+        assertArrayEquals(original, source)
+        assertArrayEquals(firmware.encodeHex(original), hex)
+    }
+
+    @Test
+    fun editorPreservesMismatchedCrcAndOwnsTheWholeSnapshot() {
+        val source = editorImage().also(firmware::updateCrc)
+        val finalized = source.copyOf()
+        val crc = firmware.readU16(finalized, 129022)
+        source[129022] = (source[129022].toInt() xor 1).toByte()
+        source[129024] = 0x23
+        val original = source.copyOf()
+        val inspected = checkNotNull(firmware.inspectForEditor(source))
+        assertTrue(inspected.editable)
+        assertFalse(inspected.details.crcVerified)
+        assertEquals(crc xor 1, inspected.details.storedCrc)
+        assertEquals(crc, inspected.details.calculatedCrc)
+        assertNull(firmware.parse(source))
+        assertArrayEquals(original, source)
+        source.fill(0)
+        inspected.originalBytes().fill(1)
+        assertArrayEquals(original, inspected.originalBytes())
+        assertTrue(checkNotNull(firmware.inspectForEditor(finalized)).details.crcVerified)
+    }
+
+    @Test
+    fun editorSearchesForEitherExactManagerBannerWithoutChangingWriteOrLtftRules() {
+        val source = managerImage()
+        assertNull(firmware.inspectForEditor(source))
+        val prepared = firmware.prepareForWrite(source, "raw.bin") as FirmwareFileResult.Flash
+        assertArrayEquals(prepared.preparedBytes(), firmware.parse(prepared.preparedBytes()))
+
+        for (signature in listOf(oldBanner, banner)) {
+            val offset = source.size - signature.size - 4
+            val image = source.copyOf().apply { signature.copyInto(this, offset) }
+            assertTrue(checkNotNull(firmware.inspectForEditor(image)).editable)
+            for (index in listOf(0, signature.size / 2, signature.lastIndex)) {
+                val changed = image.copyOf().apply { this[offset + index] = 0 }
+                assertNull(firmware.inspectForEditor(changed))
+            }
+        }
+    }
+
+    @Test
+    fun editorDoesNotExposeOffsetsForUnknownLayoutsOrOlderReleases() {
+        for ((offset, value) in listOf(
+            129020 to 16583, 112520 to 809, 112510 to 799, 112509 to 0x36, 112509 to 0x50, 112519 to 0x49,
+        )) {
+            val image = editorImage().apply {
+                if (offset == 112509 || offset == 112519) this[offset] = value.toByte() else putWord(this, offset, value)
+            }
+            val inspection = checkNotNull(firmware.inspectForEditor(image))
+            assertFalse(inspection.editable)
+            val details = inspection.details
+            assertEquals("", details.tag)
+            assertNull(details.version)
+            assertNull(details.ioVersion)
+            assertNull(details.structureVersion)
+            assertNull(details.options)
+            assertEquals(firmware.readU16(image, 129022), details.storedCrc)
+            assertEquals(firmware.crc16(image, 0, 129022), details.calculatedCrc)
+            assertArrayEquals(image, inspection.originalBytes())
+        }
+    }
+
+    @Test
+    fun editorUsesTheStructuralBoundaryBeforeReadingPlatformOptions() {
+        val source = editorImage().apply { this[112512] = 0 }
+        assertNull(firmware.inspectForEditor(source))
+        putWord(source, 129020, 0xffff)
+        val legacy = checkNotNull(firmware.inspectForEditor(source))
+        assertFalse(legacy.editable)
+        assertNull(legacy.details.options)
+        "128 ".toByteArray().copyInto(source, source.size - 4)
+        assertNull(firmware.inspectForEditor(source))
+    }
+
+    @Test
+    fun editorAllowsLaterCompatibleBuildsAndDoesNotGuessTheLayoutFromTheTag() {
+        val image = editorImage().apply {
+            this[112519] = 0x61
+            this[112509] = 0x49
+            "version 4.9".toByteArray().copyInto(this, 128967)
+        }
+        val inspection = checkNotNull(firmware.inspectForEditor(image))
+        assertTrue(inspection.editable)
+        assertEquals("6.1", inspection.details.version)
+        assertEquals("4.9", inspection.details.ioVersion)
+        assertEquals("0.0", inspection.details.structureVersion)
+    }
+
+    @Test
+    fun editorRejectsMalformedFilesWrongPlatformAndTextPassedAsRawDump() {
+        val source = editorImage()
+        val hex = firmware.encodeHex(source)
+        assertNull(firmware.inspectForEditor(hex))
+        assertNull(firmware.inspectForEditor(hex, "not-bin.BIN"))
+        assertNull(firmware.inspectForEditor(source, "not-hex.HEX"))
+        assertNull(firmware.inspectForEditor(source, "not-hex.a90"))
+        assertNull(firmware.inspectForEditor(source.copyOf(131071)))
+        assertNull(firmware.inspectForEditor(source.copyOf(131073), "long.bin"))
+        assertNull(firmware.inspectForEditor(source.apply { this[lastIndex] = 0 }))
+        assertNull(firmware.inspectForEditor(hex.copyOf().apply { this[9] = '0'.code.toByte() }, "checksum.hex"))
+        assertNull(firmware.inspectForEditor(hex.copyOf(hex.size - 13), "no-eof.hex"))
+        assertNull(firmware.inspectForEditor(hex + ":00000001FF\n".toByteArray(), "trailing.hex"))
+        assertNull(firmware.inspectForEditor(hex.copyOf(FirmwareImage.MAX_HEX_FILE_SIZE + 1), "oversized.hex"))
+        val outOfRange = ":020000022000DC\n:0100000001FE\n:00000001FF\n".toByteArray()
+        assertNull(firmware.inspectForEditor(outOfRange, "overflow.hex"))
+    }
 
     @Test(expected = IllegalArgumentException::class)
     fun eepromSnapshotRejectsFlashLength() {
