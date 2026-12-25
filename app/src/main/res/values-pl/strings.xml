@@ -542,7 +542,7 @@
     <string name="firmware_full_write">Pełny zapis zastępuje kod firmware i wszystkie kalibracje w pamięci FLASH.</string>
     <string name="firmware_preserve_calibrations">Zachowaj kalibracje</string>
     <string name="firmware_preserve_hint">Używaj tylko do aktualizacji w obrębie tego samego wydania firmware.</string>
-    <string name="firmware_preserve_write">Nowy kod użyje kalibracji z ECU. Jeśli układy we/wy są niezgodne, zostaną użyte przypisania pinów z pliku.</string>
+    <string name="firmware_preserve_write">Sterownik zachowa własne parametry zapasowe i mapy. Zmiany tych danych w obrazie zostaną pominięte. Nowy kod użyje kalibracji z ECU. Jeśli układy we/wy są niezgodne, zostaną użyte przypisania pinów z pliku.</string>
     <string name="firmware_reading_calibrations">Odczyt kalibracji z ECU…</string>
     <string name="firmware_preparing_calibrations">Przygotowanie kalibracji…</string>
     <string name="firmware_calibration_failed">Nie udało się zachować kalibracji. Nie rozpoczęto zapisu FLASH.</string>

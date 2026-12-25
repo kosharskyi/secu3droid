@@ -1,4 +1,9 @@
 <resources>
+    <string name="editor_editing">Edición</string>
+    <string name="editor_parameters">Parámetros del firmware</string>
+    <string name="editor_parameter_help_title">Acerca de los parámetros de reserva</string>
+    <string name="editor_parameters_help">Los cambios se aplican a la imagen FLASH abierta. Normalmente la ECU carga los parámetros de la EEPROM. Usa los parámetros de reserva al restablecer la EEPROM, si falla la suma de comprobación de los parámetros o si se fuerza la carga desde FLASH.</string>
+    <string name="editor_parameters_stale">La imagen de firmware ha cambiado. No se pueden aplicar estas modificaciones. Vuelve al editor para revisar la imagen actual.</string>
     <string name="firmware_editor">Editor de firmware</string>
     <string name="editor_save_as">Guardar como…</string>
     <string name="editor_saved">Firmware guardado</string>

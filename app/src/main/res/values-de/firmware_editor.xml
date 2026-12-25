@@ -1,4 +1,9 @@
 <resources>
+    <string name="editor_editing">Bearbeiten</string>
+    <string name="editor_parameters">Firmware-Parameter</string>
+    <string name="editor_parameter_help_title">Hinweise zu den Reserveparametern</string>
+    <string name="editor_parameters_help">Änderungen gelten für das geöffnete FLASH-Abbild. Das Steuergerät lädt die Parameter normalerweise aus dem EEPROM. Die Reserveparameter werden nach einem EEPROM-Reset, bei einer falschen Parameterprüfsumme oder beim erzwungenen Laden aus dem FLASH verwendet.</string>
+    <string name="editor_parameters_stale">Das Firmware-Abbild wurde geändert. Die Änderungen können nicht übernommen werden. Kehren Sie zum Editor zurück, um das aktuelle Abbild zu prüfen.</string>
     <string name="firmware_editor">Firmware-Editor</string>
     <string name="editor_save_as">Speichern unter…</string>
     <string name="editor_saved">Firmware gespeichert</string>

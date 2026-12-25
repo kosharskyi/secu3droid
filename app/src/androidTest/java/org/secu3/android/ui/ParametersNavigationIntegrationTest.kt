@@ -68,6 +68,10 @@ import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.ui.MainActivityViewModel
 import org.secu3.android.ui.parameters.ParameterEditRequest
 import org.secu3.android.ui.parameters.ParamsViewModel
+import org.secu3.android.domain.firmware.FirmwareEditorSession
+import org.secu3.android.ui.firmwareeditor.FirmwareEditorViewModel
+import org.junit.Assert.assertArrayEquals
+import kotlinx.coroutines.runBlocking
 
 class ParametersNavigationIntegrationTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
@@ -412,6 +416,86 @@ class ParametersNavigationIntegrationTest {
         assertNativeHomeRestored(host)
         compose.onNodeWithTag("firmware-overlay").assertDoesNotExist()
         compose.onNodeWithText(compose.activity.getString(R.string.disconnect_device_msg)).assertDoesNotExist()
+    }
+
+    @Test fun firmwareStarterUsesTheParentImageAcrossSettingsAndBack() {
+        val host = nativeHost()
+        compose.onNodeWithTag("start-firmware").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFullScreenComposeRoute(host, FIRMWARE_TOOLS_ROUTE, START_ROUTE)
+        compose.onNodeWithText(compose.activity.getString(R.string.firmware_editor)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFullScreenComposeRoute(host, FIRMWARE_EDITOR_ROUTE, FIRMWARE_TOOLS_ROUTE)
+        val editor = firmwareEditor()
+        val input = ByteArray(131072).apply {
+            "SECU-3 Firmware, Copyright (C) 2007 A. Shabelnikov, http://secu-3.org".toByteArray().copyInto(this, 20)
+            byteArrayOf(0x40, 0x70, 3, 2).copyInto(this, 112509)
+            byteArrayOf(0x50, 0x7a, 3).copyInto(this, 112519)
+            byteArrayOf(0x76, 0x40, 0x34, 0x12).copyInto(this, 129020)
+            this[112522] = 0x58
+            this[112523] = 2
+            fill(0x61, 129024, size - 4)
+            "1284".toByteArray().copyInto(this, size - 4)
+        }
+        runBlocking { assertEquals(FirmwareEditorSession.Result.Success, editor.session.openDump(input)) }
+        val initial = requireNotNull(editor.document.value)
+        val params = compose.activity.getString(R.string.title_activity_param)
+        val title = compose.activity.getString(R.string.editor_parameters)
+        val back = compose.activity.getString(R.string.back)
+        val help = compose.activity.getString(R.string.editor_parameter_help_title)
+        val row = compose.onNodeWithTag("starter_starter_off")
+        val value = compose.onNodeWithTag("starter_starter_off-value", useUnmergedTree = true)
+        compose.onNodeWithText(params).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFullScreenComposeRoute(host, FIRMWARE_PARAMETERS_ROUTE, FIRMWARE_EDITOR_ROUTE)
+        compose.onNodeWithText(title).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_start_title)).assertIsSelected()
+        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_angles_title)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.parameter_eeprom_save)).assertDoesNotExist()
+        compose.onNodeWithTag("parameters-unavailable").assertDoesNotExist()
+        compose.onNodeWithContentDescription(help).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.editor_parameters_help)).assertExists()
+        compose.onNodeWithText(compose.activity.getString(android.R.string.ok)).performClick()
+        value.assertTextContains("600", substring = true)
+        row.performClick()
+        compose.onNodeWithTag("numeric_increase").performClick()
+        compose.onNodeWithTag("numeric_confirm").performClick()
+        value.assertTextContains("610", substring = true)
+        compose.onNodeWithTag("parameters-settings").performClick()
+        compose.onNodeWithTag("parameter-primary-fuel-density").assertExists()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithContentDescription(back).performClick()
+        value.assertTextContains("610", substring = true)
+        compose.activityRule.scenario.recreate()
+        value.assertTextContains("610", substring = true)
+        assertSame(initial, firmwareEditor().document.value)
+
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(5_000) { editor.document.value?.modified == true }
+        compose.waitForIdle()
+        assertFullScreenComposeRoute(nativeHost(), FIRMWARE_EDITOR_ROUTE, FIRMWARE_TOOLS_ROUTE)
+        input[112522] = 0x62
+        assertArrayEquals(input, editor.document.value!!.image.originalBytes())
+        compose.onNodeWithText(params).performScrollTo().performClick()
+        value.assertTextContains("610", substring = true)
+        compose.onNodeWithContentDescription(back).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(params).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription(back).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.dashboard_editor_discard)).assertExists()
+    }
+
+    private fun firmwareEditor(): FirmwareEditorViewModel {
+        lateinit var viewModel: FirmwareEditorViewModel
+        compose.activityRule.scenario.onActivity { activity ->
+            val controller = requireNotNull(activity.rootNavigationController)
+            val entry = controller.getBackStackEntry(FIRMWARE_EDITOR_ROUTE)
+            viewModel = ViewModelProvider(
+                entry.viewModelStore,
+                activity.defaultViewModelProviderFactory,
+                entry.defaultViewModelCreationExtras,
+            )[FirmwareEditorViewModel::class.java]
+        }
+        return viewModel
     }
 
     @Test fun firmwareToolsReturnsToStart() {

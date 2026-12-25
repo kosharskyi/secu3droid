@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,9 @@ import org.secu3.android.R
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.ui.PARAMETERS_ROUTE
+import org.secu3.android.ui.FIRMWARE_PARAMETERS_ROUTE
+import org.secu3.android.domain.firmware.FirmwareEditorSession
+import org.secu3.android.domain.parameters.FirmwareParameterSource
 import org.secu3.android.domain.parameters.EepromSaveResult
 import org.secu3.android.domain.parameters.ParameterPage
 import org.secu3.android.domain.parameters.ParameterCapabilities
@@ -152,6 +156,29 @@ class ParamsViewModel @Inject constructor(
     internal var failedPage: ParameterPage? by mutableStateOf(null)
         private set
 
+    private val firmware get() = source as? FirmwareParameterSource
+    internal var applyingFirmware by mutableStateOf(false)
+        private set
+    internal var firmwareConflict by mutableStateOf(false)
+        private set
+
+    internal fun openFirmware(editor: FirmwareEditorSession) = firmware?.open(editor) == true
+
+    internal fun applyFirmware() {
+        val local = firmware ?: return
+        if (applyingFirmware || exitConfirmed || firmwareConflict) return
+        applyingFirmware = true
+        viewModelScope.launch {
+            when (local.apply()) {
+                FirmwareEditorSession.Result.Success -> exitConfirmed = true
+                FirmwareEditorSession.Result.Busy -> showUiMessage(R.string.editor_conflict, UiMessageDuration.LONG)
+                else -> firmwareConflict = true
+            }
+            applyingFirmware = false
+        }
+    }
+
+    internal val firmwareChanged get() = firmware?.changed == true
     internal val ready = source.ready
     internal val connectionState = source.ecu?.connectionStates
     internal val hasEcuActions get() = source.ecu != null
@@ -549,7 +576,7 @@ class ParamsViewModel @Inject constructor(
 
     internal fun pausePageSession() {
         leaveOnConfirmation = false
-        exitConfirmed = false
+        if (hasEcuActions) exitConfirmed = false
         source.pause()
     }
 
@@ -808,7 +835,7 @@ class ParamsViewModel @Inject constructor(
             ParameterSessionEvent.ConnectionLost -> showUiMessage(R.string.parameter_eeprom_lost, UiMessageDuration.LONG)
             ParameterSessionEvent.Invalidated -> {
                 leaveOnConfirmation = false
-                exitConfirmed = false
+                if (hasEcuActions) exitConfirmed = false
                 securityBeforeRotation = null
                 parameterEditSession = null
                 failedPage = null
@@ -925,6 +952,6 @@ class ParamsViewModel @Inject constructor(
     }
 
     internal fun showUiMessage(textRes: Int, duration: UiMessageDuration) {
-        uiMessageQueue.publish(textRes, duration, scope = PARAMETERS_ROUTE)
+        uiMessageQueue.publish(textRes, duration, scope = if (firmware != null) FIRMWARE_PARAMETERS_ROUTE else PARAMETERS_ROUTE)
     }
 }

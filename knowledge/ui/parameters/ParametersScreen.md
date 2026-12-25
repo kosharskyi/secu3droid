@@ -33,3 +33,7 @@ Settings and LTFT maps leave the parameter back stack entry alive. Clear the edi
 ## Use one connection emission for live readiness and toolbar status
 
 Collect the live connection once. Two independent collectors can briefly leave a stale active page after the toolbar observes a disconnect. An editor without ECU actions uses its own readiness, including for page activation and numeric dialogs. Its toolbar and Back handler must ignore the live EEPROM state.
+
+## Firmware Back must reach the working document from both entry points
+
+Handle system Back as well as Up for local edits, including while application is pending. A bare navigation pop would clear the child ViewModel and lose the draft. Initial local unavailability is a binding interval and carries no ECU connection status.

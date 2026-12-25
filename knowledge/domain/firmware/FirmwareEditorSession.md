@@ -13,3 +13,7 @@ Normalize I/O and application CRC on a separate copy of the confirmed revision. 
 ## USB holds the file operation lock across the service handoff
 
 Check revision identity again after obtaining the lock. An earlier discard decision cannot authorize overwriting later edits. Only a complete, validated read after successful loader completion replaces the image. Its local timestamp suggests a BIN name, but there is no file URI until Save As.
+
+## A parameter edit is authorized by identity under the operation lock
+
+A draft holds a copy of all editable parameter bytes. Check its original state with reference equality inside the same lock as saves and USB reservations, including after the user returns from settings. Even reloading identical bytes replaces that authority. An unchanged draft keeps the exact state instance, so an unrelated dirty baseline and a valid USB result survive a round trip.

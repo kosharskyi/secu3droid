@@ -330,6 +330,7 @@ class FirmwareEditorRouteTest {
         compose.onNodeWithText("Test 5.0").assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.firmware_write)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.editor_save_as)).performScrollTo().assertIsEnabled()
+        compose.onNodeWithText(context.getString(R.string.title_activity_param)).assertDoesNotExist()
     }
 
     private fun source() = ByteArray(131072).apply {

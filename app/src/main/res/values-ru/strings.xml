@@ -563,7 +563,7 @@
     <string name="firmware_full_write">Полная запись заменит программный код и все калибровки во FLASH.</string>
     <string name="firmware_preserve_calibrations">Сохранить калибровки</string>
     <string name="firmware_preserve_hint">Используйте только для обновлений в пределах одного релиза прошивки.</string>
-    <string name="firmware_preserve_write">Новый код будет использовать калибровки из блока. Если структуры входов и выходов несовместимы, останутся назначения из файла.</string>
+    <string name="firmware_preserve_write">ЭБУ сохранит свои резервные параметры и таблицы. Изменения этих данных в образе не будут записаны в ЭБУ. Новый код будет использовать калибровки из блока. Если структуры входов и выходов несовместимы, останутся назначения из файла.</string>
     <string name="firmware_reading_calibrations">Чтение калибровок из блока…</string>
     <string name="firmware_preparing_calibrations">Подготовка калибровок…</string>
     <string name="firmware_calibration_failed">Не удалось сохранить калибровки. Запись FLASH не начата.</string>

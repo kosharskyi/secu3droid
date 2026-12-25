@@ -67,7 +67,7 @@ internal class FirmwareEditorViewModel @Inject constructor(
     private val messages: UiMessageQueue,
     private val transfers: FirmwareTransferSession,
 ) : ViewModel() {
-    private val session = transfers.editor ?: freshSession
+    val session = transfers.editor ?: freshSession
     private val resolver = context.contentResolver
     val document = session.state
     private val current = MutableStateFlow<EditorStep>(EditorStep.Ready)
@@ -109,6 +109,11 @@ internal class FirmwareEditorViewModel @Inject constructor(
 
     fun writeRequest(revision: State) =
         if (current.value === EditorStep.Ready) session.usbWrite(revision) else null
+
+    fun canOpenParameters(revision: State) =
+        current.value === EditorStep.Ready && document.value === revision && revision.image.editable
+
+    fun parametersApplied() = transfers.clearEditorResult(session)
 
     val hasTransfer get() = transfers.editor === session
 

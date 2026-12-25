@@ -121,14 +121,38 @@ internal class FirmwareEditorSession @Inject constructor(
         return active.modified && active !== discard
     }
 
+    fun beginParameters(): ParameterEdit? {
+        val revision = current.value ?: return null
+        if (!revision.image.editable || operation.isLocked) return null
+        return ParameterEdit(revision)
+    }
+
+    inner class ParameterEdit internal constructor(private val revision: State) {
+        val fields = FirmwareParameters(revision.image)
+        val options = checkNotNull(revision.image.details.options)
+        val isCurrent get() = current.value === revision
+
+        suspend fun apply(): Result = exclusive {
+            if (!isCurrent) return@exclusive Result.Invalid
+            val edited = withContext(Dispatchers.Default) { fields.editedImage(firmware) }
+                ?: return@exclusive Result.Invalid
+            if (!edited.sameContent(revision.image)) update(edited, revision)
+            Result.Success
+        }
+    }
+
     suspend fun editData(offset: Int, data: ByteArray): Result = exclusive {
         val active = current.value ?: return@exclusive Result.NoImage
         if (!active.image.editable) return@exclusive Result.ReadOnly
         val edited = withContext(Dispatchers.Default) {
             firmware.editData(active.image, offset, data)
         } ?: return@exclusive Result.Invalid
-        current.value = State(edited, active.uri, !edited.sameContent(checkNotNull(baseline)))
+        update(edited, active)
         Result.Success
+    }
+
+    private fun update(edited: FirmwareInspection, active: State) {
+        current.value = State(edited, active.uri, !edited.sameContent(checkNotNull(baseline)))
     }
 
     suspend fun save(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat): Result = exclusive {

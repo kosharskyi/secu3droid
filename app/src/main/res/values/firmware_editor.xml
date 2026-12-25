@@ -1,4 +1,9 @@
 <resources>
+    <string name="editor_editing">Editing</string>
+    <string name="editor_parameters">Firmware parameters</string>
+    <string name="editor_parameter_help_title">About reserve parameters</string>
+    <string name="editor_parameters_help">Changes apply to the working FLASH image. The ECU usually loads parameters from EEPROM. It uses reserve parameters after an EEPROM reset, if the parameter checksum fails, or when loading from FLASH is forced.</string>
+    <string name="editor_parameters_stale">The firmware image has changed. These edits cannot be applied. Return to the editor to review the current image.</string>
     <string name="firmware_editor">Firmware editor</string>
     <string name="editor_save_as">Save as…</string>
     <string name="editor_saved">Firmware saved</string>

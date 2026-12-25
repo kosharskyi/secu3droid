@@ -74,6 +74,7 @@ import org.secu3.android.connection.UsbReconnecting
 import org.secu3.android.connection.UsbReconnectingAwaitingEcu
 import org.secu3.android.domain.parameters.ParameterSaveState
 import org.secu3.android.ui.MainActivity
+import org.secu3.android.ui.firmwareeditor.FirmwareEditorViewModel
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.compose.SecuComposeTheme
 import org.secu3.android.ui.compose.SecuTopAppBar
@@ -89,6 +90,7 @@ internal fun ParametersRoute(
     onNavigateUp: () -> Unit,
     onOpenLtftMaps: () -> Unit,
     onOpenSettings: () -> Unit,
+    editor: FirmwareEditorViewModel? = null,
 ) {
     val viewModel: ParamsViewModel = viewModel(
         viewModelStoreOwner = entry,
@@ -96,8 +98,14 @@ internal fun ParametersRoute(
         extras = entry.defaultViewModelCreationExtras,
     )
     val saveState by viewModel.saveState.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel, editor) {
+        if (editor != null && !viewModel.openFirmware(editor.session)) onNavigateUp()
+    }
     LaunchedEffect(viewModel.exitConfirmed) {
-        if (viewModel.exitConfirmed) onNavigateUp()
+        if (viewModel.exitConfirmed) {
+            if (viewModel.firmwareChanged) editor?.parametersApplied()
+            onNavigateUp()
+        }
     }
     val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
     val pages = remember(capabilities) { viewModel.parameterPages(capabilities) }
@@ -105,7 +113,7 @@ internal fun ParametersRoute(
     val ready = if (viewModel.hasEcuActions) {
         connectionState == Connected
     } else {
-        viewModel.ready.collectAsStateWithLifecycle(initialValue = false).value
+        viewModel.ready.collectAsStateWithLifecycle(initialValue = false).value && capabilities.known
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
@@ -129,6 +137,15 @@ internal fun ParametersRoute(
         }
     }
     SecuComposeTheme {
+        if (viewModel.firmwareConflict) {
+            AlertDialog(
+                onDismissRequest = {},
+                text = { Text(stringResource(R.string.editor_parameters_stale)) },
+                confirmButton = {
+                    TextButton(onClick = onNavigateUp) { Text(stringResource(android.R.string.ok)) }
+                },
+            )
+        }
         ParametersScreen(
             titles = pages.map { stringResource(it.titleRes) },
             pageKeys = pages.map { it.titleRes },
@@ -138,7 +155,8 @@ internal fun ParametersRoute(
             editorSession = viewModel.parameterEditSession,
             onEditConfirm = viewModel::acceptParameterEditor,
             onEditDismiss = viewModel::dismissParameterEditor,
-            onBack = onNavigateUp,
+            onBack = if (editor == null) onNavigateUp else viewModel::applyFirmware,
+            applying = viewModel.applyingFirmware || viewModel.exitConfirmed,
             saveState = saveState,
             onSave = { viewModel.savePacket() },
             onSaveAndExit = { viewModel.savePacket(leaveAfterSave = true) },
@@ -176,8 +194,9 @@ internal fun ParametersScreen(
     onSaveAndExit: () -> Unit = onSave,
     ready: Boolean = connectionState == Connected,
     hasEcuActions: Boolean = true,
+    applying: Boolean = false,
 ) {
-    val saving = hasEcuActions && saveState.saving
+    val saving = applying || (hasEcuActions && saveState.saving)
     val warnOnExit = hasEcuActions && saveState.needsConfirmation && ready
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(warnOnExit) {
@@ -188,7 +207,7 @@ internal fun ParametersScreen(
             if (warnOnExit) confirmExit = true else onBack()
         }
     }
-    BackHandler(enabled = saving || warnOnExit, onBack = requestExit)
+    BackHandler(enabled = !hasEcuActions || saving || warnOnExit, onBack = requestExit)
     if (confirmExit && warnOnExit && !saving) {
         AlertDialog(
             onDismissRequest = { confirmExit = false },
@@ -263,7 +282,7 @@ internal fun ParametersScreen(
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     ) {
-        ParametersToolbar(connectionState, requestExit, onSave, onOpenSettings, saveState.takeIf { hasEcuActions })
+        ParametersToolbar(connectionState, requestExit, onSave, onOpenSettings, saveState.takeIf { hasEcuActions }, saving)
         SecuTabRow(
             titles = titles,
             selectedIndex = clampPageIndex(pagerState.currentPage, titles.size),
@@ -304,7 +323,7 @@ internal fun ParametersScreen(
             }
             if (updatedReady && readyToRender) {
                 pageContent(index, active, isActiveNow)
-            } else if (updatedReady) {
+            } else if (updatedReady || !hasEcuActions) {
                 Box(Modifier.fillMaxSize())
             } else {
                 Box(Modifier.fillMaxSize().testTag("parameters-unavailable"), contentAlignment = Alignment.Center) {
@@ -331,14 +350,31 @@ private fun ParametersToolbar(
     onSave: () -> Unit,
     onOpenSettings: () -> Unit,
     state: ParameterSaveState?,
+    saving: Boolean,
 ) {
+    var showHelp by rememberSaveable { mutableStateOf(false) }
+    if (state == null && showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text(stringResource(R.string.editor_parameters)) },
+            text = { Text(stringResource(R.string.editor_parameters_help), Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                TextButton(onClick = { showHelp = false }) { Text(stringResource(android.R.string.ok)) }
+            },
+        )
+    }
     SecuTopAppBar(
-        title = stringResource(R.string.title_activity_param),
+        title = stringResource(if (state == null) R.string.editor_parameters else R.string.title_activity_param),
         connectionState = connectionState,
         onNavigateUp = onBack,
         showStatus = state != null,
         actions = {
-            IconButton(onClick = onOpenSettings, enabled = state?.saving != true, modifier = Modifier.testTag("parameters-settings")) {
+            if (state == null) {
+                IconButton(onClick = { showHelp = true }, enabled = !saving) {
+                    Icon(painterResource(R.drawable.ic_info), contentDescription = stringResource(R.string.editor_parameter_help_title))
+                }
+            }
+            IconButton(onClick = onOpenSettings, enabled = !saving, modifier = Modifier.testTag("parameters-settings")) {
                 Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.parameter_settings_title))
             }
             if (state == null) return@SecuTopAppBar

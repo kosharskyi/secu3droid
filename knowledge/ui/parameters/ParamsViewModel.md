@@ -70,3 +70,7 @@ Ordinary edits have no success Toast. Only explicit key and Bluetooth credential
 ## Initialize event consumers before starting the parameter session
 
 The connection flow replays its current state synchronously during start. Even a disconnected launch can invoke Invalidated before the rest of the ViewModel constructor runs.
+
+## Applying a local draft can finish across Activity recreation
+
+The page can be paused or invalidated while the editor lock is held. Keep a successful local exit pending until the route returns to the editor. Clearing it during pause could cause a second apply against the revision just replaced. A busy document keeps the original draft for retry.

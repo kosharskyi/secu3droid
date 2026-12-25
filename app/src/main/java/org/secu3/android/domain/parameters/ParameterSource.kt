@@ -24,7 +24,10 @@
  */
 package org.secu3.android.domain.parameters
 
-import dagger.Binds
+import androidx.lifecycle.SavedStateHandle
+import dagger.Provides
+import dagger.hilt.android.scopes.ViewModelScoped
+import javax.inject.Provider
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.components.ViewModelComponent
@@ -67,6 +70,11 @@ interface ParameterSource {
 
 @Module
 @InstallIn(ViewModelComponent::class)
-internal interface ParameterSourceModule {
-    @Binds fun bindParameterSource(session: ParameterSession): ParameterSource
+internal object ParameterSourceModule {
+    const val FIRMWARE_ARGUMENT = "firmwareParameters"
+
+    @Provides
+    @ViewModelScoped
+    fun provideParameterSource(handle: SavedStateHandle, live: Provider<ParameterSession>): ParameterSource =
+        if (handle.get<Boolean>(FIRMWARE_ARGUMENT) == true) FirmwareParameterSource() else live.get()
 }

@@ -9,3 +9,7 @@ Preserve the exact session revision shown in the confirmation dialog through the
 ## A read can replace a dirty document without opening a file picker
 
 Only the Save As branch needs a destination. Carry the exact revision through the discard decision and the USB permission request. After a successful save, bind the read to the newly saved revision. Back may abandon a pending USB permission if the denial broadcast was lost, but must remain blocked once the service reserves the transfer.
+
+## A USB result describes the revision that was transferred
+
+Clear the retained transfer result after parameter changes replace that revision. Simply inspecting parameters and leaving the original bytes intact preserves the result. Keep the calibration choice independent of this reset.

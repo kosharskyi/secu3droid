@@ -59,7 +59,7 @@ import org.secu3.android.ui.firmware.FirmwareCapabilities
 import org.secu3.android.ui.firmwaretools.*
 
 @Composable
-internal fun FirmwareEditorRoute(entry: NavBackStackEntry, activity: MainActivity, onBack: () -> Unit) {
+internal fun FirmwareEditorRoute(entry: NavBackStackEntry, activity: MainActivity, onParameters: () -> Unit, onBack: () -> Unit) {
     val vm: FirmwareEditorViewModel = viewModel(
         viewModelStoreOwner = entry,
         factory = activity.defaultViewModelProviderFactory,
@@ -70,11 +70,11 @@ internal fun FirmwareEditorRoute(entry: NavBackStackEntry, activity: MainActivit
         factory = activity.defaultViewModelProviderFactory,
         extras = entry.defaultViewModelCreationExtras,
     )
-    FirmwareEditorRoute(vm, usb, onBack)
+    FirmwareEditorRoute(vm, usb, onParameters, onBack)
 }
 
 @Composable
-internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, usb: FirmwareToolsViewModel, onBack: () -> Unit) {
+internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, usb: FirmwareToolsViewModel, onParameters: () -> Unit = {}, onBack: () -> Unit) {
     val document by vm.document.collectAsStateWithLifecycle()
     val step by vm.step.collectAsStateWithLifecycle()
     val base by usb.state.collectAsStateWithLifecycle()
@@ -110,6 +110,7 @@ internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, usb: FirmwareTools
     BackHandler(onBack = leave)
     FirmwareEditorScreen(
         document, step, state, onBack = leave,
+        onParameters = { revision -> if (!usb.busy && vm.canOpenParameters(revision)) onParameters() },
         onOpen = { if (!usb.busy) vm.request(EditorStep.Next.Open) },
         onSave = { if (!usb.busy) vm.saveAs() },
         onChoose = vm::chooseFormat, onDiscard = vm::discard, onDismiss = vm::dismiss,
@@ -127,7 +128,7 @@ internal fun FirmwareEditorScreen(
     onBack: () -> Unit, onOpen: () -> Unit, onSave: () -> Unit,
     onChoose: (FirmwareExportFormat) -> Unit, onDiscard: (EditorStep.Confirm) -> Unit, onDismiss: (EditorStep) -> Unit,
     onRead: () -> Unit, onWrite: (State) -> Unit, onWriteAnswer: (String, Boolean) -> Unit,
-    onManual: (Boolean) -> Unit, onPreserve: (Boolean) -> Unit,
+    onManual: (Boolean) -> Unit, onPreserve: (Boolean) -> Unit, onParameters: (State) -> Unit = {},
 ) {
     val ready = step === EditorStep.Ready && !usb.busy
     Scaffold(topBar = {
@@ -160,6 +161,20 @@ internal fun FirmwareEditorScreen(
                         OpenButton(false, ready, onOpen)
                     }
                 } else FileCard(document, ready, onOpen, onSave)
+                if (document?.image?.editable == true) {
+                    OutlinedCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.editor_editing), style = MaterialTheme.typography.titleMedium)
+                            OutlinedButton(
+                                onClick = { onParameters(document) }, enabled = ready, modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.title_activity_param))
+                            }
+                        }
+                    }
+                }
                 EditorUsbCard(usb, document, onManual, onPreserve, onRead, onWrite)
             }
             Column(

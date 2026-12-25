@@ -16,4 +16,4 @@ Use EXTRA_PLUGGED from the sticky ACTION_BATTERY_CHANGED broadcast so a charger 
 
 ## Automatic Start requests must leave the editor on screen
 
-An offline disconnect can be delivered on return from the system picker. Apply the firmware tools exemption to its editor as well. Popping to Start would destroy the only copy of unsaved edits before the document result reaches the editor.
+An offline disconnect can be delivered on return from the system picker. Apply the firmware tools exemption to its editor, firmware parameters and settings opened from firmware parameters. The shared settings route above live parameters still follows connection navigation. Popping to Start would destroy the only copy of unsaved edits before the document result reaches the editor.

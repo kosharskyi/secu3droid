@@ -1,4 +1,9 @@
 <resources>
+    <string name="editor_editing">Редагування</string>
+    <string name="editor_parameters">Параметри прошивки</string>
+    <string name="editor_parameter_help_title">Про резервні параметри</string>
+    <string name="editor_parameters_help">Зміни застосовуються до робочого образу FLASH. Зазвичай ЕБУ завантажує параметри з EEPROM. Резервні параметри використовуються після скидання EEPROM, у разі помилки контрольної суми параметрів або якщо ввімкнено постійне завантаження з FLASH.</string>
+    <string name="editor_parameters_stale">Образ прошивки змінився. Застосувати ці правки неможливо. Поверніться до редактора, щоб переглянути поточний образ.</string>
     <string name="firmware_editor">Редактор прошивки</string>
     <string name="editor_save_as">Зберегти як…</string>
     <string name="editor_saved">Прошивку збережено</string>

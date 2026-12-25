@@ -542,7 +542,7 @@
     <string name="firmware_full_write">La escritura completa sustituye el código del firmware y todas las calibraciones de la memoria FLASH.</string>
     <string name="firmware_preserve_calibrations">Conservar calibraciones</string>
     <string name="firmware_preserve_hint">Usar solo para actualizaciones dentro de la misma versión del firmware.</string>
-    <string name="firmware_preserve_write">El nuevo código usará las calibraciones de la ECU. Si las configuraciones de E/S son incompatibles, se usará la asignación de pines del archivo.</string>
+    <string name="firmware_preserve_write">La ECU conservará sus parámetros de reserva y sus mapas. Los cambios de estos datos en la imagen se omitirán. El nuevo código usará las calibraciones de la ECU. Si las configuraciones de E/S son incompatibles, se usará la asignación de pines del archivo.</string>
     <string name="firmware_reading_calibrations">Leyendo calibraciones de la ECU…</string>
     <string name="firmware_preparing_calibrations">Preparando calibraciones…</string>
     <string name="firmware_calibration_failed">No se pudieron conservar las calibraciones. No se inició la escritura de FLASH.</string>

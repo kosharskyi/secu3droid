@@ -89,3 +89,7 @@ Outgoing destinations can still be composed. Ignore their modal callbacks and re
 ## Restore an editor transfer over its tools entry
 
 A retained editor document identifies the destination in the running process. Push the editor from the tools root only while that entry is current. This preserves Back to tools and avoids briefly starting an automatic connection. A notification alone cannot reconstruct a document after process death.
+
+## Firmware parameters need two distinct back stack owners
+
+Resolve the document from the retained firmware editor entry even for a file opened before any USB transfer. Only the parent knows whether it adopted an earlier editor session from a service. Keep the parameter ViewModel on the child entry, which carries its source selector and survives the shared settings destination. After process death a restored route lacks the in-memory image and must return to the editor.

@@ -87,6 +87,8 @@ import org.secu3.android.ui.logger.player.LogPlayerRoute
 import org.secu3.android.ui.logger.settings.LogSettingsRoute
 import org.secu3.android.ui.ltft.LtftMapsRoute
 import org.secu3.android.ui.parameters.ParametersRoute
+import org.secu3.android.domain.parameters.ParameterSourceModule
+import org.secu3.android.ui.firmwareeditor.FirmwareEditorViewModel
 import org.secu3.android.ui.parameters.settings.ParameterSettingsRoute
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.settings.AboutScreen
@@ -106,6 +108,7 @@ import org.secu3.android.ui.diagnostics.DiagnosticAdditionalDialogContent
 
 internal const val FIRMWARE_TOOLS_ROUTE = "firmware-tools"
 internal const val FIRMWARE_EDITOR_ROUTE = "firmware-editor"
+internal const val FIRMWARE_PARAMETERS_ROUTE = "firmware-parameters"
 internal const val START_ROUTE = "start"
 internal const val APP_UPDATE_ROUTE = "app_update"
 internal const val HOME_ROUTE = "home"
@@ -201,6 +204,7 @@ internal fun RootNavigation(activity: MainActivity) {
         val screen = when (route) {
             FIRMWARE_TOOLS_ROUTE -> "firmware_tools"
             FIRMWARE_EDITOR_ROUTE -> "firmware_editor"
+            FIRMWARE_PARAMETERS_ROUTE -> "firmware_parameters"
             START_ROUTE -> "start"
             APP_UPDATE_ROUTE -> "app_update"
             HOME_ROUTE -> "home"
@@ -272,9 +276,13 @@ internal fun RootNavigation(activity: MainActivity) {
                 )
             }
             composable(FIRMWARE_EDITOR_ROUTE) { entry ->
-                org.secu3.android.ui.firmwareeditor.FirmwareEditorRoute(entry, activity) {
-                    if (navController.currentBackStackEntry === entry) navController.popBackStack()
-                }
+                org.secu3.android.ui.firmwareeditor.FirmwareEditorRoute(
+                    entry, activity,
+                    onParameters = {
+                        if (navController.currentBackStackEntry === entry) navController.navigate(FIRMWARE_PARAMETERS_ROUTE)
+                    },
+                    onBack = { if (navController.currentBackStackEntry === entry) navController.popBackStack() },
+                )
             }
             composable(HOME_ROUTE) { entry ->
                 HomeRoute(
@@ -303,6 +311,29 @@ internal fun RootNavigation(activity: MainActivity) {
                     onNavigateUp = { navController.popBackStack() },
                     onOpenLtftMaps = { navController.navigate(LTFT_MAPS_ROUTE) { launchSingleTop = true } },
                     onOpenSettings = { navController.navigate(PARAMETER_SETTINGS_ROUTE) { launchSingleTop = true } },
+                )
+            }
+            composable(
+                FIRMWARE_PARAMETERS_ROUTE,
+                arguments = listOf(navArgument(ParameterSourceModule.FIRMWARE_ARGUMENT) {
+                    type = NavType.BoolType
+                    defaultValue = true
+                }),
+            ) { entry ->
+                val parent = remember(entry) { navController.getBackStackEntry(FIRMWARE_EDITOR_ROUTE) }
+                val editor: FirmwareEditorViewModel = viewModel(
+                    viewModelStoreOwner = parent,
+                    factory = activity.defaultViewModelProviderFactory,
+                    extras = parent.defaultViewModelCreationExtras,
+                )
+                ParametersRoute(
+                    entry, activity, editor = editor,
+                    injectionTimingMode = settings!!.injectionTimingMode,
+                    onNavigateUp = { if (navController.currentBackStackEntry === entry) navController.popBackStack() },
+                    onOpenLtftMaps = {},
+                    onOpenSettings = {
+                        if (navController.currentBackStackEntry === entry) navController.navigate(PARAMETER_SETTINGS_ROUTE)
+                    },
                 )
             }
             composable(PARAMETER_SETTINGS_ROUTE) { entry ->

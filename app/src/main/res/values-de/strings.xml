@@ -542,7 +542,7 @@
     <string name="firmware_full_write">Vollständiges Schreiben ersetzt den Firmware-Code und alle Kalibrierungen im FLASH.</string>
     <string name="firmware_preserve_calibrations">Kalibrierungen behalten</string>
     <string name="firmware_preserve_hint">Nur für Updates innerhalb derselben Firmware-Version verwenden.</string>
-    <string name="firmware_preserve_write">Der neue Code nutzt die Kalibrierungen der ECU. Bei inkompatibler E/A-Konfiguration wird die Pinbelegung aus der Datei verwendet.</string>
+    <string name="firmware_preserve_write">Das Steuergerät behält seine Reserveparameter und Kennfelder. Änderungen daran in diesem Abbild werden nicht übertragen. Der neue Code nutzt die Kalibrierungen der ECU. Bei inkompatibler E/A-Konfiguration wird die Pinbelegung aus der Datei verwendet.</string>
     <string name="firmware_reading_calibrations">Kalibrierungen werden aus der ECU gelesen…</string>
     <string name="firmware_preparing_calibrations">Kalibrierungen werden vorbereitet…</string>
     <string name="firmware_calibration_failed">Kalibrierungen konnten nicht erhalten werden. FLASH-Schreibvorgang nicht gestartet.</string>

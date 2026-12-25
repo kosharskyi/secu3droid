@@ -27,7 +27,11 @@ package org.secu3.android.domain.parameters
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
 
 /** Immutable firmware capability snapshot shared by parameter presentation and command guards. */
-class ParameterCapabilities(firmware: FirmwareInfoPacket? = null, dbwConfirmed: Boolean = false) {
+class ParameterCapabilities(
+    firmware: FirmwareInfoPacket? = null,
+    dbwConfirmed: Boolean = false,
+    private val availablePages: Set<ParameterPage>? = null,
+) {
     val known = firmware != null
     val fuelInjection = firmware?.isFuelInjectEnabled ?: true
     val gasDose = firmware?.isGdControlEnabled ?: true
@@ -74,15 +78,18 @@ class ParameterCapabilities(firmware: FirmwareInfoPacket? = null, dbwConfirmed: 
         else -> false
     }
 
-    fun supports(page: ParameterPage): Boolean = when (page) {
-        ParameterPage.CHOKE_CONTROL -> !known || choke
-        ParameterPage.FUEL_INJECTION -> known && fuelInjection
-        ParameterPage.LAMBDA_CONTROL -> lambdaControl
-        ParameterPage.ACCELERATION -> known && fuelOrGasDose
-        ParameterPage.GAS_DOSE -> known && gasDose
-        ParameterPage.LTFT -> known && fuelInjection
-        ParameterPage.EL_THROTTLE -> known && dbw
-        else -> true
+    fun supports(page: ParameterPage): Boolean {
+        if (availablePages != null && page !in availablePages) return false
+        return when (page) {
+            ParameterPage.CHOKE_CONTROL -> !known || choke
+            ParameterPage.FUEL_INJECTION -> known && fuelInjection
+            ParameterPage.LAMBDA_CONTROL -> lambdaControl
+            ParameterPage.ACCELERATION -> known && fuelOrGasDose
+            ParameterPage.GAS_DOSE -> known && gasDose
+            ParameterPage.LTFT -> known && fuelInjection
+            ParameterPage.EL_THROTTLE -> known && dbw
+            else -> true
+        }
     }
 
     fun iacAdditionEnabled(throttleAsMap: Boolean): Boolean = fuelInjection && !throttleAsMap
