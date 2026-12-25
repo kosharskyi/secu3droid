@@ -26,7 +26,3 @@ Base Lambda numerics, flags, and sensor selection are previewable while firmware
 ## Recheck support at the moment of command admission
 
 Forms collect `capabilities` for rendering. Domain edits read `currentCapabilities` synchronously because a pending UI callback can outlive the last collected snapshot. The live source additionally requires an active connection when admitting DBW edits, independently of the probe result retained through pause.
-
-## A build can support more pages than its source
-
-The local source limits the catalog even before the first option snapshot arrives. Apply that limit before the usual firmware predicates to prevent a transient list of unsupported tabs. A missing snapshot must keep the local form inactive.

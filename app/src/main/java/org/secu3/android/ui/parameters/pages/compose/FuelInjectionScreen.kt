@@ -39,6 +39,7 @@ import org.secu3.android.R
 import org.secu3.android.domain.parameters.FuelBankValues
 import org.secu3.android.domain.parameters.FuelInjectionControl
 import org.secu3.android.domain.parameters.FuelInjectionValues
+import org.secu3.android.domain.parameters.InjectionWarning
 import org.secu3.android.domain.parameters.ParameterCapabilities
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.parameters.compose.ParameterLoadingIndicator
@@ -47,6 +48,7 @@ import org.secu3.android.ui.parameters.compose.ParameterSection
 import org.secu3.android.ui.parameters.compose.ParameterSelectionRow
 import org.secu3.android.ui.parameters.dialogs.ParameterAlertDialog
 import org.secu3.android.ui.parameters.dialogs.ParameterCancelButton
+import org.secu3.android.ui.parameters.dialogs.ParameterConfirmButton
 import org.secu3.android.ui.parameters.dialogs.ParameterChoiceList
 import org.secu3.android.ui.parameters.dialogs.ParameterChoiceOption
 import org.secu3.android.ui.parameters.compose.ParameterTextValueRow
@@ -99,7 +101,8 @@ fun FuelInjectionScreen(state: FuelInjectionValues?, configLabels: Map<Int, Stri
                         onConfig: (Int, Int) -> Unit, onPulses: (Int, Int) -> Unit,
                         onAngleSpec: (Int, Int) -> Unit, onFlag: (FuelInjectionFlag, Boolean) -> Unit,
                         capabilities: ParameterCapabilities = ParameterCapabilities.All,
-                        injectionTimingMode: InjectionTimingMode = InjectionTimingMode.Default) {
+                        injectionTimingMode: InjectionTimingMode = InjectionTimingMode.Default,
+                        onDismissWarning: () -> Unit = {}) {
     val pageScrollState = rememberScrollState()
     val data = state ?: run { ParameterLoadingIndicator("fuel_injection_loading"); return }
     val timings = stringArrayResource(R.array.inj_timing_specifies).toList()
@@ -126,6 +129,20 @@ fun FuelInjectionScreen(state: FuelInjectionValues?, configLabels: Map<Int, Stri
                 NumberRow(FuelInjectionNumber.INCREASE_RATE, data.increaseRate, "inj-increase-rate", onEdit = onEdit)
             }
         }
+    }
+    data.warning?.let { warning ->
+        ParameterAlertDialog(
+            onDismissRequest = onDismissWarning,
+            title = { Text(stringResource(R.string.injctr_par_injector_config_title)) },
+            text = {
+                Column(Modifier.testTag("inj-warning"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (warning == InjectionWarning.INVALID_INPUT) Text(stringResource(R.string.inj_invalid_calculation))
+                    if (warning == InjectionWarning.SD_LIMIT || warning == InjectionWarning.BOTH_LIMITS) Text(stringResource(R.string.inj_sd_limit))
+                    if (warning == InjectionWarning.MAF_LIMIT || warning == InjectionWarning.BOTH_LIMITS) Text(stringResource(R.string.inj_maf_limit))
+                }
+            },
+            confirmButton = { ParameterConfirmButton(stringResource(android.R.string.ok), onDismissWarning) },
+        )
     }
     choice?.let { (bank, kind) ->
         val current = data.banks[bank]

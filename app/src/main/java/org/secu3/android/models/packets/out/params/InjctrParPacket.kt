@@ -42,7 +42,7 @@ data class InjctrParPacket(
 
     var flowRate: FloatArray = FloatArray(2),
 
-    private var cylDisp: Float = 0f,
+    internal var cylDisp: Float = 0f,
 
     var sdIglConst: IntArray = IntArray(2),
 
@@ -152,8 +152,7 @@ data class InjctrParPacket(
         configChanged(0, config0Pulses, primaryDensity)
         configChanged(1, config1Pulses, secondaryDensity)
         if (ckpsEngineCyl > 0 && cylDisp.isFinite() && cylDisp > 0f) {
-            mafloadConst = (((101.35 * 64.0 * 128.0 * 120.0) / (64.0 * 0.0012041)) /
-                (cylDisp.toDouble() * 1000.0 * ckpsEngineCyl.toDouble())).toInt()
+            mafloadConst = calculateMafLoad().toInt()
         }
     }
 
@@ -261,29 +260,40 @@ data class InjctrParPacket(
         }
 
 
-    private fun configChanged(configNum: Int, pulses: Int, density: Float) {
+    // ECU frames truncate these values. FLASH rounds them after testing the unclipped Float.
+    internal data class BankConstants(val sd: Float, val maf: Float)
 
+    internal fun calculateMafLoad(): Double =
+        (((101.35 * 64.0 * 128.0 * 120.0) / (64.0 * 0.0012041)) /
+            (cylDisp.toDouble() * 1000.0 * ckpsEngineCyl.toDouble()))
+
+    private fun configChanged(configNum: Int, pulses: Int, density: Float) {
+        val constants = bankConstants(configNum, pulses, density) ?: return
+        sdIglConst[configNum] = constants.sd.toInt().coerceAtMost(SD_LIMIT)
+        injMafConst[configNum] = constants.maf.toInt().coerceAtMost(MAF_LIMIT)
+    }
+
+    internal fun bankConstants(configNum: Int, pulses: Int, density: Float): BankConstants? {
         // A partially received or unsupported configuration must not corrupt the
         // derived constant. In particular, never divide by zero while the UI is
         // replacing a configuration and its dependent pulse count.
         if (ckpsEngineCyl <= 0 || pulses <= 0 || flowRate[configNum] <= 0f ||
-            !flowRate[configNum].isFinite() || !cylDisp.isFinite() || cylDisp <= 0f) return
+            !flowRate[configNum].isFinite() || !cylDisp.isFinite() || cylDisp <= 0f) return null
 
         val cfg = if (configNum == 0) config0 else config1
-        if (InjConfig.entries.none { it.id == cfg } || pulses !in validPulses(cfg)) return
+        if (InjConfig.entries.none { it.id == cfg } || pulses !in validPulses(cfg)) return null
 
         val bnkNum = bnkNum(cfg).toFloat()
         val injNum = injNum(cfg).toFloat()
-        if (!density.isFinite() || density <= 0f) return
+        if (!density.isFinite() || density <= 0f) return null
         val mifr = flowRate[configNum] * density
 
-        if (mifr <= 0f || !mifr.isFinite() || injNum <= 0 || bnkNum <= 0) return
+        if (mifr <= 0f || !mifr.isFinite() || injNum <= 0 || bnkNum <= 0) return null
         val bankFactor = (bnkNum * ckpsEngineCyl.toFloat()) / (injNum * pulses.toFloat())
-        sdIglConst[configNum] = (((cylDisp * 3.482f * 18750000f) / mifr) * bankFactor)
-            .toInt().coerceAtMost(524288)
-        val mafConstant = ((120.0 * 18750000.0) / mifr.toDouble() *
-            (bnkNum.toDouble() / (injNum.toDouble() * pulses.toDouble())) / 64.0).toFloat().toInt()
-        injMafConst[configNum] = mafConstant.coerceAtMost(103200 * 4)
+        val sd = ((cylDisp * 3.482f * 18750000f) / mifr) * bankFactor
+        val maf = ((120.0 * 18750000.0) / mifr.toDouble() *
+            (bnkNum.toDouble() / (injNum.toDouble() * pulses.toDouble())) / 64.0).toFloat()
+        return BankConstants(sd, maf)
     }
 
     fun validConfigurations(): List<Int> = buildList {
@@ -423,6 +433,8 @@ data class InjctrParPacket(
     }
 
     companion object {
+        internal const val SD_LIMIT = 524288
+        internal const val MAF_LIMIT = 103200 * 4
         internal const val DESCRIPTOR = ';'
     }
 }

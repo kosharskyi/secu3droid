@@ -29,6 +29,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -37,6 +38,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.models.packets.out.params.InjctrParPacket
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
+import org.secu3.android.domain.parameters.InjectionWarning
 import org.secu3.android.domain.parameters.FuelBankValues
 import org.secu3.android.domain.parameters.FuelInjectionValues
 import org.secu3.android.domain.parameters.ParameterCapabilities
@@ -51,6 +53,22 @@ class FuelInjectionScreenTest {
     private fun show(state: FuelInjectionValues?, capabilities: ParameterCapabilities = ParameterCapabilities.All,
                      configs: (Int, Int) -> Unit = { _, _ -> }, pulses: (Int, Int) -> Unit = { _, _ -> }) {
         compose.setContent { SecuComposeTheme { FuelInjectionScreen(state, labels, {}, configs, pulses, { _, _ -> }, { _, _ -> }, capabilities) } }
+    }
+
+    @Test fun bothFirmwareLimitsAreReportedAndCanBeDismissed() {
+        val state = androidx.compose.runtime.mutableStateOf(data().copy(warning = InjectionWarning.BOTH_LIMITS))
+        compose.setContent {
+            SecuComposeTheme {
+                FuelInjectionScreen(state.value, labels, {}, { _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> },
+                    onDismissWarning = { state.value = state.value.copy(warning = null) })
+            }
+        }
+        compose.onNodeWithTag("inj-warning").assertExists()
+        compose.onNodeWithText("524288", substring = true).assertExists()
+        compose.onNodeWithText("412800", substring = true).assertExists()
+        compose.onNodeWithText(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .targetContext.getString(android.R.string.ok)).performClick()
+        compose.onNodeWithTag("inj-warning").assertDoesNotExist()
     }
 
     @Test fun loadingIsCenteredAndDoesNotExposeEditableControls() {

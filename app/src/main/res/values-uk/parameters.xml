@@ -243,6 +243,9 @@
     <string name="injctr_par_inj_config_ss_sep_channel">Попарно-паралельне, окремі канали</string>
     <string name="injctr_par_inj_config_full_sequential">Фазоване</string>
     <string name="injctr_par_inj_timing_specifies">Точка відліку фази впорскування</string>
+    <string name="inj_invalid_calculation">Перевірте кількість циліндрів, об’єм двигуна, продуктивність форсунок, конфігурацію та кількість упорскувань за цикл. Зміну відхилено.</string>
+    <string name="inj_sd_limit">Коефіцієнт SD обмежено до 524288. Перевірте налаштування форсунок.</string>
+    <string name="inj_maf_limit">Коефіцієнт MAF обмежено до 412800. Перевірте налаштування форсунок.</string>
     <string name="injctr_par_primary_fuel_title">Основне паливо</string>
     <string name="injctr_par_max_inj_pw_title">Максимальна тривалість впорскування</string>
 

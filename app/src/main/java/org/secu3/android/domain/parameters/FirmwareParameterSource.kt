@@ -44,11 +44,13 @@ import org.secu3.android.models.packets.base.Secu3Packet.Companion.ETCPID_MULT
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.GAS_DOSE_MULTIPLIER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.LOAD_PHYSICAL_MAGNITUDE_MULTIPLIER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.MAP_MULTIPLIER
+import org.secu3.android.models.packets.base.Secu3Packet.Companion.PARINJTIM_DIVIDER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.TEMPERATURE_MULTIPLIER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.TPS_MULTIPLIER
 import org.secu3.android.models.packets.base.protocolRoundToInt
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.input.FnNameDatPacket
+import org.secu3.android.models.packets.out.params.AccelerationParamPacket
 import org.secu3.android.models.packets.out.params.AdcCorrectionsParamPacket
 import org.secu3.android.models.packets.out.params.AnglesParamPacket
 import org.secu3.android.models.packets.out.params.CarburParamPacket
@@ -58,7 +60,10 @@ import org.secu3.android.models.packets.out.params.DbwParamPacket
 import org.secu3.android.models.packets.out.params.FunSetParamPacket
 import org.secu3.android.models.packets.out.params.GasDoseParamPacket
 import org.secu3.android.models.packets.out.params.IdlingParamPacket
+import org.secu3.android.models.packets.out.params.InjctrParPacket
 import org.secu3.android.models.packets.out.params.KnockParamPacket
+import org.secu3.android.models.packets.out.params.LambdaParamPacket
+import org.secu3.android.models.packets.out.params.LtftParamPacket
 import org.secu3.android.models.packets.out.params.MiscellaneousParamPacket
 import org.secu3.android.models.packets.out.params.SecurityParamPacket
 import org.secu3.android.models.packets.out.params.StarterParamPacket
@@ -75,12 +80,6 @@ internal class FirmwareParameterSource : ParameterSource {
     private fun supported(options: Int?) = ParameterCapabilities(
         firmware = options?.let { FirmwareInfoPacket(options = it) },
         dbwConfirmed = true,
-        availablePages = setOf(
-            ParameterPage.STARTER, ParameterPage.ANGLES, ParameterPage.IDLING, ParameterPage.TEMPERATURE,
-            ParameterPage.FUEL_CUTOFF, ParameterPage.CKPS, ParameterPage.KNOCK, ParameterPage.FUNCTIONS,
-            ParameterPage.ADC_ERRORS, ParameterPage.MISCELLANEOUS, ParameterPage.UNIVERSAL_OUTPUTS,
-            ParameterPage.CHOKE_CONTROL, ParameterPage.GAS_DOSE, ParameterPage.SECURITY, ParameterPage.EL_THROTTLE,
-        ),
     )
 
     override val capabilities = MutableStateFlow(supported(null))
@@ -133,7 +132,10 @@ internal class FirmwareParameterSource : ParameterSource {
             ParameterPage.GAS_DOSE -> readGasDose(edit.fields)
             ParameterPage.SECURITY -> readSecurity(edit.fields)
             ParameterPage.EL_THROTTLE -> readDbw(edit.fields)
-            else -> return
+            ParameterPage.FUEL_INJECTION -> readInjection(edit.fields)
+            ParameterPage.LAMBDA_CONTROL -> readLambda(edit.fields)
+            ParameterPage.ACCELERATION -> readAcceleration(edit.fields)
+            ParameterPage.LTFT -> readLtft(edit.fields)
         }
         activePacket = packet
         val result = if (packet is FunSetParamPacket) {
@@ -170,9 +172,9 @@ internal class FirmwareParameterSource : ParameterSource {
             is IdlingParamPacket -> writeIdling(edit.fields, parameters)
             is TemperatureParamPacket -> writeTemperature(edit, parameters)
             is CarburParamPacket -> writeFuelCutoff(edit.fields, parameters)
-            is CkpsParamPacket -> return writeCkps(edit.fields, parameters)
+            is CkpsParamPacket -> return writeCkps(edit, parameters)
             is KnockParamPacket -> writeKnock(edit.fields, parameters)
-            is FunSetParamPacket -> writeFunctions(edit.fields, parameters)
+            is FunSetParamPacket -> writeFunctions(edit, parameters)
             is AdcCorrectionsParamPacket -> writeAdc(edit, parameters)
             is MiscellaneousParamPacket -> writeMiscellaneous(edit, parameters)
             is UniOutParamPacket -> writeUniversalOutputs(edit.fields, parameters)
@@ -180,6 +182,10 @@ internal class FirmwareParameterSource : ParameterSource {
             is GasDoseParamPacket -> writeGasDose(edit, parameters)
             is SecurityParamPacket -> writeSecurity(edit.fields, parameters)
             is DbwParamPacket -> writeDbw(edit.fields, parameters)
+            is InjctrParPacket -> writeInjection(edit, parameters)
+            is LambdaParamPacket -> writeLambda(edit.fields, parameters)
+            is AccelerationParamPacket -> writeAcceleration(edit.fields, parameters)
+            is LtftParamPacket -> writeLtft(edit.fields, parameters)
             else -> return false
         }
         return true
@@ -398,7 +404,8 @@ internal class FirmwareParameterSource : ParameterSource {
         mttf = data.read(CKPS_MTTF) / 256f,
     )
 
-    private fun writeCkps(data: FirmwareParameters, packet: CkpsParamPacket): Boolean {
+    private fun writeCkps(edit: FirmwareEditorSession.ParameterEdit, packet: CkpsParamPacket): Boolean {
+        val data = edit.fields
         val old = readCkps(data)
         with(packet) {
             // CKPS accepts arbitrary finite Hall/MTTF inputs and publishes before admission.
@@ -411,7 +418,10 @@ internal class FirmwareParameterSource : ParameterSource {
             }
             if (ckpsCogsBtdc != old.ckpsCogsBtdc) data.write(CKPS_COGS_BTDC, ckpsCogsBtdc.toLong())
             if (ckpsIgnitCogs != old.ckpsIgnitCogs) data.write(CKPS_IGNIT_COGS, ckpsIgnitCogs.toLong())
-            if (ckpsEngineCyl != old.ckpsEngineCyl) data.write(CKPS_ENGINE_CYL, ckpsEngineCyl.toLong())
+            if (ckpsEngineCyl != old.ckpsEngineCyl) {
+                data.write(CKPS_ENGINE_CYL, ckpsEngineCyl.toLong())
+                restoreSavedConstants(edit)
+            }
             if (ckpsCogsNum != old.ckpsCogsNum) data.write(CKPS_COGS_NUM, ckpsCogsNum.toLong())
             if (ckpsMissNum != old.ckpsMissNum) data.write(CKPS_MISS_NUM, ckpsMissNum.toLong())
             if (hallFlags != old.hallFlags) data.writeBits(HALL_FLAGS, 0x1f, hallFlags and 0x1f)
@@ -483,7 +493,8 @@ internal class FirmwareParameterSource : ParameterSource {
         apps1CurveGradient = data.read(APPS1_CURVE_GRADIENT) / ((APPS_MULT * 2) * ADC_DISCRETE * 128f),
     )
 
-    private fun writeFunctions(data: FirmwareParameters, packet: FunSetParamPacket) {
+    private fun writeFunctions(edit: FirmwareEditorSession.ParameterEdit, packet: FunSetParamPacket) {
+        val data = edit.fields
         val old = readFunctions(data)
         with(packet) {
             if (fnGasoline != old.fnGasoline) data.write(FN_GASOLINE, fnGasoline.toLong())
@@ -496,8 +507,12 @@ internal class FirmwareParameterSource : ParameterSource {
             if (funcFlags != old.funcFlags) data.writeBits(FUNC_FLAGS, 1, funcFlags and 1)
             if (ve2MapFunc != old.ve2MapFunc) data.write(VE2_MAP_FUNC, ve2MapFunc.toLong())
             if (gasVUni != old.gasVUni) data.write(GAS_V_UNI, gasVUni.toLong())
-            if (injCylDisp != old.injCylDisp) data.writeRounded(INJ_CYL_DISP, injCylDisp * 16384f)
-            if (mafload_const != old.mafload_const) data.writeRounded(MAFLOAD_CONST, mafload_const.toFloat())
+            val displacement = (injCylDisp * 16384f).protocolRoundToInt().toLong()
+            if (displacement != data.read(INJ_CYL_DISP)) {
+                data.write(INJ_CYL_DISP, displacement)
+                data.writeRounded(MAFLOAD_CONST, mafload_const.toFloat())
+                restoreSavedConstants(edit)
+            }
             if (mapCurveOffset != old.mapCurveOffset) data.writeRounded(MAP_CURVE_OFFSET, curveOffsetEncoding(mapCurveOffset))
             if (mapCurveGradient != old.mapCurveGradient) data.writeRounded(MAP_CURVE_GRADIENT, pressureGradientEncoding(mapCurveGradient))
             if (map2CurveOffset != old.map2CurveOffset) data.writeRounded(MAP2_CURVE_OFFSET, curveOffsetEncoding(map2CurveOffset))
@@ -660,6 +675,194 @@ internal class FirmwareParameterSource : ParameterSource {
                 val value = if (maxFreqInit > 0 && saved > 0) saved else maxFreqInit.toLong()
                 data.write(GD_MAXFREQINIT, value)
             }
+        }
+    }
+
+    private fun readInjection(data: FirmwareParameters) = InjctrParPacket(
+        flags = data.read(INJ_FLAGS).toInt(),
+        config = IntArray(2) { data.read(INJ_CONFIG, it).toInt() },
+        flowRate = FloatArray(2) { data.read(INJ_FLOW_RATE, it) / 64f },
+        cylDisp = data.read(INJ_CYL_DISP) / 16384f,
+        ckpsEngineCyl = data.read(CKPS_ENGINE_CYL).toInt(),
+        timing = FloatArray(2) { data.read(INJ_TIMING, it).toFloat() / PARINJTIM_DIVIDER },
+        timingCrk = FloatArray(2) { data.read(INJ_TIMING_CRK, it).toFloat() / PARINJTIM_DIVIDER },
+        angleSpec = data.read(INJ_ANGLESPEC).toInt(),
+        fffConst = data.read(FFF_CONST) / 65536f * 60000f,
+        minPw = data.read(INJ_MIN_PW, 0).toInt() or (data.read(INJ_MIN_PW, 1).toInt() shl 8),
+        injMaxPw = FloatArray(2) { data.read(INJ_MAX_PW, it) * (3.2f / 1000f) },
+        injPwDecSpeed = data.read(INJPW_DEC_SPEED) * (3.2f / 1000f),
+        injPwIncSpeed = data.read(INJPW_INC_SPEED) * (3.2f / 1000f),
+    )
+
+    // The last input restored may be on CKPS, Functions or either injection bank.
+    private fun restoreSavedConstants(edit: FirmwareEditorSession.ParameterEdit) {
+        val data = edit.fields
+        if (data.read(CKPS_ENGINE_CYL) != edit.savedValue(CKPS_ENGINE_CYL)) return
+        val savedGeometry = data.read(INJ_CYL_DISP) == edit.savedValue(INJ_CYL_DISP)
+        if (savedGeometry) data.write(MAFLOAD_CONST, edit.savedValue(MAFLOAD_CONST))
+        if (!currentCapabilities.fuelInjection) return
+        repeat(2) { bank ->
+            if (data.read(INJ_FLOW_RATE, bank) == edit.savedValue(INJ_FLOW_RATE, bank) &&
+                data.read(INJ_CONFIG, bank) == edit.savedValue(INJ_CONFIG, bank)
+            ) {
+                data.write(INJ_MAF_CONST, edit.savedValue(INJ_MAF_CONST, bank), bank)
+                if (savedGeometry) data.write(INJ_SD_IGL_CONST, edit.savedValue(INJ_SD_IGL_CONST, bank), bank)
+            }
+        }
+    }
+
+    private fun writeInjection(edit: FirmwareEditorSession.ParameterEdit, packet: InjctrParPacket) {
+        val data = edit.fields
+        val old = readInjection(data)
+        with(packet) {
+            val displacement = (cylDisp * 16384f).protocolRoundToInt().toLong()
+            val displacementChanged = displacement != data.read(INJ_CYL_DISP)
+            if (displacementChanged) {
+                data.write(INJ_CYL_DISP, displacement)
+                data.write(MAFLOAD_CONST, mafloadConst.toLong())
+            }
+            data.writeBits(INJ_FLAGS, 0x7f, flags and 0x7f)
+            repeat(2) { bank ->
+                val flow = (flowRate[bank] * 64f).protocolRoundToInt().toLong()
+                val cfg = config[bank].toLong()
+                val bankChanged = flow != data.read(INJ_FLOW_RATE, bank) || cfg != data.read(INJ_CONFIG, bank)
+                if (bankChanged || displacementChanged) data.write(INJ_SD_IGL_CONST, sdIglConst[bank].toLong(), bank)
+                if (bankChanged) {
+                    data.write(INJ_CONFIG, cfg, bank)
+                    data.write(INJ_FLOW_RATE, flow, bank)
+                    data.write(INJ_MAF_CONST, injMafConst[bank].toLong(), bank)
+                }
+                if (timing[bank] != old.timing[bank]) data.writeRounded(INJ_TIMING, timing[bank] * PARINJTIM_DIVIDER, bank)
+                if (timingCrk[bank] != old.timingCrk[bank]) data.writeRounded(INJ_TIMING_CRK, timingCrk[bank] * PARINJTIM_DIVIDER, bank)
+                if (injMaxPw[bank] != old.injMaxPw[bank]) data.writeRounded(INJ_MAX_PW, injMaxPw[bank] * (1000f / 3.2f), bank)
+                val shift = 8 * bank
+                val width = (minPw shr shift) and 255
+                if (width != ((old.minPw shr shift) and 255)) data.write(INJ_MIN_PW, width.toLong(), bank)
+            }
+            if (displacementChanged || !config.contentEquals(old.config) || !flowRate.contentEquals(old.flowRate)) {
+                restoreSavedConstants(edit)
+            }
+            if (angleSpec != old.angleSpec) data.write(INJ_ANGLESPEC, angleSpec.toLong())
+            if (fffConst != old.fffConst) data.writeRounded(FFF_CONST, fffConst / 60000f * 65536f)
+            if (injPwDecSpeed != old.injPwDecSpeed) data.writeRounded(INJPW_DEC_SPEED, injPwDecSpeed * (1000f / 3.2f))
+            if (injPwIncSpeed != old.injPwIncSpeed) data.writeRounded(INJPW_INC_SPEED, injPwIncSpeed * (1000f / 3.2f))
+        }
+    }
+
+    private fun readLambda(data: FirmwareParameters) = LambdaParamPacket(
+        strPerStp = data.read(INJ_LAMBDA_STR_PER_STP).toInt(),
+        stepSizeP = data.read(INJ_LAMBDA_STEP_SIZE_P) * 100f / 512f,
+        stepSizeM = data.read(INJ_LAMBDA_STEP_SIZE_M) * 100f / 512f,
+        corrLimitP = data.read(INJ_LAMBDA_CORR_LIMIT_P) * 100f / 512f,
+        corrLimitM = data.read(INJ_LAMBDA_CORR_LIMIT_M) * 100f / 512f,
+        swtPoint = data.read(INJ_LAMBDA_SWT_POINT) * ADC_DISCRETE,
+        tempThrd = data.read(INJ_LAMBDA_TEMP_THRD).toFloat() / TEMPERATURE_MULTIPLIER,
+        rpmThrd = data.read(INJ_LAMBDA_RPM_THRD).toInt(),
+        activDelay = data.read(INJ_LAMBDA_ACTIV_DELAY).toInt(),
+        deadBand = data.read(INJ_LAMBDA_DEAD_BAND) * ADC_DISCRETE,
+        senstype = data.read(INJ_LAMBDA_SENSTYPE).toInt(),
+        msPerStp = data.read(INJ_LAMBDA_MS_PER_STP).toInt() * 10,
+        flags = data.read(INJ_LAMBDA_FLAGS).toInt(),
+        gdStoichval = data.read(GD_LAMBDA_STOICHVAL).toFloat() / AFR_MULTIPLIER,
+        heatingTime0 = data.read(EH_HEATING_TIME, 0).toInt(),
+        heatingTime1 = data.read(EH_HEATING_TIME, 1).toInt(),
+        temperThrd = data.read(EH_TEMPER_THRD).toInt(),
+        heatingAct = data.read(EH_HEATING_ACT) / 100f,
+        aflowThrd = data.read(EH_AFLOW_THRD) * 32f,
+        lambdaSelectedChanel = data.read(LAMBDA_SELCH).toInt(),
+    )
+
+    private fun writeLambda(data: FirmwareParameters, packet: LambdaParamPacket) {
+        val old = readLambda(data)
+        with(packet) {
+            if (strPerStp != old.strPerStp) data.write(INJ_LAMBDA_STR_PER_STP, strPerStp.toLong())
+            if (stepSizeP != old.stepSizeP) data.writeRounded(INJ_LAMBDA_STEP_SIZE_P, stepSizeP * 512f / 100f)
+            if (stepSizeM != old.stepSizeM) data.writeRounded(INJ_LAMBDA_STEP_SIZE_M, stepSizeM * 512f / 100f)
+            if (corrLimitP != old.corrLimitP) data.writeRounded(INJ_LAMBDA_CORR_LIMIT_P, corrLimitP * 512f / 100f)
+            if (corrLimitM != old.corrLimitM) data.writeRounded(INJ_LAMBDA_CORR_LIMIT_M, corrLimitM * 512f / 100f)
+            if (swtPoint != old.swtPoint) data.writeRounded(INJ_LAMBDA_SWT_POINT, swtPoint / ADC_DISCRETE)
+            if (tempThrd != old.tempThrd) data.writeRounded(INJ_LAMBDA_TEMP_THRD, tempThrd * TEMPERATURE_MULTIPLIER)
+            if (rpmThrd != old.rpmThrd) data.write(INJ_LAMBDA_RPM_THRD, rpmThrd.toLong())
+            if (activDelay != old.activDelay) data.write(INJ_LAMBDA_ACTIV_DELAY, activDelay.toLong())
+            if (deadBand != old.deadBand) data.writeRounded(INJ_LAMBDA_DEAD_BAND, deadBand / ADC_DISCRETE)
+            if (senstype != old.senstype) data.write(INJ_LAMBDA_SENSTYPE, senstype.toLong())
+            if (msPerStp != old.msPerStp) data.write(INJ_LAMBDA_MS_PER_STP, (msPerStp / 10).toLong())
+            if (flags != old.flags) data.writeBits(INJ_LAMBDA_FLAGS, 0x0f, flags and 0x0f)
+            if (gdStoichval != old.gdStoichval) data.writeRounded(GD_LAMBDA_STOICHVAL, gdStoichval * AFR_MULTIPLIER)
+            if (heatingTime0 != old.heatingTime0) data.write(EH_HEATING_TIME, heatingTime0.toLong(), 0)
+            if (heatingTime1 != old.heatingTime1) data.write(EH_HEATING_TIME, heatingTime1.toLong(), 1)
+            if (temperThrd != old.temperThrd) data.write(EH_TEMPER_THRD, temperThrd.toLong())
+            if (heatingAct != old.heatingAct) data.writeRounded(EH_HEATING_ACT, heatingAct * 100f)
+            if (aflowThrd != old.aflowThrd) data.writeRounded(EH_AFLOW_THRD, aflowThrd / 32f)
+            if (lambdaSelectedChanel != old.lambdaSelectedChanel) data.write(LAMBDA_SELCH, lambdaSelectedChanel.toLong())
+        }
+    }
+
+    private fun readAcceleration(data: FirmwareParameters) = AccelerationParamPacket(
+        injAeTpsdotThrd = data.read(INJ_AE_TPSDOT_THRD).toInt(),
+        injAeColdaccMult = (data.read(INJ_AE_COLDACC_MULT) + 128f) / 128f * 100f,
+        injAeDecayTime = data.read(INJ_AE_DECAY_TIME).toInt(),
+        injAeType = data.read(INJ_AE_TYPE).toInt(),
+        injAeTime = data.read(INJ_AE_TIME).toInt(),
+        injAeBallance = data.read(INJ_AE_BALLANCE) / 2.56f,
+        injAeMapdotThrd = data.read(INJ_AE_MAPDOT_THRD).toInt(),
+        injXtauSThrd = -data.read(INJ_XTAU_S_THRD).toFloat(),
+        injXtauFThrd = -data.read(INJ_XTAU_F_THRD).toFloat(),
+        wallwetModel = data.read(WALLWET_MODEL).toInt(),
+    )
+
+    private fun writeAcceleration(data: FirmwareParameters, packet: AccelerationParamPacket) {
+        val old = readAcceleration(data)
+        with(packet) {
+            if (injAeTpsdotThrd != old.injAeTpsdotThrd) data.write(INJ_AE_TPSDOT_THRD, injAeTpsdotThrd.toLong())
+            if (injAeColdaccMult != old.injAeColdaccMult) data.writeRounded(INJ_AE_COLDACC_MULT, (injAeColdaccMult / 100f - 1f) * 128f)
+            if (injAeDecayTime != old.injAeDecayTime) data.write(INJ_AE_DECAY_TIME, injAeDecayTime.toLong())
+            if (injAeType != old.injAeType) data.write(INJ_AE_TYPE, injAeType.toLong())
+            if (injAeTime != old.injAeTime) data.write(INJ_AE_TIME, injAeTime.toLong())
+            if (injAeBallance != old.injAeBallance) data.write(INJ_AE_BALLANCE, (injAeBallance * 2.56f).protocolRoundToInt().coerceAtMost(255).toLong())
+            if (injAeMapdotThrd != old.injAeMapdotThrd) data.write(INJ_AE_MAPDOT_THRD, injAeMapdotThrd.toLong())
+            if (injXtauSThrd != old.injXtauSThrd) data.writeRounded(INJ_XTAU_S_THRD, -injXtauSThrd)
+            if (injXtauFThrd != old.injXtauFThrd) data.writeRounded(INJ_XTAU_F_THRD, -injXtauFThrd)
+            if (wallwetModel != old.wallwetModel) data.write(WALLWET_MODEL, wallwetModel.toLong())
+        }
+    }
+
+    private fun readLtft(data: FirmwareParameters) = LtftParamPacket(
+        mode = data.read(LTFT_MODE).toInt(),
+        learnClt = data.read(LTFT_LEARN_CLT).toFloat() / TEMPERATURE_MULTIPLIER,
+        learnCltUp = data.read(LTFT_LEARN_CLT_UP).toFloat() / TEMPERATURE_MULTIPLIER,
+        learnIatUp = data.read(LTFT_LEARN_IAT_UP).toFloat() / TEMPERATURE_MULTIPLIER,
+        learnGrad = data.read(LTFT_LEARN_GRAD) / 256f,
+        learnGpa = data.read(LTFT_LEARN_GPA).toFloat() / MAP_MULTIPLIER,
+        learnGpd = data.read(LTFT_LEARN_GPD).toFloat() / MAP_MULTIPLIER,
+        min = data.read(LTFT_MIN) / (512f / 100f),
+        max = data.read(LTFT_MAX) / (512f / 100f),
+        learnRpm0 = data.read(LTFT_LEARN_RPM, 0).toInt(),
+        learnRpm1 = data.read(LTFT_LEARN_RPM, 1).toInt(),
+        learnLoad0 = data.read(LTFT_LEARN_LOAD, 0).toFloat() / MAP_MULTIPLIER,
+        learnLoad1 = data.read(LTFT_LEARN_LOAD, 1).toFloat() / MAP_MULTIPLIER,
+        deadBand0 = data.read(LTFT_DEAD_BAND, 0) / 512f * 100f,
+        deadBand1 = data.read(LTFT_DEAD_BAND, 1) / 512f * 100f,
+    )
+
+    private fun writeLtft(data: FirmwareParameters, packet: LtftParamPacket) {
+        val old = readLtft(data)
+        with(packet) {
+            if (mode != old.mode) data.write(LTFT_MODE, mode.toLong())
+            if (learnClt != old.learnClt) data.writeRounded(LTFT_LEARN_CLT, learnClt * TEMPERATURE_MULTIPLIER)
+            if (learnCltUp != old.learnCltUp) data.writeRounded(LTFT_LEARN_CLT_UP, learnCltUp * TEMPERATURE_MULTIPLIER)
+            if (learnIatUp != old.learnIatUp) data.writeRounded(LTFT_LEARN_IAT_UP, learnIatUp * TEMPERATURE_MULTIPLIER)
+            if (learnGrad != old.learnGrad) data.writeRounded(LTFT_LEARN_GRAD, learnGrad * 256f)
+            if (learnGpa != old.learnGpa) data.writeRounded(LTFT_LEARN_GPA, learnGpa * MAP_MULTIPLIER)
+            if (learnGpd != old.learnGpd) data.writeRounded(LTFT_LEARN_GPD, learnGpd * MAP_MULTIPLIER)
+            if (min != old.min) data.writeRounded(LTFT_MIN, min / (100f / 512f))
+            if (max != old.max) data.writeRounded(LTFT_MAX, max / (100f / 512f))
+            if (learnRpm0 != old.learnRpm0) data.write(LTFT_LEARN_RPM, learnRpm0.toLong(), 0)
+            if (learnRpm1 != old.learnRpm1) data.write(LTFT_LEARN_RPM, learnRpm1.toLong(), 1)
+            if (learnLoad0 != old.learnLoad0) data.writeRounded(LTFT_LEARN_LOAD, learnLoad0 * MAP_MULTIPLIER, 0)
+            if (learnLoad1 != old.learnLoad1) data.writeRounded(LTFT_LEARN_LOAD, learnLoad1 * MAP_MULTIPLIER, 1)
+            if (deadBand0 != old.deadBand0) data.writeRounded(LTFT_DEAD_BAND, deadBand0 / 100f * 512f, 0)
+            if (deadBand1 != old.deadBand1) data.writeRounded(LTFT_DEAD_BAND, deadBand1 / 100f * 512f, 1)
         }
     }
 

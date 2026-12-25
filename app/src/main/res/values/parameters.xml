@@ -234,6 +234,9 @@
     <string name="injctr_par_inj_pw_dec_speed_title">Max. injector pulse width decrease rate</string>
     <string name="injctr_par_inj_pw_inc_speed_title">Max. injector pulse width increase rate</string>
     <string name="injctr_par_inj_timing_specifies">Injection timing reference</string>
+    <string name="inj_invalid_calculation">Check the cylinder count, displacement, injector flow, configuration and injections per cycle. The change was rejected.</string>
+    <string name="inj_sd_limit">The SD coefficient was limited to 524288. Check the injector settings.</string>
+    <string name="inj_maf_limit">The MAF coefficient was limited to 412800. Check the injector settings.</string>
     <string name="injctr_par_primary_fuel_title">Primary fuel</string>
     <string name="injctr_par_inj_config_throttlebody">Throttle-body</string>
     <string name="injctr_par_inj_config_simultaneous">Simultaneous</string>

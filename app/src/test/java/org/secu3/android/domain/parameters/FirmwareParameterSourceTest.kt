@@ -25,6 +25,7 @@
 package org.secu3.android.domain.parameters
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -37,6 +38,7 @@ import org.secu3.android.domain.firmware.FirmwareEditorSession
 import org.secu3.android.domain.firmware.FirmwareEditorSession.Result
 import org.secu3.android.domain.firmware.FirmwareFileStore
 import org.secu3.android.domain.firmware.FirmwareImage
+import org.secu3.android.models.packets.out.params.AccelerationParamPacket
 import org.secu3.android.models.packets.out.params.AdcCorrectionsParamPacket
 import org.secu3.android.models.packets.out.params.AnglesParamPacket
 import org.secu3.android.models.packets.out.params.CarburParamPacket
@@ -45,12 +47,17 @@ import org.secu3.android.models.packets.out.params.CkpsParamPacket
 import org.secu3.android.models.packets.out.params.DbwParamPacket
 import org.secu3.android.models.packets.out.params.GasDoseParamPacket
 import org.secu3.android.models.packets.out.params.IdlingParamPacket
+import org.secu3.android.models.packets.out.params.InjctrParPacket
 import org.secu3.android.models.packets.out.params.KnockParamPacket
+import org.secu3.android.models.packets.out.params.LambdaParamPacket
+import org.secu3.android.models.packets.out.params.LtftParamPacket
 import org.secu3.android.models.packets.out.params.MiscellaneousParamPacket
 import org.secu3.android.models.packets.out.params.SecurityParamPacket
 import org.secu3.android.models.packets.out.params.StarterParamPacket
 import org.secu3.android.models.packets.out.params.TemperatureParamPacket
 import org.secu3.android.models.packets.out.params.UniOutParamPacket
+
+import org.secu3.android.utils.prefs.FuelDensities
 
 class FirmwareParameterSourceTest {
     private val firmware = FirmwareImage()
@@ -71,11 +78,17 @@ class FirmwareParameterSourceTest {
     private val dose = GasDoseControl(ManualPositionDelta(), source)
     private val security = SecurityControl(source)
     private val dbw = DbwControl(source)
+    private val densities = MutableStateFlow<FuelDensities?>(FuelDensities(.710f, .536f))
+    private val injection = FuelInjectionControl(densities, source)
+    private val lambda = LambdaControl(source)
+    private val acceleration = AccelerationControl(source)
+    private val ltft = LtftControl(source)
     private val pages = listOf(
         ParameterPage.STARTER, ParameterPage.ANGLES, ParameterPage.IDLING, ParameterPage.TEMPERATURE,
         ParameterPage.FUEL_CUTOFF, ParameterPage.CKPS, ParameterPage.ADC_ERRORS, ParameterPage.KNOCK,
+        ParameterPage.LAMBDA_CONTROL, ParameterPage.ACCELERATION, ParameterPage.LTFT,
         ParameterPage.FUNCTIONS, ParameterPage.MISCELLANEOUS, ParameterPage.SECURITY,
-        ParameterPage.EL_THROTTLE, ParameterPage.UNIVERSAL_OUTPUTS,
+        ParameterPage.EL_THROTTLE, ParameterPage.FUEL_INJECTION, ParameterPage.UNIVERSAL_OUTPUTS,
     )
 
     private suspend fun load(scope: CoroutineScope, bytes: ByteArray = image()) {
@@ -104,7 +117,11 @@ class FirmwareParameterSourceTest {
                     ParameterPage.GAS_DOSE -> dose.receive(packet as GasDoseParamPacket)
                     ParameterPage.SECURITY -> security.receive(packet as SecurityParamPacket)
                     ParameterPage.EL_THROTTLE -> dbw.receive(packet as DbwParamPacket)
-                    else -> error("Unexpected page: ${event.page}")
+                    ParameterPage.FUNCTIONS -> error("Expected functions and table names")
+                    ParameterPage.FUEL_INJECTION -> injection.receive(packet as InjctrParPacket)
+                    ParameterPage.LAMBDA_CONTROL -> lambda.receive(packet as LambdaParamPacket)
+                    ParameterPage.ACCELERATION -> acceleration.receive(packet as AccelerationParamPacket)
+                    ParameterPage.LTFT -> ltft.receive(packet as LtftParamPacket)
                 }
             }
         }
@@ -1151,6 +1168,371 @@ class FirmwareParameterSourceTest {
             putWord(this, 483, 6144)
             byteArrayOf(67, 146.toByte(), 15, 34, 35, 8, 96, 0).copyInto(this, 112522 + 485)
         }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun lambdaAndGasShareOneRatioAndSwitchingPagesDoesNotQuantizeAdjacentFields() = runBlocking {
+        val bytes = image().apply {
+            this[112515] = 0x30
+            this[112522 + 347] = 0xf0.toByte()
+            this[112522 + 435] = 0x81.toByte()
+            this[112522 + 312] = 0xfe.toByte()
+            putWord(this, 313, 1879)
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.LAMBDA_CONTROL)
+        assertEquals(1879 / 128f, lambda.values.value!!.stoichiometricRatio)
+        assertTrue(lambda.editStoichiometricRatio(14.7f))
+        source.activatePage(ParameterPage.GAS_DOSE)
+        assertEquals(1882 / 128f, dose.values.value!!.stoichiometricRatio)
+        assertFalse(lambda.editStoichiometricRatio(17f))
+        assertTrue(dose.editStoichiometricRatio(15.5f))
+        source.activatePage(ParameterPage.LAMBDA_CONTROL)
+        with(lambda) {
+            assertEquals(15.5f, values.value!!.stoichiometricRatio)
+            assertTrue(editMsPerStep(129))
+            assertTrue(editStrokesPerStep(5))
+            assertFalse(editMsPerStep(700))
+            assertTrue(editPositiveStep(2f))
+            assertTrue(editNegativeStep(3f))
+            assertTrue(editPositiveLimit(12.5f))
+            assertTrue(editNegativeLimit(25f))
+            assertTrue(editSwitchPoint(.45f))
+            assertTrue(editDeadband(.1f))
+            assertTrue(editCoolantThreshold(-2.125f))
+            assertTrue(editRpmThreshold(1250))
+            assertTrue(editActivationDelay(10))
+            assertTrue(setHeatingVoltage(true))
+            assertTrue(setChannelSelected(4, true))
+            assertTrue(editColdHeatingTime(7))
+            assertTrue(editHotHeatingTime(8))
+            assertTrue(editHeatingTemperature(255))
+            assertTrue(editHeatingPwmTime(1.5f))
+            assertTrue(editAirFlowThreshold(336))
+        }
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            this[112522 + 256] = 5
+            this[112522 + 257] = 10
+            putWord(this, 258, 64)
+            putWord(this, 260, 180)
+            putWord(this, 262, -9)
+            putWord(this, 264, 1250)
+            this[112522 + 266] = 10
+            this[112522 + 287] = 15
+            putWord(this, 288, 128)
+            putWord(this, 294, 40)
+            putWord(this, 313, 1984)
+            this[112522 + 315] = 12
+            this[112522 + 347] = 0xf1.toByte()
+            this[112522 + 435] = 0x91.toByte()
+            byteArrayOf(7, 8, -1, 150.toByte(), 11, 0).copyInto(this, 112522 + 359)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun carbAfrAllowsLambdaChannelsWithoutStoichiometryOrInjection() = runBlocking {
+        val bytes = image().apply { this[112515] = 0x40 }
+        load(this, bytes)
+        assertTrue(source.currentCapabilities.supports(ParameterPage.LAMBDA_CONTROL))
+        assertFalse(source.currentCapabilities.supports(ParameterPage.FUEL_INJECTION))
+        assertFalse(source.currentCapabilities.supports(ParameterPage.LTFT))
+        assertFalse(source.currentCapabilities.supports(ParameterPage.ACCELERATION))
+        source.activatePage(ParameterPage.LAMBDA_CONTROL)
+        assertFalse(lambda.editStoichiometricRatio(15.5f))
+        assertTrue(lambda.setChannelSelected(7, true))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply { this[112522 + 435] = 0x80.toByte() }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun gdOnlyAllowsAccelerationButPreservesInjectionOnlyFieldsAndUnknownCodes() = runBlocking {
+        val bytes = image().apply {
+            this[112515] = 0x20
+            this[112522 + 398] = 1
+            this[112522 + 434] = 99
+            putWord(this, 268, 0x8101)
+        }
+        load(this, bytes)
+        assertTrue(source.currentCapabilities.supports(ParameterPage.ACCELERATION))
+        assertFalse(source.currentCapabilities.supports(ParameterPage.FUEL_INJECTION))
+        assertFalse(source.currentCapabilities.supports(ParameterPage.LTFT))
+        source.activatePage(ParameterPage.ACCELERATION)
+        assertFalse(acceleration.editAeTime(5))
+        assertFalse(acceleration.selectWallwetModel(1))
+        assertFalse(acceleration.editXtauStart(-5))
+        assertTrue(acceleration.editTpsThreshold(33))
+        assertTrue(acceleration.setBalance(100f))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            this[112522 + 267] = 33
+            this[112522 + 430] = 0xff.toByte()
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun accelerationUsesUnsignedBalanceNegativeXtauAndApprovedModelGates() = runBlocking {
+        val bytes = image()
+        load(this, bytes)
+        source.activatePage(ParameterPage.ACCELERATION)
+        with(acceleration) {
+            assertFalse(editAeTime(8))
+            assertTrue(selectAeType(1))
+            assertTrue(editAeTime(8))
+            assertFalse(editXtauStart(-15))
+            assertTrue(selectWallwetModel(2))
+            assertTrue(editXtauStart(-15))
+            assertTrue(editXtauFinish(-255))
+            assertTrue(editColdMultiplier(150))
+            assertTrue(editDecayTime(13))
+            assertTrue(setBalance(75f))
+            assertTrue(editMapdotThreshold(57))
+        }
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            putWord(this, 268, 64)
+            this[112522 + 344] = 13
+            this[112522 + 398] = 1
+            this[112522 + 399] = 8
+            byteArrayOf(192.toByte(), 57, 15, -1, 2).copyInto(this, 112522 + 430)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun ltftWritesSignedWordsAndBothLoadPressureAndSpeedThresholdsWhileOff() = runBlocking {
+        val bytes = image().apply { putWord(this, 452, -21) }
+        load(this, bytes)
+        source.activatePage(ParameterPage.LTFT)
+        with(ltft) {
+            assertEquals(-5.25f, values.value!!.lowerClt)
+            assertTrue(editLowerClt(20f))
+            assertTrue(editUpperClt(125f))
+            assertTrue(editUpperIat(60.125f))
+            assertTrue(editLearningGradient(.5f))
+            assertTrue(editAbsoluteGasPressure(300.5f))
+            assertTrue(editDifferentialGasPressure(175.75f))
+            assertTrue(editBottomLimit(-12.5f))
+            assertTrue(editTopLimit(24.6f))
+            assertTrue(editLowerRpm(2500))
+            assertTrue(editUpperRpm(7500))
+            assertTrue(editLowerLoad(18.25f))
+            assertTrue(editUpperLoad(499.75f))
+            assertTrue(editNegativeInsensitivity(1f))
+            assertTrue(editPositiveInsensitivity(2.5f))
+            assertTrue(selectMode(3))
+        }
+        source.refreshPage(ParameterPage.LTFT)
+        assertEquals(-12.5f, ltft.values.value!!.bottomLimit)
+        assertEquals(60.25f, ltft.values.value!!.upperIat)
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            this[112522 + 451] = 3
+            putWord(this, 452, 80)
+            putWord(this, 454, 500)
+            putWord(this, 456, 241)
+            this[112522 + 458] = 128.toByte()
+            putWord(this, 459, 19232)
+            putWord(this, 461, 11248)
+            this[112522 + 463] = -64
+            this[112522 + 464] = 126
+            putWord(this, 465, 2500)
+            putWord(this, 467, 7500)
+            putWord(this, 469, 1168)
+            putWord(this, 471, 31984)
+            this[112522 + 473] = 5
+            this[112522 + 474] = 13
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    private fun injectionImage() = image().apply {
+        this[112522 + 111] = 4
+        this[112522 + 231] = 0x80.toByte()
+        this[112522 + 232] = 0x12
+        this[112522 + 233] = 0x12
+        putWord(this, 234, 200 * 64)
+        putWord(this, 236, 200 * 64)
+        putWord(this, 238, 6144)
+        putLong(this, 240, 0x12345678)
+        putLong(this, 244, 0x78563412)
+        putLong(this, 405, 0x7777aaaa)
+        putLong(this, 409, 0x33332222)
+        putLong(this, 413, 0x11112222)
+    }
+
+    @Test fun allNineteenPagesKeepEveryByteWhenOnlyInspected() = runBlocking {
+        val bytes = image().apply {
+            this[112514] = 0x40
+            this[112515] = 0x30
+            fill(0xff.toByte(), 112522, 112522 + 568)
+        }
+        load(this, bytes)
+        assertEquals(19, ParameterPage.entries.size)
+        ParameterPage.entries.forEach { page ->
+            assertTrue(page.name, source.currentCapabilities.supports(page))
+            source.activatePage(page)
+        }
+        val original = editor.state.value
+        assertEquals(Result.Success, source.apply())
+        assertSame(original, editor.state.value)
+        assertArrayEquals(bytes, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun changingDensitiesIsPassiveAndOnlyTheNextEditedBankUsesThem() = runBlocking {
+        val bytes = injectionImage()
+        load(this, bytes)
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        densities.value = FuelDensities(.75f, .5f)
+        assertTrue(injection.setAirDensity(true))
+        assertTrue(injection.setAirDensity(false))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes, editor.state.value!!.image.originalBytes())
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertTrue(injection.editFlow(0, 210f))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            putWord(this, 234, 13440)
+            putLong(this, 240, 77723)
+            putLong(this, 405, 27902)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun injectorConstantsRoundAndOnlyAffectedBanksAreRecalculated() = runBlocking {
+        val bytes = injectionImage()
+        load(this, bytes)
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertEquals(1.5f, injection.values.value!!.engineDisplacement)
+        assertTrue(injection.editFlow(1, 200.02f))
+        assertTrue(injection.editEngineDisplacement(2f))
+        source.activatePage(ParameterPage.FUNCTIONS)
+        assertEquals(.5f, functions.values.value!!.engineDisplacementPerCylinder)
+        assertEquals(646431.0, functions.values.value!!.mafLoadConstant, 0.0)
+        assertFalse(injection.editFlow(0, 300f))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            putWord(this, 236, 12801)
+            putWord(this, 238, 8192)
+            putLong(this, 240, 114943)
+            putLong(this, 244, 152241)
+            putLong(this, 409, 40990)
+            putLong(this, 413, 646431)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun injectorInvalidAndUnsupportedInputsCannotLeakIntoUnrelatedWrites() = runBlocking {
+        val bytes = injectionImage().apply {
+            this[112522 + 232] = 0xf0.toByte()
+            this[112522 + 322] = 0xab.toByte()
+            putWord(this, 272, -7)
+            putWord(this, 284, -9)
+            putWord(this, 365, 0xbbaa)
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        with(injection) {
+            val bank = values.value!!.banks.first()
+            assertEquals(15, bank.config)
+            assertTrue(bank.pulseOptions.isEmpty())
+            assertFalse(editEngineDisplacement(1.8f))
+            assertEquals(InjectionWarning.INVALID_INPUT, values.value!!.warning)
+            dismissWarning()
+            assertEquals(1.5f, values.value!!.engineDisplacement)
+            assertFalse(editFlow(0, Float.MAX_VALUE))
+            assertFalse(editMinimumPulseWidth(0, 6.6f))
+            assertFalse(editIncreaseRate(Float.MAX_VALUE))
+            assertFalse(editTiming(0, -2049f))
+            assertTrue(setAirDensity(true))
+            assertTrue(changeAngleSpec(0, 2))
+            assertTrue(editCrankingTiming(0, -1.03125f))
+            assertTrue(editMinimumPulseWidth(1, .8f))
+            assertTrue(editMaximumPulseWidth(1, .1f))
+            assertTrue(editDecreaseRate(.02f))
+            assertTrue(editIncreaseRate(.1f))
+            assertTrue(editPulsesPerLiter(10000f))
+        }
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            this[112522 + 231] = 0x88.toByte()
+            this[112522 + 322] = 0xa2.toByte()
+            putWord(this, 282, -17)
+            this[112522 + 366] = 31
+            putWord(this, 423, 31)
+            putWord(this, 499, 6)
+            putWord(this, 501, 31)
+            putWord(this, 350, 10923)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun offlineFallbackAndBothLimitsFollowManagerAndUndoRestoresRawConstants() = runBlocking {
+        val bytes = injectionImage().apply {
+            this[112522 + 232] = 0x11
+            putWord(this, 238, 8192)
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertTrue(injection.changeConfig(0, 2))
+        assertEquals(4, injection.values.value!!.banks[0].pulses)
+        assertTrue(injection.changeConfig(0, 0))
+        assertTrue(injection.changePulses(0, 1))
+        assertTrue(injection.editFlow(0, 100f))
+        assertEquals(InjectionWarning.BOTH_LIMITS, injection.values.value!!.warning)
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            this[112522 + 232] = 1
+            putWord(this, 234, 6400)
+            putLong(this, 240, 524288)
+            putLong(this, 405, 412800)
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun injectorConstantsUndoRegardlessOfWhichInputWasRestoredLast() = runBlocking {
+        val bytes = injectionImage().apply { this[112522 + 232] = 0x11 }
+        load(this, bytes)
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(6))
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertEquals(2.25f, injection.values.value!!.engineDisplacement)
+        assertTrue(injection.editFlow(0, 210f))
+        assertTrue(injection.editFlow(0, 200f))
+        assertTrue(injection.editEngineDisplacement(3f))
+        assertTrue(injection.editEngineDisplacement(2.25f))
+        source.activatePage(ParameterPage.CKPS)
+        assertTrue(ckps.selectCylinders(4))
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        assertTrue(injection.editEngineDisplacement(2f))
+        assertTrue(injection.editFlow(1, 225f))
+        source.refreshPage(ParameterPage.FUEL_INJECTION)
+        assertTrue(injection.editEngineDisplacement(1.5f))
+        assertTrue(injection.editFlow(1, 200f))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes, editor.state.value!!.image.originalBytes())
+        assertFalse(editor.state.value!!.modified)
+    }
+
+    @Test fun functionsReversionKeepsAnUnusualMafLoadThroughOtherEdits() = runBlocking {
+        val bytes = injectionImage().apply {
+            this[112515] = 0
+            this[112522 + 296] = 4
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.FUNCTIONS)
+        assertTrue(functions.updateMafEngineDisplacement(2f))
+        assertTrue(functions.updateMafEngineDisplacement(1.5f))
+        assertTrue(functions.selectGasolineMap(1))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply { this[112522 + 49] = 1 }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun sevenCylindersPreserveConfigurationAndBlockUnsupportedCalculations() = runBlocking {
+        val bytes = injectionImage().apply {
+            this[112522 + 111] = 7
+            this[112522 + 232] = 0x47
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.FUEL_INJECTION)
+        val first = injection.values.value!!.banks.first()
+        assertTrue(first.configOptions.isEmpty())
+        assertTrue(first.pulseOptions.isEmpty())
+        assertFalse(injection.changePulses(0, 7))
+        assertFalse(injection.changeConfig(1, 4))
+        assertFalse(injection.editFlow(0, 200f))
+        assertTrue(injection.changeAngleSpec(1, 1))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply { this[112522 + 322] = 16 }, editor.state.value!!.image.originalBytes())
     }
 
     private fun putLong(bytes: ByteArray, offset: Int, value: Int) {

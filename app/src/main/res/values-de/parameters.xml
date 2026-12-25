@@ -193,6 +193,9 @@
     <string name="injctr_par_inj_pw_dec_speed_title">Max. Abnahmerate der Einspritzdauer</string>
     <string name="injctr_par_inj_pw_inc_speed_title">Max. Zunahmerate der Einspritzdauer</string>
     <string name="injctr_par_inj_timing_specifies">Bezugspunkt der Einspritzung</string>
+    <string name="inj_invalid_calculation">Zylinderzahl, Hubraum, Einspritzventildurchfluss, Konfiguration und Einspritzungen pro Zyklus prüfen. Die Änderung wurde abgelehnt.</string>
+    <string name="inj_sd_limit">Der SD-Koeffizient wurde auf 524288 begrenzt. Prüfen Sie die Einspritzventileinstellungen.</string>
+    <string name="inj_maf_limit">Der MAF-Koeffizient wurde auf 412800 begrenzt. Prüfen Sie die Einspritzventileinstellungen.</string>
     <string name="injctr_par_primary_fuel_title">Hauptkraftstoff</string>
     <string name="injctr_par_inj_config_throttlebody">Zentraleinspritzung</string>
     <string name="injctr_par_inj_config_simultaneous">Simultan</string>

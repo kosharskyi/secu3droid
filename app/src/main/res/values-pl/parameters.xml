@@ -193,6 +193,9 @@
     <string name="injctr_par_inj_pw_dec_speed_title">Maks. szybkość skracania czasu wtrysku</string>
     <string name="injctr_par_inj_pw_inc_speed_title">Maks. szybkość wydłużania czasu wtrysku</string>
     <string name="injctr_par_inj_timing_specifies">Punkt odniesienia fazy wtrysku</string>
+    <string name="inj_invalid_calculation">Sprawdź liczbę cylindrów, pojemność silnika, wydajność wtryskiwaczy, konfigurację i liczbę wtrysków na cykl. Zmiana została odrzucona.</string>
+    <string name="inj_sd_limit">Współczynnik SD ograniczono do 524288. Sprawdź ustawienia wtryskiwaczy.</string>
+    <string name="inj_maf_limit">Współczynnik MAF ograniczono do 412800. Sprawdź ustawienia wtryskiwaczy.</string>
     <string name="injctr_par_primary_fuel_title">Paliwo podstawowe</string>
     <string name="injctr_par_inj_config_throttlebody">Jednopunktowy</string>
     <string name="injctr_par_inj_config_simultaneous">Jednoczesny</string>

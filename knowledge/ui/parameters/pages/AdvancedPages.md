@@ -110,3 +110,7 @@ A source may expose ordinary choke, gas-dose, sensor or security settings while 
 ## The MAF and VSS editors use bounds from the active control
 
 The offline upper displacement bound depends on the current cylinder count. The minimum VSS pulse count depends on whether the target is FLASH. Read both when opening the numeric editor so its accepted inputs fit the selected source.
+
+## Offline injection warnings follow the admitted calculation
+
+The editor reports a rejected calculation separately from successful SD or MAF clipping. Both limits can be hit by a single change. Dismissing a limit message keeps the admitted image edit. The firmware LTFT page has no map action because the maps exist only on the ECU.

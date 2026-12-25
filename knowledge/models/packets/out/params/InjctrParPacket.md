@@ -29,3 +29,7 @@ Use the packet's cylinder metadata with `validConfigurations()` and `validPulses
 ## Derived injector constants are explicit density-aware calculations
 
 Received SD and MAF constants remain untouched by ordinary packet field edits. Call the packet's density-aware recalculation only for displacement/flow changes or for the affected bank after configuration/squirts changes. Keep the SD Float operation order and narrow the MAF Double result to Float before truncation; `mafloadConst` remains independent of fuel density.
+
+## Test the desktop limits before converting to integer constants
+
+Keep the Speed-Density multiplication in Float and the MAF division in Double narrowed to Float. A fraction above a limit must trigger the FLASH warning even if it rounds down to the limit. The live packet still truncates positive constants. For displacement, MAFLOAD uses Double until the desktop return to Float.

@@ -193,6 +193,9 @@
     <string name="injctr_par_inj_pw_dec_speed_title">Reducción máxima de la duración del impulso por unidad de tiempo</string>
     <string name="injctr_par_inj_pw_inc_speed_title">Aumento máximo de la duración del impulso por unidad de tiempo</string>
     <string name="injctr_par_inj_timing_specifies">Referencia de la fase de inyección</string>
+    <string name="inj_invalid_calculation">Compruebe el número de cilindros, la cilindrada, el caudal de los inyectores, la configuración y las inyecciones por ciclo. Se rechazó el cambio.</string>
+    <string name="inj_sd_limit">El coeficiente SD se ha limitado a 524288. Compruebe la configuración de los inyectores.</string>
+    <string name="inj_maf_limit">El coeficiente MAF se ha limitado a 412800. Compruebe la configuración de los inyectores.</string>
     <string name="injctr_par_primary_fuel_title">Combustible principal</string>
     <string name="injctr_par_inj_config_throttlebody">Monopunto</string>
     <string name="injctr_par_inj_config_simultaneous">Simultánea</string>

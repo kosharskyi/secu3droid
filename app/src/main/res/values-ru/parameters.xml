@@ -237,6 +237,9 @@
     <string name="injctr_par_inj_pw_dec_speed_title">Макс. скорость уменьшения длительности впрыска</string>
     <string name="injctr_par_inj_pw_inc_speed_title">Макс. скорость увеличения длительности впрыска</string>
     <string name="injctr_par_inj_timing_specifies">Точка отсчёта фазы впрыска</string>
+    <string name="inj_invalid_calculation">Проверьте число цилиндров, объём двигателя, производительность форсунок, конфигурацию и число впрысков за цикл. Изменение отклонено.</string>
+    <string name="inj_sd_limit">Коэффициент SD ограничен до 524288. Проверьте настройки форсунок.</string>
+    <string name="inj_maf_limit">Коэффициент MAF ограничен до 412800. Проверьте настройки форсунок.</string>
     <string name="injctr_par_primary_fuel_title">Основное топливо</string>
     <string name="injctr_par_inj_config_throttlebody">Моновпрыск</string>
     <string name="injctr_par_inj_config_simultaneous">Одновременный</string>

@@ -326,7 +326,7 @@ internal fun ParameterPageContent(
                     } else if (number.integer) intEdit(number.title, number.value(current).roundToInt(), number.step.toInt(), number.max.toInt(), number.min.toInt()) { viewModel.editFuelInjection(number, it.toFloat()) }
                     else floatEdit(number.title, number.value(current), number.step, number.max, number.min, number.precision) { viewModel.editFuelInjection(number, it) }
                 }
-            }, viewModel::changeFuelInjectionConfig, viewModel::changeFuelInjectionPulses, viewModel::changeFuelInjectionAngleSpec, viewModel::changeFuelInjectionFlag, capabilities, injectionTimingMode)
+            }, viewModel::changeFuelInjectionConfig, viewModel::changeFuelInjectionPulses, viewModel::changeFuelInjectionAngleSpec, viewModel::changeFuelInjectionFlag, capabilities, injectionTimingMode, viewModel.fuelInjectionControl::dismissWarning)
         }
         ParameterPage.LAMBDA_CONTROL -> {
             val values by viewModel.lambdaControl.values.collectAsStateWithLifecycle()

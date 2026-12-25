@@ -37,3 +37,11 @@ The Android switch treats every nonzero GD_MAXFREQINIT byte as enabled. Preserve
 ## DBW availability in FLASH uses the Manager default
 
 The image has no electronic throttle option bit. Allow editing on non-SECU3T builds without the live probe. ETC_IDLEADD_MAX is a signed little-endian word. The following word belongs to an unrelated regulator.
+
+## Restoring the last injector input can happen on a different page
+
+Compare encoded inputs against the saved image. MAFLOAD depends on per-cylinder displacement and CKPS cylinders. SD additionally depends on the corresponding flow and configuration byte. The per-bank MAF constant is independent of displacement. CKPS edits alone preserve the current constants, but undoing a cylinder edit may restore the exact saved words once all relevant inputs match, even when the last edit happened in Functions. Ignore the calculation packet’s stale synthetic-load value on a later unrelated edit.
+
+## FLASH injection minimum widths occupy distinct bytes
+
+Bank zero occupies the low byte of the shared pulse-width model. Treat both FLASH fields separately. The signed timing words have 1/16-degree resolution and speed words use signed 3.2 µs counts. Timing map references and map display conventions have no effect on stored fractional words unless the corresponding value is explicitly changed.

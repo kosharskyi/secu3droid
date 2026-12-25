@@ -33,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.secu3.android.models.packets.out.params.InjctrParPacket
+import org.secu3.android.models.packets.base.protocolRoundToInt
 import javax.inject.Inject
 import org.secu3.android.utils.prefs.FuelDensities
 import org.secu3.android.utils.prefs.ParameterSettingsPrefs
@@ -51,6 +52,8 @@ data class FuelBankValues(
     val pulseOptions: List<Int>,
 )
 
+enum class InjectionWarning { INVALID_INPUT, SD_LIMIT, MAF_LIMIT, BOTH_LIMITS }
+
 data class FuelInjectionValues(
     val engineDisplacement: Float,
     val banks: List<FuelBankValues>,
@@ -63,6 +66,7 @@ data class FuelInjectionValues(
     val decreaseRate: Float,
     val increaseRate: Float,
     val canEditDerivedConstants: Boolean = true,
+    val warning: InjectionWarning? = null,
 )
 
 /** Owns Fuel Injection edits and guards derived calculations at admission. */
@@ -79,6 +83,7 @@ class FuelInjectionControl internal constructor(
     val values: StateFlow<FuelInjectionValues?> = mutableValues.asStateFlow()
 
     private var packet: InjctrParPacket? = null
+    private var warning: InjectionWarning? = null
     private var settingsJob: Job? = null
 
     fun start(scope: CoroutineScope) {
@@ -91,34 +96,41 @@ class FuelInjectionControl internal constructor(
         mutableValues.value = null
     }
 
+    fun dismissWarning() {
+        warning = null
+        publishValues()
+    }
+
     fun receive(received: InjctrParPacket) {
+        warning = null
         packet = received
         publishValues()
     }
 
     fun editEngineDisplacement(value: Float): Boolean {
         if (!canControl() || !value.isFinite()) return false
+        if (source.ecu == null && value !in ENGINE_DISPLACEMENT_MIN..ENGINE_DISPLACEMENT_MAX) return false
         val current = packet ?: return false
         val density = densities.value ?: return false
         if (current.ckpsEngineCyl <= 0 || value <= 0f) return false
         val oldCalculation = current.snapshotCalculation()
         current.engineDisp = value
-        current.recalculateDerivedConstants(density.primary, density.secondary)
-        return sendDerived(current, oldCalculation)
+        return sendDerived(current, oldCalculation, density)
     }
 
     fun editFlow(bank: Int, value: Float): Boolean {
         if (!canControl() || bank !in 0..1 || !value.isFinite()) return false
+        if (source.ecu == null && value !in FLOW_MIN..FLOW_MAX) return false
         val current = packet ?: return false
         val density = densities.value ?: return false
         val oldCalculation = current.snapshotCalculation()
         current.flowRate[bank] = value
-        current.recalculateDerivedConstants(density.primary, density.secondary)
-        return sendDerived(current, oldCalculation)
+        return sendDerived(current, oldCalculation, density, bank, flowChanged = true)
     }
 
     fun editTiming(bank: Int, value: Float): Boolean {
         if (!canControl() || bank !in 0..1 || !value.isFinite()) return false
+        if (source.ecu == null && value !in -2048f..2047.9375f) return false
         val current = packet ?: return false
         if (if (bank == 0) current.useTimingMap else current.useTimingMapG) return false
         current.timing[bank] = value
@@ -127,6 +139,7 @@ class FuelInjectionControl internal constructor(
 
     fun editCrankingTiming(bank: Int, value: Float): Boolean {
         if (!canControl() || bank !in 0..1 || !value.isFinite()) return false
+        if (source.ecu == null && value !in -2048f..2047.9375f) return false
         val current = packet ?: return false
         current.timingCrk[bank] = value
         return sendOrdinary(current)
@@ -134,6 +147,7 @@ class FuelInjectionControl internal constructor(
 
     fun editMinimumPulseWidth(bank: Int, value: Float): Boolean {
         if (!canControl() || bank !in 0..1 || !value.isFinite()) return false
+        if (source.ecu == null && value !in MINIMUM_PULSE_WIDTH_MIN..MINIMUM_PULSE_WIDTH_MAX) return false
         val current = packet ?: return false
         if (bank == 0) current.minPw0 = value else current.minPw1 = value
         return sendOrdinary(current)
@@ -141,6 +155,7 @@ class FuelInjectionControl internal constructor(
 
     fun editMaximumPulseWidth(bank: Int, value: Float): Boolean {
         if (!canControl() || bank !in 0..1 || !value.isFinite()) return false
+        if (source.ecu == null && value !in MAXIMUM_PULSE_WIDTH_MIN..MAXIMUM_PULSE_WIDTH_MAX) return false
         val current = packet ?: return false
         current.injMaxPw[bank] = value
         return sendOrdinary(current)
@@ -148,6 +163,7 @@ class FuelInjectionControl internal constructor(
 
     fun editPulsesPerLiter(value: Float): Boolean {
         if (!canControl() || !value.isFinite()) return false
+        if (source.ecu == null && value !in PULSES_PER_LITER_MIN..PULSES_PER_LITER_MAX) return false
         val current = packet ?: return false
         current.fffConst = value
         return sendOrdinary(current)
@@ -155,6 +171,7 @@ class FuelInjectionControl internal constructor(
 
     fun editDecreaseRate(value: Float): Boolean {
         if (!canControl() || !value.isFinite()) return false
+        if (source.ecu == null && value !in RATE_MIN..RATE_MAX) return false
         val current = packet ?: return false
         current.injPwDecSpeed = value
         return sendOrdinary(current)
@@ -162,6 +179,7 @@ class FuelInjectionControl internal constructor(
 
     fun editIncreaseRate(value: Float): Boolean {
         if (!canControl() || !value.isFinite()) return false
+        if (source.ecu == null && value !in RATE_MIN..RATE_MAX) return false
         val current = packet ?: return false
         current.injPwIncSpeed = value
         return sendOrdinary(current)
@@ -172,10 +190,11 @@ class FuelInjectionControl internal constructor(
         val current = packet ?: return false
         val density = densities.value ?: return false
         if (config !in current.validConfigurations()) return false
-        val pulseChoices = current.validPulses(config)
+        val pulseChoices = current.allowedPulses(config)
         if (pulseChoices.isEmpty()) return false
         val oldPulses = if (bank == 0) current.config0Pulses else current.config1Pulses
-        val nextPulses = oldPulses.takeIf(pulseChoices::contains) ?: pulseChoices.first()
+        val nextPulses = oldPulses.takeIf(pulseChoices::contains)
+            ?: pulseChoices[if (source.ecu == null) pulseChoices.size / 2 else 0]
         val oldCalculation = current.snapshotCalculation()
         if (bank == 0) {
             current.config0Pulses = nextPulses
@@ -184,8 +203,7 @@ class FuelInjectionControl internal constructor(
             current.config1Pulses = nextPulses
             current.config1 = config
         }
-        current.recalculateBankConstants(bank, density.forBank(bank))
-        return sendDerived(current, oldCalculation)
+        return sendDerived(current, oldCalculation, density, bank)
     }
 
     fun changePulses(bank: Int, pulses: Int): Boolean {
@@ -193,11 +211,10 @@ class FuelInjectionControl internal constructor(
         val current = packet ?: return false
         val density = densities.value ?: return false
         val config = if (bank == 0) current.config0 else current.config1
-        if (pulses !in current.validPulses(config)) return false
+        if (pulses !in current.allowedPulses(config)) return false
         val oldCalculation = current.snapshotCalculation()
         if (bank == 0) current.config0Pulses = pulses else current.config1Pulses = pulses
-        current.recalculateBankConstants(bank, density.forBank(bank))
-        return sendDerived(current, oldCalculation)
+        return sendDerived(current, oldCalculation, density, bank)
     }
 
     fun changeAngleSpec(bank: Int, value: Int): Boolean {
@@ -256,7 +273,27 @@ class FuelInjectionControl internal constructor(
         return source.write(current)
     }
 
-    private fun sendDerived(current: InjctrParPacket, old: InjctrParPacket.CalculationSnapshot): Boolean {
+    private fun InjctrParPacket.supportedCylinders() = source.ecu != null || ckpsEngineCyl in 1..6 || ckpsEngineCyl == 8
+
+    private fun InjctrParPacket.allowedPulses(config: Int): List<Int> =
+        if (supportedCylinders()) validPulses(config) else emptyList()
+
+    private fun sendDerived(
+        current: InjctrParPacket,
+        old: InjctrParPacket.CalculationSnapshot,
+        density: FuelDensities,
+        bank: Int? = null,
+        flowChanged: Boolean = false,
+    ): Boolean {
+        if (source.ecu != null) {
+            if (bank == null || flowChanged) current.recalculateDerivedConstants(density.primary, density.secondary)
+            else current.recalculateBankConstants(bank, density.forBank(bank))
+        } else if (!calculateFlash(current, density, bank)) {
+            current.restoreCalculation(old)
+            warning = InjectionWarning.INVALID_INPUT
+            publishValues()
+            return false
+        }
         if (!source.write(current)) {
             current.restoreCalculation(old)
             return false
@@ -265,8 +302,39 @@ class FuelInjectionControl internal constructor(
         return true
     }
 
+    private fun calculateFlash(current: InjctrParPacket, density: FuelDensities, bank: Int?): Boolean {
+        if (!current.supportedCylinders() || !current.cylDisp.isFinite() ||
+            current.cylDisp <= 0f || (current.cylDisp * 16384f).protocolRoundToInt() !in 1..65535
+        ) return false
+        var sdLimited = false
+        var mafLimited = false
+        repeat(2) { index ->
+            if (bank != null && index != bank) return@repeat
+            val flow = current.flowRate[index]
+            if (!flow.isFinite() || (flow * 64f).protocolRoundToInt() !in 1..65535) return false
+            val pulses = current.config[index] and 15
+            val constants = current.bankConstants(index, pulses, density.forBank(index)) ?: return false
+            if (!constants.sd.isFinite() || !constants.maf.isFinite()) return false
+            sdLimited = sdLimited || constants.sd > InjctrParPacket.SD_LIMIT
+            current.sdIglConst[index] = constants.sd.coerceAtMost(InjctrParPacket.SD_LIMIT.toFloat()).protocolRoundToInt()
+            if (bank != null) {
+                mafLimited = constants.maf > InjctrParPacket.MAF_LIMIT
+                current.injMafConst[index] = constants.maf.coerceAtMost(InjctrParPacket.MAF_LIMIT.toFloat()).protocolRoundToInt()
+            }
+        }
+        if (bank == null) current.mafloadConst = current.calculateMafLoad().toFloat().protocolRoundToInt()
+        warning = when {
+            sdLimited && mafLimited -> InjectionWarning.BOTH_LIMITS
+            sdLimited -> InjectionWarning.SD_LIMIT
+            mafLimited -> InjectionWarning.MAF_LIMIT
+            else -> null
+        }
+        return true
+    }
+
     private fun publishValues() {
         val current = packet ?: return
+        val canCalculate = current.supportedCylinders()
         mutableValues.value = FuelInjectionValues(
             engineDisplacement = current.engineDisp,
             banks = (0..1).map { bank ->
@@ -281,8 +349,8 @@ class FuelInjectionControl internal constructor(
                     angleSpec = if (bank == 0) current.angleSpec0 else current.angleSpec1,
                     minPw = if (bank == 0) current.minPw0 else current.minPw1,
                     maxPw = current.injMaxPw[bank],
-                    configOptions = current.validConfigurations(),
-                    pulseOptions = current.validPulses(config),
+                    configOptions = if (canCalculate) current.validConfigurations() else emptyList(),
+                    pulseOptions = current.allowedPulses(config),
                 )
             },
             pulsesPerLiter = current.fffConst,
@@ -293,7 +361,8 @@ class FuelInjectionControl internal constructor(
             fullSequentialAfterStart = current.fullSequentialAfterStart,
             decreaseRate = current.injPwDecSpeed,
             increaseRate = current.injPwIncSpeed,
-            canEditDerivedConstants = densities.value != null,
+            canEditDerivedConstants = densities.value != null && canCalculate,
+            warning = warning,
         )
     }
 

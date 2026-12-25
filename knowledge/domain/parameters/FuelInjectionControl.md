@@ -13,3 +13,11 @@ Use `InjctrParPacket.validConfigurations()` and `validPulses(config)` for choice
 ## Fuel-derived injector constants wait for a successful density read
 
 `FuelInjectionControl` reads the current atomic density pair from `ParameterSettingsPrefs` at command admission. Engine displacement, injector flow, configuration, and squirts edits are unavailable until the first successful read. Displacement or flow recalculates both banks; configuration or squirts recalculates only its selected bank. If the source refuses a change, restore its changed inputs and derived constants so a later unrelated edit cannot send an unadmitted calculation.
+
+## FLASH and live injector calculations use different rounding and admission
+
+The ECU control keeps wire truncation and its existing calculation scope. FLASH compares the raw Float against the SD and MAF limits before rounding, and reports any limit it applies. A changed bank depends on its own current fuel density. A displacement edit needs both valid banks for SD and updates the shared synthetic-load constant. A rejected edit restores all inputs and constants from the same snapshot.
+
+## Use the desktop pulse list before assigning a new bank configuration
+
+When FLASH changes a configuration, retain the previous pulse count if allowed, otherwise use the middle entry of the new list. Manager has no seven-cylinder pulse list, including for full sequential. Leave loaded codes visible and permit unrelated fields, while blocking unsupported dependent calculations.
