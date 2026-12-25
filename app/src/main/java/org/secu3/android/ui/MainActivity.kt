@@ -238,14 +238,15 @@ class MainActivity : ComponentActivity() {
         val controller = rootNavController ?: return
         val destination = controller.currentDestination ?: return
         val request = viewModel.pendingNavigation.value ?: return
-        if (firmwareSession.restoreTools && destination.route == FIRMWARE_TOOLS_ROUTE) {
+        val offlineFirmware = destination.route == FIRMWARE_TOOLS_ROUTE || destination.route == FIRMWARE_EDITOR_ROUTE
+        if (firmwareSession.restoreTools && offlineFirmware) {
             viewModel.completeNavigation(request)
             return
         }
         if (!request.userInitiated && dashboardMode && isDashboardRoute(destination.route)) return
         viewModel.completeNavigation(request)
         if (request.automaticHomeOnlyFromStart && destination.route != START_ROUTE) return
-        if (!request.userInitiated && request.route == START_ROUTE && destination.route == FIRMWARE_TOOLS_ROUTE) return
+        if (!request.userInitiated && request.route == START_ROUTE && offlineFirmware) return
         val route = request.route
         if (destination.route == route) return
         when (route) {

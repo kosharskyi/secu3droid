@@ -166,6 +166,12 @@ class PacketTest {
     }
 
     @Test
+    fun firmwareOddFireUsesOnlyBitTwo() {
+        assertTrue(FirmwareInfoPacket(options = 4).isOddFireEnabled)
+        assertFalse(FirmwareInfoPacket(options = 4.inv()).isOddFireEnabled)
+    }
+
+    @Test
     fun rawPacket_parsesFirmwareSignatureOptionsAndVersionAtProtocolOffsets() {
         val signature = "SECU-3 firmware v5.0. Build [Aug 17 2026 19:55:3".padEnd(52, 'Q').take(52)
         val signatureBytes = signature.map { it.code }.toIntArray()

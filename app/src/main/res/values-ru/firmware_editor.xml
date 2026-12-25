@@ -1,0 +1,12 @@
+<resources>
+    <string name="firmware_editor">Редактор прошивки</string>
+    <string name="editor_save_as">Сохранить как…</string>
+    <string name="editor_saved">Прошивка сохранена</string>
+    <string name="editor_unsaved">Сохранить изменения в файле %1$s?</string>
+    <string name="editor_save_failed">Не удалось сохранить прошивку. Образ остаётся открытым.</string>
+    <string name="editor_conflict">Образ прошивки изменился или занят. Повторите попытку.</string>
+    <string name="editor_copy_only">Неподдерживаемая структура или прошивка старше 5.0. Можно сохранить только копию с исходными данными.</string>
+    <string name="editor_crc_mismatch">CRC не совпадают</string>
+    <string name="editor_structure">Структура данных %1$s</string>
+    <string name="editor_io">Структура входов и выходов %1$s</string>
+</resources>

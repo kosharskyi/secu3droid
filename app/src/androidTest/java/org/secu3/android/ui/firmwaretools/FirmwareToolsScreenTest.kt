@@ -494,6 +494,13 @@ class FirmwareToolsScreenTest {
         for (size in listOf(DpSize(360.dp, 800.dp), DpSize(800.dp, 360.dp),
             DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
             compose.runOnIdle { window = size; state = FirmwareToolsState() }
+            val editor = compose.onNodeWithText(context.getString(R.string.firmware_editor))
+            editor.performScrollTo().assertIsEnabled()
+            compose.runOnIdle { state = state.copy(busy = true) }
+            editor.assertIsNotEnabled()
+            compose.runOnIdle { state = state.copy(busy = false, loading = true) }
+            editor.assertIsNotEnabled()
+            compose.runOnIdle { state = FirmwareToolsState() }
             val read = compose.onNodeWithText(context.getString(R.string.firmware_read, "FLASH"))
             compose.onNodeWithText(context.getString(R.string.firmware_usb_absent)).performScrollTo().assertIsDisplayed()
             read.assertIsNotEnabled()
@@ -524,6 +531,7 @@ class FirmwareToolsScreenTest {
                 state = state.copy(file = state.file?.copy(storedCrc = 0xEA01))
             }
             compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).performScrollTo().assertIsDisplayed()
+            editor.performScrollTo().assertIsEnabled()
             compose.onNodeWithText(context.getString(R.string.firmware_write)).performScrollTo().assertIsNotEnabled()
             compose.onNodeWithContentDescription(context.getString(R.string.firmware_file_actions)).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.firmware_clear_file)).performClick()

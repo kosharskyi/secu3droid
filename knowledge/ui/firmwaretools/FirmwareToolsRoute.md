@@ -45,3 +45,7 @@ The system document result supplies only a URI. Capture the memory and format be
 ## Bind the write target before launching OpenDocument
 
 The returned URI carries no memory identity. Consume it only in the pending picker session, even after rotation. Switching targets invalidates the previous selection and any in-flight file read. Restore a retained target from the selected snapshot when tools reopen during a transfer. Keep the FLASH calibration preference in the session for restoration but only apply it to a confirmed FLASH request.
+
+## Editor entry keeps the USB selection alive
+
+Calling canLeave would clear the selected file, the calibration choice and any unsaved dump. Check the current transfer again on tap because an admitted operation can precede the next Compose frame. The offline editor needs no adapter and has its own document picker and format selection.

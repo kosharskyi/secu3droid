@@ -58,6 +58,7 @@ internal data class FirmwareToolsState(
     val writeConfirmation: String? = null,
 ) {
     val fileName get() = file?.name ?: eepromName
+    val canOpenEditor get() = !busy && !loading && writeConfirmation == null && transfer !is FirmwareTransferState.Active
     val canOperate: Boolean get() = usbDeviceCount == 1 && !busy && !loading && transfer !is FirmwareTransferState.SaveFailed
     val mode get() = if (manual) BootLoaderStartMode.Manual else BootLoaderStartMode.Software
 }
@@ -244,6 +245,8 @@ internal class FirmwareToolsViewModel @Inject constructor(
         mutableState.value = if (writing) mutableState.value.copy(busy = false, error = error, readError = null, writeConfirmation = null)
             else mutableState.value.copy(busy = false, readError = error)
     }
+
+    fun canOpenEditor(): Boolean = state.value.canOpenEditor && transfer.value !is FirmwareTransferState.Active
 
     fun canLeave(): Boolean {
         if (transfer.value is FirmwareTransferState.Active) return false

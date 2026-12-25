@@ -105,6 +105,7 @@ import org.secu3.android.ui.diagnostics.DiagnosticsViewModel
 import org.secu3.android.ui.diagnostics.DiagnosticAdditionalDialogContent
 
 internal const val FIRMWARE_TOOLS_ROUTE = "firmware-tools"
+internal const val FIRMWARE_EDITOR_ROUTE = "firmware-editor"
 internal const val START_ROUTE = "start"
 internal const val APP_UPDATE_ROUTE = "app_update"
 internal const val HOME_ROUTE = "home"
@@ -199,6 +200,7 @@ internal fun RootNavigation(activity: MainActivity) {
         val entryId = currentEntry?.id
         val screen = when (route) {
             FIRMWARE_TOOLS_ROUTE -> "firmware_tools"
+            FIRMWARE_EDITOR_ROUTE -> "firmware_editor"
             START_ROUTE -> "start"
             APP_UPDATE_ROUTE -> "app_update"
             HOME_ROUTE -> "home"
@@ -255,7 +257,18 @@ internal fun RootNavigation(activity: MainActivity) {
                 }
             }
             composable(FIRMWARE_TOOLS_ROUTE) { entry ->
-                org.secu3.android.ui.firmwaretools.FirmwareToolsRoute(entry, activity, onBack = { activity.openStart() })
+                org.secu3.android.ui.firmwaretools.FirmwareToolsRoute(
+                    entry, activity,
+                    onBack = { if (navController.currentBackStackEntry === entry) activity.openStart() },
+                    onEditor = {
+                        if (navController.currentBackStackEntry === entry) navController.navigate(FIRMWARE_EDITOR_ROUTE)
+                    },
+                )
+            }
+            composable(FIRMWARE_EDITOR_ROUTE) { entry ->
+                org.secu3.android.ui.firmwareeditor.FirmwareEditorRoute(entry, activity) {
+                    if (navController.currentBackStackEntry === entry) navController.popBackStack()
+                }
             }
             composable(HOME_ROUTE) { entry ->
                 HomeRoute(

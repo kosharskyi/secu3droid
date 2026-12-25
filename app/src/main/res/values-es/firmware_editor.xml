@@ -1,0 +1,12 @@
+<resources>
+    <string name="firmware_editor">Editor de firmware</string>
+    <string name="editor_save_as">Guardar como…</string>
+    <string name="editor_saved">Firmware guardado</string>
+    <string name="editor_unsaved">¿Guardar los cambios en %1$s?</string>
+    <string name="editor_save_failed">No se pudo guardar el firmware. La imagen sigue abierta.</string>
+    <string name="editor_conflict">La imagen de firmware ha cambiado o está en uso. Inténtalo de nuevo.</string>
+    <string name="editor_copy_only">Estructura no compatible o firmware anterior a 5.0. Solo se puede guardar una copia con los datos originales.</string>
+    <string name="editor_crc_mismatch">El CRC no coincide</string>
+    <string name="editor_structure">Estructura de datos %1$s</string>
+    <string name="editor_io">Estructura de E/S %1$s</string>
+</resources>

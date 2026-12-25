@@ -1,0 +1,12 @@
+<resources>
+    <string name="firmware_editor">Firmware editor</string>
+    <string name="editor_save_as">Save as…</string>
+    <string name="editor_saved">Firmware saved</string>
+    <string name="editor_unsaved">Save changes to %1$s?</string>
+    <string name="editor_save_failed">Could not save the firmware. The image is still open.</string>
+    <string name="editor_conflict">The firmware image changed or is busy. Try again.</string>
+    <string name="editor_copy_only">Unsupported layout or firmware older than 5.0. You can only save a copy with the original data.</string>
+    <string name="editor_crc_mismatch">CRC mismatch</string>
+    <string name="editor_structure">Data structure %1$s</string>
+    <string name="editor_io">I/O layout %1$s</string>
+</resources>

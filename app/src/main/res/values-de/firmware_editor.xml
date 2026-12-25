@@ -1,0 +1,12 @@
+<resources>
+    <string name="firmware_editor">Firmware-Editor</string>
+    <string name="editor_save_as">Speichern unter…</string>
+    <string name="editor_saved">Firmware gespeichert</string>
+    <string name="editor_unsaved">Änderungen an %1$s speichern?</string>
+    <string name="editor_save_failed">Die Firmware konnte nicht gespeichert werden. Das Abbild bleibt geöffnet.</string>
+    <string name="editor_conflict">Das Firmware-Abbild wurde geändert oder ist in Verwendung. Bitte erneut versuchen.</string>
+    <string name="editor_copy_only">Unbekannte Struktur oder Firmware vor Version 5.0. Nur eine Kopie mit den Originaldaten kann gespeichert werden.</string>
+    <string name="editor_crc_mismatch">CRC stimmt nicht überein</string>
+    <string name="editor_structure">Datenstruktur %1$s</string>
+    <string name="editor_io">E/A-Struktur %1$s</string>
+</resources>

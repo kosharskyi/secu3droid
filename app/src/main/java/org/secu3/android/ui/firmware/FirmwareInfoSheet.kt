@@ -51,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -137,7 +138,7 @@ private fun FirmwareSheet(onDismiss: () -> Unit, content: @Composable () -> Unit
 }
 
 @Composable
-private fun FirmwareCapabilities(firmware: FirmwareInfoPacket) {
+internal fun FirmwareCapabilities(firmware: FirmwareInfoPacket, editor: Boolean = false) {
     Text(
         text = firmware.tag.ifBlank { stringResource(R.string.firmware_unknown_value) },
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -147,40 +148,45 @@ private fun FirmwareCapabilities(firmware: FirmwareInfoPacket) {
 
     Spacer(modifier = Modifier.height(22.dp))
 
-    val capabilities = with(firmware) {
-        listOf(
-            FirmwareCapability("OBD_SUPPORT", isObdSupported),
-            FirmwareCapability("ATMEGA1284", isATMEGA1284),
-            FirmwareCapability("SPLIT_ANGLE", isSplitAngle),
-            FirmwareCapability("TPIC8101", isTPIC8101),
-            FirmwareCapability("CAM_SYNC", isCamSyncSupported),
-            FirmwareCapability("DWELL_CONTROL", isDwellControlSupported),
-            FirmwareCapability("COOLINGFAN_PWM", isCoolingFanPwmEnabled),
-            FirmwareCapability("REALTIME_TABLES", isRealTimeTablesEnabled),
-            FirmwareCapability("ICCAVR_COMPILER", isIccAvrCompiler),
-            FirmwareCapability("AVRGCC_COMPILER", isAvrGccCompiler),
-            FirmwareCapability("DEBUG_VARIABLES", isDebugVariablesEnabled),
-            FirmwareCapability("PHASE_SENSOR", isPhaseSensorEnabled),
-            FirmwareCapability("PHASED_IGNITION", isPhasedIgnitionEnabled),
-            FirmwareCapability("FUEL_PUMP", isFuelPumpEnabled),
-            FirmwareCapability("THERMISTOR_CS", isThermistorCsEnabled),
-            FirmwareCapability("SECU3T_COMPAT", isSecu3T),
-            FirmwareCapability("DIAGNOSTICS", isDiagnosticsEnabled),
-            FirmwareCapability("HALL_OUTPUT", isHallOutputEnabled),
-            FirmwareCapability("REV9_BOARD", isRev9Board),
-            FirmwareCapability("STROBOSCOPE", isStroboscopeEnabled),
-            FirmwareCapability("SM_CONTROL", isSmControlEnabled),
-            FirmwareCapability("HALL_SYNC", isHallSyncEnabled),
-            FirmwareCapability("CKPS_2CHIGN", isCkps2ChignEnabled),
-            FirmwareCapability("FUEL_INJECTION", isFuelInjectEnabled),
-            FirmwareCapability("GAS_DOSE", isGdControlEnabled),
-            FirmwareCapability("CARB_AFR", isCarbAfrEnabled),
-            FirmwareCapability("CKPS_NPLUS1", isCkpsNplus1Enabled),
-        )
+    val capabilities = remember(firmware.options, editor) {
+        with(firmware) {
+            listOfNotNull(
+                FirmwareCapability("OBD_SUPPORT", isObdSupported),
+                FirmwareCapability("ATMEGA1284", isATMEGA1284),
+                if (editor) FirmwareCapability("ODDFIRE_ALGO", isOddFireEnabled) else null,
+                FirmwareCapability("SPLIT_ANGLE", isSplitAngle),
+                FirmwareCapability("TPIC8101", isTPIC8101),
+                FirmwareCapability("CAM_SYNC", isCamSyncSupported),
+                FirmwareCapability("DWELL_CONTROL", isDwellControlSupported),
+                FirmwareCapability("COOLINGFAN_PWM", isCoolingFanPwmEnabled),
+                FirmwareCapability("REALTIME_TABLES", isRealTimeTablesEnabled),
+                FirmwareCapability("ICCAVR_COMPILER", isIccAvrCompiler),
+                FirmwareCapability("AVRGCC_COMPILER", isAvrGccCompiler),
+                FirmwareCapability("DEBUG_VARIABLES", isDebugVariablesEnabled),
+                FirmwareCapability("PHASE_SENSOR", isPhaseSensorEnabled),
+                FirmwareCapability("PHASED_IGNITION", isPhasedIgnitionEnabled),
+                FirmwareCapability("FUEL_PUMP", isFuelPumpEnabled),
+                FirmwareCapability("THERMISTOR_CS", isThermistorCsEnabled),
+                FirmwareCapability("SECU3T_COMPAT", isSecu3T),
+                FirmwareCapability("DIAGNOSTICS", isDiagnosticsEnabled),
+                FirmwareCapability("HALL_OUTPUT", isHallOutputEnabled),
+                FirmwareCapability("REV9_BOARD", isRev9Board),
+                FirmwareCapability("STROBOSCOPE", isStroboscopeEnabled),
+                FirmwareCapability("SM_CONTROL", isSmControlEnabled),
+                FirmwareCapability("HALL_SYNC", isHallSyncEnabled),
+                FirmwareCapability("CKPS_2CHIGN", isCkps2ChignEnabled),
+                FirmwareCapability("FUEL_INJECTION", isFuelInjectEnabled),
+                FirmwareCapability("GAS_DOSE", isGdControlEnabled),
+                FirmwareCapability("CARB_AFR", isCarbAfrEnabled),
+                FirmwareCapability("CKPS_NPLUS1", isCkpsNplus1Enabled),
+            )
+        }
     }
+    val enabled = capabilities.filter { it.enabled }
+    val title = stringResource(R.string.firmware_enabled_capabilities)
     CapabilitySection(
-        title = stringResource(R.string.firmware_enabled_capabilities),
-        capabilities = capabilities.filter { it.enabled },
+        title = if (editor) "$title (${enabled.size})" else title,
+        capabilities = enabled,
         enabled = true,
     )
 

@@ -78,7 +78,7 @@ import org.secu3.android.ui.firmware.FirmwareFileInfoSheet
 import org.secu3.android.ui.firmware.FirmwareOverlay
 
 @Composable
-internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity, onBack: () -> Unit) {
+internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity, onBack: () -> Unit, onEditor: () -> Unit) {
     val vm: FirmwareToolsViewModel = viewModel(
         viewModelStoreOwner = entry,
         factory = activity.defaultViewModelProviderFactory,
@@ -92,7 +92,7 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
         vm.setVisible(true)
         onPauseOrDispose { vm.setVisible(false) }
     }
-    val back = { if (vm.canLeave()) onBack() }
+    val back = { if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && vm.canLeave()) onBack() }
     BackHandler(onBack = back)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         vm.selectionResult(uri)
@@ -175,31 +175,41 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
         onInfo = { vm.beginInfo()?.let(::requestPermission) },
         onPreserveCalibrations = vm::setPreserveCalibrations,
         onWrite = vm::beginWrite,
+        onEditor = {
+            if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && vm.canOpenEditor()) onEditor()
+        },
         onWriteAnswer = { token, confirmed -> vm.answerWrite(token, confirmed)?.let(::requestPermission) })
     if (choosing) {
-        AlertDialog(onDismissRequest = { choosing = false },
-            title = { Text(stringResource(R.string.firmware_export_format)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
-                    FirmwareExportFormat.entries.forEach { item ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
-                                selected = format == item, role = Role.RadioButton, onClick = { format = item },
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = format == item, onClick = null)
-                            Text(item.extension.uppercase(), Modifier.padding(start = 12.dp))
-                        }
+        FirmwareFormatDialog(format, onFormat = { format = it }, onDismiss = { choosing = false }) {
+            choosing = false
+            pickDestination(FirmwareMemory.Flash, format, retry)
+        }
+    }
+}
+
+@Composable
+internal fun FirmwareFormatDialog(
+    format: FirmwareExportFormat, onFormat: (FirmwareExportFormat) -> Unit, onDismiss: () -> Unit, onConfirm: () -> Unit,
+) {
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.firmware_export_format)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                FirmwareExportFormat.entries.forEach { item ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                            selected = format == item, role = Role.RadioButton, onClick = { onFormat(item) },
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = format == item, onClick = null)
+                        Text(item.extension.uppercase(), Modifier.padding(start = 12.dp))
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = {
-                choosing = false
-                pickDestination(FirmwareMemory.Flash, format, retry)
-            }) { Text(stringResource(R.string.firmware_destination)) } },
-            dismissButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(android.R.string.cancel)) } })
-    }
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.firmware_destination)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -211,6 +221,7 @@ internal fun FirmwareToolsScreen(
     onPreserveCalibrations: (Boolean) -> Unit = {},
     onWriteMemory: (FirmwareMemory) -> Unit = {},
     onWriteAnswer: (String, Boolean) -> Unit = { _, _ -> },
+    onEditor: () -> Unit = {},
 ) {
     var showDetails by rememberSaveable(state.writeMemory) { mutableStateOf(false) }
     val file = state.file
@@ -239,6 +250,14 @@ internal fun FirmwareToolsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 FirmwareResult(state, onRetry)
+                FilledTonalButton(
+                    onClick = onEditor, enabled = state.canOpenEditor,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.firmware_editor))
+                }
                 if (wide) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {

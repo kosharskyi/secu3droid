@@ -70,6 +70,10 @@ A system overlay can pause the Activity during screen capture. Collect at STARTE
 
 Choose firmware tools as the initial destination of a new task when a transfer or its result survives, including when dashboard mode is enabled. Composing Start or Dashboard even briefly can start automatic USB admission. Back after completion must reach Start even if the tools entry has no predecessor.
 
+## Keep firmware tools under a separate editor entry
+
+The retained tools entry owns its own selection and USB state. Opening the editor must push exactly one destination even on repeated taps. Pop back to that entry on exit, including when tools started as the root after a service notification.
+
 ## Only the live dashboard in dashboard mode can show an automatic trip summary
 
 Opening the same route from Home with dashboard mode off must not activate the stored summary choice. Keep the live subscription running under the summary so the first packet can dismiss it. The summary uses the existing window policy even when an adapter remains Connected without sending packets.

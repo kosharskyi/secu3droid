@@ -2,9 +2,9 @@
 
 The tag is the fixed-width 52-byte signature in FWINFO and can contain build suffixes that distinguish firmware releases. The sheet already scrolls, so do not cap the tag's line count or ellipsize its trailing bytes.
 
-## The firmware sheet preserves its capability subset
+## The editor adds one flag to the existing sheet subset
 
-The sheet displays 27 supported flags in its existing order. The FWINFO options word also includes reserved and obsolete bits; do not add those to the display merely because they appear in the protocol model.
+The ECU and transfer sheets display their existing 27 flags. The editor includes ODDFIRE_ALGO after ATMEGA1284 and counts just the displayed enabled flags. A population count of FWINFO options would also include legacy and reserved bits. Key the list by the option word and the presentation so switching images or views cannot retain stale chips.
 
 ## Keep the sheet's width cap on the touch panel too
 

@@ -43,6 +43,9 @@ data class FirmwareInfoPacket(
     val isATMEGA1284: Boolean
         get() = options.getBitValue(COPT_ATMEGA1284) > 0
 
+    val isOddFireEnabled: Boolean
+        get() = options.getBitValue(COPT_ODDFIRE_ALGO) > 0
+
     val isSplitAngle: Boolean
         get() = options.getBitValue(COPT_SPLIT_ANGLE) > 0
 

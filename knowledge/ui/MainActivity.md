@@ -13,3 +13,7 @@ The exported Activity accepts the notification action as a cold-start route hint
 ## External power counts even when the battery is full
 
 Use EXTRA_PLUGGED from the sticky ACTION_BATTERY_CHANGED broadcast so a charger already attached at startup or while stopped counts even at 100%. Only Connected independently keeps the screen on. USB attachment, waiting for ECU confirmation and transport retries do not qualify. The background work preference is independent of this window flag.
+
+## Automatic Start requests must leave the editor on screen
+
+An offline disconnect can be delivered on return from the system picker. Apply the firmware tools exemption to its editor as well. Popping to Start would destroy the only copy of unsaved edits before the document result reaches the editor.
