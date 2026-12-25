@@ -75,14 +75,14 @@ internal class FirmwareToolsViewModel @Inject constructor(
         file = (session.selectedFile as? FirmwareFileResult.Flash)?.details,
         eepromName = (session.selectedFile as? FirmwareFileResult.Eeprom)?.name,
         manual = session.mode.value == BootLoaderStartMode.Manual,
-        preserveCalibrations = session.preserveCalibrations,
+        preserveCalibrations = if (session.editor != null) session.editorPreserveCalibrations else session.preserveCalibrations,
     ))
     val state = mutableState.asStateFlow()
     val transfer = session.state
     val signature = session.signature
     private var selection: Job? = null
     private var pickerMemory: FirmwareMemory? = null
-    private val busy get() = mutableState.value.busy || transfer.value is FirmwareTransferState.Active
+    val busy get() = mutableState.value.busy || transfer.value is FirmwareTransferState.Active
     private var pending: Request? = null
     private var retryFormat: FirmwareExportFormat? = null
     private val permissionRequest get() = pending?.takeIf {
@@ -113,6 +113,10 @@ internal class FirmwareToolsViewModel @Inject constructor(
         mutableState.value = mutableState.value.copy(preserveCalibrations = value)
     }
 
+    fun setEditorPreserveCalibrations(value: Boolean) {
+        if (!busy) mutableState.value = mutableState.value.copy(preserveCalibrations = value)
+    }
+
     private fun devices() = usb.attachedDevicesSnapshot().getOrNull()?.filter(usb::supportsSerialConnection)
 
     fun refreshUsb() {
@@ -130,21 +134,24 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     private fun beginRequest(
         memory: FirmwareMemory = FirmwareMemory.Flash, format: FirmwareExportFormat? = null, file: FirmwareFileResult.Valid? = null,
+        editor: FirmwareEditorSession.Transfer? = null,
     ): Request? {
         val current = mutableState.value
         if (busy || current.loading || transfer.value is FirmwareTransferState.SaveFailed) return null
         if (file != null) session.clearWriteResult()
+        val writing = file != null || editor?.writing == true
         val device = devices()?.singleOrNull()
-        if (device == null) {
-            finishRequest(writing = file != null)
+        if (device == null || editor?.isCurrent == false) {
+            finishRequest(writing = writing)
             return null
         }
         val request = Request(device, current.mode, memory, format, file,
-            preserveCalibrations = file is FirmwareFileResult.Flash && current.preserveCalibrations)
+            preserveCalibrations = writing && memory == FirmwareMemory.Flash && current.preserveCalibrations,
+            editor = editor)
         pending = request
         mutableState.value = current.copy(
             busy = true, readError = null, error = current.error.takeIf { current.fileName == null },
-            writeConfirmation = request.token.takeIf { file != null },
+            writeConfirmation = request.token.takeIf { writing },
         )
         return request
     }
@@ -159,6 +166,16 @@ internal class FirmwareToolsViewModel @Inject constructor(
         val file = session.selectedFile ?: return
         if (file.memory != mutableState.value.writeMemory) return
         beginRequest(memory = file.memory, file = file)
+    }
+
+    fun clearEditorErrors() {
+        mutableState.value = mutableState.value.copy(readError = null, error = null)
+    }
+
+    fun beginEditorTransfer(editor: FirmwareEditorSession.Transfer): String? {
+        clearEditorErrors()
+        val request = beginRequest(editor = editor) ?: return null
+        return if (editor.writing) null else checkPermission(request)
     }
 
     fun answerWrite(token: String, confirmed: Boolean): String? {
@@ -200,7 +217,9 @@ internal class FirmwareToolsViewModel @Inject constructor(
     }
 
     private fun currentDevice(request: Request): UsbDevice? {
-        if (request.mode != mutableState.value.mode || (request.file != null && request.file !== session.selectedFile)) return null
+        if (request.mode != mutableState.value.mode || request.editor?.isCurrent == false ||
+            (request.file != null && request.file !== session.selectedFile)
+        ) return null
         return devices()?.singleOrNull()?.takeIf { usb.samePhysicalDevice(it, request.device) }
     }
 
@@ -209,6 +228,14 @@ internal class FirmwareToolsViewModel @Inject constructor(
         if (!usb.hasUsbPermission(device)) return request.token
         completePermission(request.token, device, true)
         return null
+    }
+
+    // A lost permission denial during recreation must not trap the editor in the waiting state.
+    fun cancelEditorPermission(): Boolean {
+        if (permissionRequest?.editor == null || transfer.value is FirmwareTransferState.Active) return false
+        pending = null
+        mutableState.value = mutableState.value.copy(busy = false)
+        return true
     }
 
     fun resumePermission() {
@@ -235,11 +262,12 @@ internal class FirmwareToolsViewModel @Inject constructor(
         }
         pending = null
         mutableState.value = mutableState.value.copy(busy = false)
-        if (request.file != null || request.format != null) session.startTransfer(context, request)
-        else viewModelScope.launch { session.readSignature(attached, request.mode) }
+        if (request.editor != null || request.file != null || request.format != null) {
+            if (!session.startTransfer(context, request)) finishRequest(request.writing)
+        } else viewModelScope.launch { session.readSignature(attached, request.mode) }
     }
 
-    private fun finishRequest(writing: Boolean = pending?.file != null) {
+    private fun finishRequest(writing: Boolean = pending?.writing == true) {
         pending = null
         val error = R.string.firmware_read_device_error
         mutableState.value = if (writing) mutableState.value.copy(busy = false, error = error, readError = null, writeConfirmation = null)
@@ -249,7 +277,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
     fun canOpenEditor(): Boolean = state.value.canOpenEditor && transfer.value !is FirmwareTransferState.Active
 
     fun canLeave(): Boolean {
-        if (transfer.value is FirmwareTransferState.Active) return false
+        if (transfer.value is FirmwareTransferState.Active || session.editor != null) return false
         mutableState.value.writeConfirmation?.let {
             answerWrite(it, false)
             return false

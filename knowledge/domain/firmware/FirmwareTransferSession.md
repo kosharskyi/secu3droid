@@ -41,3 +41,7 @@ The classic loader reports all 4096 bytes before sending its only XOR. A retry o
 ## The first EEPROM progress event separates probing from a possible write
 
 The loader can spend several attempts reading before choosing a protocol. A null write progress value covers this probe. The first zero count precedes the first write command and a later zero may restart a classic attempt after modifying blocks. An interruption with zero verified blocks or zero sent bytes still needs a partial-write warning. Classic completion requires the final XOR even at 4096 bytes. A failed software exit after confirmation is a separate result.
+
+## An editor transfer owns a document independently of the direct file selection
+
+An editor request has no file, output URI or format. Its direction comes from the reserved document operation. A pending direct dump still needs its original retry target and prevents USB admission from either screen. An active reservation ends on service failure or completion, while the document survives until explicit editor exit so the same working bytes and baseline are available after task removal.

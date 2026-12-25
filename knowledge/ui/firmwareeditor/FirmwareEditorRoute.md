@@ -5,3 +5,7 @@ The activity result registry restores the launcher key after rotation. Move a re
 ## A deferred action follows only a successful save
 
 Preserve the exact session revision shown in the confirmation dialog through the replacement picker. Authorize discarding that revision only when the session accepts the new file. Saving resolves the prompt through the format and destination dialogs, then resumes the original action on success. Cancellation or failure anywhere in this chain clears the pending action while keeping the document open.
+
+## A read can replace a dirty document without opening a file picker
+
+Only the Save As branch needs a destination. Carry the exact revision through the discard decision and the USB permission request. After a successful save, bind the read to the newly saved revision. Back may abandon a pending USB permission if the denial broadcast was lost, but must remain blocked once the service reserves the transfer.

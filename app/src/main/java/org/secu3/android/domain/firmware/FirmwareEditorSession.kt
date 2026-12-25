@@ -28,6 +28,9 @@ import android.content.ContentResolver
 import android.net.Uri
 import dagger.hilt.android.scopes.ViewModelScoped
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -51,6 +54,43 @@ internal class FirmwareEditorSession @Inject constructor(
     private val current = MutableStateFlow<State?>(null)
     val state = current.asStateFlow()
     private var baseline: FirmwareInspection? = null
+
+    fun usbRead(revision: State?, discard: State? = null): Transfer? =
+        if (revision === current.value && !requiresConfirmation(discard)) Transfer(revision, writing = false, discard) else null
+
+    fun usbWrite(revision: State): Transfer? =
+        if (revision === current.value && revision.image.editable) Transfer(revision, writing = true) else null
+
+    // Hold the same lock as file actions from admission until service completion, including the handoff.
+    inner class Transfer internal constructor(
+        private val revision: State?, val writing: Boolean, private val discard: State? = null,
+    ) {
+        val session get() = this@FirmwareEditorSession
+        val isCurrent get() = current.value === revision && if (writing) revision?.image?.editable == true
+            else !requiresConfirmation(discard)
+
+        fun reserve(): Boolean {
+            if (!operation.tryLock(this)) return false
+            if (isCurrent) return true
+            release()
+            return false
+        }
+
+        fun release() = operation.unlock(this)
+
+        fun prepareWrite(): FirmwareFileResult.Flash {
+            check(writing && operation.holdsLock(this) && isCurrent)
+            val prepared = firmware.prepareEditorSave(checkNotNull(revision).image)
+            return FirmwareFileResult.Flash(prepared.details, prepared.originalBytes())
+        }
+
+        suspend fun acceptRead(bytes: ByteArray): Result {
+            check(!writing && operation.holdsLock(this) && isCurrent)
+            val image = withContext(Dispatchers.Default) { firmware.inspectForEditor(bytes) } ?: return Result.Invalid
+            val name = SimpleDateFormat("'FW'HHmmss-ddMMyyyy'.bin'", Locale.ROOT).format(Date())
+            return accept(image.asFile(name, FirmwareExportFormat.Bin), null)
+        }
+    }
 
     suspend fun openFile(resolver: ContentResolver, uri: Uri, discard: State? = null): Result =
         replace(uri, discard) { files.readForEditor(resolver, uri) }

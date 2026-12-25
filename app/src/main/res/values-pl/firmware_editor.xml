@@ -9,4 +9,8 @@
     <string name="editor_crc_mismatch">Niezgodność CRC</string>
     <string name="editor_structure">Struktura danych %1$s</string>
     <string name="editor_io">Struktura we/wy %1$s</string>
+    <string name="editor_read">Odczytaj FLASH ze sterownika</string>
+    <string name="editor_read_success">Wczytano FLASH do edytora</string>
+    <string name="editor_read_invalid">Sterownik zwrócił nieprawidłowy obraz oprogramowania. Bieżący dokument pozostał bez zmian.</string>
+    <string name="editor_retry_pending">Przed kolejnym transferem USB zapisz poprzedni zrzut na ekranie oprogramowania.</string>
 </resources>

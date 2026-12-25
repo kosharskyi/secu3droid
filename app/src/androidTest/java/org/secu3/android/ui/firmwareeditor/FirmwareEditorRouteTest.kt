@@ -25,6 +25,7 @@
 package org.secu3.android.ui.firmwareeditor
 
 import android.content.Intent
+import android.hardware.usb.UsbManager
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -47,6 +48,13 @@ import org.secu3.android.R
 import org.secu3.android.domain.firmware.FirmwareEditorSession
 import org.secu3.android.domain.firmware.FirmwareFileStore
 import org.secu3.android.domain.firmware.FirmwareImage
+import org.secu3.android.domain.firmware.FirmwareTransferSession
+import org.secu3.android.connection.UsbFirmwareConnection
+import org.secu3.android.connection.UsbSerialTransport
+import org.secu3.android.ui.firmwaretools.FirmwareToolsViewModel
+import org.secu3.android.ui.firmwaretools.FirmwareToolsState
+import org.secu3.android.domain.firmware.FirmwareTransferState
+import org.secu3.android.domain.firmware.FirmwareMemory
 import org.secu3.android.ui.compose.SecuComposeTheme
 import org.secu3.android.ui.ltft.LtftTestPickerRegistry
 import org.secu3.android.ui.messages.UiMessageQueue
@@ -62,14 +70,17 @@ class FirmwareEditorRouteTest {
     private val image = FirmwareImage()
     private val session = FirmwareEditorSession(image, FirmwareFileStore(image))
     private val messages = UiMessageQueue()
-    private val vm = FirmwareEditorViewModel(context, session, messages)
+    private val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
+    private val transfers = FirmwareTransferSession(UsbFirmwareConnection(transport), image, FirmwareFileStore(image), transport)
+    private val vm = FirmwareEditorViewModel(context, session, messages, transfers)
+    private val usb = FirmwareToolsViewModel(context, transport, transfers)
     private var exits = 0
 
     private fun launchEditor(): StateRestorationTester {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
-                SecuComposeTheme { FirmwareEditorRoute(vm) { exits++ } }
+                SecuComposeTheme { FirmwareEditorRoute(vm, usb) { exits++ } }
             }
         }
         return restoration
@@ -197,6 +208,90 @@ class FirmwareEditorRouteTest {
         }
     }
 
+    @Test fun readUsesTheExistingUnsavedChangesDialogAndOnlyContinuesAfterSaving() {
+        org.junit.Assume.assumeTrue(context.getSystemService(UsbManager::class.java)!!.deviceList.isEmpty())
+        runBlocking { session.openDump(source()) }
+        edit()
+        val dirty = checkNotNull(session.state.value)
+        vm.request(EditorStep.Next.Read)
+        val prompt = vm.step.value as EditorStep.Confirm
+        assertSame(dirty, prompt.revision)
+        vm.discard(prompt)
+        val read = vm.step.value as EditorStep.Read
+        assertTrue(vm.claimRead(read))
+        assertFalse(vm.claimRead(read))
+        assertTrue(read.transfer.isCurrent)
+        assertSame(dirty, session.state.value)
+        launchEditor()
+        compose.runOnIdle { vm.request(EditorStep.Next.Read) }
+        answer(R.string.editor_save_as)
+        answer(R.string.firmware_destination)
+        respond(null)
+        assertSame(dirty, session.state.value)
+        assertSame(EditorStep.Ready, vm.step.value)
+        assertEquals(1, picker.launches)
+        compose.runOnIdle { vm.request(EditorStep.Next.Read) }
+        answer(R.string.editor_save_as)
+        answer(R.string.firmware_destination)
+        val file = File.createTempFile("before-read-", ".bin", context.cacheDir)
+        try {
+            respond(Uri.fromFile(file))
+            assertFalse(session.state.value!!.modified)
+            assertFalse(read.transfer.isCurrent)
+            assertEquals(2, picker.launches)
+            compose.onNodeWithText(context.getString(R.string.firmware_read_device_error)).assertExists()
+            click(R.string.firmware_replace_file)
+            respond(Uri.fromFile(file))
+            compose.onNodeWithText(context.getString(R.string.firmware_read_device_error)).assertDoesNotExist()
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun usbActionsAndConfirmationAreBoundToTheEditorDocument() {
+        runBlocking { session.openDump(source()) }
+        val original = checkNotNull(session.state.value)
+        var document by mutableStateOf<FirmwareEditorSession.State?>(null)
+        var state by mutableStateOf(FirmwareToolsState(usbDeviceCount = 1))
+        var reads = 0
+        var write: FirmwareEditorSession.State? = null
+        var confirmed: String? = null
+        compose.setContent {
+            SecuComposeTheme {
+                FirmwareEditorScreen(
+                    document, EditorStep.Ready, state, {}, {}, {}, {}, {}, {},
+                    onRead = { reads++ }, onWrite = { write = it },
+                    onWriteAnswer = { token, yes -> if (yes) confirmed = token },
+                    onManual = { state = state.copy(manual = it) },
+                    onPreserve = { state = state.copy(preserveCalibrations = it) },
+                )
+            }
+        }
+        click(R.string.editor_read)
+        assertEquals(1, reads)
+        compose.onNodeWithText(context.getString(R.string.firmware_write)).assertDoesNotExist()
+        compose.runOnIdle { document = original }
+        click(R.string.firmware_manual)
+        click(R.string.firmware_preserve_calibrations)
+        click(R.string.firmware_write)
+        assertSame(original, write)
+        assertTrue(state.manual && state.preserveCalibrations)
+        compose.runOnIdle {
+            state = state.copy(writeConfirmation = "request", file = original.image.details.copy(name = "current.bin"), busy = true)
+        }
+        compose.onNodeWithText(context.getString(R.string.firmware_preserve_write)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.firmware_name, "current.bin")).assertExists()
+        answer(R.string.firmware_confirm_write)
+        assertEquals("request", confirmed)
+        compose.runOnIdle { state = state.copy(writeConfirmation = null, transfer = FirmwareTransferState.Writing(3)) }
+        compose.onNodeWithText(context.getString(R.string.firmware_page_progress, 3, 504, 0)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.editor_save_as)).assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(busy = false, transfer = FirmwareTransferState.SaveFailed(FirmwareMemory.Eeprom)) }
+        compose.onNodeWithText(context.getString(R.string.editor_retry_pending)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.editor_read)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.editor_save_as)).assertIsEnabled()
+    }
+
     @Test fun detailsAndCopyOnlyModeStayAccessibleAcrossWindowSizes() {
         val bytes = source()
         "Test 5.0".toByteArray().copyInto(bytes, 128967)
@@ -204,13 +299,14 @@ class FirmwareEditorRouteTest {
         var window by mutableStateOf(DpSize(360.dp, 800.dp))
         compose.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
-                SecuComposeTheme { FirmwareEditorRoute(vm) { exits++ } }
+                SecuComposeTheme { FirmwareEditorRoute(vm, usb) { exits++ } }
             }
         }
         for (size in listOf(DpSize(360.dp, 800.dp), DpSize(800.dp, 360.dp), DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
             compose.runOnIdle { window = size }
             for (text in listOf(
                 context.getString(R.string.editor_save_as), context.getString(R.string.firmware_replace_file),
+                context.getString(R.string.editor_read), context.getString(R.string.firmware_write),
                 context.getString(R.string.firmware_version, "5.0"), context.getString(R.string.editor_structure, "0.0"),
                 context.getString(R.string.editor_io, "4.0"), "Test 5.0",
             )) compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
@@ -232,6 +328,7 @@ class FirmwareEditorRouteTest {
         runBlocking { assertEquals(FirmwareEditorSession.Result.Success, session.openDump(bytes)) }
         compose.onNodeWithText(context.getString(R.string.editor_copy_only)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Test 5.0").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.firmware_write)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.editor_save_as)).performScrollTo().assertIsEnabled()
     }
 

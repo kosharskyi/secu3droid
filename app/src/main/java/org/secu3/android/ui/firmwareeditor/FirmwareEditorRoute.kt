@@ -49,12 +49,14 @@ import org.secu3.android.R
 import org.secu3.android.domain.firmware.FirmwareEditorSession.State
 import org.secu3.android.domain.firmware.FirmwareExportFormat
 import org.secu3.android.domain.firmware.FirmwareFileDetails
+import org.secu3.android.domain.firmware.FirmwareMemory
+import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.compose.LocalSecuPalette
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.ui.firmware.FirmwareCapabilities
-import org.secu3.android.ui.firmwaretools.FirmwareFormatDialog
+import org.secu3.android.ui.firmwaretools.*
 
 @Composable
 internal fun FirmwareEditorRoute(entry: NavBackStackEntry, activity: MainActivity, onBack: () -> Unit) {
@@ -63,17 +65,29 @@ internal fun FirmwareEditorRoute(entry: NavBackStackEntry, activity: MainActivit
         factory = activity.defaultViewModelProviderFactory,
         extras = entry.defaultViewModelCreationExtras,
     )
-    FirmwareEditorRoute(vm, onBack)
+    val usb: FirmwareToolsViewModel = viewModel(
+        viewModelStoreOwner = entry,
+        factory = activity.defaultViewModelProviderFactory,
+        extras = entry.defaultViewModelCreationExtras,
+    )
+    FirmwareEditorRoute(vm, usb, onBack)
 }
 
 @Composable
-internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, onBack: () -> Unit) {
+internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, usb: FirmwareToolsViewModel, onBack: () -> Unit) {
     val document by vm.document.collectAsStateWithLifecycle()
     val step by vm.step.collectAsStateWithLifecycle()
-    val source = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.pickerResult(it) }
-    val destination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
-        vm.pickerResult(it)
-    }
+    val base by usb.state.collectAsStateWithLifecycle()
+    val transfer by usb.transfer.collectAsStateWithLifecycle()
+    val requestPermission = FirmwareUsbPermission(usb)
+    val state = base.copy(
+        file = document?.image?.details, eepromName = null, writeMemory = FirmwareMemory.Flash,
+        busy = base.busy || transfer is FirmwareTransferState.Active || step !== EditorStep.Ready,
+        transfer = if (vm.hasTransfer || transfer is FirmwareTransferState.SaveFailed) transfer else FirmwareTransferState.Idle,
+    )
+    val result = { uri: android.net.Uri? -> vm.pickerResult(uri, onSuccess = usb::clearEditorErrors) }
+    val source = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), result)
+    val destination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), result)
     LifecycleResumeEffect(step) {
         val picker = step as? EditorStep.Picker
         if (picker != null && vm.beginPicker(picker)) {
@@ -88,23 +102,34 @@ internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, onBack: () -> Unit
                 vm.pickerResult(null, launchFailed = true)
             }
         } else if (step === EditorStep.Leave) onBack()
+        val read = step as? EditorStep.Read
+        if (read != null && vm.claimRead(read)) usb.beginEditorTransfer(read.transfer)?.let(requestPermission)
         onPauseOrDispose {}
     }
-    val leave = { vm.request(EditorStep.Next.Leave) }
+    val leave = { if (!usb.cancelEditorPermission() && !usb.busy) vm.request(EditorStep.Next.Leave) }
     BackHandler(onBack = leave)
     FirmwareEditorScreen(
-        document, step, onBack = leave, onOpen = { vm.request(EditorStep.Next.Open) },
-        onSave = vm::saveAs, onChoose = vm::chooseFormat, onDiscard = vm::discard, onDismiss = vm::dismiss,
+        document, step, state, onBack = leave,
+        onOpen = { if (!usb.busy) vm.request(EditorStep.Next.Open) },
+        onSave = { if (!usb.busy) vm.saveAs() },
+        onChoose = vm::chooseFormat, onDiscard = vm::discard, onDismiss = vm::dismiss,
+        onRead = { if (!usb.busy) vm.request(EditorStep.Next.Read) },
+        onWrite = { revision -> vm.writeRequest(revision)?.let(usb::beginEditorTransfer) },
+        onWriteAnswer = { token, confirmed -> usb.answerWrite(token, confirmed)?.let(requestPermission) },
+        onManual = usb::setManual, onPreserve = usb::setEditorPreserveCalibrations,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FirmwareEditorScreen(
-    document: State?, step: EditorStep, onBack: () -> Unit, onOpen: () -> Unit, onSave: () -> Unit,
+    document: State?, step: EditorStep, usb: FirmwareToolsState,
+    onBack: () -> Unit, onOpen: () -> Unit, onSave: () -> Unit,
     onChoose: (FirmwareExportFormat) -> Unit, onDiscard: (EditorStep.Confirm) -> Unit, onDismiss: (EditorStep) -> Unit,
+    onRead: () -> Unit, onWrite: (State) -> Unit, onWriteAnswer: (String, Boolean) -> Unit,
+    onManual: (Boolean) -> Unit, onPreserve: (Boolean) -> Unit,
 ) {
-    val ready = step === EditorStep.Ready
+    val ready = step === EditorStep.Ready && !usb.busy
     Scaffold(topBar = {
         SecuTopAppBar(title = stringResource(R.string.firmware_editor), onNavigateUp = onBack.takeIf { ready })
     }) { padding ->
@@ -112,39 +137,50 @@ internal fun FirmwareEditorScreen(
             Modifier.fillMaxSize().padding(padding).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.TopCenter,
         ) {
+            val active = usb.transfer as? FirmwareTransferState.Active
+            if (active != null) {
+                FirmwareOperation(active, usb)
+                return@BoxWithConstraints
+            }
             if (step === EditorStep.Working) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (document == null) {
-                Column(
-                    Modifier.align(Alignment.Center).widthIn(max = 400.dp).fillMaxWidth()
-                        .verticalScroll(rememberScrollState()).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Icon(painterResource(R.drawable.ic_ecu), null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text("FLASH · BIN · HEX · A90", style = MaterialTheme.typography.titleMedium)
-                    OpenButton(false, ready, onOpen)
-                }
-            } else {
-                val wide = document.image.editable && maxWidth >= 720.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val file = document.image.details
-                Column(
-                    Modifier.widthIn(max = if (wide) 1080.dp else 560.dp).fillMaxWidth()
-                        .verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    if (wide) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Column(Modifier.weight(0.45f)) { FileCard(document, ready, onOpen, onSave) }
-                            Column(Modifier.weight(0.55f)) { BuildInfo(file) }
-                        }
-                    } else {
-                        FileCard(document, ready, onOpen, onSave)
-                        BuildInfo(file)
+            val wide = document?.image?.editable == true && maxWidth >= 720.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val scroll = rememberScrollState()
+            LaunchedEffect(usb.transfer, usb.error, usb.readError) {
+                if (usb.transfer != FirmwareTransferState.Idle || usb.error != null || usb.readError != null) scroll.scrollTo(0)
+            }
+            val actions: @Composable () -> Unit = {
+                if (document == null) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_ecu), null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text("FLASH · BIN · HEX · A90", style = MaterialTheme.typography.titleMedium)
+                        OpenButton(false, ready, onOpen)
                     }
+                } else FileCard(document, ready, onOpen, onSave)
+                EditorUsbCard(usb, document, onManual, onPreserve, onRead, onWrite)
+            }
+            Column(
+                Modifier.widthIn(max = if (wide) 1080.dp else 560.dp).fillMaxWidth()
+                    .verticalScroll(scroll).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (usb.transfer !is FirmwareTransferState.SaveFailed) FirmwareResult(usb) {}
+                if (wide) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(0.45f), verticalArrangement = Arrangement.spacedBy(16.dp)) { actions() }
+                        Column(Modifier.weight(0.55f)) { BuildInfo(document.image.details) }
+                    }
+                } else {
+                    actions()
+                    if (document != null) BuildInfo(document.image.details)
                 }
             }
         }
     }
+    FirmwareWriteConfirmation(usb, onWriteAnswer)
     val cancel = { onDismiss(step) }
     when (step) {
         is EditorStep.Error -> AlertDialog(
@@ -174,6 +210,33 @@ internal fun FirmwareEditorScreen(
             FirmwareFormatDialog(format, onFormat = { format = it }, onDismiss = cancel) { onChoose(format) }
         }
         else -> Unit
+    }
+}
+
+@Composable
+private fun EditorUsbCard(
+    usb: FirmwareToolsState, document: State?, onManual: (Boolean) -> Unit, onPreserve: (Boolean) -> Unit,
+    onRead: () -> Unit, onWrite: (State) -> Unit,
+) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (usb.transfer is FirmwareTransferState.SaveFailed) {
+                Text(stringResource(R.string.editor_retry_pending), color = MaterialTheme.colorScheme.error)
+                return@Column
+            }
+            FirmwareUsbStatus(usb, onManual)
+            OutlinedButton(onClick = onRead, enabled = usb.canOperate, modifier = Modifier.fillMaxWidth()) {
+                Icon(painterResource(R.drawable.ic_download), null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.editor_read))
+            }
+            if (document?.image?.editable == true) {
+                FirmwarePreserveCalibration(usb, onPreserve)
+                Button(onClick = { onWrite(document) }, enabled = usb.canOperate, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.firmware_write))
+                }
+            }
+        }
     }
 }
 

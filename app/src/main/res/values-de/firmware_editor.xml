@@ -9,4 +9,8 @@
     <string name="editor_crc_mismatch">CRC stimmt nicht überein</string>
     <string name="editor_structure">Datenstruktur %1$s</string>
     <string name="editor_io">E/A-Struktur %1$s</string>
+    <string name="editor_read">FLASH aus dem Steuergerät lesen</string>
+    <string name="editor_read_success">FLASH in den Editor geladen</string>
+    <string name="editor_read_invalid">Das Steuergerät hat ein ungültiges Firmware-Abbild geliefert. Das aktuelle Dokument bleibt unverändert.</string>
+    <string name="editor_retry_pending">Speichern Sie vor der nächsten USB-Übertragung den vorherigen Speicherabzug im Bereich Firmware.</string>
 </resources>

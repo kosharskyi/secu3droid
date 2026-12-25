@@ -164,6 +164,8 @@ internal class FirmwareTransferService : LifecycleService() {
             FirmwareTransferState.PreparingCalibrations -> getString(R.string.firmware_preparing_calibrations)
             is FirmwareTransferState.Exiting -> getString(R.string.firmware_exiting)
             is FirmwareTransferState.Saving -> getString(R.string.firmware_saving, state.memory.label)
+            FirmwareTransferState.ReadIntoEditor -> getString(R.string.editor_read_success)
+            FirmwareTransferState.InvalidEditorImage -> getString(R.string.editor_read_invalid)
             is FirmwareTransferState.Saved -> getString(R.string.firmware_saved, state.memory.label)
             is FirmwareTransferState.Written -> getString(R.string.firmware_written, state.memory.label)
             FirmwareTransferState.EepromWriteFailed.Probe -> getString(R.string.firmware_eeprom_probe_failed)

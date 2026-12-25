@@ -257,6 +257,12 @@ internal fun RootNavigation(activity: MainActivity) {
                 }
             }
             composable(FIRMWARE_TOOLS_ROUTE) { entry ->
+                if (activity.firmwareSession.editor != null) {
+                    LaunchedEffect(entry) {
+                        if (navController.currentBackStackEntry === entry) navController.navigate(FIRMWARE_EDITOR_ROUTE)
+                    }
+                    return@composable
+                }
                 org.secu3.android.ui.firmwaretools.FirmwareToolsRoute(
                     entry, activity,
                     onBack = { if (navController.currentBackStackEntry === entry) activity.openStart() },

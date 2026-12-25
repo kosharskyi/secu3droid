@@ -21,3 +21,7 @@ The collector throttles updates. A classic reply can pass through its final chec
 ## Both EEPROM directions use the same boot loader counters
 
 An unconfirmed classic count measures received bytes on a read and bytes sent on a write. Both can reach 4096 before the final reply. The notification can skip that reply and must use the terminal memory-specific result, including when only the exit failed.
+
+## Editor reads have no output grant
+
+The service receives only the single-use token for an editor operation. A loaded image and a saved file have distinct terminal results. Validation can still reject a complete USB read without replacing the current document.

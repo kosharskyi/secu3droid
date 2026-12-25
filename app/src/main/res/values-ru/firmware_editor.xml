@@ -9,4 +9,8 @@
     <string name="editor_crc_mismatch">CRC не совпадают</string>
     <string name="editor_structure">Структура данных %1$s</string>
     <string name="editor_io">Структура входов и выходов %1$s</string>
+    <string name="editor_read">Считать FLASH из блока</string>
+    <string name="editor_read_success">FLASH загружена в редактор</string>
+    <string name="editor_read_invalid">Блок вернул некорректный образ прошивки. Текущий документ не изменён.</string>
+    <string name="editor_retry_pending">Перед новой операцией USB сохраните предыдущий дамп на экране «Прошивка».</string>
 </resources>

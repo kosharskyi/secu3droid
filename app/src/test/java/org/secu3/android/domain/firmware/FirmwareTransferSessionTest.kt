@@ -156,6 +156,94 @@ class FirmwareTransferSessionTest {
         })
     }
 
+    private fun editorImage() = ByteArray(131072).apply {
+        "SECU-3 Firmware, Copyright (C) 2007 A. Shabelnikov, http://secu-3.org".toByteArray().copyInto(this, 20)
+        byteArrayOf(0x40, 0x70, 3, 2).copyInto(this, 112509)
+        byteArrayOf(0x50, 0x7a, 3).copyInto(this, 112519)
+        byteArrayOf(0x76, 0x40, 0x34, 0x12).copyInto(this, 129020)
+        fill(0x61, 129024, size - 4)
+        "1284".toByteArray().copyInto(this, size - 4)
+    }
+
+    @Test fun readsTheWholeEditorImageAndOnlyAcceptsACompleteValidResult() = runBlocking {
+        val editor = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
+        val request = checkNotNull(editor.usbRead(null))
+        assertTrue(request.reserve())
+        val ecu = editorImage()
+        val commands = mutableListOf<String>()
+        val dump = UsbFirmwareConnection.completeOperation(calibrationLoader(ecu, commands), BootLoaderStartMode.Software) {
+            FirmwareTransferSession.readMemory(it, FirmwareMemory.Flash) {}
+        }
+        assertEquals((0..511).map { "!R%03X".format(it) } + "!T", commands)
+        assertEquals(FirmwareEditorSession.Result.Success, request.acceptRead(dump.bytes))
+        request.release()
+        val loaded = checkNotNull(editor.state.value)
+        assertArrayEquals(ecu, loaded.image.originalBytes())
+        assertFalse(loaded.modified)
+        assertFalse(loaded.image.details.crcVerified)
+        assertNull(loaded.uri)
+        assertTrue(loaded.image.details.name.matches(Regex("FW[0-9]{6}-[0-9]{8}[.]bin")))
+        editor.editData(112522, byteArrayOf(1))
+        val dirty = checkNotNull(editor.state.value)
+        assertNull(editor.usbRead(dirty))
+        assertNull(editor.usbRead(dirty, loaded))
+        val replace = checkNotNull(editor.usbRead(dirty, dirty))
+        assertTrue(replace.reserve())
+        assertEquals(FirmwareEditorSession.Result.Busy, editor.close(dirty))
+        assertEquals(FirmwareEditorSession.Result.Invalid, replace.acceptRead(ecu.copyOf(129024)))
+        assertEquals(FirmwareEditorSession.Result.Invalid, replace.acceptRead(ByteArray(ecu.size)))
+        replace.release()
+        assertSame(dirty, editor.state.value)
+        val stale = checkNotNull(editor.usbWrite(dirty))
+        editor.editData(112522, byteArrayOf(0))
+        assertFalse(editor.state.value!!.modified)
+        assertFalse(replace.reserve())
+        assertFalse(stale.reserve())
+        assertNull(editor.usbWrite(dirty))
+        editor.openDump(ecu.apply { this[112519] = 0x49 })
+        assertNull(editor.usbWrite(editor.state.value!!))
+    }
+
+    @Test fun editorWritesASeparateNormalizedCopyWithOrWithoutEcuCalibrations() = runBlocking {
+        val editor = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
+        editor.openDump(editorImage())
+        editor.editData(112522, byteArrayOf(37))
+        val dirty = checkNotNull(editor.state.value)
+        val original = dirty.image.originalBytes()
+        for (preserve in listOf(false, true)) {
+            val ecu = editorImage().apply {
+                this[112522] = 93
+                fill(72, 129024)
+            }
+            val expected = original.copyOf().apply {
+                fill(127, 112456, 112505)
+                if (preserve) this[112522] = 93
+                firmware.updateCrc(this)
+                fill(72, 129024)
+            }
+            val request = checkNotNull(editor.usbWrite(dirty))
+            assertTrue(request.reserve())
+            assertEquals(FirmwareEditorSession.Result.Busy, editor.editData(112522, byteArrayOf(15)))
+            assertEquals(FirmwareEditorSession.Result.Busy, editor.openDump(ecu, dirty))
+            val commands = mutableListOf<String>()
+            val prepared = request.prepareWrite()
+            assertTrue(prepared.details.crcVerified)
+            UsbFirmwareConnection.completeOperation(calibrationLoader(ecu, commands), BootLoaderStartMode.Manual) {
+                FirmwareTransferSession.writeMemory(it, prepared, firmware, preserve) {}
+            }
+            request.release()
+            assertEquals(if (preserve) 69 else 0, commands.count { it.startsWith("!R") })
+            assertEquals(504, commands.count { it.startsWith("!P") })
+            assertEquals("!P1F7", commands.last())
+            assertArrayEquals(expected, ecu)
+            assertSame(dirty, editor.state.value)
+            assertTrue(dirty.modified)
+            assertArrayEquals(original, dirty.image.originalBytes())
+        }
+        editor.editData(112522, byteArrayOf(0))
+        assertFalse(editor.state.value!!.modified)
+    }
+
     @Test fun preservesCalibrationsInOneManualSessionWithoutChangingSelection() = runBlocking {
         val file = preparedFile()
         val original = file.preparedBytes()

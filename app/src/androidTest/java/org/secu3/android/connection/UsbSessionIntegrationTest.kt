@@ -111,6 +111,7 @@ import org.secu3.android.utils.logger.SensorLogEncoder
 import org.secu3.android.utils.Task
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
+import org.secu3.android.domain.firmware.FirmwareEditorSession
 import org.secu3.android.domain.firmware.FirmwareFileStore
 import org.secu3.android.domain.firmware.FirmwareMemory
 import org.secu3.android.domain.firmware.FirmwareExportFormat
@@ -119,6 +120,7 @@ import org.secu3.android.domain.firmware.FirmwareTransferSession
 import org.secu3.android.domain.firmware.FirmwareImage
 import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.ui.FIRMWARE_TOOLS_ROUTE
+import org.secu3.android.ui.FIRMWARE_EDITOR_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.MainActivityViewModel
 import org.secu3.android.ui.START_ROUTE
@@ -266,6 +268,99 @@ class UsbSessionIntegrationTest {
                 onNodeWithTag("start-connect-button").assertExists()
                 scenario.onActivity { assertEquals(FirmwareTransferState.Idle, it.firmwareSession.state.value) }
             }
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @SdkSuppress(minSdkVersion = 35)
+    @Test fun firmwareEditorRestoresReservedTransferWithoutReplayingItOrReplacingTheToolsFile() {
+        val context = RecordingServiceContext(InstrumentationRegistry.getInstrumentation().targetContext)
+        assumeTrue(context.getSystemService(UsbManager::class.java)!!.deviceList.isEmpty())
+        val image = FirmwareImage()
+        val editor = FirmwareEditorSession(image, FirmwareFileStore(image))
+        val bytes = ByteArray(131072).apply {
+            "SECU-3 Firmware, Copyright (C) 2007 A. Shabelnikov, http://secu-3.org".toByteArray().copyInto(this, 20)
+            byteArrayOf(0x40, 0x70, 3, 2).copyInto(this, 112509)
+            byteArrayOf(0x50, 0x7a, 3).copyInto(this, 112519)
+            byteArrayOf(0x76, 0x40, 0x34, 0x12).copyInto(this, 129020)
+            "1284".toByteArray().copyInto(this, size - 4)
+        }
+        val selected = java.io.File.createTempFile("tools-eeprom-", ".bin", context.cacheDir)
+        val input = java.io.File.createTempFile("editor-doc-", ".bin", context.cacheDir)
+        try {
+            selected.writeBytes(ByteArray(4096))
+            input.writeBytes(bytes)
+            runBlocking {
+                editor.openFile(context.contentResolver, Uri.fromFile(input))
+                editor.editData(112522, byteArrayOf(57))
+            }
+            val dirty = checkNotNull(editor.state.value)
+            val request = FirmwareTransferSession.Request(
+                usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, FirmwareMemory.Flash,
+                format = null, file = null, preserveCalibrations = true, editor = checkNotNull(editor.usbWrite(dirty)),
+            )
+            runEmptyComposeUiTest {
+                val intent = Intent(context, MainActivity::class.java).setAction(FirmwareTransferService.SHOW_FIRMWARE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+                    onNodeWithText(context.getString(R.string.firmware_boot_info)).assertExists()
+                    scenario.onActivity { activity ->
+                        val session = activity.firmwareSession
+                        runBlocking { session.selectFile(context.contentResolver, Uri.fromFile(selected), FirmwareMemory.Eeprom) }
+                        for (invalid in listOf(
+                            request.copy(memory = FirmwareMemory.Eeprom), request.copy(uri = Uri.fromFile(input)),
+                            request.copy(file = session.selectedFile), request.copy(format = FirmwareExportFormat.Hex),
+                        )) assertFalse(session.startTransfer(context, invalid))
+                        context.failNextStart = true
+                        assertTrue(session.startTransfer(context, request.copy(token = "failed")))
+                        assertEquals(FirmwareTransferState.ServiceFailed, session.state.value)
+                        assertSame(editor, session.editor)
+                        assertTrue(session.startTransfer(context, request))
+                        assertFalse(session.startTransfer(context, request))
+                        assertEquals(1, context.startedServices.size)
+                        assertNull(context.startedServices.single().data)
+                        assertNull(context.startedServices.single().extras)
+                        assertSame(request, session.takeTransfer(request.token))
+                        assertNull(session.takeTransfer(request.token))
+                        session.leaveEditor(editor)
+                        assertSame(editor, session.editor)
+                    }
+                }
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    onNodeWithText(context.getString(R.string.firmware_opening)).assertExists()
+                    onNodeWithText(context.getString(R.string.firmware_preserve_mode)).assertExists()
+                    onNodeWithText(input.name).assertExists()
+                    onNodeWithText(selected.name).assertDoesNotExist()
+                    scenario.recreate()
+                    onNodeWithText(context.getString(R.string.firmware_opening)).assertExists()
+                    scenario.onActivity { activity ->
+                        activity.onBackPressedDispatcher.onBackPressed()
+                        assertEquals(FIRMWARE_EDITOR_ROUTE, activity.rootNavigationController?.currentDestination?.route)
+                        activity.firmwareSession.serviceFailed()
+                    }
+                    onNodeWithText(context.getString(R.string.firmware_service_failed)).assertExists()
+                }
+                ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+                    onNodeWithText("*" + input.name).assertExists()
+                    onNodeWithText(context.getString(R.string.firmware_service_failed)).assertExists()
+                    assertSame(dirty, editor.state.value)
+                    assertEquals(1, context.startedServices.size)
+                    scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                    onNodeWithText(context.getString(R.string.dashboard_editor_discard)).performClick()
+                    onNodeWithText(selected.name).assertExists()
+                    onNodeWithText(context.getString(R.string.firmware_service_failed)).assertDoesNotExist()
+                    scenario.onActivity { activity ->
+                        assertEquals(FIRMWARE_TOOLS_ROUTE, activity.rootNavigationController?.currentDestination?.route)
+                        assertNull(activity.firmwareSession.editor)
+                        assertEquals(selected.name, activity.firmwareSession.selectedFile?.name)
+                        activity.onBackPressedDispatcher.onBackPressed()
+                    }
+                    onNodeWithTag("start-connect-button").assertExists()
+                }
+            }
+        } finally {
+            input.delete()
+            selected.delete()
         }
     }
 

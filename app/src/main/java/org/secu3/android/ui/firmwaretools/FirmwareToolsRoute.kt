@@ -88,10 +88,7 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
     val transfer by vm.transfer.collectAsStateWithLifecycle()
     val signature by vm.signature.collectAsStateWithLifecycle()
     val state = baseState.copy(transfer = transfer, signature = signature, busy = baseState.busy || transfer is FirmwareTransferState.Active)
-    androidx.lifecycle.compose.LifecycleResumeEffect(vm) {
-        vm.setVisible(true)
-        onPauseOrDispose { vm.setVisible(false) }
-    }
+    val requestPermission = FirmwareUsbPermission(vm)
     val back = { if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && vm.canLeave()) onBack() }
     BackHandler(onBack = back)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -100,20 +97,8 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
     var format by rememberSaveable { mutableStateOf(FirmwareExportFormat.Bin) }
     var retry by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-    val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
-    fun requestPermission(token: String) {
-        val device = vm.permissionDevice(token) ?: return
-        val intent = Intent("org.secu3.android.FIRMWARE_USB_PERMISSION").setPackage(context.packageName)
-            .setData(Uri.parse("secu3droid://firmware-permission/$token"))
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-        try {
-            usbManager.requestPermission(device, PendingIntent.getBroadcast(context, token.hashCode(), intent, flags))
-        } catch (_: SecurityException) { vm.completePermission(token, device, false) }
-    }
     val destination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        vm.destinationResult(uri)?.let(::requestPermission)
+        vm.destinationResult(uri)?.let(requestPermission)
     }
     fun pickDestination(memory: FirmwareMemory, export: FirmwareExportFormat, retrySave: Boolean) {
         if (!vm.beginDestination(memory, export, retrySave)) return
@@ -126,6 +111,47 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
             retry = retrySave
             choosing = true
         }
+    }
+    FirmwareToolsScreen(state, back, {
+        if (vm.beginSelection()) {
+            try { picker.launch(arrayOf("*/*")) }
+            catch (_: android.content.ActivityNotFoundException) { vm.selectionResult(null, launchFailed = true) }
+        }
+    }, vm::clearFile, onWriteMemory = vm::setWriteMemory,
+        onRead = { chooseDestination(it, false) },
+        onRetry = { chooseDestination(it, true) }, onManual = vm::setManual,
+        onInfo = { vm.beginInfo()?.let(requestPermission) },
+        onPreserveCalibrations = vm::setPreserveCalibrations,
+        onWrite = vm::beginWrite,
+        onEditor = {
+            if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && vm.canOpenEditor()) onEditor()
+        },
+        onWriteAnswer = { token, confirmed -> vm.answerWrite(token, confirmed)?.let(requestPermission) })
+    if (choosing) {
+        FirmwareFormatDialog(format, onFormat = { format = it }, onDismiss = { choosing = false }) {
+            choosing = false
+            pickDestination(FirmwareMemory.Flash, format, retry)
+        }
+    }
+}
+
+@Composable
+internal fun FirmwareUsbPermission(vm: FirmwareToolsViewModel): (String) -> Unit {
+    androidx.lifecycle.compose.LifecycleResumeEffect(vm) {
+        vm.setVisible(true)
+        onPauseOrDispose { vm.setVisible(false) }
+    }
+    val context = LocalContext.current
+    val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
+    fun requestPermission(token: String) {
+        val device = vm.permissionDevice(token) ?: return
+        val intent = Intent("org.secu3.android.FIRMWARE_USB_PERMISSION").setPackage(context.packageName)
+            .setData(Uri.parse("secu3droid://firmware-permission/$token"))
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+        try {
+            usbManager.requestPermission(device, PendingIntent.getBroadcast(context, token.hashCode(), intent, flags))
+        } catch (_: SecurityException) { vm.completePermission(token, device, false) }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(context, lifecycle, vm) {
@@ -164,27 +190,7 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
             context.unregisterReceiver(permissionReceiver)
         }
     }
-    FirmwareToolsScreen(state, back, {
-        if (vm.beginSelection()) {
-            try { picker.launch(arrayOf("*/*")) }
-            catch (_: android.content.ActivityNotFoundException) { vm.selectionResult(null, launchFailed = true) }
-        }
-    }, vm::clearFile, onWriteMemory = vm::setWriteMemory,
-        onRead = { chooseDestination(it, false) },
-        onRetry = { chooseDestination(it, true) }, onManual = vm::setManual,
-        onInfo = { vm.beginInfo()?.let(::requestPermission) },
-        onPreserveCalibrations = vm::setPreserveCalibrations,
-        onWrite = vm::beginWrite,
-        onEditor = {
-            if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && vm.canOpenEditor()) onEditor()
-        },
-        onWriteAnswer = { token, confirmed -> vm.answerWrite(token, confirmed)?.let(::requestPermission) })
-    if (choosing) {
-        FirmwareFormatDialog(format, onFormat = { format = it }, onDismiss = { choosing = false }) {
-            choosing = false
-            pickDestination(FirmwareMemory.Flash, format, retry)
-        }
-    }
+    return ::requestPermission
 }
 
 @Composable
@@ -284,6 +290,12 @@ internal fun FirmwareToolsScreen(
             }
         }
     }
+    FirmwareWriteConfirmation(state, onWriteAnswer)
+}
+
+@Composable
+internal fun FirmwareWriteConfirmation(state: FirmwareToolsState, onWriteAnswer: (String, Boolean) -> Unit) {
+    val file = state.file
     val token = state.writeConfirmation
     val name = state.fileName
     if (token != null && name != null) {
@@ -313,7 +325,7 @@ internal fun FirmwareToolsScreen(
 }
 
 @Composable
-private fun FirmwareCheckbox(text: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun FirmwareCheckbox(text: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
             value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange,
@@ -329,29 +341,34 @@ private fun FirmwareCheckbox(text: String, checked: Boolean, enabled: Boolean, o
 private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onInfo: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(
-                Modifier.padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(Modifier.size(10.dp).background(
-                    if (state.usbDeviceCount == 1) LocalSecuPalette.current.success
-                    else MaterialTheme.colorScheme.outline, CircleShape,
-                ))
-                Text(stringResource(when (state.usbDeviceCount) {
-                    null -> R.string.firmware_usb_unavailable
-                    0 -> R.string.firmware_usb_absent
-                    1 -> R.string.firmware_usb_detected
-                    else -> R.string.firmware_single_adapter
-                }), style = MaterialTheme.typography.titleMedium)
-            }
-            FirmwareCheckbox(stringResource(R.string.firmware_manual), state.manual, !state.busy, onManual)
+            FirmwareUsbStatus(state, onManual)
             state.signature?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             TextButton(onClick = onInfo, enabled = state.canOperate) {
                 Text(stringResource(R.string.firmware_boot_info))
             }
         }
     }
+}
+
+@Composable
+internal fun FirmwareUsbStatus(state: FirmwareToolsState, onManual: (Boolean) -> Unit) {
+    Row(
+        Modifier.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(10.dp).background(
+            if (state.usbDeviceCount == 1) LocalSecuPalette.current.success
+            else MaterialTheme.colorScheme.outline, CircleShape,
+        ))
+        Text(stringResource(when (state.usbDeviceCount) {
+            null -> R.string.firmware_usb_unavailable
+            0 -> R.string.firmware_usb_absent
+            1 -> R.string.firmware_usb_detected
+            else -> R.string.firmware_single_adapter
+        }), style = MaterialTheme.typography.titleMedium)
+    }
+    FirmwareCheckbox(stringResource(R.string.firmware_manual), state.manual, !state.busy, onManual)
 }
 
 @Composable
@@ -366,6 +383,15 @@ private fun ReadCard(state: FirmwareToolsState, onRead: (FirmwareMemory) -> Unit
             Text(stringResource(R.string.firmware_read, memory.label))
         }
     }
+}
+
+@Composable
+internal fun FirmwarePreserveCalibration(state: FirmwareToolsState, onPreserveCalibrations: (Boolean) -> Unit) {
+    FirmwareCheckbox(
+        stringResource(R.string.firmware_preserve_calibrations),
+        state.preserveCalibrations, !state.busy, onPreserveCalibrations,
+    )
+    Text(stringResource(R.string.firmware_preserve_hint), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -407,11 +433,7 @@ private fun WriteCard(
                 }
             }
             if (state.writeMemory == FirmwareMemory.Flash) {
-                FirmwareCheckbox(
-                    stringResource(R.string.firmware_preserve_calibrations),
-                    state.preserveCalibrations, !state.busy, onPreserveCalibrations,
-                )
-                Text(stringResource(R.string.firmware_preserve_hint), style = MaterialTheme.typography.bodySmall)
+                FirmwarePreserveCalibration(state, onPreserveCalibrations)
             }
             Button(
                 onClick = onWrite, enabled = state.canOperate && name != null,

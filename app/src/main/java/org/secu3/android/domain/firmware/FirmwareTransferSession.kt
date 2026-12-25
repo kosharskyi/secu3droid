@@ -34,6 +34,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -57,6 +59,8 @@ internal sealed interface FirmwareTransferState {
     data object ReadingInfo : Active
     data class InfoFailed(val stage: FirmwareFailure) : FirmwareTransferState
     data class Saving(val memory: FirmwareMemory) : Active
+    data object ReadIntoEditor : FirmwareTransferState
+    data object InvalidEditorImage : FirmwareTransferState
     data class Saved(val memory: FirmwareMemory) : FirmwareTransferState
     data class ReadFailed(val memory: FirmwareMemory, val stage: FirmwareFailure) : FirmwareTransferState
     data class SaveFailed(val memory: FirmwareMemory) : FirmwareTransferState
@@ -91,17 +95,21 @@ internal class FirmwareTransferSession @Inject constructor(
         val preserveCalibrations: Boolean,
         val token: String = UUID.randomUUID().toString(),
         val uri: Uri? = null,
+        val editor: FirmwareEditorSession.Transfer? = null,
     ) {
+        val writing get() = file != null || editor?.writing == true
         val canTransfer: Boolean
-            get() = when (file) {
-                null -> format != null && memory.supports(format) && uri != null
+            get() = when {
+                editor != null -> memory == FirmwareMemory.Flash && format == null && uri == null && file == null &&
+                    (writing || !preserveCalibrations) && editor.isCurrent
+                file == null -> format != null && memory.supports(format) && uri != null
                 else -> file.memory == memory && format == null && uri == null &&
                     (memory == FirmwareMemory.Flash || !preserveCalibrations)
             }
 
         val initialState: FirmwareTransferState.Active
             get() = when {
-                file != null -> FirmwareTransferState.Opening
+                writing -> FirmwareTransferState.Opening
                 memory == FirmwareMemory.Eeprom -> FirmwareTransferState.ReadingEeprom()
                 else -> FirmwareTransferState.Reading(0)
             }
@@ -111,11 +119,24 @@ internal class FirmwareTransferSession @Inject constructor(
     private var queued: Request? = null
     var preserveCalibrations = false
     var toolsVisible = false
-    val restoreTools get() = state.value.restoreTools
+    // Retain only a domain document, never the route or its ViewModel, across task removal.
+    var editor: FirmwareEditorSession? = null
+        private set
+    private var reserved: FirmwareEditorSession.Transfer? = null
+    var editorPreserveCalibrations = false
+        private set
+    val restoreTools get() = editor != null || state.value.restoreTools
 
-    fun startTransfer(context: Context, request: Request) {
-        if (state.value is FirmwareTransferState.Active || unsavedDump != null) return
-        if (!request.canTransfer || (request.file != null && request.file !== selectedFile)) return
+    fun startTransfer(context: Context, request: Request): Boolean {
+        if (state.value is FirmwareTransferState.Active || unsavedDump != null) return false
+        if (!request.canTransfer || (request.file != null && request.file !== selectedFile)) return false
+        if (editor != null && editor !== request.editor?.session) return false
+        if (request.editor != null) {
+            if (!request.editor.reserve()) return false
+            reserved = request.editor
+            editor = request.editor.session
+            if (request.writing) editorPreserveCalibrations = request.preserveCalibrations
+        }
         mutableMode.value = request.mode
         queued = request
         mutableState.value = request.initialState
@@ -128,6 +149,7 @@ internal class FirmwareTransferSession @Inject constructor(
         } catch (_: RuntimeException) {
             serviceFailed()
         }
+        return true
     }
 
     fun takeTransfer(token: String?): Request? =
@@ -135,23 +157,46 @@ internal class FirmwareTransferSession @Inject constructor(
 
     fun serviceFailed() {
         queued = null
+        releaseEditor()
         mutableState.value = FirmwareTransferState.ServiceFailed
     }
 
-    suspend fun transfer(request: Request, resolver: ContentResolver) {
-        require(request.canTransfer)
-        val attached = usb.attachedDevicesSnapshot().getOrNull()?.filter(usb::supportsSerialConnection)?.singleOrNull()
-        if (attached == null || !usb.samePhysicalDevice(attached, request.device) || !usb.hasUsbPermission(attached)) {
-            mutableState.value = if (request.file == null) FirmwareTransferState.ReadFailed(request.memory, FirmwareFailure.Open)
-                else FirmwareTransferState.WriteFailed(FirmwareFailure.Open)
-            return
+    private fun releaseEditor() {
+        reserved?.release()
+        reserved = null
+    }
+
+    fun clearEditorResult(document: FirmwareEditorSession) {
+        if (editor === document && state.value !is FirmwareTransferState.Active) {
+            mutableState.value = FirmwareTransferState.Idle
         }
-        if (request.file != null) write(attached, request.mode, request.file, request.preserveCalibrations)
-        else readAndSave(attached, resolver, request)
+    }
+
+    fun leaveEditor(document: FirmwareEditorSession) {
+        if (editor !== document || state.value is FirmwareTransferState.Active) return
+        clearEditorResult(document)
+        editor = null
+        editorPreserveCalibrations = false
+    }
+
+    suspend fun transfer(request: Request, resolver: ContentResolver) {
+        require(request.canTransfer && request.editor === reserved)
+        try {
+            val attached = usb.attachedDevicesSnapshot().getOrNull()?.filter(usb::supportsSerialConnection)?.singleOrNull()
+            if (attached == null || !usb.samePhysicalDevice(attached, request.device) || !usb.hasUsbPermission(attached)) {
+                mutableState.value = if (request.writing) FirmwareTransferState.WriteFailed(FirmwareFailure.Open)
+                    else FirmwareTransferState.ReadFailed(request.memory, FirmwareFailure.Open)
+                return
+            }
+            if (request.writing) write(attached, request)
+            else readAndSave(attached, resolver, request)
+        } finally {
+            releaseEditor()
+        }
     }
 
     fun leaveTools() {
-        if (state.value is FirmwareTransferState.Active) return
+        if (editor != null || state.value is FirmwareTransferState.Active) return
         selectedFile = null
         unsavedDump = null
         preserveCalibrations = false
@@ -236,27 +281,32 @@ internal class FirmwareTransferSession @Inject constructor(
     }
 
     private suspend fun readAndSave(device: UsbDevice, resolver: ContentResolver, request: Request) {
-        val image = try {
-            withLoader(device, request.mode, request.initialState) { loader ->
+        try {
+            val image = withLoader(device, request.mode, request.initialState) { loader ->
                 readMemory(loader, request.memory) { mutableState.value = it }
             }
+            if (request.editor != null) {
+                mutableState.value = if (request.editor.acceptRead(image.bytes) == FirmwareEditorSession.Result.Success)
+                    FirmwareTransferState.ReadIntoEditor else FirmwareTransferState.InvalidEditorImage
+            } else {
+                saveDump(resolver, requireNotNull(request.uri), requireNotNull(request.format), image)
+            }
         } catch (e: CancellationException) {
-            mutableState.value = FirmwareTransferState.ReadFailed(request.memory, FirmwareFailure.Operation)
+            if (mutableState.value !is FirmwareTransferState.SaveFailed) {
+                mutableState.value = FirmwareTransferState.ReadFailed(request.memory, FirmwareFailure.Operation)
+            }
             throw e
         } catch (e: Exception) {
             val stage = (e as? FirmwareConnectionException)?.stage ?: FirmwareFailure.Operation
             mutableState.value = FirmwareTransferState.ReadFailed(request.memory, stage)
-            return
         }
-        saveDump(resolver, requireNotNull(request.uri), requireNotNull(request.format), image)
     }
 
-    private suspend fun write(
-        device: UsbDevice, mode: BootLoaderStartMode, file: FirmwareFileResult.Valid, preserveCalibrations: Boolean,
-    ) {
+    private suspend fun write(device: UsbDevice, request: Request) {
         try {
-            withLoader(device, mode, FirmwareTransferState.Opening) { loader ->
-                writeMemory(loader, file, firmware, preserveCalibrations) { mutableState.value = it }
+            val file = request.file ?: withContext(Dispatchers.Default) { checkNotNull(request.editor).prepareWrite() }
+            withLoader(device, request.mode, FirmwareTransferState.Opening) { loader ->
+                writeMemory(loader, file, firmware, request.preserveCalibrations) { mutableState.value = it }
                 if (mutableMode.value == BootLoaderStartMode.Software) mutableState.value = FirmwareTransferState.Exiting(file.memory)
             }
             mutableState.value = FirmwareTransferState.Written(file.memory)

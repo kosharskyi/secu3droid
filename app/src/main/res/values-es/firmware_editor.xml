@@ -9,4 +9,8 @@
     <string name="editor_crc_mismatch">El CRC no coincide</string>
     <string name="editor_structure">Estructura de datos %1$s</string>
     <string name="editor_io">Estructura de E/S %1$s</string>
+    <string name="editor_read">Leer FLASH de la ECU</string>
+    <string name="editor_read_success">FLASH cargada en el editor</string>
+    <string name="editor_read_invalid">La ECU devolvió una imagen de firmware no válida. El documento actual no ha cambiado.</string>
+    <string name="editor_retry_pending">Guarde el volcado pendiente en Firmware antes de iniciar otra transferencia USB.</string>
 </resources>

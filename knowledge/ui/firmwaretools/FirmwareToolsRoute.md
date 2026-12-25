@@ -49,3 +49,7 @@ The returned URI carries no memory identity. Consume it only in the pending pick
 ## Editor entry keeps the USB selection alive
 
 Calling canLeave would clear the selected file, the calibration choice and any unsaved dump. Check the current transfer again on tap because an admitted operation can precede the next Compose frame. The offline editor needs no adapter and has its own document picker and format selection.
+
+## Permission and confirmation state belongs to the visible entry
+
+The editor and tools use separate instances of the USB ViewModel. The direct file may still be EEPROM while the editor is programming FLASH. Bind the confirmation and progress to the editor image, memory and calibration mode. Clear a previous permission error before retrying, since it would otherwise mask a partial write warning.

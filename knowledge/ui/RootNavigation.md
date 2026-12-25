@@ -85,3 +85,7 @@ Start and Home can replace the entire graph with an inclusive pop. Use the Activ
 ## Only the current entry can block the app update banner
 
 Outgoing destinations can still be composed. Ignore their modal callbacks and reset the blocking flag for each new entry. Remove the overlay immediately on a blocked or ineligible route so its exit animation cannot intercept taps. An unseen release stays pending. A visible banner retains its deadline during configuration changes.
+
+## Restore an editor transfer over its tools entry
+
+A retained editor document identifies the destination in the running process. Push the editor from the tools root only while that entry is current. This preserves Back to tools and avoids briefly starting an automatic connection. A notification alone cannot reconstruct a document after process death.

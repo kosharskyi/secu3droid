@@ -9,4 +9,8 @@
     <string name="editor_crc_mismatch">CRC mismatch</string>
     <string name="editor_structure">Data structure %1$s</string>
     <string name="editor_io">I/O layout %1$s</string>
+    <string name="editor_read">Read FLASH from ECU</string>
+    <string name="editor_read_success">FLASH loaded into the editor</string>
+    <string name="editor_read_invalid">The ECU returned an invalid firmware image. The current document is unchanged.</string>
+    <string name="editor_retry_pending">Save the pending dump in Firmware before starting another USB transfer.</string>
 </resources>

@@ -40,12 +40,14 @@ import org.secu3.android.domain.firmware.FirmwareEditorSession
 import org.secu3.android.domain.firmware.FirmwareEditorSession.Result
 import org.secu3.android.domain.firmware.FirmwareEditorSession.State
 import org.secu3.android.domain.firmware.FirmwareExportFormat
+import org.secu3.android.domain.firmware.FirmwareTransferSession
 import org.secu3.android.ui.FIRMWARE_EDITOR_ROUTE
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.messages.UiMessageQueue
 
 internal sealed interface EditorStep {
-    enum class Next { Open, Leave }
+    enum class Next { Open, Read, Leave }
+    class Read(val transfer: FirmwareEditorSession.Transfer) : EditorStep
     data object Ready : EditorStep
     class Confirm(val next: Next, val revision: State) : EditorStep
     class Format(val next: Next?) : EditorStep
@@ -61,9 +63,11 @@ internal sealed interface EditorStep {
 @HiltViewModel
 internal class FirmwareEditorViewModel @Inject constructor(
     @ApplicationContext context: Context,
-    private val session: FirmwareEditorSession,
+    freshSession: FirmwareEditorSession,
     private val messages: UiMessageQueue,
+    private val transfers: FirmwareTransferSession,
 ) : ViewModel() {
+    private val session = transfers.editor ?: freshSession
     private val resolver = context.contentResolver
     val document = session.state
     private val current = MutableStateFlow<EditorStep>(EditorStep.Ready)
@@ -84,15 +88,29 @@ internal class FirmwareEditorViewModel @Inject constructor(
         when (next) {
             null -> current.value = EditorStep.Ready
             EditorStep.Next.Open -> current.value = EditorStep.Open(discard)
+            EditorStep.Next.Read -> {
+                current.value = session.usbRead(discard ?: document.value, discard)?.let(EditorStep::Read)
+                    ?: EditorStep.Error(R.string.editor_conflict)
+            }
             EditorStep.Next.Leave -> {
                 current.value = EditorStep.Working
                 viewModelScope.launch {
                     val result = session.close(discard)
-                    current.value = if (result == Result.Success) EditorStep.Leave else failure(result)
+                    if (result == Result.Success) {
+                        transfers.leaveEditor(session)
+                        current.value = EditorStep.Leave
+                    } else current.value = failure(result)
                 }
             }
         }
     }
+
+    fun claimRead(request: EditorStep.Read) = current.compareAndSet(request, EditorStep.Ready)
+
+    fun writeRequest(revision: State) =
+        if (current.value === EditorStep.Ready) session.usbWrite(revision) else null
+
+    val hasTransfer get() = transfers.editor === session
 
     fun saveAs() {
         val active = current.value
@@ -113,7 +131,7 @@ internal class FirmwareEditorViewModel @Inject constructor(
 
     fun beginPicker(picker: EditorStep.Picker) = current.compareAndSet(picker, EditorStep.Waiting(picker))
 
-    fun pickerResult(uri: Uri?, launchFailed: Boolean = false) {
+    fun pickerResult(uri: Uri?, launchFailed: Boolean = false, onSuccess: () -> Unit = {}) {
         val request = (current.value as? EditorStep.Waiting)?.picker ?: return
         if (uri == null) {
             current.value = if (launchFailed) EditorStep.Error(R.string.firmware_picker_failed) else EditorStep.Ready
@@ -127,6 +145,8 @@ internal class FirmwareEditorViewModel @Inject constructor(
             }
             if (result != Result.Success) current.value = failure(result)
             else {
+                transfers.clearEditorResult(session)
+                onSuccess()
                 if (request is EditorStep.Save && request.next == null) {
                     messages.publish(R.string.editor_saved, UiMessageDuration.SHORT, FIRMWARE_EDITOR_ROUTE)
                 }

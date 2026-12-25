@@ -143,6 +143,8 @@ internal fun FirmwareResult(state: FirmwareToolsState, onRetry: (FirmwareMemory)
         transfer is FirmwareTransferState.SaveFailed -> stringResource(R.string.firmware_save_failed, transfer.memory.label)
         error != null -> stringResource(error)
         state.busy || state.loading -> return
+        transfer == FirmwareTransferState.ReadIntoEditor -> stringResource(R.string.editor_read_success)
+        transfer == FirmwareTransferState.InvalidEditorImage -> stringResource(R.string.editor_read_invalid)
         transfer is FirmwareTransferState.Saved -> stringResource(R.string.firmware_saved, transfer.memory.label)
         transfer is FirmwareTransferState.Written -> stringResource(R.string.firmware_written, transfer.memory.label)
         transfer is FirmwareTransferState.EepromWriteFailed -> stringResource(when (transfer) {
@@ -164,7 +166,8 @@ internal fun FirmwareResult(state: FirmwareToolsState, onRetry: (FirmwareMemory)
         transfer is FirmwareTransferState.InfoFailed -> FirmwareFailureText(transfer.stage)
         else -> return
     }
-    val success = error == null && (transfer is FirmwareTransferState.Saved || transfer is FirmwareTransferState.Written)
+    val success = error == null && (transfer is FirmwareTransferState.Saved ||
+        transfer == FirmwareTransferState.ReadIntoEditor || transfer is FirmwareTransferState.Written)
     Surface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.medium,
