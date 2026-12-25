@@ -10,6 +10,10 @@ Use the original decoded FLASH bytes for both inspection and subsequent edits. M
 
 Manager's IORemUpdateInfo sets unmapped slots to 127. A zero normal init pointer disables even the inverted slot. Scan nonzero init plugs in ascending order. The first match wins, including an inverted match (bit 7) before a later normal match. Value pointers and stubs play no role. A read-only copy, a USB dump export and a calibration transfer all preserve the existing io_info bytes.
 
+## A parameter draft belongs to the exact inspection it was read from
+
+The draft contains the original bytes of unrelated fields too. Applying it to another inspection could silently restore stale values. Keep its source immutable and verify the active document revision before accepting a replacement.
+
 ## Read the version and configuration only after proving the layout
 
 The data, code-data and I/O sizes and I/O major identify the offsets. Releases 4.9 and 5.0 both use structure byte zero, and the text tag can be changed. The editor exposes only format, size, source bytes and CRCs for an unknown layout or a release before 5.0. Do not read the configuration bit at the v5 offset until the layout matches. The platform marker, application boundary and CRC location remain fixed for a complete ATmega1284 image.

@@ -30,9 +30,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.secu3.android.domain.firmware.FirmwareEditorSession.Result
+import org.secu3.android.domain.firmware.FirmwareParameters.Field
 
 class FirmwareImageTest {
     private val firmware = FirmwareImage()
@@ -43,6 +45,104 @@ class FirmwareImageTest {
         banner.copyInto(this, 71394)
         this[112519] = 0x50
         this[112509] = 0x45
+    }
+
+    @Test fun parameterFieldsCoverOnlyThePackedDataBeforeReservedBytesAndEepromCrc() {
+        val bytes = editorImage().apply {
+            for (i in 0 until 568) this[112522 + i] = (i * 37 + 11).toByte()
+        }
+        val source = checkNotNull(firmware.inspectForEditor(bytes))
+        val params = FirmwareParameters(source)
+        val covered = mutableListOf<Int>()
+        for (field in Field.entries) {
+            for (index in 0 until field.count) {
+                val offset = field.offset(index)
+                covered.addAll(offset until offset + field.type.bytes)
+                params.write(field, params.read(field, index), index)
+            }
+        }
+        assertEquals((0 until 503).toList(), covered.sorted())
+        assertArrayEquals(bytes, checkNotNull(params.editedImage(firmware)).originalBytes())
+    }
+
+    @Test fun starterChangesStayLocalUntilAppliedAndSaveFinalizesOnlyTheApplicationCrc() {
+        val bytes = editorImage().apply {
+            fill(127, 112456, 112505) // I/O info already normalized
+            putWord(this, 112522, 600)
+            fill(0x55, 112522 + 503, 112522 + 568)
+        }
+        val source = checkNotNull(firmware.inspectForEditor(bytes, "source.bin"))
+        val params = FirmwareParameters(source)
+        assertEquals(600L, params.read(Field.STARTER_OFF))
+        params.write(Field.STARTER_OFF, 610)
+        val edited = checkNotNull(params.editedImage(firmware))
+        val expected = bytes.copyOf().apply { putWord(this, 112522, 610) }
+        assertEquals("source.bin", edited.details.name)
+        assertEquals(0, edited.details.storedCrc)
+        assertEquals(firmware.crc16(expected, 0, 129022), edited.details.calculatedCrc)
+        assertArrayEquals(bytes, source.originalBytes())
+        params.write(Field.STARTER_OFF, 600)
+        assertTrue(source.sameContent(checkNotNull(params.editedImage(firmware))))
+        assertArrayEquals(expected, edited.originalBytes())
+        firmware.updateCrc(expected)
+        assertArrayEquals(expected, firmware.prepareEditorSave(edited).originalBytes())
+    }
+
+    @Test fun parameterWordsUseAvrSignednessAndUnalignedLittleEndianStorage() {
+        val bytes = editorImage()
+        val params = FirmwareParameters(checkNotNull(firmware.inspectForEditor(bytes)))
+        params.write(Field.LTFT_MIN, -128)
+        params.write(Field.MAP_ADC_CORRECTION, Int.MIN_VALUE.toLong())
+        params.write(Field.INJ_SD_IGL_CONST, 0xfedc_ba98L, 1)
+        params.write(Field.INJPW_INC_SPEED, -2)
+        val edited = checkNotNull(params.editedImage(firmware))
+        val expected = bytes.copyOf().apply {
+            this[112522 + 463] = 0x80.toByte()
+            this[112522 + 78] = 0x80.toByte()
+            putWord(this, 112522 + 244, 0xba98)
+            putWord(this, 112522 + 246, 0xfedc)
+            putWord(this, 112522 + 501, 0xfffe)
+        }
+        assertArrayEquals(expected, edited.originalBytes())
+        val decoded = FirmwareParameters(edited)
+        assertEquals(-128L, decoded.read(Field.LTFT_MIN))
+        assertEquals(Int.MIN_VALUE.toLong(), decoded.read(Field.MAP_ADC_CORRECTION))
+        assertEquals(0xfedc_ba98L, decoded.read(Field.INJ_SD_IGL_CONST, 1))
+        assertEquals(-2L, decoded.read(Field.INJPW_INC_SPEED))
+    }
+
+    @Test fun byteMasksKeysAndUniversalOutputsLeaveAdjacentBitsAndRecordsIntact() {
+        val bytes = editorImage().apply { fill(0xa7.toByte(), 112522, 112522 + 568) }
+        val params = FirmwareParameters(checkNotNull(firmware.inspectForEditor(bytes)))
+        params.writeBits(Field.BT_FLAGS, 0x08, 0x08)
+        params.write(Field.IBTN_KEY_1, 0xff, 5)
+        params.write(Field.IBTN_KEY_2, 0x12, 0)
+        params.writeBits(Field.UNI_FLAGS, 0xf0, 0x20, 5)
+        params.write(Field.UNI_OFF_THRD_2, 0xff81, 5)
+        assertEquals(0xff81L, params.read(Field.UNI_OFF_THRD_2, 5))
+        val expected = bytes.copyOf().apply {
+            this[112522 + 151] = 0xaf.toByte()
+            this[112522 + 157] = 0xff.toByte()
+            this[112522 + 158] = 0x12
+            this[112522 + 219] = 0x27
+            putWord(this, 112522 + 228, 0xff81)
+        }
+        assertArrayEquals(expected, checkNotNull(params.editedImage(firmware)).originalBytes())
+    }
+
+    @Test fun invalidParameterValuesIndicesAndMasksAreRejectedBeforeMutation() {
+        val source = checkNotNull(firmware.inspectForEditor(editorImage()))
+        val params = FirmwareParameters(source)
+        for (field in Field.entries) {
+            assertThrows(IllegalArgumentException::class.java) { params.read(field, -1) }
+            assertThrows(IllegalArgumentException::class.java) { params.write(field, 0, field.count) }
+            assertThrows(IllegalArgumentException::class.java) { params.write(field, field.type.range.first - 1) }
+            assertThrows(IllegalArgumentException::class.java) { params.write(field, field.type.range.last + 1) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { params.writeBits(Field.UNI_FLAGS, 0xf0, 0x11) }
+        assertThrows(IllegalArgumentException::class.java) { params.writeBits(Field.BT_FLAGS, 0x100, 0x100) }
+        assertThrows(IllegalArgumentException::class.java) { params.writeBits(Field.STARTER_OFF, 0x01, 0x01) }
+        assertTrue(source.sameContent(checkNotNull(params.editedImage(firmware))))
     }
 
     @Test fun editorSaveRebuildsManagerIoInfoBeforeCrcAndKeepsTheEntireBootSection() {
@@ -136,6 +236,7 @@ class FirmwareImageTest {
             assertEquals(Result.Success, session.openDump(source))
             val initial = checkNotNull(session.state.value)
             assertEquals(Result.ReadOnly, session.editData(112522, byteArrayOf(1)))
+            assertThrows(IllegalArgumentException::class.java) { FirmwareParameters(initial.image) }
             assertSame(initial, session.state.value)
             assertArrayEquals(source, firmware.prepareEditorSave(initial.image).originalBytes())
         }

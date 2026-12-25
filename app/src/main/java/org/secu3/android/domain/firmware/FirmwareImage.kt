@@ -47,6 +47,12 @@ internal class FirmwareInspection(val details: FirmwareFileDetails, private val 
     fun originalBytes(): ByteArray = image.copyOf()
     fun sameContent(other: FirmwareInspection): Boolean = image.contentEquals(other.image)
 
+    fun copyParameterFields(): ByteArray {
+        require(editable)
+        val start = FirmwareImage.DATA_START
+        return image.copyOfRange(start, start + FirmwareParameters.FIELD_BYTES)
+    }
+
     fun asFile(name: String, format: FirmwareExportFormat) =
         FirmwareInspection(details.copy(name = name, format = format.extension.uppercase()), image)
 }
@@ -348,7 +354,7 @@ internal class FirmwareImage @Inject constructor() {
         private const val CONFIG_OFFSET = 112512
         private const val ATMEGA1284_BIT = 1
         private const val CRC_OFFSET = 129022
-        private const val DATA_START = CRC_OFFSET + 2 - FW_DATA_SIZE
+        const val DATA_START = CRC_OFFSET + 2 - FW_DATA_SIZE
         const val MAX_HEX_FILE_SIZE = 524288
         private const val HEX_RECORD_BYTES = 16
         private const val HEX_DIGITS = "0123456789ABCDEF"
