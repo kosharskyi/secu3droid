@@ -249,10 +249,7 @@ internal fun ParametersScreen(
     }
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-            .background(MaterialTheme.colorScheme.background),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     ) {
         ParametersToolbar(connectionState, requestExit, onSave, onOpenSettings, saveState.takeIf { hasEcuActions })
         SecuTabRow(
@@ -267,7 +264,12 @@ internal fun ParametersScreen(
             state = pagerState,
             key = { index -> pageKeys.getOrElse(index) { index } },
             beyondViewportPageCount = 1,
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("params-pager").onSizeChanged { pagerSize = it },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .testTag("params-pager")
+                .onSizeChanged { pagerSize = it },
         ) { index ->
             val rendered = remember(index) { mutableStateOf(false) }
             val readyToRender by remember(index, pagerState) {

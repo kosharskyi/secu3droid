@@ -37,6 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -52,7 +56,10 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.click
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -72,6 +79,42 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 class ParamsScreenTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun sideCutoutInsetsOnlyTheParameterPages() {
+        val size = mutableStateOf(DpSize(800.dp, 360.dp))
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(48, 0, 0, 0))
+            .build()
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size.value)) {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
+                    Box(Modifier.fillMaxSize().testTag("parameters-window")) {
+                        SecuComposeTheme {
+                            ParametersScreen(
+                                titles = listOf("Starter"), connectionState = Connected,
+                                onBack = {}, onSave = {}, onPageSettled = {},
+                                pageContent = { _, _, _ -> Box(Modifier.fillMaxSize().testTag("starter-page")) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        for (window in listOf(
+            DpSize(800.dp, 360.dp), DpSize(360.dp, 800.dp),
+            DpSize(1280.dp, 800.dp), DpSize(800.dp, 1280.dp),
+        )) {
+            compose.runOnIdle { size.value = window }
+            val host = compose.onNodeWithTag("parameters-window").fetchSemanticsNode().boundsInRoot
+            val tabs = compose.onNodeWithTag("parameters-tabs").fetchSemanticsNode().boundsInRoot
+            val page = compose.onNodeWithTag("starter-page").fetchSemanticsNode().boundsInRoot
+            assertEquals(host.left, tabs.left, 1f)
+            assertEquals(host.right, tabs.right, 1f)
+            assertEquals(host.left + 48f, page.left, 1f)
+            assertEquals(host.right, page.right, 1f)
+        }
+    }
 
     @Test fun aReadyLocalSourceCanEditWithoutTransportOrEepromConfirmation() {
         var exits = 0

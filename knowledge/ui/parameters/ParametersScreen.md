@@ -1,3 +1,7 @@
+## Keep display cutout padding below the parameter tabs
+
+Apply horizontal and bottom safe-drawing insets to the pager. Padding the parent column leaves a strip beside both the toolbar and the tabs on phones with a landscape camera cutout. Measure the pager after padding so its size reflects the visible form.
+
 ## Connection status gates page controls before session cleanup finishes
 
 When the connection is not `Connected`, render the connection status instead of page contents, hide the numeric editor and disable Save. The ViewModel independently clears packet holders and pending operations, but that coroutine cleanup must not be the only barrier against a queued UI action after disconnect. Reconnection reactivates only the settled, visible page; adjacent precomposed pages must not read the ECU.
