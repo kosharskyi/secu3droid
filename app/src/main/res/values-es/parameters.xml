@@ -336,6 +336,7 @@
     <string name="sec_key_confirm_message">Comprueba la llave antes de enviarla a la ECU.</string>
     <string name="sec_key_queued">Cambio de llave en cola de envío.</string>
     <string name="sec_key_failed">No se pudo enviar el cambio de llave. Inténtalo de nuevo.</string>
+    <string name="sec_flash_key_hint">Introduce de 1 a 12 dígitos hexadecimales. Las claves más cortas se completan con ceros a la izquierda.</string>
     <string name="sec_ibutton_key_hint">Introduce exactamente 12 caracteres hexadecimales.</string>
     <string name="sec_ibutton_key_invalid">Llave no válida. Introduce exactamente 12 caracteres hexadecimales.</string>
     <string name="sec_invalid_credentials">Nombre o contraseña no válidos para esta ECU.</string>

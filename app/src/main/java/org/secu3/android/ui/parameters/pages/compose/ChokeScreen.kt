@@ -90,31 +90,33 @@ fun ChokeScreen(
     }
     DisposableEffect(isActive) { if (!isActive) onManualCancel(); onDispose(onManualCancel) }
     ParameterPage(scrollState = pageScrollState) {
-        ParameterSection(stringResource(R.string.choke_manual_control)) {
+        ParameterSection(if (ecuActions) stringResource(R.string.choke_manual_control) else null) {
         NumberRow(ChokeNumber.STEPS, values, onEdit)
-        Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ManualPositionButton(
-                    testTag = "choke_manual_dec", direction = -1,
-                    label = stringResource(R.string.choke_manual_decrease), icon = "‹", leading = true,
-                    enabled = ecuActions && isActive && capabilities.choke, onStep = onManualStep, onFlush = onManualFlush,
-                    onRelease = onManualRelease, onCancel = onManualCancel,
-                )
-                ManualPositionButton(
-                    testTag = "choke_manual_inc", direction = 1,
-                    label = stringResource(R.string.choke_manual_increase), icon = "›", leading = false,
-                    enabled = ecuActions && isActive && capabilities.choke, onStep = onManualStep, onFlush = onManualFlush,
-                    onRelease = onManualRelease, onCancel = onManualCancel,
-                )
+        if (ecuActions) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ManualPositionButton(
+                        testTag = "choke_manual_dec", direction = -1,
+                        label = stringResource(R.string.choke_manual_decrease), icon = "‹", leading = true,
+                        enabled = isActive && capabilities.choke, onStep = onManualStep, onFlush = onManualFlush,
+                        onRelease = onManualRelease, onCancel = onManualCancel,
+                    )
+                    ManualPositionButton(
+                        testTag = "choke_manual_inc", direction = 1,
+                        label = stringResource(R.string.choke_manual_increase), icon = "›", leading = false,
+                        enabled = isActive && capabilities.choke, onStep = onManualStep, onFlush = onManualFlush,
+                        onRelease = onManualRelease, onCancel = onManualCancel,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Button(onClick = onTest, enabled = capabilities.choke, modifier = Modifier.testTag("choke_test"), colors = ButtonDefaults.buttonColors(
+                    containerColor = if (values.testing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                )) {
+                    Text(if (values.testing) stringResource(R.string.choke_test_active) else stringResource(R.string.test))
+                }
             }
-            Spacer(Modifier.weight(1f))
-            Button(onClick = onTest, enabled = ecuActions && capabilities.choke, modifier = Modifier.testTag("choke_test"), colors = ButtonDefaults.buttonColors(
-                containerColor = if (values.testing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            )) {
-                Text(if (values.testing) stringResource(R.string.choke_test_active) else stringResource(R.string.test))
-            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         ParameterSection(stringResource(R.string.choke_use_closed_loop_rpm_regulator_title)) {
         NumberRow(ChokeNumber.REGULATOR_FACTOR, values, onEdit, capabilities.carburetor)

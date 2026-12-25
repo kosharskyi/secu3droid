@@ -40,10 +40,14 @@ import org.secu3.android.domain.firmware.FirmwareImage
 import org.secu3.android.models.packets.out.params.AdcCorrectionsParamPacket
 import org.secu3.android.models.packets.out.params.AnglesParamPacket
 import org.secu3.android.models.packets.out.params.CarburParamPacket
+import org.secu3.android.models.packets.out.params.ChokeControlParPacket
 import org.secu3.android.models.packets.out.params.CkpsParamPacket
+import org.secu3.android.models.packets.out.params.DbwParamPacket
+import org.secu3.android.models.packets.out.params.GasDoseParamPacket
 import org.secu3.android.models.packets.out.params.IdlingParamPacket
 import org.secu3.android.models.packets.out.params.KnockParamPacket
 import org.secu3.android.models.packets.out.params.MiscellaneousParamPacket
+import org.secu3.android.models.packets.out.params.SecurityParamPacket
 import org.secu3.android.models.packets.out.params.StarterParamPacket
 import org.secu3.android.models.packets.out.params.TemperatureParamPacket
 import org.secu3.android.models.packets.out.params.UniOutParamPacket
@@ -63,10 +67,15 @@ class FirmwareParameterSourceTest {
     private val adc = AdcCorrectionsControl(source)
     private val misc = MiscellaneousControl(source)
     private val outputs = UniversalOutputsControl(UniversalOutputConditions(), source)
+    private val choke = ChokeControl(ManualPositionDelta(), source)
+    private val dose = GasDoseControl(ManualPositionDelta(), source)
+    private val security = SecurityControl(source)
+    private val dbw = DbwControl(source)
     private val pages = listOf(
         ParameterPage.STARTER, ParameterPage.ANGLES, ParameterPage.IDLING, ParameterPage.TEMPERATURE,
         ParameterPage.FUEL_CUTOFF, ParameterPage.CKPS, ParameterPage.ADC_ERRORS, ParameterPage.KNOCK,
-        ParameterPage.FUNCTIONS, ParameterPage.MISCELLANEOUS, ParameterPage.UNIVERSAL_OUTPUTS,
+        ParameterPage.FUNCTIONS, ParameterPage.MISCELLANEOUS, ParameterPage.SECURITY,
+        ParameterPage.EL_THROTTLE, ParameterPage.UNIVERSAL_OUTPUTS,
     )
 
     private suspend fun load(scope: CoroutineScope, bytes: ByteArray = image()) {
@@ -91,6 +100,10 @@ class FirmwareParameterSourceTest {
                     ParameterPage.ADC_ERRORS -> adc.receive(packet as AdcCorrectionsParamPacket)
                     ParameterPage.MISCELLANEOUS -> misc.receive(packet as MiscellaneousParamPacket)
                     ParameterPage.UNIVERSAL_OUTPUTS -> outputs.receive(packet as UniOutParamPacket)
+                    ParameterPage.CHOKE_CONTROL -> choke.receive(packet as ChokeControlParPacket)
+                    ParameterPage.GAS_DOSE -> dose.receive(packet as GasDoseParamPacket)
+                    ParameterPage.SECURITY -> security.receive(packet as SecurityParamPacket)
+                    ParameterPage.EL_THROTTLE -> dbw.receive(packet as DbwParamPacket)
                     else -> error("Unexpected page: ${event.page}")
                 }
             }
@@ -160,7 +173,7 @@ class FirmwareParameterSourceTest {
         assertEquals(Result.UnsavedChanges, editor.close())
     }
 
-    @Test fun elevenPagesCanBeInspectedWithoutNormalizingUnsupportedOrOutOfRangeFields() = runBlocking {
+    @Test fun offlinePagesCanBeInspectedWithoutNormalizingUnsupportedOrOutOfRangeFields() = runBlocking {
         val bytes = image().apply {
             this[112515] = 0
             fill(0xff.toByte(), 112522, 112522 + 568)
@@ -923,6 +936,221 @@ class FirmwareParameterSourceTest {
         }.checkpointRawFields()
         assertEquals(7, live[3])
         assertEquals(4, live[5])
+    }
+
+    @Test fun chokeSharesTheStarterDraftAndPreservesReservedFlags() = runBlocking {
+        val bytes = image().apply {
+            this[112514] = 0x40 // SM_CONTROL
+            this[112515] = 0
+            this[112522 + 277] = 0xa0.toByte()
+            putWord(this, 253, 234)
+            putWord(this, 436, 678)
+        }
+        load(this, bytes)
+        assertTrue(source.currentCapabilities.supports(ParameterPage.CHOKE_CONTROL))
+        assertFalse(source.currentCapabilities.supports(ParameterPage.GAS_DOSE))
+        source.activatePage(ParameterPage.CHOKE_CONTROL)
+        assertEquals(2.34f, choke.values.value!!.crankToRunDuration)
+        assertFalse(choke.toggleTest())
+        assertTrue(choke.editSteps(551f))
+        assertTrue(choke.editRegulatorFactor(.125f))
+        assertTrue(choke.editColdDuration(1.25f))
+        assertTrue(choke.editHotDuration(.75f))
+        assertTrue(choke.editCrankToRunDuration(4.56f))
+        assertTrue(choke.setClosedLoopRegulator(true))
+        assertTrue(choke.setRegulatorDisabledOnGas(true))
+        assertTrue(choke.setThrottlePositionAtInit(true))
+        assertTrue(choke.setMaximumFrequencyAtInit(true))
+        assertTrue(choke.selectFrequency(3))
+        source.activatePage(ParameterPage.STARTER)
+        assertEquals(4.56f, control.values.value!!.crankToRunCold)
+        assertEquals(6.78f, control.values.value!!.crankToRunHot)
+        assertFalse(control.editCrankToRunCold(1f))
+        source.activatePage(ParameterPage.CHOKE_CONTROL)
+        assertEquals(.125f, choke.values.value!!.regulatorFactor)
+        assertEquals(1.25f, choke.values.value!!.coldDuration)
+        assertEquals(.75f, choke.values.value!!.hotDuration)
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            putWord(this, 143, 551)
+            putWord(this, 145, 128)
+            putWord(this, 147, 125)
+            putWord(this, 149, 75)
+            putWord(this, 253, 456)
+            this[112522 + 277] = 0xaf.toByte()
+            this[112522 + 327] = 3
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun injectionBuildUsesStarterTimeAndKeepsHiddenCarburetorFields() = runBlocking {
+        val bytes = image().apply {
+            this[112514] = 0x40
+            this[112522 + 277] = 0xf3.toByte()
+            putWord(this, 145, 0xffff)
+        }
+        load(this, bytes)
+        assertTrue(control.editCrankToRunCold(2.34f))
+        source.activatePage(ParameterPage.CHOKE_CONTROL)
+        assertEquals(2.34f, choke.values.value!!.crankToRunDuration)
+        assertFalse(choke.editCrankToRunDuration(1f))
+        assertFalse(choke.setClosedLoopRegulator(false))
+        assertTrue(choke.setThrottlePositionAtInit(true))
+        assertFalse(control.editCrankToRunCold(1f))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            putWord(this, 253, 234)
+            this[112522 + 277] = 0xf7.toByte()
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun gasDoseEditsUseFlashUnitsAndPreserveUnknownSelectorsUntilExplicitlyChanged() = runBlocking {
+        val bytes = image().apply {
+            this[112515] = 0x20 // GD_CONTROL
+            this[112522 + 348] = 101
+            putWord(this, 313, 1881)
+            putWord(this, 290, 65535)
+        }
+        load(this, bytes)
+        assertFalse(source.currentCapabilities.supports(ParameterPage.CHOKE_CONTROL))
+        source.activatePage(ParameterPage.GAS_DOSE)
+        assertEquals(101, dose.values.value!!.frequency)
+        assertEquals(1881 / 128f, dose.values.value!!.stoichiometricRatio)
+        assertFalse(dose.toggleTest())
+        assertFalse(dose.selectFrequency(4))
+        assertTrue(dose.editSteps(801f))
+        assertTrue(dose.editFuelCutClosing(50.5f))
+        source.refreshPage(ParameterPage.GAS_DOSE)
+        assertEquals(101, dose.values.value!!.frequency)
+        assertEquals(65535 * 100f / 512f, dose.values.value!!.correctionPositive)
+        assertTrue(dose.editCorrectionPositive(12.5f))
+        assertTrue(dose.editCorrectionNegative(.5f))
+        assertTrue(dose.editStoichiometricRatio(14.7f))
+        assertTrue(dose.selectFrequency(2))
+        assertTrue(dose.setMaximumFrequency(true))
+        source.refreshPage(ParameterPage.GAS_DOSE)
+        assertEquals(1882 / 128f, dose.values.value!!.stoichiometricRatio)
+        assertEquals(50.5f, dose.values.value!!.fuelCutClosing)
+        assertEquals(3 * 100f / 512f, dose.values.value!!.correctionNegative)
+        assertTrue(dose.values.value!!.maxFrequencyAtInit)
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            putWord(this, 270, 801)
+            this[112522 + 286] = 101
+            putWord(this, 290, 64)
+            putWord(this, 292, 3)
+            putWord(this, 313, 1882)
+            this[112522 + 348] = 2
+            this[112522 + 349] = 1
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun gasDoseReversionRecoversUnknownNonzeroMaximumFrequencyByteAcrossSessions() = runBlocking {
+        val bytes = image().apply {
+            this[112515] = 0x20
+            this[112522 + 349] = 0x81.toByte()
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.GAS_DOSE)
+        assertTrue(dose.values.value!!.maxFrequencyAtInit)
+        assertTrue(dose.setMaximumFrequency(false))
+        assertEquals(Result.Success, source.apply())
+        val reopened = FirmwareParameterSource()
+        val gas = GasDoseControl(ManualPositionDelta(), reopened)
+        assertTrue(reopened.open(editor))
+        reopened.start(this) { event ->
+            if (event is ParameterSessionEvent.PageLoaded) {
+                gas.receive((event.result as ParameterReadResult.Packet).packet as GasDoseParamPacket)
+            }
+        }
+        reopened.activatePage(ParameterPage.GAS_DOSE)
+        assertFalse(gas.values.value!!.maxFrequencyAtInit)
+        assertTrue(gas.setMaximumFrequency(true))
+        assertEquals(Result.Success, reopened.apply())
+        assertFalse(editor.state.value!!.modified)
+        assertArrayEquals(bytes, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun flashSecurityWritesOnlyTheTwoValidatedKeysAndFiveSelectedSettings() = runBlocking {
+        val bytes = image().apply {
+            this[112514] = 2 // SECU3T
+            this[112522 + 151] = 0xe0.toByte()
+            this[112522 + 442] = 99
+        }
+        load(this, bytes)
+        assertFalse(source.currentCapabilities.supports(ParameterPage.EL_THROTTLE))
+        source.activatePage(ParameterPage.EL_THROTTLE)
+        assertNull(dbw.values.value)
+        source.activatePage(ParameterPage.SECURITY)
+        assertEquals(99, security.values.value!!.btType)
+        assertEquals(SecurityCredentialsResult.NOT_ADMITTED, security.applyCredentials("Test", "1234"))
+        assertTrue(security.changeBluetooth(true))
+        assertTrue(security.changeImmobilizer(true))
+        assertTrue(security.changeReserveParams(true))
+        assertTrue(security.changeFirmwareCrc(true))
+        assertTrue(security.changeType(4))
+        assertFalse(security.changeType(6))
+        assertTrue(security.changeFirmwareKeys("A2b", "1234567890AB"))
+        assertFalse(security.changeFirmwareKeys("", "A0"))
+        assertFalse(security.changeFirmwareKeys("0", "ﬀ"))
+        assertFalse(security.changeFirmwareKeys("XYZ", "1"))
+        assertFalse(security.changeFirmwareKeys("0", "1234567890ABC"))
+        source.refreshPage(ParameterPage.SECURITY)
+        val loaded = security.values.value!!
+        assertTrue(loaded.useReserveParams)
+        assertTrue(loaded.checkFirmwareCrc)
+        assertEquals("000000000A2B", loaded.key0)
+        assertEquals("1234567890AB", loaded.key1)
+        source.activatePage(ParameterPage.STARTER)
+        assertFalse(security.changeFirmwareCrc(false))
+        assertFalse(security.changeFirmwareKeys("1", "2"))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            this[112522 + 151] = 0xfd.toByte()
+            byteArrayOf(0x2b, 10, 0, 0, 0, 0, 0xab.toByte(), 0x90.toByte(), 0x78, 0x56, 0x34, 0x12)
+                .copyInto(this, 112522 + 152)
+            this[112522 + 442] = 4
+        }, editor.state.value!!.image.originalBytes())
+    }
+
+    @Test fun dbwUsesSignedIdleWordAndNeverWritesHomePosition() = runBlocking {
+        val bytes = image().apply {
+            putWord(this, 491, -80)
+            putWord(this, 493, 0x5ac3)
+            this[112522 + 488] = 17
+            this[112522 + 489] = 27
+        }
+        load(this, bytes)
+        source.activatePage(ParameterPage.EL_THROTTLE)
+        assertEquals(-1.25f, dbw.values.value!!.frictionIdleAdditionMax)
+        assertTrue(dbw.editEtcP(.125f))
+        assertTrue(dbw.editEtcI(.25f))
+        assertTrue(dbw.editEtcD(1.5f))
+        assertTrue(dbw.editNegativeMaxDuty(33.5f))
+        assertTrue(dbw.editPositiveMaxDuty(73f))
+        assertTrue(dbw.editPidPeriod(.15f))
+        source.refreshPage(ParameterPage.EL_THROTTLE)
+        val current = dbw.values.value!!
+        assertEquals(.125f, current.etcP)
+        assertEquals(.25f, current.etcI)
+        assertEquals(1.5f, current.etcD)
+        assertEquals(33.5f, current.negativeMaxDuty)
+        assertEquals(73f, current.positiveMaxDuty)
+        assertEquals(.15f, current.pidPeriod)
+        assertEquals(17 / 16f, current.frictionTorqueOpen)
+        assertEquals(27 / 16f, current.frictionTorqueClose)
+        assertEquals(-1.25f, current.frictionIdleAdditionMax)
+        assertTrue(dbw.editFrictionTorqueOpen(2.1f))
+        assertTrue(dbw.editFrictionTorqueClose(2.2f))
+        assertTrue(dbw.editFrictionThreshold(8f))
+        assertTrue(dbw.editFrictionIdleAdditionMax(1.5f))
+        assertFalse(dbw.editPidPeriod(Float.NaN))
+        assertEquals(Result.Success, source.apply())
+        assertArrayEquals(bytes.copyOf().apply {
+            putWord(this, 479, 512)
+            putWord(this, 481, 1024)
+            putWord(this, 483, 6144)
+            byteArrayOf(67, 146.toByte(), 15, 34, 35, 8, 96, 0).copyInto(this, 112522 + 485)
+        }, editor.state.value!!.image.originalBytes())
     }
 
     private fun putLong(bytes: ByteArray, offset: Int, value: Int) {

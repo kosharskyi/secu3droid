@@ -55,7 +55,8 @@ internal fun SecurityScreen(values: SecurityValues?, name: String, pass: String,
     types: List<String>, expanded: Boolean, error: String, isKeyValid: (String) -> Boolean,
     expand: (Boolean) -> Unit, selectType: (Int) -> Unit,
     toggleBt: (Boolean) -> Unit, toggleImm: (Boolean) -> Unit, changeName: (String) -> Unit, changePass: (String) -> Unit,
-    changeKey0: (String) -> Unit, changeKey1: (String) -> Unit, apply: (() -> Unit)?, requestKey: (Int) -> Unit) {
+    changeKey0: (String) -> Unit, changeKey1: (String) -> Unit, apply: (() -> Unit)?, requestKey: ((Int) -> Unit)?,
+    toggleReserve: ((Boolean) -> Unit)? = null, toggleCrc: ((Boolean) -> Unit)? = null) {
     val pageScrollState = rememberScrollState()
     if (values == null) { ParameterLoadingIndicator("security-loading"); return }
     ParameterPage(modifier = Modifier.imePadding(), scrollState = pageScrollState) {
@@ -85,8 +86,8 @@ internal fun SecurityScreen(values: SecurityValues?, name: String, pass: String,
         ParameterSection(stringResource(R.string.sec_immobilizer)) {
             ParameterSwitchRow(stringResource(R.string.secur_par_use_immobilizer_title), values.useImmobilizer, "security-imm", toggleImm)
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                KeyField(key0, values.key0, stringResource(R.string.sec_key1), "security-key1", isKeyValid, changeKey0) { requestKey(0) }
-                KeyField(key1, values.key1, stringResource(R.string.sec_key2), "security-key2", isKeyValid, changeKey1) { requestKey(1) }
+                KeyField(key0, values.key0, stringResource(R.string.sec_key1), "security-key1", isKeyValid, changeKey0, requestKey?.let { { it(0) } })
+                KeyField(key1, values.key1, stringResource(R.string.sec_key2), "security-key2", isKeyValid, changeKey1, requestKey?.let { { it(1) } })
             }
         }
         ParameterSection(stringResource(R.string.sec_information)) {
@@ -94,13 +95,15 @@ internal fun SecurityScreen(values: SecurityValues?, name: String, pass: String,
                 title = stringResource(R.string.secur_par_always_load_params_from_flash_title),
                 enabled = values.useReserveParams,
                 description = stringResource(R.string.sec_reserve_params_description),
-                tag = "security-reserve-readonly",
+                tag = "security-reserve",
+                onToggle = toggleReserve,
             )
             SecurityFlagStatus(
                 title = stringResource(R.string.secur_par_check_firmware_integrity_title),
                 enabled = values.checkFirmwareCrc,
                 description = stringResource(R.string.sec_firmware_integrity_description),
-                tag = "security-crc-readonly",
+                tag = "security-crc",
+                onToggle = toggleCrc,
             )
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 14.dp).testTag("security-error"))
@@ -116,12 +119,13 @@ private fun KeyField(
     tag: String,
     isKeyValid: (String) -> Boolean,
     onChange: (String) -> Unit,
-    onApply: () -> Unit,
+    onApply: (() -> Unit)?,
 ) {
     val valid = isKeyValid(value)
     val changed = value != original
-    val invalid = !valid && value.any { it.digitToIntOrNull(16) == null }
+    val invalid = !valid && (onApply == null || value.any { it.digitToIntOrNull(16) == null })
     val hint = when {
+        onApply == null -> R.string.sec_flash_key_hint
         invalid -> R.string.sec_ibutton_key_invalid
         changed && valid -> R.string.sec_key_pending
         else -> R.string.sec_ibutton_key_hint
@@ -136,7 +140,7 @@ private fun KeyField(
         supportingText = { Text(stringResource(hint)) },
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )
-    if (changed) {
+    if (changed && onApply != null) {
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
@@ -152,18 +156,23 @@ private fun KeyField(
 }
 
 @Composable
-private fun SecurityFlagStatus(title: String, enabled: Boolean, description: String, tag: String) {
-    Column(Modifier.fillMaxWidth().testTag(tag)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).testTag("$tag-title"))
-            Text(
-                stringResource(if (enabled) R.string.sec_enabled else R.string.sec_disabled),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("$tag-value"),
-            )
+private fun SecurityFlagStatus(title: String, enabled: Boolean, description: String, tag: String, onToggle: ((Boolean) -> Unit)?) {
+    val id = if (onToggle == null) "$tag-readonly" else tag
+    Column(Modifier.fillMaxWidth()) {
+        if (onToggle != null) {
+            ParameterSwitchRow(title, enabled, tag, onToggle)
+        } else {
+            Row(Modifier.fillMaxWidth().testTag(id).heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).testTag("$id-title"))
+                Text(
+                    stringResource(if (enabled) R.string.sec_enabled else R.string.sec_disabled),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("$id-value"),
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp).testTag("$tag-description"))
+        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp).testTag("$id-description"))
     }
 }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.secu3.android.models.packets.out.params.SecurityParamPacket
+import org.secu3.android.utils.setBitValue
 import javax.inject.Inject
 
 data class SecurityValues(
@@ -68,16 +69,32 @@ class SecurityControl @Inject constructor(private val source: ParameterSource) {
 
     fun changeBluetooth(value: Boolean): Boolean = edit {
         it.useBt = value
-        it.btFlags = it.btFlags or (1 shl 1)
+        if (source.ecu != null) it.btFlags = it.btFlags or (1 shl 1)
     }
 
     fun changeImmobilizer(value: Boolean): Boolean = edit { it.useImmobilizer = value }
+
+    fun changeReserveParams(value: Boolean): Boolean =
+        source.ecu == null && edit { it.btFlags = it.btFlags.setBitValue(value, 3) }
+
+    fun changeFirmwareCrc(value: Boolean): Boolean =
+        source.ecu == null && edit { it.btFlags = it.btFlags.setBitValue(value, 4) }
 
     fun changeKey(index: Int, value: String): Boolean {
         if (index !in 0..1) return false
         val bytes = parseIButtonKey(value) ?: return false
         return edit(ParameterWrite.Key) { packet ->
             if (index == 0) packet.iButton0 = bytes else packet.iButton1 = bytes
+        }
+    }
+
+    fun changeFirmwareKeys(first: String, second: String): Boolean {
+        if (source.ecu != null) return false
+        val key0 = parseIButtonKey(first) ?: return false
+        val key1 = parseIButtonKey(second) ?: return false
+        return edit(ParameterWrite.Key) {
+            it.iButton0 = key0
+            it.iButton1 = key1
         }
     }
 
@@ -132,8 +149,10 @@ class SecurityControl @Inject constructor(private val source: ParameterSource) {
     fun isValidKey(value: String): Boolean = parseIButtonKey(value) != null
 
     private fun parseIButtonKey(value: String): List<Int>? {
-        if (value.length != 12 || !value.all { it.digitToIntOrNull(16) != null }) return null
-        return value.chunked(2).reversed().map { it.toInt(16) }
+        if (source.ecu != null && value.length != 12) return null
+        if (source.ecu == null && value.any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' }) return null
+        if (value.length !in 1..12 || !value.all { it.digitToIntOrNull(16) != null }) return null
+        return value.padStart(12, '0').chunked(2).reversed().map { it.toInt(16) }
     }
 
     private data class PacketFields(

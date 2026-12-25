@@ -37,8 +37,11 @@ import org.secu3.android.models.FnName
 import org.secu3.android.models.packets.base.InputPacket
 import org.secu3.android.models.packets.base.OutputPacket
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.ADC_DISCRETE
+import org.secu3.android.models.packets.base.Secu3Packet.Companion.AFR_MULTIPLIER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.ANGLE_DIVIDER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.APPS_MULT
+import org.secu3.android.models.packets.base.Secu3Packet.Companion.ETCPID_MULT
+import org.secu3.android.models.packets.base.Secu3Packet.Companion.GAS_DOSE_MULTIPLIER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.LOAD_PHYSICAL_MAGNITUDE_MULTIPLIER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.MAP_MULTIPLIER
 import org.secu3.android.models.packets.base.Secu3Packet.Companion.TEMPERATURE_MULTIPLIER
@@ -49,11 +52,15 @@ import org.secu3.android.models.packets.input.FnNameDatPacket
 import org.secu3.android.models.packets.out.params.AdcCorrectionsParamPacket
 import org.secu3.android.models.packets.out.params.AnglesParamPacket
 import org.secu3.android.models.packets.out.params.CarburParamPacket
+import org.secu3.android.models.packets.out.params.ChokeControlParPacket
 import org.secu3.android.models.packets.out.params.CkpsParamPacket
+import org.secu3.android.models.packets.out.params.DbwParamPacket
 import org.secu3.android.models.packets.out.params.FunSetParamPacket
+import org.secu3.android.models.packets.out.params.GasDoseParamPacket
 import org.secu3.android.models.packets.out.params.IdlingParamPacket
 import org.secu3.android.models.packets.out.params.KnockParamPacket
 import org.secu3.android.models.packets.out.params.MiscellaneousParamPacket
+import org.secu3.android.models.packets.out.params.SecurityParamPacket
 import org.secu3.android.models.packets.out.params.StarterParamPacket
 import org.secu3.android.models.packets.out.params.TemperatureParamPacket
 import org.secu3.android.models.packets.out.params.UniOutParamPacket
@@ -72,6 +79,7 @@ internal class FirmwareParameterSource : ParameterSource {
             ParameterPage.STARTER, ParameterPage.ANGLES, ParameterPage.IDLING, ParameterPage.TEMPERATURE,
             ParameterPage.FUEL_CUTOFF, ParameterPage.CKPS, ParameterPage.KNOCK, ParameterPage.FUNCTIONS,
             ParameterPage.ADC_ERRORS, ParameterPage.MISCELLANEOUS, ParameterPage.UNIVERSAL_OUTPUTS,
+            ParameterPage.CHOKE_CONTROL, ParameterPage.GAS_DOSE, ParameterPage.SECURITY, ParameterPage.EL_THROTTLE,
         ),
     )
 
@@ -121,6 +129,10 @@ internal class FirmwareParameterSource : ParameterSource {
             ParameterPage.ADC_ERRORS -> readAdc(edit.fields)
             ParameterPage.MISCELLANEOUS -> readMiscellaneous(edit.fields)
             ParameterPage.UNIVERSAL_OUTPUTS -> readUniversalOutputs(edit.fields)
+            ParameterPage.CHOKE_CONTROL -> readChoke(edit.fields)
+            ParameterPage.GAS_DOSE -> readGasDose(edit.fields)
+            ParameterPage.SECURITY -> readSecurity(edit.fields)
+            ParameterPage.EL_THROTTLE -> readDbw(edit.fields)
             else -> return
         }
         activePacket = packet
@@ -150,8 +162,8 @@ internal class FirmwareParameterSource : ParameterSource {
 
     override fun <P> write(parameters: P, kind: ParameterWrite): Boolean where P : InputPacket, P : OutputPacket {
         val edit = draft ?: return false
-        if (applying || !edit.isCurrent || kind != ParameterWrite.Configuration) return false
-        if (parameters !== activePacket) return false
+        if (applying || !edit.isCurrent || parameters !== activePacket) return false
+        if (kind != ParameterWrite.Configuration && !(kind == ParameterWrite.Key && parameters is SecurityParamPacket)) return false
         when (parameters) {
             is StarterParamPacket -> writeStarter(edit.fields, parameters)
             is AnglesParamPacket -> writeAngles(edit.fields, parameters)
@@ -164,6 +176,10 @@ internal class FirmwareParameterSource : ParameterSource {
             is AdcCorrectionsParamPacket -> writeAdc(edit, parameters)
             is MiscellaneousParamPacket -> writeMiscellaneous(edit, parameters)
             is UniOutParamPacket -> writeUniversalOutputs(edit.fields, parameters)
+            is ChokeControlParPacket -> writeChoke(edit.fields, parameters)
+            is GasDoseParamPacket -> writeGasDose(edit, parameters)
+            is SecurityParamPacket -> writeSecurity(edit.fields, parameters)
+            is DbwParamPacket -> writeDbw(edit.fields, parameters)
             else -> return false
         }
         return true
@@ -593,6 +609,103 @@ internal class FirmwareParameterSource : ParameterSource {
                     data.write(VSS_PERIOD_DIST, original)
                 } else data.writeRounded(VSS_PERIOD_DIST, 32768000f / vssPeriodDist)
             }
+        }
+    }
+
+    private fun readChoke(data: FirmwareParameters) = ChokeControlParPacket(
+        smSteps = data.read(SM_STEPS).toInt(),
+        rpmIf = data.read(CHOKE_RPM_IF) / 1024f,
+        corrTime0 = data.read(CHOKE_CORR_TIME, 0) / 100f,
+        corrTime1 = data.read(CHOKE_CORR_TIME, 1) / 100f,
+        flags = data.read(CHOKE_FLAGS).toInt(),
+        smFreq = data.read(SM_FREQ).toInt(),
+        injCrankToRunTime = data.read(INJ_CRANKTORUN_TIME) / 100f,
+    )
+
+    private fun writeChoke(data: FirmwareParameters, packet: ChokeControlParPacket) {
+        val old = readChoke(data)
+        with(packet) {
+            if (smSteps != old.smSteps) data.write(SM_STEPS, smSteps.toLong())
+            if (rpmIf != old.rpmIf) data.writeRounded(CHOKE_RPM_IF, rpmIf * 1024)
+            if (corrTime0 != old.corrTime0) data.writeRounded(CHOKE_CORR_TIME, corrTime0 * 100, 0)
+            if (corrTime1 != old.corrTime1) data.writeRounded(CHOKE_CORR_TIME, corrTime1 * 100, 1)
+            if (flags != old.flags) data.writeBits(CHOKE_FLAGS, 0x0f, flags and 0x0f)
+            if (smFreq != old.smFreq) data.write(SM_FREQ, smFreq.toLong())
+            if (injCrankToRunTime != old.injCrankToRunTime) data.writeRounded(INJ_CRANKTORUN_TIME, injCrankToRunTime * 100)
+        }
+    }
+
+    private fun readGasDose(data: FirmwareParameters) = GasDoseParamPacket(
+        steps = data.read(GD_STEPS).toInt(),
+        fcClosing = data.read(GD_FC_CLOSING).toFloat() / GAS_DOSE_MULTIPLIER,
+        lambdaCorrLimitP = data.read(GD_LAMBDA_CORR_LIMIT_P) * 100f / 512f,
+        lambdaCorrLimitM = data.read(GD_LAMBDA_CORR_LIMIT_M) * 100f / 512f,
+        lambdaStoichval = data.read(GD_LAMBDA_STOICHVAL).toFloat() / AFR_MULTIPLIER,
+        freq = data.read(GD_FREQ).toInt(),
+        maxFreqInit = data.read(GD_MAXFREQINIT).toInt(),
+    )
+
+    private fun writeGasDose(edit: FirmwareEditorSession.ParameterEdit, packet: GasDoseParamPacket) {
+        val data = edit.fields
+        val old = readGasDose(data)
+        with(packet) {
+            if (steps != old.steps) data.write(GD_STEPS, steps.toLong())
+            if (fcClosing != old.fcClosing) data.writeRounded(GD_FC_CLOSING, fcClosing * GAS_DOSE_MULTIPLIER)
+            if (lambdaCorrLimitP != old.lambdaCorrLimitP) data.writeRounded(GD_LAMBDA_CORR_LIMIT_P, lambdaCorrLimitP * 512f / 100f)
+            if (lambdaCorrLimitM != old.lambdaCorrLimitM) data.writeRounded(GD_LAMBDA_CORR_LIMIT_M, lambdaCorrLimitM * 512f / 100f)
+            if (lambdaStoichval != old.lambdaStoichval) data.writeRounded(GD_LAMBDA_STOICHVAL, lambdaStoichval * AFR_MULTIPLIER)
+            if (freq != old.freq) data.write(GD_FREQ, freq.toLong())
+            if (maxFreqInit != old.maxFreqInit) {
+                val saved = edit.savedValue(GD_MAXFREQINIT)
+                val value = if (maxFreqInit > 0 && saved > 0) saved else maxFreqInit.toLong()
+                data.write(GD_MAXFREQINIT, value)
+            }
+        }
+    }
+
+    private fun readSecurity(data: FirmwareParameters) = SecurityParamPacket(
+        btFlags = data.read(BT_FLAGS).toInt(),
+        iButton0 = List(IBTN_KEY_1.count) { data.read(IBTN_KEY_1, it).toInt() },
+        iButton1 = List(IBTN_KEY_2.count) { data.read(IBTN_KEY_2, it).toInt() },
+        btType = data.read(BT_TYPE).toInt(),
+    )
+
+    private fun writeSecurity(data: FirmwareParameters, packet: SecurityParamPacket) {
+        val old = readSecurity(data)
+        with(packet) {
+            if (btFlags != old.btFlags) data.writeBits(BT_FLAGS, 0x1d, btFlags and 0x1d)
+            if (btType != old.btType) data.write(BT_TYPE, btType.toLong())
+            if (iButton0 != old.iButton0) iButton0.forEachIndexed { i, byte -> data.write(IBTN_KEY_1, byte.toLong(), i) }
+            if (iButton1 != old.iButton1) iButton1.forEachIndexed { i, byte -> data.write(IBTN_KEY_2, byte.toLong(), i) }
+        }
+    }
+
+    private fun readDbw(data: FirmwareParameters) = DbwParamPacket(
+        etc_p = data.read(ETC_P).toFloat() / ETCPID_MULT,
+        etc_i = data.read(ETC_I).toFloat() / ETCPID_MULT,
+        etc_d = data.read(ETC_D).toFloat() / ETCPID_MULT,
+        etc_nmax_duty = data.read(ETC_NMAX_DUTY) / 2f,
+        etc_pmax_duty = data.read(ETC_PMAX_DUTY) / 2f,
+        pid_period = data.read(ETC_PID_PERIOD) / 100f,
+        frictorq_open = data.read(ETC_FRICTORQ_OP) / 16f,
+        frictorq_close = data.read(ETC_FRICTORQ_CL) / 16f,
+        frictorq_thrd = data.read(ETC_FRICTORQ_THRD).toFloat(),
+        frictorq_idleadd_max = data.read(ETC_IDLEADD_MAX).toFloat() / TPS_MULTIPLIER,
+    )
+
+    private fun writeDbw(data: FirmwareParameters, packet: DbwParamPacket) {
+        val old = readDbw(data)
+        with(packet) {
+            if (etc_p != old.etc_p) data.writeRounded(ETC_P, etc_p * ETCPID_MULT)
+            if (etc_i != old.etc_i) data.writeRounded(ETC_I, etc_i * ETCPID_MULT)
+            if (etc_d != old.etc_d) data.writeRounded(ETC_D, etc_d * ETCPID_MULT)
+            if (etc_nmax_duty != old.etc_nmax_duty) data.writeRounded(ETC_NMAX_DUTY, etc_nmax_duty * 2)
+            if (etc_pmax_duty != old.etc_pmax_duty) data.writeRounded(ETC_PMAX_DUTY, etc_pmax_duty * 2)
+            if (pid_period != old.pid_period) data.writeRounded(ETC_PID_PERIOD, pid_period * 100)
+            if (frictorq_open != old.frictorq_open) data.writeRounded(ETC_FRICTORQ_OP, frictorq_open * 16)
+            if (frictorq_close != old.frictorq_close) data.writeRounded(ETC_FRICTORQ_CL, frictorq_close * 16)
+            if (frictorq_thrd != old.frictorq_thrd) data.writeRounded(ETC_FRICTORQ_THRD, frictorq_thrd)
+            if (frictorq_idleadd_max != old.frictorq_idleadd_max) data.writeRounded(ETC_IDLEADD_MAX, frictorq_idleadd_max * TPS_MULTIPLIER)
         }
     }
 

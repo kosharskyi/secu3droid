@@ -74,3 +74,7 @@ The connection flow replays its current state synchronously during start. Even a
 ## Applying a local draft can finish across Activity recreation
 
 The page can be paused or invalidated while the editor lock is held. Keep a successful local exit pending until the route returns to the editor. Clearing it during pause could cause a second apply against the revision just replaced. A busy document keeps the original draft for retry.
+
+## Keep the typed FLASH key separate from its padded display form
+
+The firmware draft receives the pair on every valid change. Replacing the text with the padded value during typing would leave no room for subsequent digits. Preserve the original input until validation because uppercasing can expand a non-ASCII ligature into valid hex digits.

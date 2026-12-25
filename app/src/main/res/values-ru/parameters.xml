@@ -400,6 +400,7 @@
     <string name="sec_key_confirm_message">Проверьте правильность ключа перед отправкой в ЭБУ.</string>
     <string name="sec_key_queued">Команда изменения ключа добавлена в очередь отправки.</string>
     <string name="sec_key_failed">Не удалось отправить команду изменения ключа. Попробуйте ещё раз.</string>
+    <string name="sec_flash_key_hint">Введите 1–12 шестнадцатеричных цифр. Короткие ключи дополняются нулями слева.</string>
     <string name="sec_ibutton_key_hint">Введите ровно 12 шестнадцатеричных символов.</string>
     <string name="sec_ibutton_key_invalid">Неверный ключ. Введите ровно 12 шестнадцатеричных символов.</string>
     <string name="sec_invalid_credentials">Имя или пароль не соответствуют формату ЭБУ.</string>

@@ -336,6 +336,7 @@
     <string name="sec_key_confirm_message">Prüfe den Schlüssel vor dem Senden an die ECU.</string>
     <string name="sec_key_queued">Schlüsseländerung zum Senden vorgemerkt.</string>
     <string name="sec_key_failed">Schlüsseländerung konnte nicht gesendet werden. Versuche es erneut.</string>
+    <string name="sec_flash_key_hint">1–12 Hexadezimalziffern eingeben. Kürzere Schlüssel werden links mit Nullen aufgefüllt.</string>
     <string name="sec_ibutton_key_hint">Genau 12 Hexadezimalzeichen eingeben.</string>
     <string name="sec_ibutton_key_invalid">Ungültiger Schlüssel. Genau 12 Hexadezimalzeichen eingeben.</string>
     <string name="sec_invalid_credentials">Name oder Passwort für diese ECU ungültig.</string>

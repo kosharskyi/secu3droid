@@ -393,6 +393,7 @@
     <string name="sec_key_confirm_message">Перевірте правильність ключа перед надсиланням до ЕБУ.</string>
     <string name="sec_key_queued">Команду зміни ключа додано до черги надсилання.</string>
     <string name="sec_key_failed">Не вдалося надіслати команду зміни ключа. Спробуйте ще раз.</string>
+    <string name="sec_flash_key_hint">Введіть 1–12 шістнадцяткових цифр. Коротші ключі доповнюються нулями зліва.</string>
     <string name="sec_ibutton_key_hint">Введіть рівно 12 шістнадцяткових символів.</string>
     <string name="sec_ibutton_key_invalid">Некоректний ключ. Введіть рівно 12 шістнадцяткових символів.</string>
     <string name="sec_invalid_credentials">Ім’я або пароль не відповідає формату ЕБУ.</string>

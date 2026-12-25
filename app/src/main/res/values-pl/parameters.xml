@@ -336,6 +336,7 @@
     <string name="sec_key_confirm_message">Sprawdź klucz przed wysłaniem do ECU.</string>
     <string name="sec_key_queued">Zmiana klucza czeka na wysłanie.</string>
     <string name="sec_key_failed">Nie udało się wysłać zmiany klucza. Spróbuj ponownie.</string>
+    <string name="sec_flash_key_hint">Wpisz 1–12 cyfr szesnastkowych. Krótsze klucze są uzupełniane zerami z lewej strony.</string>
     <string name="sec_ibutton_key_hint">Wpisz dokładnie 12 znaków szesnastkowych.</string>
     <string name="sec_ibutton_key_invalid">Nieprawidłowy klucz. Wpisz dokładnie 12 znaków szesnastkowych.</string>
     <string name="sec_invalid_credentials">Nieprawidłowa nazwa lub hasło dla tego ECU.</string>

@@ -25,3 +25,15 @@ The fan uses a saturated integer, both auxiliary PWM channels use 5000 Hz, and V
 ## Restoring an ADC setting requires comparing discrete corrections
 
 The saved offset may contain a fraction of an ADC step. A mode change followed by leaving the page can lose that fraction on re-read. Compare corrections in ADC counts before restoring the saved word. Manager displays zero for TPS and auxiliary inputs with a zero factor in both modes. When a nonzero factor reactivates one of those inputs, encode its visible correction so an old hidden offset cannot become active.
+
+## Choke and Starter share the cold crank-to-run time
+
+Both pages read and update INJ_CRANKTORUN_TIME in the same draft. Carburetor builds edit it in Choke, injection builds in Starter. INJ_CRANKTORUN_TIME1 is a separate hot value. The Gas Dose stoichiometric ratio similarly shares GD_LAMBDA_STOICHVAL with Lambda.
+
+## Gas dose has a full byte for maximum frequency at initialization
+
+The Android switch treats every nonzero GD_MAXFREQINIT byte as enabled. Preserve the saved nonzero byte when returning to the enabled state, including after reopening parameters.
+
+## DBW availability in FLASH uses the Manager default
+
+The image has no electronic throttle option bit. Allow editing on non-SECU3T builds without the live probe. ETC_IDLEADD_MAX is a signed little-endian word. The following word belongs to an unrelated regulator.

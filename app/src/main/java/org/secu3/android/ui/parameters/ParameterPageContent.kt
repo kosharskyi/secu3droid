@@ -289,7 +289,9 @@ internal fun ParameterPageContent(
                 { expanded = it }, viewModel::changeSecurityType, viewModel::changeSecurityBluetooth,
                 viewModel::changeSecurityImmobilizer, viewModel::changeSecurityName, viewModel::changeSecurityPassword,
                 { viewModel.changeSecurityKey(0, it) }, { viewModel.changeSecurityKey(1, it) },
-                viewModel::applySecurityCredentials.takeIf { viewModel.hasEcuActions }, viewModel::requestSecurityKey)
+                viewModel::applySecurityCredentials.takeIf { viewModel.hasEcuActions }, viewModel::requestSecurityKey.takeIf { viewModel.hasEcuActions },
+                if (viewModel.hasEcuActions) null else { value -> viewModel.securityControl.changeReserveParams(value) },
+                if (viewModel.hasEcuActions) null else { value -> viewModel.securityControl.changeFirmwareCrc(value) })
             if (isActive && values != null) viewModel.pendingSecurityKey?.let { index ->
                 ConfirmationDialog(
                     title = if (index == 0) R.string.sec_key1_confirm else R.string.sec_key2_confirm,
@@ -384,7 +386,7 @@ internal fun ParameterPageContent(
                 }
             }, onRefresh = if (viewModel.hasEcuActions) {
                 { viewModel.refreshPage(ParameterPage.EL_THROTTLE) }
-            } else null)
+            } else null, showHomePosition = viewModel.hasEcuActions)
         }
     }
 }

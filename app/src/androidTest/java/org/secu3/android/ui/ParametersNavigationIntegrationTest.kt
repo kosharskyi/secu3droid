@@ -432,6 +432,10 @@ class ParametersNavigationIntegrationTest {
             byteArrayOf(0x40, 0x70, 3, 2).copyInto(this, 112509)
             byteArrayOf(0x50, 0x7a, 3).copyInto(this, 112519)
             byteArrayOf(0x76, 0x40, 0x34, 0x12).copyInto(this, 129020)
+            this[112514] = 0x40 // SM_CONTROL
+            this[112515] = 0x20 // GD_CONTROL
+            this[112522 + 143] = 100
+            this[112522 + 270] = 100
             this[112522] = 0x58
             this[112523] = 2
             "First table".toByteArray().copyInto(this, 117635)
@@ -460,7 +464,7 @@ class ParametersNavigationIntegrationTest {
         val starter = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_start_title))
         val angles = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_angles_title))
         starter.assertIsSelected()
-        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_security_title)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.params_tab_security_title)).assertExists()
         compose.onNodeWithText(compose.activity.getString(R.string.params_tab_lambda_control_title)).assertDoesNotExist()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.parameter_eeprom_save)).assertDoesNotExist()
         compose.onNodeWithTag("parameters-unavailable").assertDoesNotExist()
@@ -493,7 +497,11 @@ class ParametersNavigationIntegrationTest {
             R.string.params_tab_ckps_title to "ckps_wheel",
             R.string.params_tab_knock_title to "knock_enable",
             R.string.params_tab_miscellaneous_title to "misc-period",
+            R.string.params_tab_choke_control_title to "choke_steps",
+            R.string.params_tab_security_title to "security-bt",
             R.string.params_tab_universal_outputs_title to "output-1-use",
+            R.string.params_tab_gas_dose_title to "gas_dose_steps",
+            R.string.params_tab_el_throttle_title to "dbw_etc_p",
         ).forEach { (titleRes, tag) ->
             compose.onNodeWithText(compose.activity.getString(titleRes))
                 .performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
@@ -508,6 +516,30 @@ class ParametersNavigationIntegrationTest {
                     compose.onNodeWithTag("functions_gasoline-value", useUnmergedTree = true).assertTextContains("eeprom_set1")
                 }
                 R.string.params_tab_adc_errors_corr_title, R.string.params_tab_miscellaneous_title -> {
+                    field.performScrollTo().performClick()
+                    compose.onNodeWithTag("numeric_increase").performClick()
+                    compose.onNodeWithTag("numeric_confirm").performClick()
+                }
+                R.string.params_tab_choke_control_title, R.string.params_tab_gas_dose_title -> {
+                    val prefix = tag.removeSuffix("_steps")
+                    compose.onNodeWithTag("${prefix}_manual_dec").assertDoesNotExist()
+                    compose.onNodeWithTag("${prefix}_test").assertDoesNotExist()
+                    field.performScrollTo().performClick()
+                    compose.onNodeWithTag("numeric_increase").performClick()
+                    compose.onNodeWithTag("numeric_confirm").performClick()
+                }
+                R.string.params_tab_security_title -> {
+                    compose.onNodeWithTag("security-name").assertDoesNotExist()
+                    compose.onNodeWithTag("security-password").assertDoesNotExist()
+                    compose.onNodeWithTag("security-apply").assertDoesNotExist()
+                    compose.onNodeWithTag("security-key1").performScrollTo().performTextReplacement("A1B")
+                    compose.onNodeWithTag("security-key1-apply").assertDoesNotExist()
+                    compose.onNodeWithTag("security-reserve").performScrollTo().performClick()
+                    compose.onNodeWithTag("security-crc").performScrollTo().performClick()
+                }
+                R.string.params_tab_el_throttle_title -> {
+                    compose.onNodeWithTag("dbw_home_position").assertDoesNotExist()
+                    compose.onNodeWithTag("dbw_refresh").assertDoesNotExist()
                     field.performScrollTo().performClick()
                     compose.onNodeWithTag("numeric_increase").performClick()
                     compose.onNodeWithTag("numeric_confirm").performClick()
@@ -529,6 +561,12 @@ class ParametersNavigationIntegrationTest {
         input[112522 + 73] = 16 // 0.001 * 16384
         input[112522 + 126] = 1 // 10 ms
         input[112522 + 164] = 4 // first output enabled
+        input[112522 + 143] = 101
+        input[112522 + 151] = 0x18 // reserve parameters and firmware CRC
+        input[112522 + 152] = 0x1b
+        input[112522 + 153] = 0x0a
+        input[112522 + 270] = 101
+        input[112522 + 479] = 1 // 0.00025 * 4096
         assertArrayEquals(input, editor.document.value!!.image.originalBytes())
         compose.onNodeWithText(params).performScrollTo().performClick()
         assertStarterValue("610")

@@ -617,8 +617,9 @@ class ParamsViewModel @Inject constructor(
 
     internal fun changeSecurityKey(index: Int, value: String) {
         if (securityControl.values.value == null || index !in 0..1 || value.length > 12) return
-        val normalized = value.uppercase()
+        val normalized = if (hasEcuActions) value.uppercase() else value
         if (index == 0) securityKey0 = normalized else securityKey1 = normalized
+        if (!hasEcuActions) securityControl.changeFirmwareKeys(securityKey0, securityKey1)
         if (pendingSecurityKey == index) pendingSecurityKey = null
     }
 

@@ -80,6 +80,7 @@ fun DbwScreen(
     capabilities: ParameterCapabilities,
     onEdit: (DbwNumber) -> Unit,
     onRefresh: (() -> Unit)? = null,
+    showHomePosition: Boolean = true,
 ) {
     val pageScrollState = rememberScrollState()
     if (values == null) {
@@ -93,7 +94,7 @@ fun DbwScreen(
                         "dbw_${number.name.lowercase()}", capabilities.dbw, { onEdit(number) },
                     )
                 }
-                ParameterReadOnlyValueRow(
+                if (showHomePosition) ParameterReadOnlyValueRow(
                     stringResource(R.string.el_throttle_home_position_title), stringResource(R.string.units_percents),
                     values.homePosition, 2, "dbw_home_position", stringResource(R.string.sec_read_only),
                 )

@@ -81,27 +81,29 @@ fun GasDoseScreen(values: GasDoseValues?, capabilities: ParameterCapabilities, o
     ParameterPage(scrollState = pageScrollState) {
         ParameterSection {
         NumberRow(GasDoseNumber.STEPS, values, onEdit)
-        Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ManualPositionButton(
-                    testTag = "gas_dose_manual_dec", direction = -1,
-                    label = stringResource(R.string.gas_dose_manual_decrease), icon = "‹", leading = true,
-                    enabled = ecuActions && isActive, onStep = onManualStep, onFlush = onManualFlush,
-                    onRelease = onManualRelease, onCancel = onManualCancel,
-                )
-                ManualPositionButton(
-                    testTag = "gas_dose_manual_inc", direction = 1,
-                    label = stringResource(R.string.gas_dose_manual_increase), icon = "›", leading = false,
-                    enabled = ecuActions && isActive, onStep = onManualStep, onFlush = onManualFlush,
-                    onRelease = onManualRelease, onCancel = onManualCancel,
-                )
+        if (ecuActions) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ManualPositionButton(
+                        testTag = "gas_dose_manual_dec", direction = -1,
+                        label = stringResource(R.string.gas_dose_manual_decrease), icon = "‹", leading = true,
+                        enabled = isActive, onStep = onManualStep, onFlush = onManualFlush,
+                        onRelease = onManualRelease, onCancel = onManualCancel,
+                    )
+                    ManualPositionButton(
+                        testTag = "gas_dose_manual_inc", direction = 1,
+                        label = stringResource(R.string.gas_dose_manual_increase), icon = "›", leading = false,
+                        enabled = isActive, onStep = onManualStep, onFlush = onManualFlush,
+                        onRelease = onManualRelease, onCancel = onManualCancel,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Button(onClick = onTest, modifier = Modifier.testTag("gas_dose_test"), colors = ButtonDefaults.buttonColors(containerColor = if (values.testing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)) {
+                    Text(stringResource(if (values.testing) R.string.choke_test_active else R.string.test))
+                }
             }
-            Spacer(Modifier.weight(1f))
-            Button(onClick = onTest, enabled = ecuActions, modifier = Modifier.testTag("gas_dose_test"), colors = ButtonDefaults.buttonColors(containerColor = if (values.testing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)) {
-                Text(stringResource(if (values.testing) R.string.choke_test_active else R.string.test))
-            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         ParameterSection {
         NumberRow(GasDoseNumber.STOICHIOMETRIC_RATIO, values, onEdit)
