@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ltft_maps_title">Tablas LTFT</string>
+    <string name="ltft_maps_disconnected">Conecta con la ECU para leer las tablas LTFT.</string>
+    <string name="ltft_maps_unsupported">Las tablas LTFT requieren que el firmware admita la inyección de combustible.</string>
+    <string name="ltft_maps_reading">Leyendo tablas LTFT…</string>
+    <string name="ltft_maps_timeout">La ECU no envió todos los datos LTFT a tiempo.</string>
+    <string name="ltft_maps_table">Tabla %1$d</string>
+    <string name="ltft_maps_axes">RPM en horizontal · Carga (%1$s) en vertical · Corrección en %%</string>
+    <string name="ltft_maps_waiting_baro">Esperando la presión atmosférica para etiquetar el eje de carga.</string>
+    <string name="ltft_maps_operating_point">Punto de funcionamiento · %1$d %2$s · %3$s %4$s</string>
+    <string name="ltft_maps_actions">Acciones de la tabla LTFT</string>
+    <string name="ltft_maps_copy_selection">Copiar celdas seleccionadas</string>
+    <string name="ltft_maps_export_csv">Exportar como CSV</string>
+    <string name="ltft_maps_csv_decimal_separator">Separador decimal en CSV</string>
+    <string name="ltft_maps_decimal_point">Punto (1.5)</string>
+    <string name="ltft_maps_decimal_comma">Coma (1,5)</string>
+    <string name="ltft_maps_export_error">No se pudo guardar la tabla LTFT como CSV.</string>
+    <string name="ltft_maps_save_action">Guardar en EEPROM</string>
+    <string name="ltft_maps_reset_action">Poner ambas tablas a cero</string>
+    <string name="ltft_maps_reset_confirmation">¿Poner a cero ambas tablas LTFT en la memoria de la ECU y en la EEPROM?</string>
+    <string name="ltft_maps_reset_pending">Poniendo a cero ambas tablas LTFT…</string>
+    <string name="ltft_maps_save_pending">Guardando ambas tablas LTFT en EEPROM…</string>
+    <string name="ltft_maps_reading_after_reset">La ECU confirmó la puesta a cero. Leyendo ambas tablas…</string>
+    <string name="ltft_maps_reset_success">Ambas tablas LTFT se han puesto a cero.</string>
+    <string name="ltft_maps_save_success">La ECU guardó ambas tablas LTFT en la EEPROM.</string>
+    <string name="ltft_maps_reset_unconfirmed">La ECU no confirmó la puesta a cero.</string>
+    <string name="ltft_maps_save_unconfirmed">La ECU no confirmó la escritura en EEPROM.</string>
+    <string name="ltft_maps_reset_readback_failed">La ECU confirmó la puesta a cero. Se agotó el tiempo de lectura de las tablas.</string>
+    <string name="ltft_maps_read_again">Volver a leer las tablas</string>
+    <string name="ltft_ve_apply">Aplicar LTFT a VE</string>
+    <string name="ltft_ve_matching_setup">Usa un archivo de Manager con la misma configuración de motor. Las correcciones se aplican a las celdas que coincidan en rpm y carga.</string>
+    <string name="ltft_ve_source">Origen de la corrección</string>
+    <string name="ltft_ve_average">Media de ambas tablas</string>
+    <string name="ltft_ve_flash_set">Conjunto de mapas del firmware</string>
+    <string name="ltft_ve_eeprom_set">Conjunto de mapas de la EEPROM</string>
+    <string name="ltft_ve_set_number">Conjunto %1$d</string>
+    <string name="ltft_ve_named_set">%1$d · %2$s</string>
+    <string name="ltft_ve_output_format">Formato de salida</string>
+    <string name="ltft_ve_save_copy">Guardar una copia</string>
+    <string name="ltft_ve_invalid_file">Elige firmware ATmega1284 (BIN, HEX o A90) o un BIN de EEPROM con sumas de comprobación válidas.</string>
+    <string name="ltft_ve_read_error">No se pudo abrir el archivo.</string>
+    <string name="ltft_ve_write_error">No se pudo guardar el archivo corregido.</string>
+    <string name="ltft_ve_saved">Se guardó una copia con el mapa VE corregido.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="injection_timing_mode">Visualización de la fase de inyección</string>
+    <string name="injection_timing_btdc_720">Antes del PMS 0–720°</string>
+    <string name="injection_timing_atdc_720">Después del PMS 0–720°</string>
+    <string name="injection_timing_btdc_360">Antes del PMS −360–360°</string>
+    <string name="injection_timing_atdc_360">Después del PMS −360–360°</string>
+</resources>

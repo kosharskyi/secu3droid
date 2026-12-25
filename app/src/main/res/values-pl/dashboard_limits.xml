@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_icon_gas">Zbiornik LPG</string>
+    <string name="dashboard_icon_injector">Wtryskiwacz</string>
+    <string name="dashboard_icon_ignition">Świeca zapłonowa</string>
+    <string name="dashboard_icon_ecu">ECU</string>
+    <string name="dashboard_limits">Progi wyróżniania</string>
+    <string name="dashboard_limits_hint">Pozostaw pole puste, aby wyłączyć próg. Ostrzeżenia systemowe pozostaną aktywne.</string>
+    <string name="dashboard_limits_low">Niski</string>
+    <string name="dashboard_limits_high">Wysoki</string>
+    <string name="dashboard_limits_critical_low">Krytycznie niski</string>
+    <string name="dashboard_limits_critical_high">Krytycznie wysoki</string>
+    <string name="dashboard_limits_order">Wpisz liczby rosnąco od góry do dołu.</string>
+    <string name="dashboard_limits_target">Wybierz, co wyróżnić.</string>
+    <string name="dashboard_limits_value">Wartość</string>
+    <string name="dashboard_limits_sample">Wartość testowa</string>
+    <string name="dashboard_limits_normal">W granicach normy</string>
+    <string name="dashboard_limits_off">Wyłącz wszystkie progi</string>
+    <string name="dashboard_limits_background">Tło</string>
+    <string name="dashboard_icon_fuel_outline">Poziom paliwa (obrys)</string>
+</resources>

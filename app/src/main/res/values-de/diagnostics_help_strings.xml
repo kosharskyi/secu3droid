@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostic_help_open">Hilfe zu %1$s</string>
+    <string name="diagnostic_help_close">Schließen</string>
+    <string name="diag_help_input_voltage">Bordspannung am Prozessorpin PA1 hinter dem Spannungsteiler.</string>
+    <string name="diag_help_input_map">Eingang des MAP-Sensors (PA2).</string>
+    <string name="diag_help_input_temp">Eingang des Kühlmitteltemperatursensors (CLT, PA0).</string>
+    <string name="diag_help_input_add_i1">Analogeingang ADD_I1 (PA6).</string>
+    <string name="diag_help_input_add_i2">Analogeingang ADD_I2 (PA5).</string>
+    <string name="diag_help_input_add_i3">Analogeingang ADD_I3 (PA4).</string>
+    <string name="diag_help_input_add_i4">Analogeingang ADD_I4 (PA3).</string>
+    <string name="diag_help_input_add_i5">Analogeingang ADD_I5 am Erweiterungsbaustein MCP3204.</string>
+    <string name="diag_help_input_add_i6">Analogeingang ADD_I6 am Erweiterungsbaustein MCP3204.</string>
+    <string name="diag_help_input_add_i7">Analogeingang ADD_I7 am Erweiterungsbaustein MCP3204.</string>
+    <string name="diag_help_input_add_i8">Analogeingang ADD_I8 am Erweiterungsbaustein MCP3204.</string>
+    <string name="diag_help_input_carb">Eingang für Drosselklappenendschalter oder TPS.</string>
+    <string name="diag_help_input_ks1">Klopfsignal vom Eingang KS_1, verarbeitet durch HIP9011 oder TPIC8101.</string>
+    <string name="diag_help_input_ks2">Klopfsignal vom Eingang KS_2, verarbeitet durch HIP9011 oder TPIC8101.</string>
+    <string name="diag_help_input_gas_v">Logikpegel von GAS_V: 0 bedeutet keine Spannung, 1 bedeutet Spannung vorhanden. Neuzuordnung und Invertierung der Ein-/Ausgänge ändern diesen Diagnosewert nicht.</string>
+    <string name="diag_help_input_ckps">Eingang des Kurbelwellensensors (CKP, PD6).</string>
+    <string name="diag_help_input_ref_s">Eingang des CKP-Referenzsensors (PD2).</string>
+    <string name="diag_help_input_ps">Eingang des Nockenwellensensors (PD3).</string>
+    <string name="diag_help_input_bl_generic">Ungeschützter Prozessor-I/O-Pin BL (PC3), als Eingang geprüft. Dient zum Notstart des integrierten Bootloaders. Die Lage von Anschluss oder Steckbrücke hängt von der ECU-Familie ab.</string>
+    <string name="diag_help_input_bl_t">Ungeschützter Prozessor-I/O-Pin BL (PC3), als Eingang geprüft. Dient zum Notstart des integrierten Bootloaders. Bei SECU-3T ist er mit den Jumperkontakten auf der Platine verbunden.</string>
+    <string name="diag_help_input_bl_i">Ungeschützter Prozessor-I/O-Pin BL (PC3), als Eingang geprüft. Dient zum Notstart des integrierten Bootloaders. Bei SECU-3i ist er am Steckereingang BL_I verfügbar.</string>
+    <string name="diag_help_input_de_generic">Ungeschützter Prozessor-I/O-Pin DE (PC2), als Eingang geprüft. Dient zum Not-Reset des EEPROM. Die Lage von Anschluss oder Steckbrücke hängt von der ECU-Familie ab.</string>
+    <string name="diag_help_input_de_t">Ungeschützter Prozessor-I/O-Pin DE (PC2), als Eingang geprüft. Dient zum Not-Reset des EEPROM. Bei SECU-3T ist er mit den Jumperkontakten auf der Platine verbunden.</string>
+    <string name="diag_help_input_de_i">Ungeschützter Prozessor-I/O-Pin DE (PC2), als Eingang geprüft. Dient zum Not-Reset des EEPROM. Bei SECU-3i ist er am Steckereingang DE_I verfügbar.</string>
+    <string name="diag_help_input_cond_i">Eingang für Klimaanforderung.</string>
+    <string name="diag_help_input_epas_i">Eingang für die Anforderung der elektrischen Servolenkung.</string>
+    <string name="diag_help_input_ign_i">Spannungseingang vom Zündschloss. Steuert die ECU-Stromversorgung.</string>
+    <string name="diag_help_input_gpa4_i">Digitaleingang GPA4_I.</string>
+    <string name="diag_help_generator_channel">Der gewählte SECU-3-Ausgang erzeugt Testimpulse. Wähle NONE, um die Impulserzeugung abzuschalten.</string>
+    <string name="diag_help_generator_frequency">Impulse pro Sekunde am gewählten Ausgang. Bereich: 10–5000 Hz.</string>
+    <string name="diag_help_generator_duty">Anteil jeder Periode mit aktivem Signal. Bereich: 0–100 %.</string>
+    <string name="diag_help_output_common_note">%1$s Neuzuordnung und Invertierung der Ein-/Ausgänge ändern die Ausgangssteuerung in der Diagnose nicht.</string>
+    <string-array name="diag_help_outputs_t">
+        <item>Zündausgang 1. Bei Aktivierung schaltet der Transistor gegen Masse. Bei SECU-3 Lite mit integrierten Spulentreibern wirkt das Kontrollkästchen umgekehrt.</item>
+        <item>Zündausgang 2. Bei Aktivierung schaltet der Transistor gegen Masse. Bei SECU-3 Lite mit integrierten Spulentreibern wirkt das Kontrollkästchen umgekehrt.</item>
+        <item>Zündausgang 3. Bei Aktivierung schaltet der Transistor gegen Masse.</item>
+        <item>Zündausgang 4. Bei Aktivierung schaltet der Transistor gegen Masse.</item>
+        <item>Ausgang IE. Bei Aktivierung leitet der Transistor Strom von der 12-V-Versorgung zum Ausgang.</item>
+        <item>Ausgang FE. Bei Aktivierung leitet der Transistor Strom von der 12-V-Versorgung zum Ausgang.</item>
+        <item>ECF-Ausgang für Kühlerlüfter oder Leerlaufventil (PWM).</item>
+        <item>CE-Ausgang für die Check-Engine-Leuchte.</item>
+        <item>Ausgang der Anlassersperre (Anlasserrelais). Bei Aktivierung schaltet der Transistor gegen Masse.</item>
+        <item>Ausgang ADD_IO1 zur Steuerung von Zusatzgeräten.</item>
+        <item>Ausgang ADD_IO2 zur Steuerung von Zusatzgeräten.</item>
+        <item>Prozessorpin BL (PC3), mit einem Jumperkontakt auf der Platine verbunden und als Ausgang geprüft.</item>
+        <item>Prozessorpin DE (PC2), mit einem Jumperkontakt auf der Platine verbunden und als Ausgang geprüft.</item>
+    </string-array>
+    <string-array name="diag_help_outputs_i">
+        <item>Zündausgang 1. Bei Aktivierung schaltet der Transistor gegen Masse. Bei SECU-3 Lite mit integrierten Spulentreibern wirkt das Kontrollkästchen umgekehrt.</item>
+        <item>Zündausgang 2. Bei Aktivierung schaltet der Transistor gegen Masse. Bei SECU-3 Lite mit integrierten Spulentreibern wirkt das Kontrollkästchen umgekehrt.</item>
+        <item>Zündausgang 3. Bei Aktivierung schaltet der Transistor gegen Masse.</item>
+        <item>Zündausgang 4. Bei Aktivierung schaltet der Transistor gegen Masse.</item>
+        <item>Zündausgang 5. Bei Aktivierung schaltet der Transistor gegen Masse.</item>
+        <item>ECF-Ausgang für Kühlerlüfter oder Leerlaufventil (PWM).</item>
+        <item>Ausgang für Einspritzventil 1.</item>
+        <item>Ausgang für Einspritzventil 2.</item>
+        <item>Ausgang für Einspritzventil 3.</item>
+        <item>Ausgang für Einspritzventil 4.</item>
+        <item>Ausgang für Einspritzventil 5.</item>
+        <item>I/O-Pin BL_I (PC3) des Prozessors ohne Puffertransistor. Er ist mit dem DIR-Signal der Schrittmotorsteuerung und optional mit einem Transistorgate verbunden. Der Transistorausgang liegt am Steckerpin SM_AO1.</item>
+        <item>I/O-Pin DE_I (PC2) des Prozessors ohne Puffertransistor. Er ist mit dem STEP-Signal der Schrittmotorsteuerung und optional mit einem Transistorgate verbunden. Der Transistorausgang liegt am Steckerpin SM_AO2.</item>
+        <item>STBL_O-Ausgang für das Anlasserrelais. Bei Aktivierung schaltet der Transistor gegen Masse.</item>
+        <item>CEL_O-Ausgang für die Check-Engine-Leuchte.</item>
+        <item>FPMP_O-Ausgang für die elektrische Kraftstoffpumpe.</item>
+        <item>PWRR_O-Ausgang für das Hauptrelais der ECU-Versorgung.</item>
+        <item>EVAP_O-Ausgang für das Spülventil des Aktivkohlefilters.</item>
+        <item>O2SH_O-Ausgang für die Lambdasondenheizung.</item>
+        <item>COND_O-Ausgang für die Klimakompressorkupplung.</item>
+        <item>Hilfsausgang ADD_O2 zur Gerätesteuerung.</item>
+        <item>Impulsausgang TACH_O für den Drehzahlmesser (PC4, INT/~HOLD).</item>
+        <item>Ausgang GPA6_O.</item>
+    </string-array>
+</resources>

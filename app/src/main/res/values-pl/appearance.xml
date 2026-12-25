@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_title">Wygląd</string>
+    <string name="appearance_system">Domyślne ustawienie systemu</string>
+    <string name="appearance_light">Jasny</string>
+    <string name="appearance_dark">Ciemny</string>
+    <string name="dashboard_theme_switch_to_dark">Włącz ciemny motyw</string>
+    <string name="dashboard_theme_switch_to_light">Włącz jasny motyw</string>
+    <string name="log_settings_title">Ustawienia rejestrowania</string>
+    <string name="settings_group_connection">Połączenie</string>
+    <string name="pref_auto_launch_title">Automatyczne uruchamianie</string>
+    <string name="pref_auto_launch_summary">Otwiera Secu3Droid po uruchomieniu urządzenia lub podłączeniu ładowarki.</string>
+    <string name="auto_launch_permission_title">Uprawnienie do automatycznego uruchamiania</string>
+    <string name="auto_launch_permission_message">Aby otwierać Secu3Droid z tła, wybierz Secu3Droid w ustawieniach Androida i zezwól na wyświetlanie nad innymi aplikacjami.</string>
+    <string name="auto_launch_permission_missing">Automatyczne uruchamianie jest wstrzymane, dopóki nie zezwolisz na wyświetlanie Secu3Droid nad innymi aplikacjami.</string>
+    <string name="auto_launch_permission_open_settings">Otwórz ustawienia Androida</string>
+    <string name="auto_launch_unavailable">Nie udało się włączyć automatycznego uruchamiania.</string>
+    <string name="auto_launch_notification">Oczekiwanie na podłączenie ładowarki, aby otworzyć Secu3Droid</string>
+    <string name="settings_group_instruments">Wskaźniki</string>
+    <string name="settings_group_privacy">Prywatność</string>
+    <string name="pref_usage_analytics_title">Udostępniaj statystyki użytkowania</string>
+    <string name="pref_usage_analytics_summary">Wysyła twórcy statystyki użytkowania aplikacji, w tym informacje o wyświetlanych ekranach. Pomaga to ulepszać aplikację i ułatwiać jej obsługę. Dane czujników i ustawienia ECU nie są wysyłane. Możesz to wyłączyć w dowolnym momencie.</string>
+    <string name="pref_fuel_flow_pulses_per_litre_title">Impulsy na litr paliwa</string>
+    <string name="pref_fuel_flow_pulses_per_litre_summary">Obliczanie zużycia paliwa: %1$s imp./l (1 000–32 000)</string>
+</resources>

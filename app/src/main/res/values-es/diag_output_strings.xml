@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_outputs_ignition_group">Salidas de encendido</string>
+    <string name="diag_outputs_other_group">Otras salidas</string>
+    <string name="diag_outputs_injection_group">Salidas de inyectores y auxiliares</string>
+    <string name="diag_output_controlled_by_generator">Controlado por el generador de impulsos</string>
+</resources>

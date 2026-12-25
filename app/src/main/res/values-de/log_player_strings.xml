@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="log_player_play">Abspielen</string>
+    <string name="log_player_pause">Pause</string>
+    <string name="log_player_replay">Erneut abspielen</string>
+    <string name="log_player_seek">Wiedergabeposition</string>
+    <string name="log_player_empty">Das Protokoll enthält keine Messwerte.</string>
+    <string name="log_player_unsupported">Dieses Protokollformat wird nicht unterstützt.</string>
+    <string name="log_player_damaged">Das Protokoll ist beschädigt oder falsch formatiert.</string>
+    <string name="log_player_unavailable">Protokoll konnte nicht gelesen werden.</string>
+    <string name="log_player_previous_record">Voriger Eintrag</string>
+    <string name="log_player_next_record">Nächster Eintrag</string>
+    <string name="log_player_speed">Wiedergabetempo</string>
+    <string name="log_player_options">Wiedergabeoptionen</string>
+    <string name="log_player_pause_at_mark">Bei Markierung pausieren</string>
+    <string name="log_player_pause_at_check_engine">Bei Check Engine pausieren</string>
+    <string name="log_player_timeline_events">Markierungen und Check Engine auf der Zeitachse</string>
+    <string name="log_player_mark">Markierung %1$d</string>
+    <string name="log_player_fullscreen">Sensoren im Vollbild anzeigen</string>
+    <string name="log_player_show_controls">Wiedergabesteuerung anzeigen</string>
+</resources>

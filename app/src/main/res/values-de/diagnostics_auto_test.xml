@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_auto_test_start">Ausgangstest starten</string>
+    <string name="diag_auto_test_stop">Ausgangstest stoppen</string>
+    <string name="diag_auto_test_running">Ausgangstest läuft · %1$d ms pro Schritt</string>
+</resources>

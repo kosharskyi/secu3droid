@@ -1,0 +1,597 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preferences_storage_error">Brak dostępu do zapisanych ustawień.</string>
+    <string name="numeric_edit_invalid_value">Wpisz wartość z dozwolonego zakresu</string>
+    <string name="misc_invalid_packet">Nie można bezpiecznie wysłać tych parametrów. Najpierw popraw zakres przepływu powietrza EVAP.</string>
+    <string name="app_name">Secu3Droid</string>
+    <string name="title_activity_param">Parametry</string>
+    <string name="menu_param">Parametry</string>
+    <string name="pref_connection_retries_title">Próby połączenia Bluetooth</string>
+    <string name="pref_connection_retries_summary">Próby przy łączeniu ręcznym: %s</string>
+    <string name="pref_write_log_title">Pokaż sterowanie nagrywaniem</string>
+    <string name="pref_write_log_summary">Pokaż na ekranie czujników przyciski rozpoczynania i zatrzymywania nagrywania oraz dodawania znaczników</string>
+    <string name="pref_always_write_log_title">Automatycznie rozpocznij nagrywanie przy łączeniu z ECU</string>
+    <string name="pref_always_write_log_summary">Nagrywanie zaczyna się po przyjęciu żądania połączenia przez aplikację. Przy kolejnych próbach trwa w tym samym pliku do końca sesji.</string>
+    <string name="pref_write_binary_log_title">Zapisuj dzienniki w formacie binarnym (S3L)</string>
+    <string name="pref_log_csv_write_title">Zapisuj nazwy kolumn w dziennikach tekstowych (CSV)</string>
+    <string name="pref_log_csv_delimeter_title">Separator pól dziennika</string>
+    <string name="pref_wakelock_title">Zezwól na działanie w tle</string>
+    <string name="pref_wakelock_summary">Utrzymuje połączenia USB i Bluetooth oraz nagrywanie w tle</string>
+    <string name="connection_notifications_title">Powiadomienia o połączeniu</string>
+    <string name="connection_notifications_enabled">Powiadomienia dozwolone</string>
+    <string name="connection_notifications_disabled">Powiadomienia wyłączone. Dotknij, aby zezwolić.</string>
+    <string name="connection_notifications_rationale_title">Pokaż powiadomienie o połączeniu</string>
+    <string name="connection_notifications_rationale_message">Android wymaga zgody na wyświetlanie powiadomienia o połączeniu. Połączenie może pozostać aktywne nawet po odmowie.</string>
+    <string name="connection_notifications_allow">Zezwól</string>
+    <string name="connection_notifications_settings_title">Włącz powiadomienia w ustawieniach systemu</string>
+    <string name="connection_notifications_settings_message">Zarządzaj powiadomieniami Secu3Droid w ustawieniach Androida.</string>
+    <string name="connection_notifications_open_settings">Otwórz ustawienia</string>
+    <string name="connection_notification_channel">Usługa w tle</string>
+    <string name="pref_about_title">O aplikacji</string>
+    <string name="status_connecting">Łączenie</string>
+    <string name="title_activity_errors">Błędy</string>
+    <string name="title_activity_settings">Ustawienia</string>
+    <string name="back">Wstecz</string>
+    <string name="menu_dashboard">Pulpit</string>
+    <string name="home_connection_connected">Połączono z ECU</string>
+    <string name="home_connection_connected_firmware">Połączono z ECU. Otwórz informacje o firmware</string>
+    <string name="home_connection_connecting">Łączenie z ECU</string>
+    <string name="connection_status_unknown">Nieznany stan połączenia</string>
+    <string name="home_connection_disconnected">Rozłączono z ECU</string>
+    <string name="menu_secu_logs">Dzienniki Secu</string>
+    <string name="menu_raw_sensors">Odczyty surowe</string>
+    <string name="menu_diagnostics_warning_title">Uwaga! Przed wejściem w tryb diagnostyczny odłącz cewki zapłonowe, aby ich nie uszkodzić.\nPrzed testem wyjść BL i DE upewnij się, że odpowiednie zworki są rozwarte.\nOdczyty wejść pochodzą z pinów mikrokontrolera i mogą różnić się od wartości na złączu zewnętrznym.</string>
+    <string name="about_version">Wersja %1$s</string>
+    <string name="about_copyright_1">Copyright © %d Kosharskyi Vitalii</string>
+    <string name="about_copyright_2">Copyright © %d Secu3Droid Project</string>
+    <string name="about_app_desc">Secu3Droid to bezpłatna aplikacja o otwartym kodzie źródłowym do konfiguracji sterownika silnika SECU-3.</string>
+    <string name="about_community">Społeczność</string>
+    <string name="about_forum">Wątek Secu3Droid na forum</string>
+    <string name="about_telegram">Czat na Telegramie</string>
+    <string name="about_project">Projekt</string>
+    <string name="about_website">Strona SECU-3</string>
+    <string name="about_license">Licencja GNU GPL v3</string>
+    <string name="about_sources">Kod źródłowy</string>
+    <string name="about_link_unavailable">Nie udało się otworzyć linku. Sprawdź, czy zainstalowano przeglądarkę.</string>
+    <string name="permission_rationale_title">Urządzenia w pobliżu</string>
+    <string name="permission_rationale_message">Zezwól na dostęp do urządzeń w pobliżu, aby znaleźć adapter Bluetooth i połączyć się z ECU.</string>
+    <string name="bluetooth_nearby_settings">Aby połączyć się z ECU, zezwól na dostęp do urządzeń w pobliżu w uprawnieniach aplikacji w ustawieniach Androida.</string>
+    <string name="bluetooth_permission_continue">Kontynuuj</string>
+    <string name="bluetooth_permission_denied">Połączenie Bluetooth wymaga uprawnienia.</string>
+    <string name="bluetooth_settings_unavailable">Nie udało się otworzyć ustawień aplikacji.</string>
+    <string name="download_manager_permission_rationale_title">Zezwól na dostęp do pamięci, aby pobrać aktualizację</string>
+    <string name="download_manager_permission_rationale_message">Android wymaga dostępu do pamięci, aby zapisać pobrany plik.</string>
+    <string-array name="diagnostics_fragments_title">
+        <item>Wejścia</item>
+        <item>Wyjścia</item>
+        <item>Wykresy</item>
+    </string-array>
+    <string-array name="inj_timing_specifies">
+        <item>Początek</item>
+        <item>Środek</item>
+        <item>Koniec</item>
+    </string-array>
+    <string-array name="lambda_sensors_types">
+        <item>NBO</item>
+        <item>WBO</item>
+    </string-array>
+    <string-array name="accel_enrichment_types">
+        <item>Pompa przyspieszająca</item>
+        <item>Zależne od czasu</item>
+    </string-array>
+    <string-array name="accel_wallwet_types">
+        <item>Wył.</item>
+        <item>X-tau benzyna</item>
+        <item>X-tau gaz</item>
+        <item>X-tau benzyna i gaz</item>
+    </string-array>
+    <string-array name="load_measurement_items">
+        <item>MAP</item>
+        <item>MAP(baro)</item>
+        <item>TPS</item>
+        <item>MAP+TPS</item>
+        <item>MAF</item>
+    </string-array>
+    <string-array name="barocorr_items">
+        <item>Wyłączone</item>
+        <item>Statyczny MAP1</item>
+        <item>Dynamiczny MAP1</item>
+        <item>Dynamiczny MAP2</item>
+    </string-array>
+    <string-array name="ve2_map_func_items">
+        <item>VE1</item>
+        <item>VE1*VE2</item>
+        <item>VE1+VE2</item>
+    </string-array>
+    <string-array name="ltft_mode_items">
+        <item>Wył.</item>
+        <item>Benzyna</item>
+        <item>Gaz</item>
+        <item>Benzyna + gaz</item>
+    </string-array>
+    <string-array name="csv_delimeters">
+        <item>\",\" Przecinek</item>
+        <item>\";\" Średnik</item>
+        <item>\":\" Dwukropek</item>
+        <item>\"+\" Plus</item>
+        <item>\"-\" Minus</item>
+        <item>\"*\" Gwiazdka</item>
+        <item>\"|\" Kreska pionowa</item>
+    </string-array>
+    <string-array name="errors_ecu_errors_names">
+        <item>Błąd synchronizacji czujnika położenia wału korbowego</item>
+        <item>Uszkodzone parametry EEPROM (CRC)</item>
+        <item>Uszkodzony kod firmware (CRC)</item>
+        <item>Procesor spalania stukowego nie odpowiada</item>
+        <item>Wykryto spalanie stukowe</item>
+        <item>Usterka czujnika ciśnienia bezwzględnego w kolektorze</item>
+        <item>Usterka czujnika temperatury płynu chłodzącego</item>
+        <item>Nieprawidłowe napięcie zasilania</item>
+        <item>Usterka sterowania czasem ładowania cewki zapłonowej</item>
+        <item>Usterka czujnika położenia wałka rozrządu</item>
+        <item>Usterka czujnika położenia przepustnicy lub błędny odczyt</item>
+        <item>Usterka czujnika na wejściu ADD_I1</item>
+        <item>Usterka czujnika na wejściu ADD_I2</item>
+        <item>Usterka czujnika na wejściu ADD_I3</item>
+        <item>Usterka czujnika na wejściu ADD_I4</item>
+        <item>Uruchomienie firmware (reset procesora)</item>
+        <item>Usterka czujnika na wejściu ADD_I5</item>
+        <item>Usterka czujnika na wejściu ADD_I6</item>
+        <item>Usterka czujnika na wejściu ADD_I7</item>
+        <item>Usterka czujnika na wejściu ADD_I8</item>
+        <item>Bardzo niskie ciśnienie oleju</item>
+        <item>Uszkodzone tabele EEPROM (CRC)</item>
+        <item>Osiągnięto limit wypełnienia wtryskiwacza</item>
+        <item>Uszkodzone dane tabel LTFT w EEPROM</item>
+        <item>Usterka sterownika silnika krokowego</item>
+        <item>Usterka czujnika położenia pedału przyspieszenia</item>
+    </string-array>
+    <string-array name="logical_functions">
+        <item>OR</item>
+        <item>AND</item>
+        <item>XOR</item>
+        <item>Warunek 2</item>
+        <item>BRAK</item>
+    </string-array>
+    <string name="uniout_condition_cts">Temperatura płynu chłodzącego (°C)</string>
+    <string name="uniout_condition_rpm">Obroty silnika (obr./min)</string>
+    <string name="uniout_condition_map">MAP (kPa)</string>
+    <string name="uniout_condition_ubat">Napięcie zasilania (V)</string>
+    <string name="uniout_condition_carb">Przełącznik gaźnika (cyfrowy)</string>
+    <string name="uniout_condition_vspd">Prędkość pojazdu (km/h)</string>
+    <string name="uniout_condition_airfl">Przepływ powietrza (0..16)</string>
+    <string name="uniout_condition_tmr">Zegar (s)</string>
+    <string name="uniout_condition_ittmr">Czas od włączenia zapłonu (s)</string>
+    <string name="uniout_condition_estmr">Czas od rozruchu silnika (s)</string>
+    <string name="uniout_condition_cpos">Położenie ssania/IAC (%)</string>
+    <string name="uniout_condition_aang">Kąt zapłonu (°OWK)</string>
+    <string name="uniout_condition_klev">Sygnał spalania stukowego (V)</string>
+    <string name="uniout_condition_tps">Położenie przepustnicy (%)</string>
+    <string name="uniout_condition_ats">Temp. powietrza dolotowego (°C)</string>
+    <string name="uniout_condition_ai1">Wejście analogowe 1 (V)</string>
+    <string name="uniout_condition_ai2">Wejście analogowe 2 (V)</string>
+    <string name="uniout_condition_gasv">Wejście zaworu gazu (cyfrowe)</string>
+    <string name="uniout_condition_ipw">Czas wtrysku (ms)</string>
+    <string name="uniout_condition_ce">Stan Check Engine</string>
+    <string name="uniout_condition_oftmr">Zegar wł./wył. warunku 1 (s)</string>
+    <string name="uniout_condition_ai3">Wejście analogowe 3 (V)</string>
+    <string name="uniout_condition_ai4">Wejście analogowe 4 (V)</string>
+    <string name="uniout_condition_looptmr">Zegar cyklu warunku 1 (s)</string>
+    <string name="uniout_condition_ai5">Wejście analogowe 5 (V)</string>
+    <string name="uniout_condition_ai6">Wejście analogowe 6 (V)</string>
+    <string name="uniout_condition_ai7">Wejście analogowe 7 (V)</string>
+    <string name="uniout_condition_ai8">Wejście analogowe 8 (V)</string>
+    <string name="uniout_condition_grts">Temp. reduktora gazu (°C)</string>
+    <string name="uniout_condition_map2">MAP2 (kPa)</string>
+    <string name="uniout_condition_temp2">TEMP2 (°C)</string>
+    <string name="uniout_condition_input1">INPUT1 (logiczne)</string>
+    <string name="uniout_condition_input2">INPUT2 (logiczne)</string>
+    <string name="uniout_condition_maf">MAF (g/s)</string>
+    <string name="uniout_condition_tps_dot">TPSdot (%/s)</string>
+    <string name="uniout_condition_gps">Ciśnienie gazu (kPa)</string>
+    <string name="uniout_condition_fps">Ciśnienie paliwa (kPa)</string>
+    <string name="uniout_condition_ops">Ciśnienie oleju (kg/cm²)</string>
+    <string name="uniout_condition_egts">EGT (°C)</string>
+    <string name="uniout_condition_fts">Temperatura paliwa (°C)</string>
+    <string name="uniout_condition_ots">Temperatura oleju (°C)</string>
+    <string name="uniout_condition_load">Obciążenie</string>
+    <string name="title_activity_diagnostics">Diagnostyka</string>
+    <string name="diagnostics_not_supported_title">Diagnostyka wyłączona w firmware lub brak połączenia z ECU.</string>
+    <string name="diag_enable_bl_de">Włącz testowanie wyjść BL/DE</string>
+    <string name="diag_enable_tach_o">Włącz testowanie wyjścia TACH_O</string>
+    <string name="diag_bl_de_warning">Przed testem wyjść BL i DE upewnij się, że odpowiednie zworki są rozwarte.\nUwaga! Odczyty wejść pochodzą z pinów mikrokontrolera i mogą różnić się od wartości na złączu zewnętrznym.</string>
+    <string name="choose_bluetooth_adapter">Wybierz adapter Bluetooth w ustawieniach</string>
+    <string name="units_rpm">obr./min</string>
+    <string name="units_liter">L</string>
+    <string name="units_hertz">Hz</string>
+    <string name="units_degree">°</string>
+    <string name="units_degree_word">stopnie</string>
+    <string name="units_degrees_cs">°OWK</string>
+    <string name="units_degree_per_stroke">°/suw</string>
+    <string name="units_degrees_celcius">°C</string>
+    <string name="units_sec">s</string>
+    <string name="units_pressure_kpa">kPa</string>
+    <string name="units_kpa_per_volt">kPa/V</string>
+    <string name="units_kpa_per_sec">kPa/s</string>
+    <string name="units_volts">V</string>
+    <string name="units_ms">ms</string>
+    <string name="units_percents">%</string>
+    <string name="units_percent_per_volts">%/V</string>
+    <string name="units_percent_per_second">%/s</string>
+    <string name="units_num">Liczba</string>
+    <string name="units_str">suw</string>
+    <string name="units_coef">wsp.</string>
+    <string name="units_km_h">km/h</string>
+    <string name="units_km">km</string>
+    <string name="units_curve_n">Krzywa N</string>
+    <string name="units_l_per_100km">L/100 km</string>
+    <string name="units_gram_per_second">g/s</string>
+    <string name="units_kg_per_cm2">kg/cm²</string>
+    <string name="units_torque_nm">N·m</string>
+    <string name="maximum_step_frequency_at_init">Maks. prędkość krokowa przy inicjalizacji</string>
+    <string name="sensors_tab_title">Czujniki</string>
+    <string name="open_settings">Otwórz ustawienia</string>
+    <string name="params_tab_start_title">Rozruch</string>
+    <string name="params_tab_angles_title">Kąt zapłonu</string>
+    <string name="params_tab_idling_title">Regulacja biegu jałowego</string>
+    <string name="params_tab_functions_title">Funkcje</string>
+    <string name="params_tab_temperature_title">Temperatura</string>
+    <string name="params_tab_fuel_cutoff_title">Odcięcie paliwa</string>
+    <string name="params_tab_adc_errors_corr_title">Korekcja ADC</string>
+    <string name="params_tab_ckps_title">CKPS</string>
+    <string name="params_tab_knock_title">Spalanie stukowe</string>
+    <string name="params_tab_miscellaneous_title">Różne</string>
+    <string name="params_tab_choke_control_title">Sterowanie ssaniem</string>
+    <string name="params_tab_security_title">Zabezpieczenia</string>
+    <string name="params_tab_universal_outputs_title">Wyjścia uniwersalne</string>
+    <string name="params_tab_fuel_injection_title">Wtrysk</string>
+    <string name="params_tab_lambda_control_title">Regulacja lambda</string>
+    <string name="params_tab_acceleration_title">Przyspieszanie</string>
+    <string name="params_tab_gas_dose_title">Dawkowanie gazu</string>
+    <string name="params_tab_ltft_title">LTFT</string>
+    <string name="params_tab_el_throttle_title">Przepustnica elektroniczna</string>
+    <string name="idlreg_iac_dead_band_title">Strefa nieczułości IAC</string>
+    <string name="empty_logs_list">Brak nagranych dzienników</string>
+    <string name="start_tools">Narzędzia</string>
+    <string name="start_firmware">Firmware</string>
+    <string name="logs_title">Dzienniki</string>
+    <string name="share_log_file">Udostępnij plik dziennika</string>
+    <string name="log_share_unavailable">Plik dziennika jest już niedostępny.</string>
+    <string name="log_share_failed">Nie udało się udostępnić pliku dziennika.</string>
+    <string name="delete_log_file">Usuń plik dziennika</string>
+    <string name="log_export_success">Zapisano w %1$s</string>
+    <string name="log_export_failed">Nie udało się zapisać pliku dziennika</string>
+    <string name="log_export_permission_denied">Odmowa dostępu do pamięci</string>
+    <string name="log_delete_active_rejected">Zatrzymaj nagrywanie przed usunięciem aktywnego dziennika</string>
+    <string name="log_delete_failed">Nie udało się usunąć pliku dziennika</string>
+    <string name="pref_log_export_directory_title">Folder eksportu dzienników</string>
+    <string name="pref_log_export_directory_default">Downloads/Secu3</string>
+    <string name="log_start_writing">Rozpocznij nagrywanie</string>
+    <string name="sensor_logger_io_error">Nie udało się zapisać dziennika czujników. Sprawdź wolne miejsce i spróbuj ponownie.</string>
+    <string name="stop">Zatrzymaj</string>
+    <string name="mark_1">Dodaj znacznik 1</string>
+    <string name="mark_2">Dodaj znacznik 2</string>
+    <string name="mark_3">Dodaj znacznik 3</string>
+    <string name="dialog_confirm_delete_log_file_title">Usuń plik dziennika</string>
+    <string name="dialog_confirm_delete_log_message">Usunąć ten plik dziennika?\n\n%1$s</string>
+    <string name="logs_read_error">Nie udało się odczytać listy dzienników.</string>
+    <string name="all_gauges_added">Dodano wszystkie dostępne wskaźniki.</string>
+    <string name="all_charts_added">Dodano wszystkie dostępne wykresy.</string>
+    <string name="all_indicators_added">Dodano wszystkie dostępne kontrolki.</string>
+    <string name="numeric_decrease">Zmniejsz wartość</string>
+    <string name="numeric_increase">Zwiększ wartość</string>
+    <string name="parameter_unknown_value">Nieznana wartość (%1$d)</string>
+    <string name="injection_unknown_config">Nieznana konfiguracja (%1$d)</string>
+    <string name="sensors">Czujniki</string>
+    <string name="sensors_frag_rpm_label">Obroty</string>
+    <string name="sensors_frag_absolute_pressure_label">Ciśnienie bezwzględne</string>
+    <string name="sensors_frag_absolute_pressure_turbo_label">Ciśnienie bezwzględne (turbo)</string>
+    <string name="sensors_frag_voltage_label">Napięcie</string>
+    <string name="sensors_frag_coolant_temperature_label">Temperatura płynu chłodzącego</string>
+    <string name="sensors_frag_advance_angle_label">Wyprzedzenie zapłonu</string>
+    <string name="sensors_frag_knock_retard_label">Opóźnienie zapłonu przy spalaniu stukowym</string>
+    <string name="sensors_frag_knock_signal_label">Sygnał spalania stukowego</string>
+    <string name="sensors_frag_air_flow_label">Przepływ powietrza</string>
+    <string name="sensors_frag_throttle_gate_label">Położenie przepustnicy</string>
+    <string name="sensors_frag_input_1_label">Wejście 1</string>
+    <string name="sensors_frag_input_2_label">Wejście 2</string>
+    <string name="sensors_frag_iac_valve_label">Ssanie/IAC</string>
+    <string name="sensors_frag_gas_dispenser_label">Dozownik gazu</string>
+    <string name="sensors_frag_synthetic_load_label">Obciążenie syntetyczne</string>
+    <string name="sensors_frag_vehicle_speed_label">Prędkość pojazdu</string>
+    <string name="sensors_frag_distance_label">Dystans</string>
+    <string name="sensors_frag_fuel_consumption_hz_label">Sygnał przepływu paliwa</string>
+    <string name="sensors_frag_intake_air_temp_label">Temperatura powietrza dolotowego</string>
+    <string name="sensors_frag_ego_correction_label">Korekcja EGO 1</string>
+    <string name="sensors_frag_injection_pw_label">Czas wtrysku</string>
+    <string name="sensors_frag_tps_dot_label">TPSdot</string>
+    <string name="sensors_frag_map2_label">MAP 2</string>
+    <string name="sensors_frag_diff_pressure_label">Różnica ciśnień</string>
+    <string name="sensors_frag_iat2_label">IAT 2</string>
+    <string name="sensors_frag_wbo_afr_label">WBO AFR</string>
+    <string name="sensors_frag_fuel_consumption_label">Zużycie paliwa</string>
+    <string name="sensors_frag_grts_label">GRTS</string>
+    <string name="sensors_frag_fuel_level_label">Poziom paliwa</string>
+    <string name="sensors_frag_exhaust_gas_temp_label">Temperatura spalin</string>
+    <string name="sensors_frag_oil_pressure_label">Ciśnienie oleju</string>
+    <string name="sensors_frag_injector_duty_label">Wypełnienie wtryskiwacza</string>
+    <string name="sensors_frag_maf_label">MAF</string>
+    <string name="sensors_frag_fan_duty_label">Wypełnienie wentylatora</string>
+    <string name="sensors_frag_map_dot_label">MAPdot</string>
+    <string name="sensors_frag_fuel_temp_label">Temperatura paliwa</string>
+    <string name="sensors_frag_ego_correction2_label">Korekcja EGO 2</string>
+    <string name="sensors_frag_afr_difference_label">Różnica AFR</string>
+    <string name="sensors_frag_afr_difference2_label">Różnica AFR 2</string>
+    <string name="sensors_frag_begin_inj_phase_label">Kąt początku wtrysku</string>
+    <string name="sensors_frag_end_inj_phase_label">Kąt końca wtrysku</string>
+    <string name="wbo_afr_tabl">Docelowy AFR</string>
+    <string name="sensors_frag_wbo_afr_2_label">WBO AFR 2</string>
+    <string name="sensors_frag_gas_pressure_label">Ciśnienie gazu</string>
+    <string name="sensors_frag_fuel_pressure_label">Ciśnienie paliwa</string>
+    <string name="sensors_frag_acceleration_pedal_sensor_label">APPS</string>
+    <string name="sensors_frag_oil_temperature_sensor_label">Temperatura oleju</string>
+    <string name="sensors_frag_estimated_torque_label">Szacowany moment obrotowy</string>
+    <string name="sensors_frag_requested_torque_label">Żądany moment obrotowy</string>
+    <string name="sensors_status_accessibility_on">Wł.</string>
+    <string name="sensors_status_accessibility_off">Wył.</string>
+    <string name="sensors_status_accessibility_unavailable">Niedostępny</string>
+    <string name="sensors_frag_status_gas_valve_label">Zawór gazu</string>
+    <string name="sensors_frag_status_throttle_label">Przepustnica</string>
+    <string name="sensors_frag_status_fl_fuel_label">Paliwo przy hamowaniu silnikiem</string>
+    <string name="sensors_frag_status_power_valve_label">Zawór wzbogacania</string>
+    <string name="sensors_frag_status_univ_out_6_label">Wyjście uniw. 6</string>
+    <string name="sensors_frag_status_univ_out_5_label">Wyjście uniw. 5</string>
+    <string name="sensors_frag_status_univ_out_4_label">Wyjście uniw. 4</string>
+    <string name="sensors_frag_status_univ_out_3_label">Wyjście uniw. 3</string>
+    <string name="sensors_frag_status_univ_out_2_label">Wyjście uniw. 2</string>
+    <string name="sensors_frag_status_univ_out_1_label">Wyjście uniw. 1</string>
+    <string name="sensors_frag_status_iac_closed_loop_label">IAC w pętli zamkniętej</string>
+    <string name="sensors_frag_status_afterstart_enr_label">Wzbogacanie po rozruchu</string>
+    <string name="sensors_frag_status_input_epas_label">Wejście EPAS_I</string>
+    <string name="sensors_frag_status_input_cond_label">Wejście COND_I</string>
+    <string name="sensors_frag_status_input_ign_label">Wejście IGN_I</string>
+    <string name="sensors_frag_status_system_locked_label">System zablokowany</string>
+    <string name="sensors_frag_status_flood_clear_mode_label">Tryb osuszania cylindrów</string>
+    <string name="sensors_frag_status_starter_blocking_label">Blokada rozrusznika</string>
+    <string name="sensors_frag_status_cooling_fan_label">Wentylator chłodnicy</string>
+    <string name="sensors_frag_status_check_engine_label">Check Engine</string>
+    <string name="sensors_frag_status_rev_lim_fuel_cut_label">Odcięcie paliwa przez ogranicznik obrotów</string>
+    <string name="sensors_frag_status_ae_label">Wzbogacanie przy przyspieszaniu</string>
+    <string name="sensors_frag_status_gpa4_input_label">Wejście GPA4_I</string>
+    <string name="sensors_frag_status_input1_label">Wejście INPUT1</string>
+    <string name="sensors_frag_status_input2_label">Wejście INPUT2</string>
+    <string name="sensors_frag_status_auto_i_label">Wejście AUTO_I</string>
+    <string name="sensors_frag_status_mapsel0_label">Wejście MAPSEL0</string>
+    <string name="sensors_frag_status_refprs_i_label">Wejście REFPRS_I</string>
+    <string name="sensors_frag_status_altrn_i_label">Wejście ALTRN_I</string>
+    <string name="raw_sensors_frag_map_sensor_label">Czujnik MAP</string>
+    <string name="raw_sensors_frag_voltage_label">Napięcie zasilania</string>
+    <string name="raw_sensors_frag_coolant_sensor_label">Czujnik temperatury płynu chłodzącego</string>
+    <string name="raw_sensors_frag_knock_signal_lavel_label">Poziom sygnału spalania stukowego</string>
+    <string name="raw_sensors_frag_throttle_position_sensor_label">Czujnik położenia przepustnicy</string>
+    <string name="raw_sensors_frag_add_io1_input_label">Wejście ADD_I1</string>
+    <string name="raw_sensors_frag_add_io2_input_label">Wejście ADD_I2</string>
+    <string name="raw_sensors_frag_add_io3_input_label">Wejście ADD_I3</string>
+    <string name="raw_sensors_frag_add_io4_input_label">Wejście ADD_I4</string>
+    <string name="raw_sensors_frag_add_io5_input_label">Wejście ADD_I5</string>
+    <string name="raw_sensors_frag_add_io6_input_label">Wejście ADD_I6</string>
+    <string name="raw_sensors_frag_add_io7_input_label">Wejście ADD_I7</string>
+    <string name="raw_sensors_frag_add_io8_input_label">Wejście ADD_I8</string>
+    <string name="dashboard_gauge_style_filled_arc">Wypełniony łuk</string>
+    <string name="gauge_style_sport">Sport · segmenty</string>
+    <string name="dashboard_gauge_style_triangular_needle">Trójkątna wskazówka</string>
+    <string name="dashboard_status_online">Połączono</string>
+    <string name="dashboard_status_connecting">Łączenie</string>
+    <string name="dashboard_status_offline">Rozłączono</string>
+    <string name="dashboard_status_no_data">Brak danych</string>
+    <string name="dashboard_warning_check_engine">Check Engine</string>
+    <string name="dashboard_warning_overheat">Przegrzanie</string>
+    <string name="dashboard_warning_hot">Wysoka temperatura</string>
+    <string name="dashboard_warning_critical_voltage">Krytycznie niskie napięcie</string>
+    <string name="dashboard_warning_low_voltage">Niskie napięcie</string>
+    <string name="dashboard_warning_oil_temp">Temp. oleju</string>
+    <string name="dashboard_warning_oil_hot">Gorący olej</string>
+    <string name="dashboard_warning_oil_pressure">Niskie ciśnienie oleju</string>
+    <string name="dashboard_warning_immobilizer">Rozruch zablokowany przez immobilizer</string>
+    <string name="dashboard_warning_fuel_reserve">Rezerwa paliwa</string>
+    <string name="dashboard_speed_threshold">Próg prędkości</string>
+    <string name="dashboard_speed_threshold_kmh">Próg prędkości, km/h</string>
+    <string name="dashboard_fuel_reserve_threshold">Próg rezerwy, l</string>
+    <string name="dashboard_warning_knock">Spalanie stukowe</string>
+    <string name="dashboard_indicator_fan">Wentylator</string>
+    <string name="service_working_in_background">Secu3Droid działa w tle</string>
+    <string name="exit">Wyjdź</string>
+    <string name="select_gauge_to_add">Wybierz wskaźnik do dodania</string>
+    <string name="select_indicator_to_add">Wybierz kontrolkę do dodania</string>
+    <string name="save">Zapisz</string>
+    <string name="delete">Usuń</string>
+    <string name="parameter_command_queued">Polecenie czeka na wysłanie.</string>
+    <string name="parameter_write_rejected">Nie udało się wysłać parametrów.</string>
+    <string name="parameter_write_failed">Nie udało się zapisać parametrów w ECU.</string>
+    <string name="new_version_available">Dostępna aktualizacja</string>
+    <string name="app_update_available">Dostępna aktualizacja aplikacji</string>
+    <string name="app_update_details">Co nowego?</string>
+    <string name="app_update_title">Aktualizacja aplikacji</string>
+    <string name="app_update_installed">Zainstalowana wersja — %1$s</string>
+    <string name="app_update_github">Zobacz na GitHubie</string>
+    <string name="app_update_empty">Brak informacji o wydaniu</string>
+    <string name="app_update_started">Rozpoczęto pobieranie</string>
+    <string name="app_update_missing">Plik APK niedostępny</string>
+    <string name="app_update_failed">Nie udało się rozpocząć pobierania</string>
+    <string name="app_update_unavailable">Aktualizacja nie jest już dostępna</string>
+    <string name="app_update_link_error">Nie udało się otworzyć linku</string>
+    <string name="download">Pobierz</string>
+    <string name="switch_view">Zmień widok</string>
+    <string name="enable_old_sensors_view">Użyj starego układu czujników</string>
+    <string name="sensor_gauge_style">Styl wskaźnika</string>
+    <string name="sensor_gauge_style_current">Klasyczny</string>
+    <string name="sensor_gauge_style_precise_arc">Precyzyjny łuk</string>
+    <string name="sensor_gauge_style_thin_needle">Cienka wskazówka</string>
+    <string name="parameter_eeprom_save">Zapisz w EEPROM</string>
+    <string name="parameter_eeprom_confirmed">ECU potwierdziło zapis parametrów w EEPROM.</string>
+    <string name="parameter_eeprom_lost">Utracono połączenie. Nie wiadomo, czy parametry zapisano w EEPROM.</string>
+    <string name="parameter_eeprom_exit_title">Zapisać parametry w EEPROM?</string>
+    <string name="parameter_eeprom_exit_message">Po wyłączeniu zasilania ECU zmiany mogą zostać utracone. Wyjście nie cofnie już wysłanych zmian.</string>
+    <string name="parameter_eeprom_leave">Wyjdź bez zapisu</string>
+    <string name="disconnect_device">Rozłącz urządzenie</string>
+    <string name="disconnect_device_msg">Rozłączyć urządzenie?</string>
+    <string name="what_s_new">Nowości</string>
+    <string name="connect">Połącz</string>
+    <string name="usb_device_detected">Wykryto urządzenie USB</string>
+    <string name="usb_ignition_required">Włącz zapłon, aby się połączyć</string>
+    <string name="unknown_device">Nieznane urządzenie</string>
+    <string name="bluetooth_paired_devices">Sparowane urządzenia Bluetooth</string>
+    <string name="bluetooth_no_paired_devices">Brak sparowanych urządzeń</string>
+    <string name="bluetooth_pair_first">Sparuj adapter ECU w ustawieniach Bluetooth Androida, a następnie wróć do aplikacji i wybierz go.</string>
+    <string name="bluetooth_pair_missing">Jeśli nie ma adaptera na liście, sparuj go w ustawieniach Bluetooth.</string>
+    <string name="bluetooth_open_settings">Otwórz ustawienia Bluetooth</string>
+    <string name="bluetooth_system_settings_unavailable">Nie udało się otworzyć ustawień Bluetooth.</string>
+    <string name="bluetooth_search_timeout_title">Nie znaleziono urządzeń</string>
+    <string name="bluetooth_search_timeout_message">Upewnij się, że adapter ECU jest włączony i widoczny. Wyszukać ponownie?</string>
+    <string name="clear_all_errors">Wyczyść zapisane błędy</string>
+    <string name="dialog_confirm_clear_errors_message">Czy na pewno wyczyścić historię błędów ECU? Aktywne usterki mogą zostać zapisane ponownie.</string>
+    <string name="errors_title_ecu">Błędy ECU</string>
+    <string name="errors_saved_read_timeout">Nie udało się pobrać zapisanych błędów ECU.</string>
+    <string name="errors_active_read_timeout">Nie udało się pobrać aktywnych błędów ECU.</string>
+    <string name="error_state_active">• Aktywne</string>
+    <string name="error_state_saved">• Zapisane</string>
+    <string name="errors_hold_active">Wydłuż wyświetlanie krótkotrwałych błędów</string>
+    <string name="errors_auto_read_saved">Odczytuj zapisane błędy przy otwieraniu</string>
+    <string name="errors_settings">Ustawienia wyświetlania błędów</string>
+    <string name="errors_active_loading">Odczyt aktywnych błędów…</string>
+    <string name="errors_saved_loading">Odczyt zapisanych błędów…</string>
+    <string name="errors_read_saved">Odśwież zapisane błędy</string>
+    <string name="errors_edit_saved">Edytuj zapisane błędy</string>
+    <string name="errors_write_saved">Zapisz zmiany w ECU</string>
+    <string name="errors_confirm_write">Usunąć niezaznaczone wpisy z historii błędów ECU? Aktywne usterki mogą zostać zapisane ponownie.</string>
+    <string name="errors_write_busy">Aktualizacja zapisanych błędów ECU…</string>
+    <string name="errors_write_success">ECU potwierdziło zapis. Lista zapisanych błędów jest aktualna.</string>
+    <string name="errors_write_ack_timeout">ECU nie potwierdziło zapisu. Odśwież zapisane błędy, aby sprawdzić wynik.</string>
+    <string name="errors_write_readback_timeout">ECU potwierdziło zapis, ale nie odebrano aktualnej listy. Odśwież zapisane błędy, aby sprawdzić wynik.</string>
+    <string name="errors_unknown_flags">ECU zgłosiło błędy spoza tego katalogu.</string>
+    <string name="errors_no_reported">Brak błędów w odebranych danych.</string>
+    <string name="errors_help">Pomoc dotycząca błędów ECU</string>
+    <string name="errors_help_text">Aktywne błędy to usterki zgłaszane obecnie przez ECU. W ustawieniach możesz wydłużyć wyświetlanie krótkotrwałych błędów do 500 ms po ustaniu zgłoszenia.\n\nZapisane błędy to historia w pamięci ECU. Możesz ją odświeżyć, usunąć pojedyncze wpisy lub wyczyścić całą historię. Aktywna usterka może zostać zapisana ponownie do czasu usunięcia przyczyny.\n\nZwarta zworka DE (w SECU-3i wejście DE_I połączone z masą) przy włączaniu zasilania wywołuje awaryjny reset EEPROM. Powoduje to wczytanie zapasowych parametrów z firmware i usunięcie zapisanych błędów. W obsługiwanych wersjach przywraca też zestaw map EEPROM z pierwszego zestawu firmware i zeruje obie tabele LTFT.\n\nBC to kod błyskowy kontrolki Check Engine.</string>
+    <string name="close">Zamknij</string>
+    <string name="firmware_information_title">Informacje o firmware</string>
+    <string name="firmware_enabled_capabilities">WŁĄCZONE FUNKCJE</string>
+    <string name="firmware_disabled_capabilities">WYŁĄCZONE / BRAK</string>
+    <string name="firmware_unknown_value">Nieznane</string>
+    <string name="name">Nazwa</string>
+    <string name="password">Hasło</string>
+    <string name="test_signal_frequency_hz">Częstotliwość sygnału testowego</string>
+    <string name="test_signal_duty">Wypełnienie sygnału testowego</string>
+    <string name="test_signal_title">Sygnał testowy</string>
+    <string name="output_channel_title">Kanał wyjściowy</string>
+    <string name="test_signal_frequency_label">Częstotliwość</string>
+    <string name="test_signal_duty_label">Wypełnienie</string>
+    <string name="test">Test</string>
+    <string name="choke_manual_control">Sterowanie ręczne</string>
+    <string name="choke_settings">Ustawienia</string>
+    <string name="choke_test_active">Test · WŁ.</string>
+    <string name="choke_manual_decrease">Zmniejsz otwarcie ssania</string>
+    <string name="choke_manual_increase">Zwiększ otwarcie ssania</string>
+    <string name="gas_dose_unavailable">Te parametry są niedostępne w tej wersji firmware</string>
+    <string name="fuel_injection_unavailable">Te parametry są niedostępne w tej wersji firmware</string>
+    <string name="gas_dose_manual_decrease">Zmniejsz otwarcie zaworu dozującego gaz</string>
+    <string name="gas_dose_manual_increase">Zwiększ otwarcie zaworu dozującego gaz</string>
+    <string name="sensors_add">Dodaj czujnik</string>
+    <string name="sensors_add_gauge">Dodaj wskaźnik</string>
+    <string name="sensor_rename">Zmień nazwę</string>
+    <string name="sensor_restore_name">Przywróć nazwę domyślną</string>
+    <string name="sensors_add_indicator">Dodaj kontrolkę</string>
+    <string name="refresh">Odśwież</string>
+    <string name="parameter_read_failed">Nie udało się odczytać parametrów z ECU.</string>
+    <string name="parameter_save_unconfirmed">ECU nie potwierdziło zapisu parametrów.</string>
+    <string name="parameter_settings_unsaved_message">Zapisać zmiany gęstości paliwa przed wyjściem?</string>
+    <string name="parameter_settings_title">Ustawienia parametrów</string>
+    <string name="parameter_primary_fuel_density">Gęstość paliwa podstawowego</string>
+    <string name="parameter_secondary_fuel_density">Gęstość drugiego paliwa</string>
+    <string name="parameter_fuel_density_range">Wpisz wartość od 0,2 do 2,0.</string>
+    <string name="fuel_density_unit">g/cm³</string>
+    <string name="parameter_settings_restore_defaults">Przywróć domyślne</string>
+    <string name="retry">Ponów próbę</string>
+    <string name="settings_group_auto_launch">Automatyczne uruchamianie i łączenie</string>
+    <string name="pref_auto_connect_title">Łącz automatycznie</string>
+    <string name="pref_auto_connect_summary">Najpierw użyj USB. W przeciwnym razie ponawiaj próby połączenia z zapisanym adapterem Bluetooth aż do skutku.</string>
+    <string name="auto_connect_bluetooth_unavailable">Włącz Bluetooth i dotknij Połącz na ekranie startowym.</string>
+    <string name="pref_dashboard_mode_title">Tryb pulpitu</string>
+    <string name="pref_dashboard_mode_summary">Otwieraj pulpit przy starcie, włącz automatyczne łączenie i pokazuj pulpit także bez połączenia.</string>
+    <string name="bluetooth_auto_launch">Otwórz Secu3Droid i połącz po wykryciu ECU</string>
+    <string name="bluetooth_auto_launch_summary">Wymaga wybranego wcześniej adaptera, który łączy się automatycznie lub rozgłasza swoją obecność przez Bluetooth LE.</string>
+    <string name="bluetooth_setup_failed">Nie udało się skonfigurować Bluetooth. Włącz Bluetooth i lokalizację, a następnie wybierz ECU na ekranie startowym.</string>
+    <string name="firmware_usb_unavailable">Stan USB niedostępny</string>
+    <string name="firmware_usb_absent">Nie wykryto adaptera USB</string>
+    <string name="firmware_usb_detected">Wykryto adapter USB</string>
+    <string name="firmware_file_details">%1$s · %2$d bajtów</string>
+    <string name="firmware_crc_verified">Zweryfikowano CRC</string>
+    <string name="firmware_crc_recalculated">Przeliczono CRC do zapisu</string>
+    <string name="firmware_file_actions">Operacje na pliku</string>
+    <string name="firmware_crc_stored">CRC16 w pliku: 0x%1$04X</string>
+    <string name="firmware_crc_calculated">Obliczone CRC16: 0x%1$04X</string>
+    <string name="firmware_unknown_layout">Nieznany układ firmware. Znacznik, wersja i opcje kompilacji są niedostępne.</string>
+    <string name="firmware_preserve_mode">Z zachowaniem kalibracji ECU</string>
+    <string name="firmware_full_mode">Pełny zapis z kalibracjami</string>
+    <string name="firmware_select_file">Wybierz plik</string>
+    <string name="firmware_replace_file">Zastąp plik</string>
+    <string name="firmware_clear_file">Wyczyść zaznaczenie</string>
+    <string name="firmware_read">Odczytaj %1$s do pliku</string>
+    <string name="firmware_write">Zapisz w ECU</string>
+    <string name="firmware_write_question">Zapisać firmware?</string>
+    <string name="firmware_confirm_write">Zapisz</string>
+    <string name="firmware_full_write">Pełny zapis zastępuje kod firmware i wszystkie kalibracje w pamięci FLASH.</string>
+    <string name="firmware_preserve_calibrations">Zachowaj kalibracje</string>
+    <string name="firmware_preserve_hint">Używaj tylko do aktualizacji w obrębie tego samego wydania firmware.</string>
+    <string name="firmware_preserve_write">Nowy kod użyje kalibracji z ECU. Jeśli układy we/wy są niezgodne, zostaną użyte przypisania pinów z pliku.</string>
+    <string name="firmware_reading_calibrations">Odczyt kalibracji z ECU…</string>
+    <string name="firmware_preparing_calibrations">Przygotowanie kalibracji…</string>
+    <string name="firmware_calibration_failed">Nie udało się zachować kalibracji. Nie rozpoczęto zapisu FLASH.</string>
+    <string name="firmware_notification_read">Odczyt FLASH</string>
+    <string name="firmware_reading_eeprom">Odczyt EEPROM</string>
+    <string name="firmware_picker_failed">Nie udało się otworzyć wyboru pliku</string>
+    <string name="firmware_block_progress">Zweryfikowano bloki: %1$d z %2$d · %3$d%%</string>
+    <string name="firmware_received_bytes">Odebrano %1$d z %2$d bajtów · %3$d%% · oczekiwanie na sumę kontrolną</string>
+    <string name="firmware_verified_bytes">Zweryfikowano %1$d z %2$d bajtów · %3$d%%</string>
+    <string name="firmware_notification_write">Zapis firmware</string>
+    <string name="firmware_service_failed">Nie udało się uruchomić usługi firmware. Nie rozpoczęto operacji USB.</string>
+    <string name="firmware_page_progress">Strony: %1$d z %2$d · %3$d%%</string>
+    <string name="firmware_opening">Otwieranie połączenia USB…</string>
+    <string name="firmware_starting">Przygotowanie bootloadera…</string>
+    <string name="firmware_writing">Zapis FLASH…</string>
+    <string name="firmware_exiting">Zamykanie bootloadera…</string>
+    <string name="firmware_written">Zapisano %1$s</string>
+    <string name="firmware_write_partial">Przerwano zapis. Bootloader potwierdził %1$d z %2$d stron. Firmware może być niekompletne. Nie uruchamiaj silnika.</string>
+    <string name="firmware_write_exit_failed">Potwierdzono wszystkie strony. Nie potwierdzono wyjścia z bootloadera. Ponowny zapis FLASH nie jest konieczny.</string>
+    <string name="firmware_invalid_file">Nieprawidłowy lub nieobsługiwany plik firmware</string>
+    <string name="firmware_version">Wersja %1$s</string>
+    <string name="firmware_unreadable">Nie można odczytać wybranego pliku</string>
+    <string name="firmware_name">Nazwa: %1$s</string>
+    <string name="firmware_write_section">Zapisz z pliku</string>
+    <string name="firmware_invalid_eeprom">Plik EEPROM musi mieć dokładnie 4096 bajtów.</string>
+    <string name="firmware_eeprom_question">Nadpisać EEPROM?</string>
+    <string name="firmware_eeprom_overwrite">Zawartość pliku zastąpi wszystkie dane w EEPROM sterownika. Nie odłączaj USB ani zasilania ECU.</string>
+    <string name="firmware_eeprom_mode">Pełny zapis EEPROM</string>
+    <string name="firmware_eeprom_probing">Wykrywanie protokołu EEPROM…</string>
+    <string name="firmware_writing_eeprom">Zapis EEPROM…</string>
+    <string name="firmware_sent_bytes">Wysłano %1$d z %2$d bajtów · %3$d%% · oczekiwanie na sumę kontrolną</string>
+    <string name="firmware_eeprom_probe_failed">Nie wykryto protokołu EEPROM. Nie rozpoczęto zapisu.</string>
+    <string name="firmware_eeprom_partial">Przerwano zapis bloku EEPROM. Dane mogą być niekompletne. Nie uruchamiaj silnika.</string>
+    <string name="firmware_eeprom_unconfirmed">Bootloader nie potwierdził sumy kontrolnej całej pamięci EEPROM. Dane mogą być niekompletne. Nie uruchamiaj silnika.</string>
+    <string name="firmware_eeprom_exit_failed">Potwierdzono zapis EEPROM. Nie potwierdzono wyjścia z bootloadera. Ponowny zapis EEPROM nie jest konieczny.</string>
+    <string name="firmware_export_format">Format eksportu</string>
+    <string name="firmware_destination">Wybierz lokalizację</string>
+    <string name="firmware_single_adapter">Podłącz tylko jeden adapter szeregowy USB</string>
+    <string name="firmware_read_warning">Nie odłączaj USB ani zasilania ECU.</string>
+    <string name="firmware_saving">Zapisywanie %1$s…</string>
+    <string name="firmware_read_device_error">Wybierz jeden adapter szeregowy USB i udziel uprawnienia</string>
+    <string name="firmware_read_failed">Nie udało się odczytać %1$s</string>
+    <string name="firmware_save_failed">Nie udało się zapisać %1$s</string>
+    <string name="firmware_saved">Zapisano %1$s</string>
+    <string name="firmware_retry_hint">Dane są dostępne do opuszczenia tego ekranu. Możesz je zapisać ponownie bez odczytu z ECU.</string>
+    <string name="firmware_retry_save">Zapisz ponownie</string>
+    <string name="firmware_manual">Uruchomienie ręczne (zworka BL)</string>
+    <string name="firmware_boot_info">Informacje o bootloaderze</string>
+    <string name="firmware_start_failed">Nie udało się uruchomić bootloadera</string>
+    <string name="firmware_signature_failed">Nie udało się rozpoznać bootloadera</string>
+    <string name="firmware_exit_failed">Nie udało się zamknąć bootloadera</string>
+</resources>

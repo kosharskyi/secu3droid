@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostic_help_open">Ayuda de %1$s</string>
+    <string name="diagnostic_help_close">Cerrar</string>
+    <string name="diag_help_input_voltage">Tensión de a bordo medida en el pin PA1 del procesador tras el divisor de tensión.</string>
+    <string name="diag_help_input_map">Entrada del sensor MAP (PA2).</string>
+    <string name="diag_help_input_temp">Entrada del sensor de temperatura del refrigerante (CLT, PA0).</string>
+    <string name="diag_help_input_add_i1">Entrada analógica ADD_I1 (PA6).</string>
+    <string name="diag_help_input_add_i2">Entrada analógica ADD_I2 (PA5).</string>
+    <string name="diag_help_input_add_i3">Entrada analógica ADD_I3 (PA4).</string>
+    <string name="diag_help_input_add_i4">Entrada analógica ADD_I4 (PA3).</string>
+    <string name="diag_help_input_add_i5">Entrada analógica ADD_I5 del expansor MCP3204.</string>
+    <string name="diag_help_input_add_i6">Entrada analógica ADD_I6 del expansor MCP3204.</string>
+    <string name="diag_help_input_add_i7">Entrada analógica ADD_I7 del expansor MCP3204.</string>
+    <string name="diag_help_input_add_i8">Entrada analógica ADD_I8 del expansor MCP3204.</string>
+    <string name="diag_help_input_carb">Entrada del interruptor de fin de carrera de la mariposa o del TPS.</string>
+    <string name="diag_help_input_ks1">Señal de detonación de la entrada KS_1 procesada por el chip HIP9011 o TPIC8101.</string>
+    <string name="diag_help_input_ks2">Señal de detonación de la entrada KS_2 procesada por el chip HIP9011 o TPIC8101.</string>
+    <string name="diag_help_input_gas_v">Estado lógico de GAS_V: 0 indica ausencia de tensión y 1 indica presencia de tensión. La reasignación e inversión de E/S no alteran esta lectura de diagnóstico.</string>
+    <string name="diag_help_input_ckps">Entrada del sensor de posición del cigüeñal (CKP, PD6).</string>
+    <string name="diag_help_input_ref_s">Entrada del sensor de referencia CKP (PD2).</string>
+    <string name="diag_help_input_ps">Entrada del sensor de posición del árbol de levas (PD3).</string>
+    <string name="diag_help_input_bl_generic">Pin de E/S sin protección del procesador BL (PC3), probado como entrada. Sirve para el arranque de emergencia del gestor de arranque integrado. La ubicación del conector o puente depende de la familia de ECU.</string>
+    <string name="diag_help_input_bl_t">Pin de E/S sin protección del procesador BL (PC3), probado como entrada. Sirve para el arranque de emergencia del gestor de arranque integrado. En SECU-3T está conectado a los contactos del puente de la placa.</string>
+    <string name="diag_help_input_bl_i">Pin de E/S sin protección del procesador BL (PC3), probado como entrada. Sirve para el arranque de emergencia del gestor de arranque integrado. En SECU-3i está disponible en la entrada BL_I del conector.</string>
+    <string name="diag_help_input_de_generic">Pin de E/S sin protección del procesador DE (PC2), probado como entrada. Sirve para el restablecimiento de emergencia de la EEPROM. La ubicación del conector o puente depende de la familia de ECU.</string>
+    <string name="diag_help_input_de_t">Pin de E/S sin protección del procesador DE (PC2), probado como entrada. Sirve para el restablecimiento de emergencia de la EEPROM. En SECU-3T está conectado a los contactos del puente de la placa.</string>
+    <string name="diag_help_input_de_i">Pin de E/S sin protección del procesador DE (PC2), probado como entrada. Sirve para el restablecimiento de emergencia de la EEPROM. En SECU-3i está disponible en la entrada DE_I del conector.</string>
+    <string name="diag_help_input_cond_i">Entrada de solicitud de activación del aire acondicionado.</string>
+    <string name="diag_help_input_epas_i">Entrada de solicitud de activación de la dirección asistida eléctrica.</string>
+    <string name="diag_help_input_ign_i">Entrada de tensión de la llave de contacto. Controla la alimentación de la ECU.</string>
+    <string name="diag_help_input_gpa4_i">Entrada digital GPA4_I.</string>
+    <string name="diag_help_generator_channel">La salida seleccionada de SECU-3 genera impulsos de prueba. Selecciona NONE para desactivarlos.</string>
+    <string name="diag_help_generator_frequency">Impulsos por segundo en la salida seleccionada. Intervalo: 10–5000 Hz.</string>
+    <string name="diag_help_generator_duty">Porcentaje de cada ciclo en que la señal está activa. Intervalo: 0–100 %.</string>
+    <string name="diag_help_output_common_note">%1$s La reasignación e inversión de E/S no alteran el control de salidas en el diagnóstico.</string>
+    <string-array name="diag_help_outputs_t">
+        <item>Salida de encendido 1. Al activarla, el transistor conduce a masa. En SECU-3 Lite con controladores de bobina integrados, la casilla funciona al revés.</item>
+        <item>Salida de encendido 2. Al activarla, el transistor conduce a masa. En SECU-3 Lite con controladores de bobina integrados, la casilla funciona al revés.</item>
+        <item>Salida de encendido 3. Al activarla, el transistor conduce a masa.</item>
+        <item>Salida de encendido 4. Al activarla, el transistor conduce a masa.</item>
+        <item>Salida IE. Al activarla, el transistor conduce corriente desde los 12 V a la salida.</item>
+        <item>Salida FE. Al activarla, el transistor conduce corriente desde los 12 V a la salida.</item>
+        <item>Salida ECF para controlar el ventilador del radiador o la válvula de ralentí (PWM).</item>
+        <item>Salida CE para controlar el testigo Check Engine.</item>
+        <item>Salida de bloqueo del arranque (relé de arranque). Al activarla, el transistor conduce a masa.</item>
+        <item>Salida ADD_IO1 para controlar dispositivos auxiliares.</item>
+        <item>Salida ADD_IO2 para controlar dispositivos auxiliares.</item>
+        <item>Pin BL (PC3) del procesador conectado a un contacto del puente de la placa y probado como salida.</item>
+        <item>Pin DE (PC2) del procesador conectado a un contacto del puente de la placa y probado como salida.</item>
+    </string-array>
+    <string-array name="diag_help_outputs_i">
+        <item>Salida de encendido 1. Al activarla, el transistor conduce a masa. En SECU-3 Lite con controladores de bobina integrados, la casilla funciona al revés.</item>
+        <item>Salida de encendido 2. Al activarla, el transistor conduce a masa. En SECU-3 Lite con controladores de bobina integrados, la casilla funciona al revés.</item>
+        <item>Salida de encendido 3. Al activarla, el transistor conduce a masa.</item>
+        <item>Salida de encendido 4. Al activarla, el transistor conduce a masa.</item>
+        <item>Salida de encendido 5. Al activarla, el transistor conduce a masa.</item>
+        <item>Salida ECF para controlar el ventilador del radiador o la válvula de ralentí (PWM).</item>
+        <item>Salida del inyector 1.</item>
+        <item>Salida del inyector 2.</item>
+        <item>Salida del inyector 3.</item>
+        <item>Salida del inyector 4.</item>
+        <item>Salida del inyector 5.</item>
+        <item>Pin de E/S BL_I (PC3) del procesador sin transistor de aislamiento. Está conectado a la señal DIR del controlador del motor paso a paso y opcionalmente a la puerta de un transistor. La salida del transistor está en el pin SM_AO1 del conector.</item>
+        <item>Pin de E/S DE_I (PC2) del procesador sin transistor de aislamiento. Está conectado a la señal STEP del controlador del motor paso a paso y opcionalmente a la puerta de un transistor. La salida del transistor está en el pin SM_AO2 del conector.</item>
+        <item>Salida STBL_O del relé de arranque. Al activarla, el transistor conduce a masa.</item>
+        <item>Salida CEL_O del testigo Check Engine.</item>
+        <item>Salida FPMP_O de la bomba eléctrica de combustible.</item>
+        <item>Salida PWRR_O del relé principal de alimentación de la ECU.</item>
+        <item>Salida EVAP_O de la válvula de purga del filtro de carbón activo.</item>
+        <item>Salida O2SH_O del calentador de la sonda lambda.</item>
+        <item>Salida COND_O del embrague del compresor de aire acondicionado.</item>
+        <item>Salida auxiliar ADD_O2 para controlar dispositivos.</item>
+        <item>Salida TACH_O de impulsos para el cuentarrevoluciones (PC4, INT/~HOLD).</item>
+        <item>Salida GPA6_O.</item>
+    </string-array>
+</resources>

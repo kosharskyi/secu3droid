@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_title">Apariencia</string>
+    <string name="appearance_system">Predeterminada del sistema</string>
+    <string name="appearance_light">Claro</string>
+    <string name="appearance_dark">Oscuro</string>
+    <string name="dashboard_theme_switch_to_dark">Cambiar al tema oscuro</string>
+    <string name="dashboard_theme_switch_to_light">Cambiar al tema claro</string>
+    <string name="log_settings_title">Ajustes de registro</string>
+    <string name="settings_group_connection">Conexión</string>
+    <string name="pref_auto_launch_title">Inicio automático</string>
+    <string name="pref_auto_launch_summary">Abre Secu3Droid al iniciar el dispositivo o conectar un cargador.</string>
+    <string name="auto_launch_permission_title">Permiso de inicio automático</string>
+    <string name="auto_launch_permission_message">Para abrir Secu3Droid desde segundo plano, selecciona Secu3Droid en los ajustes de Android y permite que se muestre sobre otras aplicaciones.</string>
+    <string name="auto_launch_permission_missing">El inicio automático está en pausa hasta que permitas que Secu3Droid se muestre sobre otras aplicaciones.</string>
+    <string name="auto_launch_permission_open_settings">Abrir ajustes de Android</string>
+    <string name="auto_launch_unavailable">No se pudo activar el inicio automático.</string>
+    <string name="auto_launch_notification">Esperando a que se conecte el cargador para abrir Secu3Droid</string>
+    <string name="settings_group_instruments">Instrumentos</string>
+    <string name="settings_group_privacy">Privacidad</string>
+    <string name="pref_usage_analytics_title">Compartir estadísticas de uso</string>
+    <string name="pref_usage_analytics_summary">Envía al desarrollador estadísticas de uso de la aplicación, incluidas las pantallas visitadas. Esto le ayuda a mejorar la aplicación y facilitar su uso. No se envían datos de sensores ni ajustes de la ECU. Puedes desactivar esta opción en cualquier momento.</string>
+    <string name="pref_fuel_flow_pulses_per_litre_title">Impulsos por litro de combustible</string>
+    <string name="pref_fuel_flow_pulses_per_litre_summary">Cálculo del consumo: %1$s impulsos/l (1000–32 000)</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_outputs_ignition_group">Zündausgänge</string>
+    <string name="diag_outputs_other_group">Weitere Ausgänge</string>
+    <string name="diag_outputs_injection_group">Einspritz- und Hilfsausgänge</string>
+    <string name="diag_output_controlled_by_generator">Vom Impulsgenerator gesteuert</string>
+</resources>

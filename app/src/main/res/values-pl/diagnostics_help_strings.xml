@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostic_help_open">Pomoc: %1$s</string>
+    <string name="diagnostic_help_close">Zamknij</string>
+    <string name="diag_help_input_voltage">Napięcie instalacji mierzone na pinie PA1 procesora za dzielnikiem napięcia.</string>
+    <string name="diag_help_input_map">Wejście czujnika MAP (PA2).</string>
+    <string name="diag_help_input_temp">Wejście czujnika temperatury płynu chłodzącego (CLT, PA0).</string>
+    <string name="diag_help_input_add_i1">Wejście analogowe ADD_I1 (PA6).</string>
+    <string name="diag_help_input_add_i2">Wejście analogowe ADD_I2 (PA5).</string>
+    <string name="diag_help_input_add_i3">Wejście analogowe ADD_I3 (PA4).</string>
+    <string name="diag_help_input_add_i4">Wejście analogowe ADD_I4 (PA3).</string>
+    <string name="diag_help_input_add_i5">Wejście analogowe ADD_I5 ekspandera MCP3204.</string>
+    <string name="diag_help_input_add_i6">Wejście analogowe ADD_I6 ekspandera MCP3204.</string>
+    <string name="diag_help_input_add_i7">Wejście analogowe ADD_I7 ekspandera MCP3204.</string>
+    <string name="diag_help_input_add_i8">Wejście analogowe ADD_I8 ekspandera MCP3204.</string>
+    <string name="diag_help_input_carb">Wejście wyłącznika krańcowego przepustnicy lub TPS.</string>
+    <string name="diag_help_input_ks1">Sygnał spalania stukowego z wejścia KS_1 przetworzony przez układ HIP9011 lub TPIC8101.</string>
+    <string name="diag_help_input_ks2">Sygnał spalania stukowego z wejścia KS_2 przetworzony przez układ HIP9011 lub TPIC8101.</string>
+    <string name="diag_help_input_gas_v">Stan logiczny GAS_V: 0 oznacza brak napięcia, a 1 jego obecność. Zmiana przypisania i odwracanie sygnałów we/wy nie wpływają na ten odczyt diagnostyczny.</string>
+    <string name="diag_help_input_ckps">Wejście czujnika położenia wału korbowego (CKP, PD6).</string>
+    <string name="diag_help_input_ref_s">Wejście czujnika odniesienia CKP (PD2).</string>
+    <string name="diag_help_input_ps">Wejście czujnika położenia wałka rozrządu (PD3).</string>
+    <string name="diag_help_input_bl_generic">Niezabezpieczone wyprowadzenie we/wy procesora BL (PC3), testowane jako wejście. Służy do awaryjnego uruchamiania wbudowanego bootloadera. Położenie złącza lub zworki zależy od rodziny ECU.</string>
+    <string name="diag_help_input_bl_t">Niezabezpieczone wyprowadzenie we/wy procesora BL (PC3), testowane jako wejście. Służy do awaryjnego uruchamiania wbudowanego bootloadera. W SECU-3T jest podłączone do styków zworki na płytce.</string>
+    <string name="diag_help_input_bl_i">Niezabezpieczone wyprowadzenie we/wy procesora BL (PC3), testowane jako wejście. Służy do awaryjnego uruchamiania wbudowanego bootloadera. W SECU-3i jest dostępne na wejściu BL_I złącza.</string>
+    <string name="diag_help_input_de_generic">Niezabezpieczone wyprowadzenie we/wy procesora DE (PC2), testowane jako wejście. Służy do awaryjnego resetowania EEPROM. Położenie złącza lub zworki zależy od rodziny ECU.</string>
+    <string name="diag_help_input_de_t">Niezabezpieczone wyprowadzenie we/wy procesora DE (PC2), testowane jako wejście. Służy do awaryjnego resetowania EEPROM. W SECU-3T jest podłączone do styków zworki na płytce.</string>
+    <string name="diag_help_input_de_i">Niezabezpieczone wyprowadzenie we/wy procesora DE (PC2), testowane jako wejście. Służy do awaryjnego resetowania EEPROM. W SECU-3i jest dostępne na wejściu DE_I złącza.</string>
+    <string name="diag_help_input_cond_i">Wejście żądania włączenia klimatyzacji.</string>
+    <string name="diag_help_input_epas_i">Wejście żądania włączenia elektrycznego wspomagania kierownicy.</string>
+    <string name="diag_help_input_ign_i">Wejście napięcia ze stacyjki. Steruje zasilaniem ECU.</string>
+    <string name="diag_help_input_gpa4_i">Wejście cyfrowe GPA4_I.</string>
+    <string name="diag_help_generator_channel">Wybrane wyjście SECU-3 generuje impulsy testowe. Wybierz NONE, aby wyłączyć generator.</string>
+    <string name="diag_help_generator_frequency">Liczba impulsów na sekundę na wybranym wyjściu. Zakres: 10–5000 Hz.</string>
+    <string name="diag_help_generator_duty">Część okresu impulsu, przez którą sygnał jest aktywny. Zakres: 0–100%.</string>
+    <string name="diag_help_output_common_note">%1$s Zmiana przypisania i odwracanie sygnałów we/wy nie wpływają na sterowanie wyjściami w diagnostyce.</string>
+    <string-array name="diag_help_outputs_t">
+        <item>Wyjście zapłonu 1. Po włączeniu tranzystor przewodzi do masy. W SECU-3 Lite z wbudowanymi sterownikami cewek pole wyboru działa odwrotnie.</item>
+        <item>Wyjście zapłonu 2. Po włączeniu tranzystor przewodzi do masy. W SECU-3 Lite z wbudowanymi sterownikami cewek pole wyboru działa odwrotnie.</item>
+        <item>Wyjście zapłonu 3. Po włączeniu tranzystor przewodzi do masy.</item>
+        <item>Wyjście zapłonu 4. Po włączeniu tranzystor przewodzi do masy.</item>
+        <item>Wyjście IE. Po włączeniu tranzystor przewodzi prąd z zasilania 12 V do wyjścia.</item>
+        <item>Wyjście FE. Po włączeniu tranzystor przewodzi prąd z zasilania 12 V do wyjścia.</item>
+        <item>Wyjście ECF sterujące wentylatorem chłodnicy lub zaworem biegu jałowego (PWM).</item>
+        <item>Wyjście CE sterujące kontrolką Check Engine.</item>
+        <item>Wyjście blokady rozrusznika (przekaźnik rozrusznika). Po włączeniu tranzystor przewodzi do masy.</item>
+        <item>Wyjście ADD_IO1 do sterowania urządzeniami dodatkowymi.</item>
+        <item>Wyjście ADD_IO2 do sterowania urządzeniami dodatkowymi.</item>
+        <item>Pin procesora BL (PC3) podłączony do styku zworki na płytce, testowany jako wyjście.</item>
+        <item>Pin procesora DE (PC2) podłączony do styku zworki na płytce, testowany jako wyjście.</item>
+    </string-array>
+    <string-array name="diag_help_outputs_i">
+        <item>Wyjście zapłonu 1. Po włączeniu tranzystor przewodzi do masy. W SECU-3 Lite z wbudowanymi sterownikami cewek pole wyboru działa odwrotnie.</item>
+        <item>Wyjście zapłonu 2. Po włączeniu tranzystor przewodzi do masy. W SECU-3 Lite z wbudowanymi sterownikami cewek pole wyboru działa odwrotnie.</item>
+        <item>Wyjście zapłonu 3. Po włączeniu tranzystor przewodzi do masy.</item>
+        <item>Wyjście zapłonu 4. Po włączeniu tranzystor przewodzi do masy.</item>
+        <item>Wyjście zapłonu 5. Po włączeniu tranzystor przewodzi do masy.</item>
+        <item>Wyjście ECF sterujące wentylatorem chłodnicy lub zaworem biegu jałowego (PWM).</item>
+        <item>Wyjście wtryskiwacza 1.</item>
+        <item>Wyjście wtryskiwacza 2.</item>
+        <item>Wyjście wtryskiwacza 3.</item>
+        <item>Wyjście wtryskiwacza 4.</item>
+        <item>Wyjście wtryskiwacza 5.</item>
+        <item>Pin we/wy BL_I (PC3) procesora bez tranzystora buforowego. Łączy się z sygnałem DIR sterownika silnika krokowego i opcjonalnie z bramką tranzystora. Wyjście tranzystora jest dostępne na pinie SM_AO1 złącza.</item>
+        <item>Pin we/wy DE_I (PC2) procesora bez tranzystora buforowego. Łączy się z sygnałem STEP sterownika silnika krokowego i opcjonalnie z bramką tranzystora. Wyjście tranzystora jest dostępne na pinie SM_AO2 złącza.</item>
+        <item>Wyjście przekaźnika rozrusznika STBL_O. Po włączeniu tranzystor przewodzi do masy.</item>
+        <item>Wyjście kontrolki Check Engine CEL_O.</item>
+        <item>Wyjście elektrycznej pompy paliwa FPMP_O.</item>
+        <item>Wyjście przekaźnika głównego zasilania ECU PWRR_O.</item>
+        <item>Wyjście zaworu odpowietrzania pochłaniacza par paliwa EVAP_O.</item>
+        <item>Wyjście grzałki sondy lambda O2SH_O.</item>
+        <item>Wyjście sprzęgła sprężarki klimatyzacji COND_O.</item>
+        <item>Wyjście pomocnicze ADD_O2 do sterowania urządzeniami.</item>
+        <item>Wyjście impulsów obrotomierza TACH_O (PC4, INT/~HOLD).</item>
+        <item>Wyjście GPA6_O.</item>
+    </string-array>
+</resources>

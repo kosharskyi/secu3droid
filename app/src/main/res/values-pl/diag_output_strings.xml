@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_outputs_ignition_group">Wyjścia zapłonu</string>
+    <string name="diag_outputs_other_group">Pozostałe wyjścia</string>
+    <string name="diag_outputs_injection_group">Wyjścia wtryskiwaczy i pomocnicze</string>
+    <string name="diag_output_controlled_by_generator">Sterowanie generatorem impulsów</string>
+</resources>

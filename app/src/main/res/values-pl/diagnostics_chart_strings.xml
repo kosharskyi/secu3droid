@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_chart_ks1_label">KS_1</string>
+    <string name="diag_chart_ks2_label">KS_2</string>
+    <string name="diag_chart_description">Wykres napięcia %1$s od 0 do 5 V z ostatnich 10 sekund. Ostatni odczyt: %2$s.</string>
+    <string name="diag_chart_empty_description">Wykres napięcia %1$s od 0 do 5 V z ostatnich 10 sekund. Brak odczytów.</string>
+    <string name="diag_chart_latest_value">%1$s V</string>
+    <string name="diag_chart_voltage_top">5 V</string>
+    <string name="diag_chart_voltage_bottom">0 V</string>
+    <string name="diag_chart_time_start">−10 s</string>
+    <string name="diag_chart_time_end">0 s</string>
+</resources>

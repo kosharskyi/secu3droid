@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_auto_test_start">Iniciar prueba de salidas</string>
+    <string name="diag_auto_test_stop">Detener prueba de salidas</string>
+    <string name="diag_auto_test_running">Prueba de salidas en curso · %1$d ms por paso</string>
+</resources>

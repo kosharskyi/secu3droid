@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="log_player_play">Reproducir</string>
+    <string name="log_player_pause">Pausar</string>
+    <string name="log_player_replay">Volver a reproducir</string>
+    <string name="log_player_seek">Posición de reproducción</string>
+    <string name="log_player_empty">El registro no contiene muestras.</string>
+    <string name="log_player_unsupported">Formato de registro no compatible.</string>
+    <string name="log_player_damaged">El registro está dañado o tiene un formato incorrecto.</string>
+    <string name="log_player_unavailable">No se pudo leer el registro seleccionado.</string>
+    <string name="log_player_previous_record">Registro anterior</string>
+    <string name="log_player_next_record">Registro siguiente</string>
+    <string name="log_player_speed">Velocidad de reproducción</string>
+    <string name="log_player_options">Opciones de reproducción</string>
+    <string name="log_player_pause_at_mark">Pausar en las marcas</string>
+    <string name="log_player_pause_at_check_engine">Pausar con Check Engine</string>
+    <string name="log_player_timeline_events">Marcas y Check Engine en la línea de tiempo</string>
+    <string name="log_player_mark">Marca %1$d</string>
+    <string name="log_player_fullscreen">Mostrar sensores a pantalla completa</string>
+    <string name="log_player_show_controls">Mostrar controles de reproducción</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="injection_timing_mode">Wyświetlanie fazy wtrysku</string>
+    <string name="injection_timing_btdc_720">Przed GMP 0–720°</string>
+    <string name="injection_timing_atdc_720">Po GMP 0–720°</string>
+    <string name="injection_timing_btdc_360">Przed GMP −360–360°</string>
+    <string name="injection_timing_atdc_360">Po GMP −360–360°</string>
+</resources>

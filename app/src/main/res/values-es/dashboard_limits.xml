@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_icon_gas">Depósito de GLP</string>
+    <string name="dashboard_icon_injector">Inyector</string>
+    <string name="dashboard_icon_ignition">Bujía</string>
+    <string name="dashboard_icon_ecu">ECU</string>
+    <string name="dashboard_limits">Umbrales de resaltado</string>
+    <string name="dashboard_limits_hint">Deja un campo vacío para desactivar ese umbral. Los avisos del sistema seguirán activos.</string>
+    <string name="dashboard_limits_low">Bajo</string>
+    <string name="dashboard_limits_high">Alto</string>
+    <string name="dashboard_limits_critical_low">Muy bajo</string>
+    <string name="dashboard_limits_critical_high">Muy alto</string>
+    <string name="dashboard_limits_order">Introduce números en orden ascendente de arriba abajo.</string>
+    <string name="dashboard_limits_target">Elige qué resaltar.</string>
+    <string name="dashboard_limits_value">Valor</string>
+    <string name="dashboard_limits_sample">Valor de prueba</string>
+    <string name="dashboard_limits_normal">Dentro de los límites</string>
+    <string name="dashboard_limits_off">Desactivar todos los umbrales</string>
+    <string name="dashboard_limits_background">Fondo</string>
+    <string name="dashboard_icon_fuel_outline">Nivel de combustible (contorno)</string>
+</resources>

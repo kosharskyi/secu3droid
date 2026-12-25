@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_icon_gas">LPG-Tank</string>
+    <string name="dashboard_icon_injector">Einspritzventil</string>
+    <string name="dashboard_icon_ignition">Zündkerze</string>
+    <string name="dashboard_icon_ecu">ECU</string>
+    <string name="dashboard_limits">Schwellen für Hervorhebung</string>
+    <string name="dashboard_limits_hint">Ein leeres Feld deaktiviert die jeweilige Schwelle. Systemwarnungen bleiben aktiv.</string>
+    <string name="dashboard_limits_low">Niedrig</string>
+    <string name="dashboard_limits_high">Hoch</string>
+    <string name="dashboard_limits_critical_low">Kritisch niedrig</string>
+    <string name="dashboard_limits_critical_high">Kritisch hoch</string>
+    <string name="dashboard_limits_order">Zahlen von oben nach unten aufsteigend eingeben.</string>
+    <string name="dashboard_limits_target">Wähle aus, was hervorgehoben werden soll.</string>
+    <string name="dashboard_limits_value">Wert</string>
+    <string name="dashboard_limits_sample">Testwert</string>
+    <string name="dashboard_limits_normal">Innerhalb der Grenzen</string>
+    <string name="dashboard_limits_off">Alle Schwellen deaktivieren</string>
+    <string name="dashboard_limits_background">Hintergrund</string>
+    <string name="dashboard_icon_fuel_outline">Kraftstoffstand (Umriss)</string>
+</resources>

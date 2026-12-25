@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="log_player_play">Odtwórz</string>
+    <string name="log_player_pause">Wstrzymaj</string>
+    <string name="log_player_replay">Odtwórz ponownie</string>
+    <string name="log_player_seek">Pozycja odtwarzania</string>
+    <string name="log_player_empty">W dzienniku nie ma próbek.</string>
+    <string name="log_player_unsupported">Nieobsługiwany format dziennika.</string>
+    <string name="log_player_damaged">Dziennik jest uszkodzony lub ma nieprawidłowy format.</string>
+    <string name="log_player_unavailable">Nie udało się odczytać dziennika.</string>
+    <string name="log_player_previous_record">Poprzedni wpis</string>
+    <string name="log_player_next_record">Następny wpis</string>
+    <string name="log_player_speed">Prędkość odtwarzania</string>
+    <string name="log_player_options">Opcje odtwarzania</string>
+    <string name="log_player_pause_at_mark">Wstrzymaj na znaczniku</string>
+    <string name="log_player_pause_at_check_engine">Wstrzymaj przy Check Engine</string>
+    <string name="log_player_timeline_events">Znaczniki i Check Engine na osi czasu</string>
+    <string name="log_player_mark">Znacznik %1$d</string>
+    <string name="log_player_fullscreen">Pokaż czujniki na pełnym ekranie</string>
+    <string name="log_player_show_controls">Pokaż sterowanie odtwarzaniem</string>
+</resources>

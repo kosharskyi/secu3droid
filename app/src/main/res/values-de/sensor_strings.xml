@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sensors_frag_fuel_consumption_hourly_label">Momentanverbrauch</string>
+    <string name="sensors_frag_consumed_fuel_label">Verbrauchter Kraftstoff</string>
+    <string name="units_l_per_hour">L/h</string>
+    <string name="sensor_chart_waiting">Warte auf Sensordaten</string>
+    <string name="sensor_chart_description">Messwerte für %1$s der letzten 10 Sekunden</string>
+    <string name="sensor_chart_time_start">−10 s</string>
+    <string name="sensor_chart_time_end">0 s</string>
+    <string name="sensor_chart_add">Diagramm hinzufügen</string>
+    <string name="sensor_chart_remove">Diagramm entfernen</string>
+</resources>

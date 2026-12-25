@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_title">Darstellung</string>
+    <string name="appearance_system">Systemstandard</string>
+    <string name="appearance_light">Hell</string>
+    <string name="appearance_dark">Dunkel</string>
+    <string name="dashboard_theme_switch_to_dark">Zum dunklen Design wechseln</string>
+    <string name="dashboard_theme_switch_to_light">Zum hellen Design wechseln</string>
+    <string name="log_settings_title">Protokolleinstellungen</string>
+    <string name="settings_group_connection">Verbindung</string>
+    <string name="pref_auto_launch_title">Autostart</string>
+    <string name="pref_auto_launch_summary">Öffnet Secu3Droid beim Gerätestart oder beim Anschließen eines Ladegeräts.</string>
+    <string name="auto_launch_permission_title">Autostart-Berechtigung</string>
+    <string name="auto_launch_permission_message">Um Secu3Droid aus dem Hintergrund zu öffnen, wähle Secu3Droid in den Android-Einstellungen und erlaube die Anzeige über anderen Apps.</string>
+    <string name="auto_launch_permission_missing">Autostart ist pausiert, bis du Secu3Droid die Anzeige über anderen Apps erlaubst.</string>
+    <string name="auto_launch_permission_open_settings">Android-Einstellungen öffnen</string>
+    <string name="auto_launch_unavailable">Autostart konnte nicht aktiviert werden.</string>
+    <string name="auto_launch_notification">Warte auf Ladegerät, um Secu3Droid zu öffnen</string>
+    <string name="settings_group_instruments">Instrumente</string>
+    <string name="settings_group_privacy">Datenschutz</string>
+    <string name="pref_usage_analytics_title">Nutzungsstatistiken teilen</string>
+    <string name="pref_usage_analytics_summary">Sendet Nutzungsstatistiken einschließlich der aufgerufenen Ansichten an den Entwickler. So kann er die App verbessern und die Bedienung vereinfachen. Sensordaten und ECU-Einstellungen werden nicht gesendet. Du kannst dies jederzeit deaktivieren.</string>
+    <string name="pref_fuel_flow_pulses_per_litre_title">Impulse pro Liter Kraftstoff</string>
+    <string name="pref_fuel_flow_pulses_per_litre_summary">Verbrauchsberechnung: %1$s Impulse/l (1.000–32.000)</string>
+</resources>

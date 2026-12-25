@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_auto_test_start">Uruchom test wyjść</string>
+    <string name="diag_auto_test_stop">Zatrzymaj test wyjść</string>
+    <string name="diag_auto_test_running">Test wyjść w toku · %1$d ms na krok</string>
+</resources>
