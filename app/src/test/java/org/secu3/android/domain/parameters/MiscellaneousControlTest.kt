@@ -16,7 +16,7 @@ class MiscellaneousControlTest {
         firmware: MutableStateFlow<FirmwareInfoPacket?> = MutableStateFlow(null),
         sent: MutableList<OutputPacket> = mutableListOf(),
         admit: Boolean = true,
-    ) = MiscellaneousControl(firmware) { packet -> sent += packet; admit }
+    ) = MiscellaneousControl(TestParameterSource({ firmware.value }) { packet, _ -> sent += packet; admit })
 
     private fun validPacket() = MiscellaneousParamPacket(
         uartDivisor = 0x0103,

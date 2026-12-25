@@ -8,9 +8,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.LtftParamPacket
 import javax.inject.Inject
 
@@ -43,15 +40,7 @@ data class LtftValues(
 
 /** Owns LTFT edits while retaining raw ECU values and packet tail bytes. */
 @ViewModelScoped
-class LtftControl internal constructor(
-    private val firmware: () -> FirmwareInfoPacket?,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        firmware = { connectionManager.fwInfo },
-        sendPacket = parameterSession::sendPacket,
-    )
+class LtftControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<LtftValues?>(null)
     val values: StateFlow<LtftValues?> = mutableValues.asStateFlow()
@@ -90,15 +79,12 @@ class LtftControl internal constructor(
         edit(value in min..max, change)
 
     private inline fun edit(valid: Boolean, change: (LtftParamPacket) -> Unit): Boolean {
-        if (!valid || !ParameterCapabilities(firmware()).fuelInjection) return false
+        if (!valid || !source.currentCapabilities.fuelInjection) return false
         val current = packet ?: return false
         val before = LtftFields(current)
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket {
-                override fun pack(): IntArray = bytes.copyOf()
-            })
+            source.write(current)
         } catch (_: IllegalArgumentException) {
             false
         }

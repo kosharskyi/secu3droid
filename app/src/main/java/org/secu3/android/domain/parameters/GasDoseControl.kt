@@ -17,9 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.GasDoseParamPacket
 import javax.inject.Inject
 
@@ -34,23 +31,12 @@ data class GasDoseValues(
     val maxFrequencyAtInit: Boolean,
 )
 
-/** Owns Gas Dose parameter editing and admission of immutable command snapshots. */
+/** Owns Gas Dose settings and transient test commands. */
 @ViewModelScoped
-class GasDoseControl internal constructor(
-    private val firmwareInfo: StateFlow<FirmwareInfoPacket?>,
-    private val sendPacket: (OutputPacket, ParameterWrite) -> Boolean,
-    private val manualPosition: ManualPositionDelta = ManualPositionDelta(),
+class GasDoseControl @Inject constructor(
+    private val manualPosition: ManualPositionDelta,
+    private val source: ParameterSource,
 ) {
-    @Inject
-    constructor(
-        connectionManager: Secu3ConnectionManager,
-        parameterSession: ParameterSession,
-        manualPosition: ManualPositionDelta,
-    ) : this(
-        connectionManager.firmwareInfo,
-        parameterSession::sendPacket,
-        manualPosition,
-    )
 
     private val mutableValues = MutableStateFlow<GasDoseValues?>(null)
     val values: StateFlow<GasDoseValues?> = mutableValues.asStateFlow()
@@ -61,8 +47,8 @@ class GasDoseControl internal constructor(
     fun start(scope: CoroutineScope) {
         if (firmwareJob != null) return
         firmwareJob = scope.launch {
-            firmwareInfo.collect { firmware ->
-                if (!ParameterCapabilities(firmware).gasDose) manualPosition.clear()
+            source.capabilities.collect { capabilities ->
+                if (!capabilities.gasDose) manualPosition.clear()
             }
         }
     }
@@ -131,13 +117,15 @@ class GasDoseControl internal constructor(
 
     fun toggleTest(): Boolean {
         if (!canControl()) return false
+        val ecu = source.ecu ?: return false
         val current = packet ?: return false
         current.testing = !current.testing
-        return sendOrdinary(current, ParameterWrite.Operational)
+        publishValues()
+        return ecu.sendCommand(current.snapshotWithManualPosition(0))
     }
 
     fun manualStep(direction: Int) {
-        if (!canControl() || packet == null) return
+        if (source.ecu == null || !canControl() || packet == null) return
         manualPosition.add(direction)
     }
 
@@ -149,7 +137,7 @@ class GasDoseControl internal constructor(
         val current = packet ?: return false
         val delta = manualPosition.take()
         if (delta == 0) return false
-        return sendPacket(current.snapshotWithManualPosition(delta), ParameterWrite.Operational)
+        return source.ecu?.sendCommand(current.snapshotWithManualPosition(delta)) == true
     }
 
     fun finishManual(): Boolean = flushManual()
@@ -159,12 +147,11 @@ class GasDoseControl internal constructor(
         packet?.manualPositionD = 0
     }
 
-    private fun canControl() = ParameterCapabilities(firmwareInfo.value).gasDose
+    private fun canControl() = source.currentCapabilities.gasDose
 
-    private fun sendOrdinary(current: GasDoseParamPacket, kind: ParameterWrite = ParameterWrite.Configuration): Boolean {
+    private fun sendOrdinary(current: GasDoseParamPacket): Boolean {
         publishValues()
-        val snapshot: OutputPacket = current.snapshotWithManualPosition(0)
-        return sendPacket(snapshot, kind)
+        return source.write(current)
     }
 
     private fun publishValues() {

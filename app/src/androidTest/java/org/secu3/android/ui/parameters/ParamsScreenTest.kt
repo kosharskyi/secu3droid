@@ -73,6 +73,36 @@ class ParamsScreenTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Test fun aReadyLocalSourceCanEditWithoutTransportOrEepromConfirmation() {
+        var exits = 0
+        var active: (() -> Boolean)? = null
+        compose.setContent {
+            SecuComposeTheme {
+                ParametersScreen(
+                    titles = listOf("Starter"),
+                    connectionState = null,
+                    ready = true,
+                    hasEcuActions = false,
+                    onBack = { exits++ },
+                    onSave = { error("Local edits cannot save to ECU") },
+                    saveState = ParameterSaveState(changed = true),
+                    onPageSettled = {},
+                    pageContent = { _, _, isActive ->
+                        SideEffect { active = isActive }
+                        Box(Modifier.fillMaxSize().testTag("local-starter"))
+                    },
+                )
+            }
+        }
+        compose.waitUntil(5_000) { compose.runOnUiThread { active?.invoke() == true } }
+        compose.onNodeWithTag("local-starter").assertIsDisplayed()
+        compose.onNodeWithTag("parameters-unavailable").assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.parameter_eeprom_save)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+        compose.onNodeWithText(context.getString(R.string.parameter_eeprom_exit_title)).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, exits) }
+    }
+
     @Test fun saveIsDisabledOfflineAndEnabledAgainAfterReconnect() {
         val connection = mutableStateOf<org.secu3.android.connection.ConnectionState?>(Disconnected)
         var saves = 0

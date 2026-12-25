@@ -32,6 +32,7 @@ import org.junit.Test
 import org.secu3.android.domain.parameters.UniOutConditionFormat
 import org.secu3.android.domain.parameters.UniversalOutputConditions
 import org.secu3.android.domain.parameters.UniversalOutputsControl
+import org.secu3.android.domain.parameters.TestParameterSource
 import org.secu3.android.domain.parameters.UniversalOutputsValues
 
 class UniversalOutputsPacketTest {
@@ -148,7 +149,7 @@ class UniversalOutputsPacketTest {
         source[7] = 0xED; source[8] = 0xCB
         source[9] = 0xAB; source[10] = 0xCD
         val packet = UniOutParamPacket().parse(intArrayOf('@'.code, '&'.code) + source) as UniOutParamPacket
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource())
         control.receive(packet)
         control.setOutputEnabled(1, true)
 
@@ -163,7 +164,7 @@ class UniversalOutputsPacketTest {
         source[3] = 0xFF; source[4] = 0xFF // 163.8375 V, outside the editor's allowed range.
         val packet = UniOutParamPacket().parse(intArrayOf('@'.code, '&'.code) + source) as UniOutParamPacket
         val originalWord = packet.pack().slice(4..5)
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource())
         control.receive(packet)
 
         assertTrue(control.setOutputEnabled(1, false))
@@ -185,7 +186,7 @@ class UniversalOutputsPacketTest {
 
     @Test
     fun selectingEitherConditionResetsOnlyThatConditionsThresholdDefaults() {
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource())
         val packet = UniOutParamPacket().apply { output1Use = true; output1OnThrd1 = 88f; output1OffThrd1 = 77f; output1OnThrd2 = 66f; output1OffThrd2 = 55f }
         control.receive(packet)
         assertTrue(control.selectCondition(1, 1, 16))
@@ -208,7 +209,7 @@ class UniversalOutputsPacketTest {
         }
         val before = values(packet).outputs.first()
         assertEquals(55f, before.onThreshold1, 0f)
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource())
         control.receive(packet)
         assertTrue(control.selectCondition(1, 1, 14)) // ATS defaults to the same displayed ON value, 55.
 
@@ -221,7 +222,7 @@ class UniversalOutputsPacketTest {
     }
 
     private fun values(packet: UniOutParamPacket): org.secu3.android.domain.parameters.UniversalOutputsValues {
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource())
         control.receive(packet)
         return control.values.value!!
     }

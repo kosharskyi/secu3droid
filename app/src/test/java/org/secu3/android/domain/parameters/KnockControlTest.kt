@@ -10,14 +10,14 @@ import org.secu3.android.models.packets.base.OutputPacket
 import org.secu3.android.models.packets.out.params.KnockParamPacket
 
 class KnockControlTest {
-    private fun control(sent: MutableList<IntArray>, admit: () -> Boolean = { true }) = KnockControl { packet ->
+    private fun control(sent: MutableList<IntArray>, admit: () -> Boolean = { true }) = KnockControl(TestParameterSource { packet, _ ->
         if (admit()) {
             sent += packet.pack()
             true
         } else {
             false
         }
-    }
+    })
 
     private fun samplePacket() = KnockParamPacket(
         useKnockChannel = 5,
@@ -175,13 +175,13 @@ class KnockControlTest {
         val sent = mutableListOf<IntArray>()
         val queuedPackets = mutableListOf<OutputPacket>()
         var accepted = true
-        val control = KnockControl { packet ->
+        val control = KnockControl(TestParameterSource { packet, _ ->
             if (accepted) {
                 queuedPackets += packet
                 sent += packet.pack()
                 true
             } else false
-        }
+        })
         val packet = samplePacket()
         control.receive(packet)
         val original = packet.pack()

@@ -25,3 +25,7 @@ The catalog can change when firmware capabilities change, so the pager's retaine
 ## Disposing the composition does not necessarily end EEPROM tracking
 
 Settings and LTFT maps leave the parameter back stack entry alive. Clear the editors when leaving for those routes but retain pending writes and EEPROM state. A host pause cancels the wait for confirmation and the corresponding navigation intent. Only an explicit save from the exit dialog may navigate on a complete confirmation.
+
+## Use one connection emission for live readiness and toolbar status
+
+Collect the live connection once. Two independent collectors can briefly leave a stale active page after the toolbar observes a disconnect. An editor without ECU actions uses its own readiness, including for page activation and numeric dialogs. Its toolbar and Back handler must ignore the live EEPROM state.

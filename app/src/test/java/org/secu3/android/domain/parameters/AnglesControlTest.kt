@@ -22,7 +22,7 @@ import org.secu3.android.models.packets.out.params.AnglesParamPacket
 class AnglesControlTest {
     @Test fun receiveIsPassivePublishesRawFieldsAndResetClearsValues() {
         val sent = mutableListOf<OutputPacket>()
-        val control = AnglesControl { sent += it; true }
+        val control = AnglesControl(TestParameterSource { it, _ -> sent += it; true })
         val packet = AnglesParamPacket(45f, -12f, -5.5f, 1.2f, 2.3f, 2, 0b101, -3.4f)
 
         control.receive(packet)
@@ -37,7 +37,7 @@ class AnglesControlTest {
 
     @Test fun numericCommandsCoverAllFieldsAndSendImmutableSnapshots() {
         val sent = mutableListOf<OutputPacket>()
-        val control = AnglesControl { sent += it; true }
+        val control = AnglesControl(TestParameterSource { it, _ -> sent += it; true })
         val packet = AnglesParamPacket().apply { maxAngle = 10f }
         control.receive(packet)
         val original = packet
@@ -74,7 +74,7 @@ class AnglesControlTest {
 
     @Test fun explicitFlagCommandsApplyDesktopMutualExclusionAndPreserveOtherBits() {
         val sent = mutableListOf<OutputPacket>()
-        val control = AnglesControl { sent += it; true }
+        val control = AnglesControl(TestParameterSource { it, _ -> sent += it; true })
         val packet = AnglesParamPacket(zeroAdvAngle = 2, igntimFlags = 0b1010_1100)
         control.receive(packet)
 
@@ -99,7 +99,7 @@ class AnglesControlTest {
 
     @Test fun staleCorrectionAndInvalidEditorsAreRejectedWithoutSending() {
         val sent = mutableListOf<OutputPacket>()
-        val control = AnglesControl { sent += it; true }
+        val control = AnglesControl(TestParameterSource { it, _ -> sent += it; true })
         control.receive(AnglesParamPacket(zeroAdvAngle = 2))
 
         assertFalse(control.editAngleCorrection(1f))
@@ -114,7 +114,7 @@ class AnglesControlTest {
     @Test fun refusalRestoresMutuallyExclusiveFieldsAndPreservesPackedTailSnapshot() {
         val sent = mutableListOf<OutputPacket>()
         val accepted = mutableListOf<Boolean>(false, true)
-        val control = AnglesControl { packet -> sent += packet; accepted.removeAt(0) }
+        val control = AnglesControl(TestParameterSource { packet, _ -> sent += packet; accepted.removeAt(0) })
         val packet = AnglesParamPacket(12f, -8f, 3f, 2f, 1f, 2, 0b1010_1100, -4f)
         packet.parse(intArrayOf('@'.code, 'm'.code) + intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0b1010_1100, 0, 0, 0xCA, 0xFE))
         control.receive(packet)
@@ -137,7 +137,7 @@ class AnglesControlTest {
 
     @Test fun unrelatedEditRetainsIncomingSignedExtremeWordsAndUnknownFlags() {
         val sent = mutableListOf<OutputPacket>()
-        val control = AnglesControl { sent += it; true }
+        val control = AnglesControl(TestParameterSource { it, _ -> sent += it; true })
         val packet = AnglesParamPacket()
         packet.parse(intArrayOf('@'.code, 'm'.code, 0x80, 0, 0x7F, 0xFF, 0x80, 0, 0x7F, 0xFF,
             0x80, 0, 0, 0xA8, 0x80, 0, 0xCA, 0xFE))

@@ -67,7 +67,7 @@ enum class GasDoseNumber(@StringRes val title: Int, @StringRes val units: Int, v
 }
 
 @Composable
-fun GasDoseScreen(values: GasDoseValues?, capabilities: ParameterCapabilities, onEdit: (GasDoseNumber) -> Unit, onFrequency: (Int) -> Unit, onMaximumFrequency: (Boolean) -> Unit, onManualStep: (Int) -> Unit, onManualRelease: () -> Unit, onManualCancel: () -> Unit, onTest: () -> Unit, onManualFlush: () -> Unit = {}, isActive: Boolean = true) {
+fun GasDoseScreen(values: GasDoseValues?, capabilities: ParameterCapabilities, onEdit: (GasDoseNumber) -> Unit, onFrequency: (Int) -> Unit, onMaximumFrequency: (Boolean) -> Unit, onManualStep: (Int) -> Unit, onManualRelease: () -> Unit, onManualCancel: () -> Unit, onTest: () -> Unit, onManualFlush: () -> Unit = {}, isActive: Boolean = true, ecuActions: Boolean = true) {
     val frequencies = listOf("300", "150", "100", "75")
     val pageScrollState = rememberScrollState()
     if (!capabilities.gasDose) {
@@ -86,18 +86,18 @@ fun GasDoseScreen(values: GasDoseValues?, capabilities: ParameterCapabilities, o
                 ManualPositionButton(
                     testTag = "gas_dose_manual_dec", direction = -1,
                     label = stringResource(R.string.gas_dose_manual_decrease), icon = "‹", leading = true,
-                    enabled = isActive, onStep = onManualStep, onFlush = onManualFlush,
+                    enabled = ecuActions && isActive, onStep = onManualStep, onFlush = onManualFlush,
                     onRelease = onManualRelease, onCancel = onManualCancel,
                 )
                 ManualPositionButton(
                     testTag = "gas_dose_manual_inc", direction = 1,
                     label = stringResource(R.string.gas_dose_manual_increase), icon = "›", leading = false,
-                    enabled = isActive, onStep = onManualStep, onFlush = onManualFlush,
+                    enabled = ecuActions && isActive, onStep = onManualStep, onFlush = onManualFlush,
                     onRelease = onManualRelease, onCancel = onManualCancel,
                 )
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = onTest, modifier = Modifier.testTag("gas_dose_test"), colors = ButtonDefaults.buttonColors(containerColor = if (values.testing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)) {
+            Button(onClick = onTest, enabled = ecuActions, modifier = Modifier.testTag("gas_dose_test"), colors = ButtonDefaults.buttonColors(containerColor = if (values.testing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)) {
                 Text(stringResource(if (values.testing) R.string.choke_test_active else R.string.test))
             }
         }

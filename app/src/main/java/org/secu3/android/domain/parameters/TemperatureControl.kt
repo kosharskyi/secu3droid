@@ -13,9 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.TemperatureParamPacket
 import javax.inject.Inject
 
@@ -32,17 +29,9 @@ data class TemperatureValues(
     val sensorCurveTable: Boolean,
 )
 
-/** Owns Temperature packet edits, live firmware gates, and immutable command snapshots. */
+/** Owns Temperature edits and live firmware gates. */
 @ViewModelScoped
-class TemperatureControl internal constructor(
-    private val firmware: () -> FirmwareInfoPacket?,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        firmware = { connectionManager.fwInfo },
-        sendPacket = parameterSession::sendPacket,
-    )
+class TemperatureControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<TemperatureValues?>(null)
     val values: StateFlow<TemperatureValues?> = mutableValues.asStateFlow()
@@ -115,7 +104,7 @@ class TemperatureControl internal constructor(
 
     fun setSensorCurveTable(enabled: Boolean): Boolean = edit(capabilities().tempCurve) { it.coolantMap = enabled; true }
 
-    private fun capabilities() = ParameterCapabilities(firmware())
+    private fun capabilities() = source.currentCapabilities
 
     private inline fun editFloat(
         value: Float,
@@ -134,10 +123,7 @@ class TemperatureControl internal constructor(
                 before.restore(current)
                 return false
             }
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket {
-                override fun pack(): IntArray = bytes.copyOf()
-            })
+            source.write(current)
         } catch (_: IllegalArgumentException) {
             false
         }

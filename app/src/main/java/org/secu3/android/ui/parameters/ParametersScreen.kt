@@ -89,7 +89,12 @@ internal fun ParametersRoute(
     }
     val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
     val pages = remember(capabilities) { viewModel.parameterPages(capabilities) }
-    val connectionState by viewModel.connectionState.collectAsStateWithLifecycle(initialValue = null)
+    val connectionState = viewModel.connectionState?.collectAsStateWithLifecycle(initialValue = null)?.value
+    val ready = if (viewModel.hasEcuActions) {
+        connectionState == Connected
+    } else {
+        viewModel.ready.collectAsStateWithLifecycle(initialValue = false).value
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     DisposableEffect(lifecycle, viewModel) {
@@ -116,6 +121,8 @@ internal fun ParametersRoute(
             titles = pages.map { stringResource(it.titleRes) },
             pageKeys = pages.map { it.titleRes },
             connectionState = connectionState,
+            ready = ready,
+            hasEcuActions = viewModel.hasEcuActions,
             editorSession = viewModel.parameterEditSession,
             onEditConfirm = viewModel::acceptParameterEditor,
             onEditDismiss = viewModel::dismissParameterEditor,
@@ -155,19 +162,22 @@ internal fun ParametersScreen(
     onPageUnsettled: () -> Unit = {},
     saveState: ParameterSaveState = ParameterSaveState(),
     onSaveAndExit: () -> Unit = onSave,
+    ready: Boolean = connectionState == Connected,
+    hasEcuActions: Boolean = true,
 ) {
-    val warnOnExit = saveState.needsConfirmation && connectionState == Connected
+    val saving = hasEcuActions && saveState.saving
+    val warnOnExit = hasEcuActions && saveState.needsConfirmation && ready
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(warnOnExit) {
         if (!warnOnExit) confirmExit = false
     }
     val requestExit: () -> Unit = {
-        if (!saveState.saving) {
+        if (!saving) {
             if (warnOnExit) confirmExit = true else onBack()
         }
     }
-    BackHandler(enabled = saveState.saving || warnOnExit, onBack = requestExit)
-    if (confirmExit && warnOnExit && !saveState.saving) {
+    BackHandler(enabled = saving || warnOnExit, onBack = requestExit)
+    if (confirmExit && warnOnExit && !saving) {
         AlertDialog(
             onDismissRequest = { confirmExit = false },
             title = { Text(stringResource(R.string.parameter_eeprom_exit_title)) },
@@ -208,7 +218,7 @@ internal fun ParametersScreen(
     val settledIndex = clampPageIndex(pagerState.settledPage, titles.size)
     val updatedSettled by rememberUpdatedState(onPageSettled)
     val updatedUnsettled by rememberUpdatedState(onPageUnsettled)
-    val updatedConnectionState by rememberUpdatedState(connectionState)
+    val updatedReady by rememberUpdatedState(ready)
     val updatedPageKeys by rememberUpdatedState(pageKeys)
     LaunchedEffect(lifecycle, pagerState) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -217,13 +227,12 @@ internal fun ParametersScreen(
                 snapshotFlow {
                     val index = pagerState.settledPage
                     val key = updatedPageKeys.getOrNull(index)
-                    val connected = updatedConnectionState == Connected
-                    val visible = connected && pagerSize.width > 0 && pagerSize.height > 0 &&
+                    val visible = updatedReady && pagerSize.width > 0 && pagerSize.height > 0 &&
                         pagerState.layoutInfo.visiblePagesInfo.any { it.index == index && it.key == key }
                     Triple(index, pagerState.isScrollInProgress, key.takeIf { visible })
                 }.distinctUntilChanged().collect { (index, scrolling, visibleKey) ->
                     val next = when {
-                        updatedConnectionState != Connected -> null
+                        !updatedReady -> null
                         scrolling -> activeKey
                         else -> visibleKey
                     }
@@ -245,7 +254,7 @@ internal fun ParametersScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .background(MaterialTheme.colorScheme.background),
     ) {
-        ParametersToolbar(connectionState, requestExit, onSave, onOpenSettings, saveState)
+        ParametersToolbar(connectionState, requestExit, onSave, onOpenSettings, saveState.takeIf { hasEcuActions })
         SecuTabRow(
             titles = titles,
             selectedIndex = clampPageIndex(pagerState.currentPage, titles.size),
@@ -268,29 +277,29 @@ internal fun ParametersScreen(
                         pagerState.layoutInfo.visiblePagesInfo.any { it.index == index }
                 }
             }
-            if (updatedConnectionState == Connected && readyToRender && !rendered.value) {
+            if (updatedReady && readyToRender && !rendered.value) {
                 SideEffect { rendered.value = true }
             }
             val active = hostResumed && index == settledIndex &&
-                !pagerState.isScrollInProgress && pagerSize != IntSize.Zero && updatedConnectionState == Connected &&
+                !pagerState.isScrollInProgress && pagerSize != IntSize.Zero && updatedReady &&
                 pagerState.layoutInfo.visiblePagesInfo.any { it.index == index }
             val isActiveNow = {
                 lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && pagerState.settledPage == index &&
-                    !pagerState.isScrollInProgress && pagerSize != IntSize.Zero && updatedConnectionState == Connected &&
+                    !pagerState.isScrollInProgress && pagerSize != IntSize.Zero && updatedReady &&
                     pagerState.layoutInfo.visiblePagesInfo.any { it.index == index }
             }
-            if (updatedConnectionState == Connected && readyToRender) {
+            if (updatedReady && readyToRender) {
                 pageContent(index, active, isActiveNow)
-            } else if (updatedConnectionState == Connected) {
+            } else if (updatedReady) {
                 Box(Modifier.fillMaxSize())
             } else {
                 Box(Modifier.fillMaxSize().testTag("parameters-unavailable"), contentAlignment = Alignment.Center) {
-                    Text(stringResource(if (updatedConnectionState == Connecting || updatedConnectionState == Reconnecting || updatedConnectionState == UsbReconnecting || updatedConnectionState == UsbReconnectingAwaitingEcu) R.string.home_connection_connecting else R.string.home_connection_disconnected))
+                    Text(stringResource(if (connectionState == Connecting || connectionState == Reconnecting || connectionState == UsbReconnecting || connectionState == UsbReconnectingAwaitingEcu) R.string.home_connection_connecting else R.string.home_connection_disconnected))
                 }
             }
         }
     }
-    editorSession?.takeIf { connectionState == Connected }?.let { session ->
+    editorSession?.takeIf { ready }?.let { session ->
         NumericEditDialog(
             request = session.request,
             sessionId = session.id,
@@ -307,17 +316,18 @@ private fun ParametersToolbar(
     onBack: () -> Unit,
     onSave: () -> Unit,
     onOpenSettings: () -> Unit,
-    state: ParameterSaveState,
+    state: ParameterSaveState?,
 ) {
     SecuTopAppBar(
         title = stringResource(R.string.title_activity_param),
         connectionState = connectionState,
         onNavigateUp = onBack,
-        showStatus = true,
+        showStatus = state != null,
         actions = {
-            IconButton(onClick = onOpenSettings, enabled = !state.saving, modifier = Modifier.testTag("parameters-settings")) {
+            IconButton(onClick = onOpenSettings, enabled = state?.saving != true, modifier = Modifier.testTag("parameters-settings")) {
                 Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.parameter_settings_title))
             }
+            if (state == null) return@SecuTopAppBar
             val label = stringResource(R.string.parameter_eeprom_save)
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),

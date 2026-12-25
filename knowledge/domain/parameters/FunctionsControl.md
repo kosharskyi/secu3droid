@@ -1,6 +1,6 @@
 ## Functions edits keep the received packet as the source of truth
 
-`ParameterExchange` emits one `FunctionParameters` value only after receiving every function-name fragment and the FUNSET settings. `FunctionsControl` then owns the original mutable packet so unknown selector codes, unrelated flag bits, read-only telemetry, calibration fractions, and trailing bytes survive edits. Each admitted command is an immutable packed snapshot; a rejected send restores the mutable packet.
+`ParameterExchange` emits one `FunctionParameters` value only after receiving every function-name fragment and the FUNSET settings. `FunctionsControl` then owns the original mutable packet so unknown selector codes, unrelated flag bits, read-only telemetry, calibration fractions, and trailing bytes survive edits. The source consumes the edited fields synchronously. A refusal restores the mutable packet.
 
 ## Universal output choices carry explicit protocol codes
 

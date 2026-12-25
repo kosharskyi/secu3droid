@@ -20,14 +20,14 @@ class AccelerationControlTest {
     ): Fixture {
         val sent = mutableListOf<IntArray>()
         val outgoing = mutableListOf<org.secu3.android.models.packets.base.OutputPacket>()
-        val control = AccelerationControl(firmware) { snapshot ->
+        val control = AccelerationControl(TestParameterSource({ firmware.value }) { snapshot, _ ->
             val packed = snapshot.pack()
             if (admit()) {
                 outgoing += snapshot
                 sent += packed
                 true
             } else false
-        }
+        })
         return Fixture(control, sent, outgoing, firmware)
     }
 

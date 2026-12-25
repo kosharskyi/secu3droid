@@ -13,10 +13,7 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
 import org.secu3.android.models.packets.base.protocolRoundToInt
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.MiscellaneousParamPacket
 import org.secu3.android.models.packets.out.params.MiscellaneousParamPacket.Companion.MIN_EVAP_AIRFLOW_DELTA
 import kotlin.math.abs
@@ -42,17 +39,9 @@ data class MiscellaneousValues(
     val hasValidationError: Boolean,
 )
 
-/** Owns Miscellaneous packet edits, firmware admission, validation, and immutable commands. */
+/** Owns Miscellaneous edits, firmware checks and validation. */
 @ViewModelScoped
-class MiscellaneousControl internal constructor(
-    private val firmwareInfo: StateFlow<FirmwareInfoPacket?>,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        connectionManager.firmwareInfo,
-        parameterSession::sendPacket,
-    )
+class MiscellaneousControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<MiscellaneousValues?>(null)
     val values: StateFlow<MiscellaneousValues?> = mutableValues.asStateFlow()
@@ -148,16 +137,17 @@ class MiscellaneousControl internal constructor(
         change: (MiscellaneousParamPacket) -> Unit,
     ): Boolean {
         val current = packet ?: return false
-        if (!capability(ParameterCapabilities(firmwareInfo.value))) return false
-        if (!allowInvalidEvap && !isPackable(current)) {
+        if (!capability(source.currentCapabilities)) return false
+        if (!allowInvalidEvap && !current.hasValidEvapRange()) {
             publishValues(validationError = true)
             return false
         }
 
         val before = current.copy()
-        val snapshot = try {
+        val admitted = try {
             change(current)
-            current.snapshot()
+            require(current.hasValidEvapRange())
+            source.write(current)
         } catch (_: IllegalArgumentException) {
             restore(current, before)
             publishValues(validationError = true)
@@ -165,14 +155,7 @@ class MiscellaneousControl internal constructor(
         }
 
         publishValues()
-        return sendPacket(snapshot)
-    }
-
-    private fun isPackable(packet: MiscellaneousParamPacket): Boolean = try {
-        packet.pack()
-        true
-    } catch (_: IllegalArgumentException) {
-        false
+        return admitted
     }
 
     private fun applyEvapPair(packet: MiscellaneousParamPacket, begin: Int, end: Int) {

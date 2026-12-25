@@ -23,7 +23,7 @@ import org.secu3.android.models.packets.out.params.CarburParamPacket
 class CarburControlTest {
     @Test fun receiveIsPassiveKeepsRawValuesAndResetClearsState() {
         val sent = mutableListOf<OutputPacket>()
-        val control = CarburControl({ null }) { sent += it; true }
+        val control = CarburControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         val packet = parsePacket(
             idleLow = 30001, idleHigh = 1200, inverse = 2, valvePressure = -512f,
             idleLowGas = 1100, idleHighGas = 1300, cutoffDelay = 2.55f,
@@ -43,7 +43,7 @@ class CarburControlTest {
 
     @Test fun numericCommandsCoverAllFieldsAndSendImmutableCallTimeSnapshots() {
         val sent = mutableListOf<OutputPacket>()
-        val control = CarburControl({ null }) { sent += it; true }
+        val control = CarburControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         val packet = CarburParamPacket()
         control.receive(packet)
 
@@ -78,7 +78,7 @@ class CarburControlTest {
 
     @Test fun selectorCodesMatchDesktopAndUnknownValuesStayRawUntilExplicitSelection() {
         val sent = mutableListOf<OutputPacket>()
-        val control = CarburControl({ null }) { sent += it; true }
+        val control = CarburControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         val packet = CarburParamPacket(fuelcut_uni = 6, igncut_uni = 41)
         control.receive(packet)
 
@@ -112,7 +112,7 @@ class CarburControlTest {
 
     @Test fun rawInverseByteSurvivesUnrelatedEditsUntilExplicitToggle() {
         val sent = mutableListOf<OutputPacket>()
-        val control = CarburControl({ null }) { sent += it; true }
+        val control = CarburControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         val packet = CarburParamPacket(carbInvers = 2, fuelcut_uni = 41, igncut_uni = 42)
         control.receive(packet)
 
@@ -129,7 +129,7 @@ class CarburControlTest {
 
     @Test fun invalidCommandsAreRejectedWithoutQuantizingOrSending() {
         val sent = mutableListOf<OutputPacket>()
-        val control = CarburControl({ null }) { sent += it; true }
+        val control = CarburControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         control.receive(CarburParamPacket())
 
         assertFalse(control.editIdleLowRpm(249))
@@ -156,7 +156,7 @@ class CarburControlTest {
     @Test fun currentCapabilitiesGateMapAndFuelCutAndRevLimitsIndependently() {
         val sent = mutableListOf<OutputPacket>()
         val firmware = MutableStateFlow<FirmwareInfoPacket?>(FirmwareInfoPacket(options = 0))
-        val control = CarburControl({ firmware.value }) { sent += it; true }
+        val control = CarburControl(TestParameterSource({ firmware.value }) { it, _ -> sent += it; true })
         control.receive(CarburParamPacket())
 
         assertFalse(control.editMapThreshold(20f))
@@ -190,7 +190,7 @@ class CarburControlTest {
 
     @Test fun refusalRestoresMutatedFieldsAndPreservesSignedWordsUnknownSelectorsAndTail() {
         val sent = mutableListOf<OutputPacket>()
-        val control = CarburControl({ null }) { sent += it; false }
+        val control = CarburControl(TestParameterSource({ null }) { it, _ -> sent += it; false })
         val packet = parsePacket(
             idleLow = 1000, idleHigh = 1200, inverse = 2, valvePressure = -512f,
             idleLowGas = 1100, idleHighGas = 1300, cutoffDelay = .55f,

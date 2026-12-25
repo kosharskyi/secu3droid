@@ -15,7 +15,7 @@ class CkpsControlTest {
     private fun control(
         firmware: MutableStateFlow<FirmwareInfoPacket?> = MutableStateFlow(null),
         sent: MutableList<OutputPacket> = mutableListOf(),
-    ) = CkpsControl(firmware) { sent += it; true }
+    ) = CkpsControl(TestParameterSource({ firmware.value }) { it, _ -> sent += it; true })
 
     @Test fun geometryUsesWheelCylinderAndByteBoundWithoutNormalizingReceivedChoice() {
         val sent = mutableListOf<OutputPacket>()
@@ -109,10 +109,10 @@ class CkpsControlTest {
         assertFalse(control.selectCylinders(3))
         assertTrue(control.selectCylinders(6))
 
-        val sevenBlocked = CkpsControl(MutableStateFlow(FirmwareInfoPacket()), { true })
+        val sevenBlocked = CkpsControl(TestParameterSource({ FirmwareInfoPacket() }))
         sevenBlocked.receive(CkpsParamPacket(ckpsEngineCyl = 4))
         assertFalse(sevenBlocked.selectCylinders(7))
-        val sevenAllowed = CkpsControl(MutableStateFlow(FirmwareInfoPacket(options = 1 shl 2)), { true })
+        val sevenAllowed = CkpsControl(TestParameterSource({ FirmwareInfoPacket(options = 1 shl 2) }))
         sevenAllowed.receive(CkpsParamPacket(ckpsEngineCyl = 4, hallFlags = 1 shl 4))
         assertTrue(sevenAllowed.selectCylinders(7))
     }

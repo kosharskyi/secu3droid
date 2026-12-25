@@ -49,8 +49,31 @@ import org.secu3.android.domain.parameters.UniversalOutputConditions
 import org.secu3.android.domain.parameters.UniversalOutputValues
 import org.secu3.android.domain.parameters.UniversalOutputsValues
 import org.secu3.android.domain.parameters.UniversalOutputsControl
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.flowOf
+import org.secu3.android.domain.parameters.ParameterCapabilities
+import org.secu3.android.domain.parameters.ParameterPage
+import org.secu3.android.domain.parameters.ParameterSessionEvent
+import org.secu3.android.domain.parameters.ParameterSource
+import org.secu3.android.domain.parameters.ParameterWrite
+import org.secu3.android.models.packets.base.InputPacket
+import org.secu3.android.models.packets.base.OutputPacket
 
 class UniversalOutputsScreenTest {
+    private val source = object : ParameterSource {
+        override val ready = flowOf(true)
+        override val currentCapabilities = ParameterCapabilities.All
+        override val capabilities = flowOf(currentCapabilities)
+        override fun start(scope: CoroutineScope, eventHandler: (ParameterSessionEvent) -> Unit) = Unit
+        override fun activatePage(page: ParameterPage) = Unit
+        override fun deactivatePage() = Unit
+        override fun pause() = Unit
+        override fun refreshPage(page: ParameterPage) = Unit
+        override fun closePageSession(preserveWrites: Boolean) = Unit
+        override fun <P> write(parameters: P, kind: ParameterWrite): Boolean where P : InputPacket, P : OutputPacket = true
+    }
+
+
     @get:Rule val compose = createComposeRule()
     private val targetContext get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val conditions = (0..41).associateWith { "Condition $it" }
@@ -98,7 +121,7 @@ class UniversalOutputsScreenTest {
     @Test
     fun thresholdCancelAndStaleConfirmationUseCapturedConditionWithoutRewindingOtherFields() {
         val packet = UniOutParamPacket().apply { output1Use = true; output1Condition1 = 13; output1OnThrd1 = 55f; output1OffThrd1 = 50f }
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), source)
         control.receive(packet)
         assertTrue(control.setResultInverted(1, true))
         val state = androidx.compose.runtime.mutableStateOf(control.values.value!!)
@@ -222,7 +245,7 @@ class UniversalOutputsScreenTest {
         compose.onAllNodesWithText(conditions.getValue(23)).assertCountEquals(0)
     }
     private fun values(packet: UniOutParamPacket): UniversalOutputsValues {
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), source)
         control.receive(packet)
         return control.values.value!!
     }

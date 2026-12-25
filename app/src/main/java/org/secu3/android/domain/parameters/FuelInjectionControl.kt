@@ -17,9 +17,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.InjctrParPacket
 import javax.inject.Inject
 import org.secu3.android.utils.prefs.FuelDensities
@@ -53,23 +50,15 @@ data class FuelInjectionValues(
     val canEditDerivedConstants: Boolean = true,
 )
 
-/** Owns Fuel Injection packet edits, firmware guards, and immutable command snapshots. */
+/** Owns Fuel Injection edits and guards derived calculations at admission. */
 @ViewModelScoped
 class FuelInjectionControl internal constructor(
-    private val firmwareInfo: StateFlow<FirmwareInfoPacket?>,
     private val densities: StateFlow<FuelDensities?>,
-    private val sendPacket: (OutputPacket) -> Boolean,
+    private val source: ParameterSource,
 ) {
     @Inject
-    constructor(
-        connectionManager: Secu3ConnectionManager,
-        parameterSession: ParameterSession,
-        parameterSettingsPrefs: ParameterSettingsPrefs,
-    ) : this(
-        connectionManager.firmwareInfo,
-        parameterSettingsPrefs.settings,
-        parameterSession::sendPacket,
-    )
+    constructor(parameterSettingsPrefs: ParameterSettingsPrefs, source: ParameterSource) :
+        this(parameterSettingsPrefs.settings, source)
 
     private val mutableValues = MutableStateFlow<FuelInjectionValues?>(null)
     val values: StateFlow<FuelInjectionValues?> = mutableValues.asStateFlow()
@@ -211,7 +200,7 @@ class FuelInjectionControl internal constructor(
     }
 
     fun setAdditionalCorrections(value: Boolean): Boolean {
-        if (!canControl() || !ParameterCapabilities(firmwareInfo.value).nonSecu3T) return false
+        if (!canControl() || !source.currentCapabilities.nonSecu3T) return false
         val current = packet ?: return false
         current.useAdditionalCorrections = value
         return sendOrdinary(current)
@@ -225,14 +214,14 @@ class FuelInjectionControl internal constructor(
     }
 
     fun setDifferentialPressure(value: Boolean): Boolean {
-        if (!canControl() || !ParameterCapabilities(firmwareInfo.value).nonSecu3T) return false
+        if (!canControl() || !source.currentCapabilities.nonSecu3T) return false
         val current = packet ?: return false
         current.useDifferentialPressure = value
         return sendOrdinary(current)
     }
 
     fun setSwitchRows(value: Boolean): Boolean {
-        if (!canControl() || !ParameterCapabilities(firmwareInfo.value).nonSecu3T) return false
+        if (!canControl() || !source.currentCapabilities.nonSecu3T) return false
         val current = packet ?: return false
         current.switchSecondInjRow = value
         return sendOrdinary(current)
@@ -245,15 +234,15 @@ class FuelInjectionControl internal constructor(
         return sendOrdinary(current)
     }
 
-    private fun canControl() = ParameterCapabilities(firmwareInfo.value).fuelInjection
+    private fun canControl() = source.currentCapabilities.fuelInjection
 
     private fun sendOrdinary(current: InjctrParPacket): Boolean {
         publishValues()
-        return sendPacket(current.snapshot())
+        return source.write(current)
     }
 
     private fun sendDerived(current: InjctrParPacket, old: InjctrParPacket.CalculationSnapshot): Boolean {
-        if (!sendPacket(current.snapshot())) {
+        if (!source.write(current)) {
             current.restoreCalculation(old)
             return false
         }

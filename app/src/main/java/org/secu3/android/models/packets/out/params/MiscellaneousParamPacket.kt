@@ -79,6 +79,10 @@ data class MiscellaneousParamPacket(
             flpmpFlags = flpmpFlags.setBitValue(value, 2)
         }
 
+    internal fun hasValidEvapRange(): Boolean =
+        evapAfEnd - evapAfbegin >= MIN_EVAP_AIRFLOW_DELTA && evapAfslope.isFinite() && evapAfslope > 0f &&
+            (evapAfslope * 32f * 1048576f).roundToInt() in 1..0xFFFF
+
     override fun pack(): IntArray {
         var data = intArrayOf(DESCRIPTOR.code)
 
@@ -92,10 +96,8 @@ data class MiscellaneousParamPacket(
         data += flpmpFlags
 
         data += evapAfbegin.div(32f).protocolRoundToInt().write2Bytes()
-        require(evapAfEnd - evapAfbegin >= MIN_EVAP_AIRFLOW_DELTA) { "EVAP airflow pair is below the minimum safe range" }
-        val evapSlopeRaw = (evapAfslope * 32f * 1048576f).roundToInt()
-        require(evapAfslope.isFinite() && evapAfslope > 0f && evapSlopeRaw in 1..0xFFFF) { "EVAP slope cannot be encoded" }
-        data += evapSlopeRaw.write2Bytes()
+        require(hasValidEvapRange()) { "EVAP airflow pair or slope cannot be encoded" }
+        data += (evapAfslope * 32f * 1048576f).roundToInt().write2Bytes()
 
         data += fpTimeoutStrt.times(10).roundToInt()
 
@@ -108,8 +110,6 @@ data class MiscellaneousParamPacket(
 
         return data
     }
-
-    fun snapshot(): OutputPacket = PackedMiscellaneousParamPacket(pack().copyOf())
 
     override fun parse(data: IntArray): InputPacket {
         uartDivisor = data.get2Bytes()
@@ -152,8 +152,4 @@ data class MiscellaneousParamPacket(
         internal const val DESCRIPTOR = 'z'
         const val MIN_EVAP_AIRFLOW_DELTA = 16500
     }
-}
-
-private class PackedMiscellaneousParamPacket(private val bytes: IntArray) : OutputPacket {
-    override fun pack(): IntArray = bytes.copyOf()
 }

@@ -10,8 +10,8 @@ Only explicit integer missing-teeth edits from 0 through 6 are admitted. Positiv
 
 ## Each CKPS command checks current firmware capabilities
 
-The control reads the manager's current firmware flow when admitting a command. Keep CKPS, ignition-cog, Hall-window, MTTF, rising-spark, merge-output, cam-reference, TDC-selection, and cylinder-selection rules aligned with `ParameterCapabilities`; selector callbacks can outlive the presentation snapshot that enabled them.
+The control reads the source’s synchronous capabilities when admitting a command. Keep CKPS, ignition-cog, Hall-window, MTTF, rising-spark, merge-output, cam-reference, TDC-selection, and cylinder-selection rules aligned with `ParameterCapabilities`; selector callbacks can outlive the presentation snapshot that enabled them.
 
 ## Outgoing CKPS commands capture packed bytes
 
-`CkpsParamPacket` is mutable and parameter sends are asynchronous. Snapshot its packed bytes at admission so a later edit cannot alter an already queued command; packet packing still preserves unknown Hall flag bits and trailing bytes.
+`CkpsParamPacket` is mutable and parameter sends are asynchronous. The ECU session snapshots packed bytes at admission so a later edit cannot alter an already queued command; packet packing still preserves unknown Hall flag bits and trailing bytes.

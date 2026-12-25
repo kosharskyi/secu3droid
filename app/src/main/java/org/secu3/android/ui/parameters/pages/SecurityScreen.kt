@@ -55,7 +55,7 @@ internal fun SecurityScreen(values: SecurityValues?, name: String, pass: String,
     types: List<String>, expanded: Boolean, error: String, isKeyValid: (String) -> Boolean,
     expand: (Boolean) -> Unit, selectType: (Int) -> Unit,
     toggleBt: (Boolean) -> Unit, toggleImm: (Boolean) -> Unit, changeName: (String) -> Unit, changePass: (String) -> Unit,
-    changeKey0: (String) -> Unit, changeKey1: (String) -> Unit, apply: () -> Unit, requestKey: (Int) -> Unit) {
+    changeKey0: (String) -> Unit, changeKey1: (String) -> Unit, apply: (() -> Unit)?, requestKey: (Int) -> Unit) {
     val pageScrollState = rememberScrollState()
     if (values == null) { ParameterLoadingIndicator("security-loading"); return }
     ParameterPage(modifier = Modifier.imePadding(), scrollState = pageScrollState) {
@@ -75,7 +75,7 @@ internal fun SecurityScreen(values: SecurityValues?, name: String, pass: String,
                 )
             }
             ParameterSwitchRow(stringResource(R.string.secur_par_use_bluetooth_title), values.useBt, "security-bt", toggleBt)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (apply != null) Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, changeName, enabled = values.useBt, label = { Text(stringResource(R.string.name)) }, modifier = Modifier.fillMaxWidth().testTag("security-name"), singleLine = true)
                 OutlinedTextField(pass, changePass, enabled = values.useBt, label = { Text(stringResource(R.string.password)) }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth().testTag("security-password"), singleLine = true)
                 Text(stringResource(R.string.sec_credentials_write_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("security-credentials-hint"))

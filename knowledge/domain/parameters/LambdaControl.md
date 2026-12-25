@@ -4,7 +4,7 @@ The MS editor accepts 0–2500 and stores `(value / 10) * 10`; for example 129 b
 
 ## Lambda command refusal restores the original packet in place
 
-`ParameterSession` admission may reject after the mutable packet has been edited. Restore every public packet field before returning false, leaving the received object identity and its protected unhandled tail intact. Send a copied packed byte snapshot so later edits cannot change a queued write.
+Source admission may reject after the mutable packet has been edited. Restore every public packet field before returning false, leaving the received object identity and its protected unhandled tail intact. The ECU session snapshots bytes synchronously so later edits cannot change a queued write.
 
 ## Raw Lambda codes and option bits stay visible and preserved
 

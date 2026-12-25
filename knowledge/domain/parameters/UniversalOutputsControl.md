@@ -8,7 +8,7 @@ Enabling or disabling an output is always allowed. All other per-output edits re
 
 ## Unknown packet words survive rejected and unrelated edits
 
-A failed pack or `ParameterSession` admission restores the packet's raw fields in place. Preserve unknown condition IDs, raw threshold words, flag bits, pair code, and the packet's unhandled tail rather than reconstructing the packet from displayed floats.
+Failed encoding or source admission restores the packet's raw fields in place. Preserve unknown condition IDs, raw threshold words, flag bits, pair code, and the packet's unhandled tail rather than reconstructing the packet from displayed floats.
 
 ## ADD_I2 threshold editors stop at 5 V while legacy wire values remain raw
 

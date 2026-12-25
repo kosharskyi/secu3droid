@@ -4,7 +4,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.models.packets.base.OutputPacket
 import org.secu3.android.models.packets.out.params.UniOutParamPacket
 import javax.inject.Inject
 
@@ -21,14 +20,12 @@ data class UniversalOutputsValues(val outputs: List<UniversalOutputValues>, val 
     val pairFunctionAvailable: Boolean get() = outputs.size >= 2 && outputs[0].enabled && outputs[1].enabled
 }
 
-/** Owns Universal Outputs packet edits and sends immutable snapshots through ParameterSession. */
+/** Owns Universal Outputs edits and condition-dependent thresholds. */
 @ViewModelScoped
-class UniversalOutputsControl internal constructor(
+class UniversalOutputsControl @Inject constructor(
     private val conditions: UniversalOutputConditions,
-    private val sendPacket: (OutputPacket) -> Boolean,
+    private val source: ParameterSource,
 ) {
-    @Inject constructor(conditions: UniversalOutputConditions, parameterSession: ParameterSession) : this(conditions, parameterSession::sendPacket)
-
     private var packet: UniOutParamPacket? = null
     private val mutableValues = MutableStateFlow<UniversalOutputsValues?>(null)
     val values: StateFlow<UniversalOutputsValues?> = mutableValues.asStateFlow()
@@ -80,8 +77,7 @@ class UniversalOutputsControl internal constructor(
         val before = current.checkpointRawFields()
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket { override fun pack(): IntArray = bytes.copyOf() })
+            source.write(current)
         } catch (_: IllegalArgumentException) { false }
         if (!admitted) { current.restoreRawFields(before); return false }
         publish()

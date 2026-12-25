@@ -12,6 +12,7 @@ package org.secu3.android.domain.parameters
 import kotlinx.coroutines.CompletableDeferred
 import org.secu3.android.connection.WriteOutcome
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.onCompletion
@@ -42,6 +43,9 @@ import org.secu3.android.models.packets.out.OpCompNc
 import org.secu3.android.models.packets.out.params.AnglesParamPacket
 import org.secu3.android.models.packets.out.params.DbwParamPacket
 import org.secu3.android.models.packets.out.params.StarterParamPacket
+import org.secu3.android.models.packets.out.params.ChokeControlParPacket
+import org.secu3.android.models.packets.out.params.GasDoseParamPacket
+import org.junit.Assert.assertArrayEquals
 import org.secu3.android.utils.Task
 
 class ParameterSessionTest {
@@ -69,7 +73,7 @@ class ParameterSessionTest {
         harness.session.activatePage(ParameterPage.STARTER)
         yield()
         assertEquals(1, harness.count(Task.Secu3ReadStarterParam))
-        harness.session.sendPacket(object : OutputPacket { override fun pack() = intArrayOf('x'.code) })
+        harness.session.write(StarterParamPacket())
         harness.session.deactivatePage()
 
         harness.session.activatePage(ParameterPage.STARTER)
@@ -114,7 +118,7 @@ class ParameterSessionTest {
         harness.awaitLoaded(ParameterPage.STARTER)
         val commandCount = harness.requests.size
         harness.transportConnected = false
-        assertFalse(harness.session.sendPacket(object : OutputPacket { override fun pack() = intArrayOf('x'.code) }))
+        assertFalse(harness.session.write(StarterParamPacket()))
         harness.session.activatePage(ParameterPage.ANGLES)
         yield()
         assertEquals(commandCount, harness.requests.size)
@@ -175,7 +179,7 @@ class ParameterSessionTest {
         harness.session.activatePage(ParameterPage.ANGLES)
         withTimeout(1_000) { harness.cleanupStarted.await() }
 
-        harness.session.sendPacket(object : OutputPacket { override fun pack() = intArrayOf('x'.code) })
+        harness.session.write(StarterParamPacket())
         harness.releaseCleanup.complete(Unit)
         harness.awaitRequest(Task.Secu3ReadAnglesParam)
         harness.packets.emit(AnglesParamPacket(maxAngle = 9f))
@@ -188,7 +192,7 @@ class ParameterSessionTest {
 
     @Test
     fun dbwProbeYieldsToPageReadsAndSaveAndRequiresFreshProofAfterReconnect() = runBlocking {
-        val harness = newHarness().apply { firmwareOptions = 0 }
+        val harness = newHarness().apply { firmware.value = FirmwareInfoPacket(options = 0) }
         harness.start()
         harness.session.activatePage(ParameterPage.STARTER)
         harness.awaitLoaded(ParameterPage.STARTER)
@@ -233,7 +237,7 @@ class ParameterSessionTest {
 
     @Test
     fun dbwProbeTimesOutOnceAndLeavesOtherPagesUsable() = runBlocking {
-        val harness = newHarness().apply { firmwareOptions = 0 }
+        val harness = newHarness().apply { firmware.value = FirmwareInfoPacket(options = 0) }
         harness.start()
         harness.session.activatePage(ParameterPage.STARTER)
         harness.awaitLoaded(ParameterPage.STARTER)
@@ -249,7 +253,7 @@ class ParameterSessionTest {
 
     @Test
     fun secu3tNeverRequestsDbw() = runBlocking {
-        val harness = newHarness().apply { firmwareOptions = 1 shl 17 }
+        val harness = newHarness().apply { firmware.value = FirmwareInfoPacket(options = 1 shl 17) }
         harness.start()
         harness.session.activatePage(ParameterPage.STARTER)
         harness.awaitLoaded(ParameterPage.STARTER)
@@ -261,7 +265,7 @@ class ParameterSessionTest {
 
     @Test
     fun confirmedDbwPageCanResumeAfterHostPause() = runBlocking {
-        val harness = newHarness().apply { firmwareOptions = 0 }
+        val harness = newHarness().apply { firmware.value = FirmwareInfoPacket(options = 0) }
         harness.start()
         harness.session.activatePage(ParameterPage.STARTER)
         harness.awaitRequest(Task.Secu3ReadDbwParam)
@@ -286,11 +290,11 @@ class ParameterSessionTest {
         harness.start()
         val packet = StarterParamPacket()
         harness.write = null
-        assertFalse(harness.session.sendPacket(packet))
+        assertFalse(harness.session.write(packet))
         assertEquals(ParameterSessionEvent.WriteRejected(ParameterWrite.Configuration), harness.events.last())
         val pending = CompletableDeferred<WriteOutcome>()
         harness.write = pending
-        assertTrue(harness.session.sendPacket(packet))
+        assertTrue(harness.session.write(packet))
         harness.session.pause()
         pending.complete(WriteOutcome.Failed)
         assertEquals(ParameterSessionEvent.WriteFailed, harness.events.last())
@@ -299,7 +303,7 @@ class ParameterSessionTest {
         harness.session.activatePage(ParameterPage.STARTER)
         val old = CompletableDeferred<WriteOutcome>()
         harness.write = old
-        assertTrue(harness.session.sendPacket(packet))
+        assertTrue(harness.session.write(packet))
         harness.connectionStates.emit(Disconnected)
         harness.connectionStates.emit(Connected)
         old.complete(WriteOutcome.Failed)
@@ -313,7 +317,7 @@ class ParameterSessionTest {
         val state = session.saveState
         val pending = CompletableDeferred<WriteOutcome>()
         h.write = pending
-        assertTrue(session.sendPacket(StarterParamPacket()))
+        assertTrue(session.write(StarterParamPacket()))
         assertTrue(state.value.needsConfirmation)
         assertFalse(state.value.canSave)
         session.save()
@@ -323,13 +327,13 @@ class ParameterSessionTest {
         session.save()
         h.awaitRequest(Task.Secu3OpComSaveEeprom)
         assertTrue(state.value.saving)
-        session.sendPacket(AnglesParamPacket())
+        session.write(AnglesParamPacket())
         h.packets.emit(OpCompNc(opCode = 1))
         withTimeout(2_000) { state.first { !it.saving } }
         assertTrue(state.value.changed)
         session.save()
         h.awaitRequest(Task.Secu3OpComSaveEeprom, 2)
-        session.sendPacket(StarterParamPacket(), ParameterWrite.Operational)
+        session.sendCommand(StarterParamPacket())
         h.packets.emit(OpCompNc(opCode = 1))
         withTimeout(2_000) { state.first { !it.saving } }
         assertEquals(ParameterSaveState(), state.value)
@@ -344,9 +348,9 @@ class ParameterSessionTest {
         h.start()
         val session = h.session
         val state = session.saveState
-        session.sendPacket(StarterParamPacket(), ParameterWrite.Operational)
+        session.sendCommand(StarterParamPacket())
         assertFalse(state.value.needsConfirmation)
-        session.sendPacket(StarterParamPacket(), ParameterWrite.Key)
+        session.write(StarterParamPacket(), ParameterWrite.Key)
         session.pause()
         session.closePageSession(preserveWrites = true)
         assertTrue(state.value.changed)
@@ -364,6 +368,32 @@ class ParameterSessionTest {
         assertEquals(ParameterSaveState(), state.value)
     }
 
+    @Test
+    fun admittedCommandsKeepOriginalBytesAndOrdinaryStepperEditsNeverReplayMovement() {
+        val h = newHarness()
+        h.start()
+        val starter = StarterParamPacket().parse(
+            intArrayOf('@'.code, 'o'.code) + IntArray(19) + intArrayOf(0xCA, 0xFE),
+        ) as StarterParamPacket
+        val choke = ChokeControlParPacket(manualPositionD = 15)
+        val gas = GasDoseParamPacket(manualPositionD = -28)
+        val expected = listOf(starter.pack(), choke.snapshotWithManualPosition(0).pack(), gas.snapshotWithManualPosition(0).pack())
+        val source: ParameterSource = h.session
+        assertTrue(source.write(starter))
+        assertTrue(source.write(choke))
+        assertTrue(source.write(gas))
+        starter.starterOff = 6000
+        choke.smSteps = 111
+        gas.steps = 500
+        assertEquals(15, choke.manualPositionD)
+        assertEquals(-28, gas.manualPositionD)
+        assertEquals(3, h.snapshots.size)
+        h.snapshots.forEachIndexed { index, command ->
+            command.pack().fill(99)
+            assertArrayEquals(expected[index], command.pack())
+        }
+    }
+
     private fun newHarness(replyImmediately: Boolean = true, holdReadCleanup: Boolean = false) =
         SessionHarness(replyImmediately, holdReadCleanup).also(activeHarnesses::add)
 
@@ -374,7 +404,7 @@ class ParameterSessionTest {
         val requests = mutableListOf<Task>()
         val events = mutableListOf<ParameterSessionEvent>()
         var transportConnected = true
-        var firmwareOptions: Int? = null
+        val firmware = MutableStateFlow<FirmwareInfoPacket?>(null)
         var repliesEnabled = replyImmediately
         val cleanupStarted = kotlinx.coroutines.CompletableDeferred<Unit>()
         val releaseCleanup = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -405,12 +435,13 @@ class ParameterSessionTest {
         )
 
         var write: CompletableDeferred<WriteOutcome>? = CompletableDeferred(WriteOutcome.Written)
+        val snapshots = mutableListOf<OutputPacket>()
         val session = ParameterSession(
             connectionStates = connectionStates,
             isTransportConnected = { transportConnected },
-            firmware = { firmwareOptions?.let { FirmwareInfoPacket(options = it) } },
+            firmware = firmware,
             exchange = exchange,
-            sendPacketToEcu = { write },
+            sendPacketToEcu = { snapshots += it; write },
         )
 
         fun start() = session.start(scope) { events += it }

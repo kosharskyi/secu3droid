@@ -24,6 +24,8 @@
  */
 package org.secu3.android.models
 
+import org.secu3.android.domain.parameters.TestParameterSource
+
 import org.junit.Assert.*
 import org.junit.Test
 import org.secu3.android.domain.parameters.KnockControl
@@ -70,7 +72,7 @@ class KnockParamPacketTest {
             val originalChannels = packet.selectedChanels
             val newValue = number.min + (index + 1) * number.step
 
-            val control = KnockControl { true }
+            val control = KnockControl(TestParameterSource())
             control.receive(packet)
             when (number) {
                 KnockNumber.BEGIN -> control.editWindowBegin(newValue)

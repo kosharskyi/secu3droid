@@ -13,7 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.models.packets.base.OutputPacket
 import org.secu3.android.models.packets.out.params.DbwParamPacket
 import javax.inject.Inject
 
@@ -42,15 +41,7 @@ data class DbwValues(
 
 /** Owns DBW packet edits while preserving the receive-only home position and unknown tail. */
 @ViewModelScoped
-class DbwControl internal constructor(
-    private val isDbwSupported: () -> Boolean,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(parameterSession: ParameterSession) : this(
-        isDbwSupported = parameterSession::isDbwSupported,
-        sendPacket = parameterSession::sendPacket,
-    )
+class DbwControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<DbwValues?>(null)
     val values: StateFlow<DbwValues?> = mutableValues.asStateFlow()
@@ -81,15 +72,12 @@ class DbwControl internal constructor(
         edit(value.isFinite() && value in min..max, change)
 
     private inline fun edit(valid: Boolean, change: (DbwParamPacket) -> Unit): Boolean {
-        if (!valid || !isDbwSupported()) return false
+        if (!valid || !source.isDbwSupported()) return false
         val current = packet ?: return false
         val before = DbwFields(current)
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket {
-                override fun pack(): IntArray = bytes.copyOf()
-            })
+            source.write(current)
         } catch (_: IllegalArgumentException) {
             false
         }

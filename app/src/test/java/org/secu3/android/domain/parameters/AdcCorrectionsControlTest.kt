@@ -17,11 +17,11 @@ class AdcCorrectionsControlTest {
     ) {
         val sent = mutableListOf<IntArray>()
         val captured = mutableListOf<OutputPacket>()
-        val control = AdcCorrectionsControl(MutableStateFlow(firmware)) { packet: OutputPacket ->
+        val control = AdcCorrectionsControl(TestParameterSource({ firmware }) { packet, _ ->
             captured += packet
             sent += packet.pack()
             admitted
-        }
+        })
     }
 
     private fun adcFrame(mode: Boolean, factor: IntArray, correction: IntArray, flags: Int = if (mode) 0xA1 else 0xA0) =

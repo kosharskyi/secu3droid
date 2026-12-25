@@ -29,7 +29,7 @@ class FunctionsControlTest {
     @Test
     fun receiveIsPassiveAndAllFourteenNamedEditsUpdateOnlyTheirField() {
         var sends = 0
-        val control = FunctionsControl(firmware = { null }, isDbwSupported = { true }) { sends++; true }
+        val control = FunctionsControl(TestParameterSource(firmware = { null }, isDbwSupported = { true }) { it, _ -> sends++; true })
         val packet = FunSetParamPacket(
             loadLower = 1f, loadUpper = 2f,
             mapCurveOffset = 3f, mapCurveGradient = 4f,
@@ -91,7 +91,7 @@ class FunctionsControlTest {
     @Test
     fun resetClearsLoadedStateAndRejectsAllCommandsWithoutSending() {
         var sends = 0
-        val control = FunctionsControl({ null }) { sends++; true }
+        val control = FunctionsControl(TestParameterSource({ null }) { it, _ -> sends++; true })
         control.receive(parameters(FunSetParamPacket()))
         control.reset()
         assertNull(control.values.value)
@@ -113,7 +113,7 @@ class FunctionsControlTest {
     fun rejectedAndInvalidEditsDoNotMutateOrSendAndSnapshotsAreImmutable() {
         var accept = true
         val outputs = mutableListOf<org.secu3.android.models.packets.base.OutputPacket>()
-        val control = FunctionsControl({ null }) { outputs += it; accept }
+        val control = FunctionsControl(TestParameterSource({ null }) { it, _ -> outputs += it; accept })
         val packet = FunSetParamPacket(mapCurveOffset = 1f, funcFlags = 0xFE, gasVUni = 6)
         control.receive(parameters(packet))
 
@@ -139,7 +139,7 @@ class FunctionsControlTest {
     @Test
     fun selectorsUseRawProtocolCodesAndPreserveSiblingMapNibble() {
         val frames = mutableListOf<IntArray>()
-        val control = FunctionsControl({ null }) { frames += it.pack(); true }
+        val control = FunctionsControl(TestParameterSource({ null }) { it, _ -> frames += it.pack(); true })
         val packet = FunSetParamPacket(mapselUni = 0xA5)
         control.receive(parameters(packet))
         assertEquals(10, packet.mapselUniGas)
@@ -179,7 +179,7 @@ class FunctionsControlTest {
     fun allNumericBoundsAndLiveCapabilitiesRejectWithoutSending() {
         var firmware: FirmwareInfoPacket? = null
         var sends = 0
-        val control = FunctionsControl({ firmware }) { sends++; true }
+        val control = FunctionsControl(TestParameterSource({ firmware }) { it, _ -> sends++; true })
         control.receive(parameters(FunSetParamPacket()))
         val invalidFloats = listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)
         val cases = listOf(
@@ -234,7 +234,7 @@ class FunctionsControlTest {
         val actualReply = receiveFixture(FunSetParamPacket(), 0xFEDC, 0xABCD, intArrayOf(0xCA, 0xFE))
         val parsed = FunSetParamPacket().parse(actualReply) as FunSetParamPacket
         val frames = mutableListOf<IntArray>()
-        val control = FunctionsControl({ null }) { frames += it.pack(); true }
+        val control = FunctionsControl(TestParameterSource({ null }) { it, _ -> frames += it.pack(); true })
         control.receive(parameters(parsed))
         assertTrue(control.editMapCurveOffset(1f))
         val command = frames.single()
@@ -254,7 +254,7 @@ class FunctionsControlTest {
             assertEquals(raw.toDouble(), packet.mafload_const, 0.0)
 
             val frames = mutableListOf<IntArray>()
-            val control = FunctionsControl({ null }) { frames += it.pack(); true }
+            val control = FunctionsControl(TestParameterSource({ null }) { it, _ -> frames += it.pack(); true })
             control.receive(parameters(packet))
 
             assertTrue(control.editMapCurveOffset(1f))
@@ -264,7 +264,7 @@ class FunctionsControlTest {
 
     @Test
     fun mafRefusalRollsBackBothDependentFields() {
-        val control = FunctionsControl({ FirmwareInfoPacket(options = 0) }) { false }
+        val control = FunctionsControl(TestParameterSource({ FirmwareInfoPacket(options = 0) }) { it, _ -> false })
         val packet = FunSetParamPacket(loadSrcCfg = 4, ckpsEngineCyl = 4, injCylDisp = .5f, mafload_const = 2147483649.0)
         control.receive(parameters(packet))
         assertFalse(control.updateMafEngineDisplacement(3f))
@@ -286,7 +286,7 @@ class FunctionsControlTest {
     fun mafEditorFollowsLiveLoadSourceAndFirmwareAndMatchesDesktopWireValues() {
         var firmware: FirmwareInfoPacket? = FirmwareInfoPacket(options = 0)
         val frames = mutableListOf<IntArray>()
-        val control = FunctionsControl({ firmware }) { frames += it.pack(); true }
+        val control = FunctionsControl(TestParameterSource({ firmware }) { it, _ -> frames += it.pack(); true })
         val packet = FunSetParamPacket(loadSrcCfg = 4, ckpsEngineCyl = 4, injCylDisp = .5f)
         control.receive(parameters(packet))
         assertEquals(2f, requireNotNull(control.engineDisplacementForMafEditor()), 0f)
@@ -319,7 +319,7 @@ class FunctionsControlTest {
 
     @Test
     fun twoLiterMafConstantMatchesDesktopCalculation() {
-        val control = FunctionsControl({ FirmwareInfoPacket(options = 0) }) { true }
+        val control = FunctionsControl(TestParameterSource({ FirmwareInfoPacket(options = 0) }))
         val packet = FunSetParamPacket(loadSrcCfg = 4, ckpsEngineCyl = 4, injCylDisp = .5f)
         control.receive(parameters(packet))
         assertTrue(control.updateMafEngineDisplacement(2f))
@@ -331,10 +331,10 @@ class FunctionsControlTest {
     fun apps1EditsRequireConfirmedDbwWhilePressureEditsUseTheEcuFamily() {
         var dbwSupported = false
         val frames = mutableListOf<IntArray>()
-        val control = FunctionsControl(
+        val control = FunctionsControl(TestParameterSource(
             firmware = { FirmwareInfoPacket(options = 0) },
             isDbwSupported = { dbwSupported },
-        ) { frames += it.pack(); true }
+        ) { it, _ -> frames += it.pack(); true })
         val packet = FunSetParamPacket()
         control.receive(parameters(packet))
 
@@ -356,7 +356,7 @@ class FunctionsControlTest {
     @Test
     fun pressureCalibrationAppliesEachPairInOneCommandAndPreservesOtherBytes() {
         val frames = mutableListOf<IntArray>()
-        val control = FunctionsControl({ null }) { frames += it.pack(); true }
+        val control = FunctionsControl(TestParameterSource({ null }) { it, _ -> frames += it.pack(); true })
         val packet = FunSetParamPacket(
             mapCurveOffset = 1f, mapCurveGradient = 10f,
             map2CurveOffset = 2f, map2CurveGradient = 20f,
@@ -388,7 +388,7 @@ class FunctionsControlTest {
 
     @Test
     fun pressureCalibrationUsesNormalizedPointsAndRejectsUnrepresentableValues() {
-        val control = FunctionsControl({ null }) { true }
+        val control = FunctionsControl(TestParameterSource({ null }))
         control.receive(parameters(FunSetParamPacket()))
         val twoPoints = pressureInput().copy(
             knownGradient = false,
@@ -452,7 +452,7 @@ class FunctionsControlTest {
     fun pressureCalibrationRechecksFirmwareAndRollsBackBothFieldsOnRefusal() {
         var firmware: FirmwareInfoPacket? = null
         val frames = mutableListOf<IntArray>()
-        val control = FunctionsControl({ firmware }) { frames += it.pack(); false }
+        val control = FunctionsControl(TestParameterSource({ firmware }) { it, _ -> frames += it.pack(); false })
         val packet = FunSetParamPacket(gpsCurveOffset = 1f, gpsCurveGradient = 25f)
         val input = pressureInput().copy(gradient = "200")
         assertFalse(control.applyPressureCurve(PressureSensor.GPS, input))
@@ -487,11 +487,11 @@ class FunctionsControlTest {
         val samples = ArrayDeque(listOf(4.5f, .5f, .5f, 4.5f))
         val frames = mutableListOf<IntArray>()
         var active = false
-        val control = FunctionsControl(
+        val control = FunctionsControl(TestParameterSource(
             firmware = { null },
             isFunctionsPageActive = { active },
             readPositionVoltage = { samples.removeFirst() },
-        ) { frames += it.pack(); true }
+        ) { it, _ -> frames += it.pack(); true })
         val parsed = FunSetParamPacket().parse(
             receiveFixture(FunSetParamPacket(mapselUni = 0xA5, gasVUni = 6), tail = intArrayOf(0xCA, 0xFE)),
         ) as FunSetParamPacket
@@ -528,11 +528,11 @@ class FunctionsControlTest {
     @Test
     fun tpsLearningRetriesWithoutLosingFirstMeasurementAndRejectsInvalidCalibration() = runBlocking {
         val samples = listOf(.1f, null, 0f, .12f, 0f).iterator()
-        val control = FunctionsControl(
+        val control = FunctionsControl(TestParameterSource(
             firmware = { null },
             isFunctionsPageActive = { true },
             readPositionVoltage = { samples.next() },
-        ) { error("Invalid calibrations must never be sent") }
+        ) { it, _ -> error("Invalid calibrations must never be sent") })
         control.receive(parameters(FunSetParamPacket()))
         control.startPositionLearning(PositionSensor.TPS)
         control.captureSensorPosition(this)
@@ -554,11 +554,11 @@ class FunctionsControlTest {
     fun refusedTpsLearningRestoresBothValuesAndCancellationClearsThePreview() = runBlocking {
         val samples = ArrayDeque(listOf(4.5f, .5f))
         val packet = FunSetParamPacket(tpsCurveOffset = 1f, tpsCurveGradient = 10f)
-        val control = FunctionsControl(
+        val control = FunctionsControl(TestParameterSource(
             firmware = { null },
             isFunctionsPageActive = { true },
             readPositionVoltage = { samples.removeFirst() },
-        ) { false }
+        ) { it, _ -> false })
         control.receive(parameters(packet))
         control.startPositionLearning(PositionSensor.TPS)
         control.captureSensorPosition(this)
@@ -581,7 +581,7 @@ class FunctionsControlTest {
         var dbwSupported = false
         val samples = ArrayDeque(listOf(4.5f, .5f))
         val frames = mutableListOf<IntArray>()
-        val control = FunctionsControl(
+        val control = FunctionsControl(TestParameterSource(
             firmware = { FirmwareInfoPacket(options = 0) },
             isFunctionsPageActive = { true },
             readPositionVoltage = { sensor ->
@@ -589,7 +589,7 @@ class FunctionsControlTest {
                 samples.removeFirst()
             },
             isDbwSupported = { dbwSupported },
-        ) { frames += it.pack(); true }
+        ) { it, _ -> frames += it.pack(); true })
         val packet = FunSetParamPacket(tpsCurveOffset = 1f, tpsCurveGradient = 10f, mapselUni = 0xA5)
         val expected = packet.pack()
         control.receive(parameters(packet))
@@ -621,6 +621,20 @@ class FunctionsControlTest {
 
     private suspend fun awaitPositionState(control: FunctionsControl, expected: PositionLearningState) {
         withTimeout(3_000) { control.positionLearning.first { it == expected } }
+    }
+
+    @Test
+    fun aSourceWithoutEcuCannotStartPositionLearningEvenWithDbwAvailable() {
+        val source = object : TestParameterSource(isFunctionsPageActive = { true }, isDbwSupported = { true }) {
+            override val ecu = null
+        }
+        val control = FunctionsControl(source)
+        control.receive(parameters(FunSetParamPacket()))
+        control.startPositionLearning(PositionSensor.TPS)
+        assertNull(control.positionLearning.value)
+        control.startPositionLearning(PositionSensor.APPS1)
+        assertNull(control.positionLearning.value)
+        assertTrue(control.editApps1CurveOffset(1f))
     }
 
     private fun parameters(packet: FunSetParamPacket): FunctionParameters = FunctionParameters(

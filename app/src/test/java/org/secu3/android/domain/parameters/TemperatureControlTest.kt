@@ -24,7 +24,7 @@ import org.secu3.android.models.packets.out.params.TemperatureParamPacket
 class TemperatureControlTest {
     @Test fun receiveIsPassivePublishesRawValuesAndResetClearsThem() {
         val sent = mutableListOf<OutputPacket>()
-        val control = TemperatureControl({ null }) { sent += it; true }
+        val control = TemperatureControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         val packet = TemperatureParamPacket(
             tmpFlags = 0b1000_0101,
             ventOn = -900f,
@@ -48,7 +48,7 @@ class TemperatureControlTest {
 
     @Test fun numericCommandsCoverAllFieldsAndKeepCallTimeSnapshotsImmutable() {
         val sent = mutableListOf<OutputPacket>()
-        val control = TemperatureControl({ null }) { sent += it; true }
+        val control = TemperatureControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         val packet = parsePacket(
             flags = 0x80,
             on = 95f,
@@ -98,7 +98,7 @@ class TemperatureControlTest {
 
     @Test fun relayHysteresisAdjustsTheDependentThresholdAndPwmPreservesOnThreshold() {
         val sent = mutableListOf<OutputPacket>()
-        val control = TemperatureControl({ null }) { sent += it; true }
+        val control = TemperatureControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         val packet = TemperatureParamPacket(ventOn = 80f, ventOff = 80f)
         control.receive(packet)
 
@@ -131,7 +131,7 @@ class TemperatureControlTest {
 
     @Test fun exactHysteresisBoundaryNeedsNoCorrectionAndUnrelatedEditDoesNotNormalize() {
         val sent = mutableListOf<OutputPacket>()
-        val control = TemperatureControl({ null }) { sent += it; true }
+        val control = TemperatureControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         val boundaryPacket = TemperatureParamPacket(ventOn = 80f, ventOff = 79.75f)
         control.receive(boundaryPacket)
         assertTrue(control.editFanOn(80f))
@@ -146,7 +146,7 @@ class TemperatureControlTest {
 
     @Test fun outOfRangeAutomaticCorrectionsRejectWholeCommandAndRestorePacket() {
         val sent = mutableListOf<OutputPacket>()
-        val control = TemperatureControl({ null }) { sent += it; true }
+        val control = TemperatureControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         val onEdge = TemperatureParamPacket(ventOn = -9f, ventOff = -9f)
         control.receive(onEdge)
         val onBefore = onEdge.pack()
@@ -171,7 +171,7 @@ class TemperatureControlTest {
     @Test fun currentFirmwareCapabilitiesGateEveryDependentCommand() {
         val sent = mutableListOf<OutputPacket>()
         val firmware = MutableStateFlow<FirmwareInfoPacket?>(FirmwareInfoPacket(options = 0))
-        val control = TemperatureControl({ firmware.value }) { sent += it; true }
+        val control = TemperatureControl(TestParameterSource({ firmware.value }) { it, _ -> sent += it; true })
         control.receive(TemperatureParamPacket())
 
         assertFalse(control.setPwmControl(true))
@@ -207,7 +207,7 @@ class TemperatureControlTest {
     @Test fun invalidOrRefusedCommandsRestoreRawWordsFlagsAndTailInPlace() {
         val sent = mutableListOf<OutputPacket>()
         var admitted = false
-        val control = TemperatureControl({ null }) { sent += it; admitted }
+        val control = TemperatureControl(TestParameterSource({ null }) { it, _ -> sent += it; admitted })
         val packet = parsePacket(
             flags = 0xA1,
             on = -.25f,

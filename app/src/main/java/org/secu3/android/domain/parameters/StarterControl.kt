@@ -13,9 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.StarterParamPacket
 import javax.inject.Inject
 
@@ -35,18 +32,9 @@ data class StarterValues(
     val limitCrankingPw: Boolean,
 )
 
-/** Owns Starter packet edits, firmware admission, and immutable command snapshots. */
+/** Owns Starter edits and firmware admission. */
 @ViewModelScoped
-class StarterControl internal constructor(
-    private val firmwareInfo: StateFlow<FirmwareInfoPacket?>,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        connectionManager.firmwareInfo,
-        parameterSession::sendPacket,
-    )
-
+class StarterControl @Inject constructor(private val source: ParameterSource) {
     private val mutableValues = MutableStateFlow<StarterValues?>(null)
     val values: StateFlow<StarterValues?> = mutableValues.asStateFlow()
     private var packet: StarterParamPacket? = null
@@ -63,17 +51,17 @@ class StarterControl internal constructor(
 
     fun editStarterOff(value: Int) = edit(value in STARTER_OFF_MIN..STARTER_OFF_MAX) { it.starterOff = value }
     fun editSmapAbandon(value: Int) = edit(value in SMAP_ABANDON_MIN..SMAP_ABANDON_MAX) { it.smapAbandon = value }
-    fun editCrankToRunCold(value: Float) = editFloat(value, CRANK_TIME_MIN, CRANK_TIME_MAX, ParameterCapabilities(firmwareInfo.value).fuelInjection) { it.crankToRunTime = value }
-    fun editCrankToRunHot(value: Float) = editFloat(value, CRANK_TIME_MIN, CRANK_TIME_MAX, ParameterCapabilities(firmwareInfo.value).fuelInjection) { it.injCrankToRun_time1 = value }
-    fun editAfterstartPetrol(value: Int) = edit(value in AFTERSTART_MIN..AFTERSTART_MAX && ParameterCapabilities(firmwareInfo.value).fuelOrGasDose) { it.injAftstrStroke = value }
-    fun editAfterstartGas(value: Int) = edit(value in AFTERSTART_MIN..AFTERSTART_MAX && ParameterCapabilities(firmwareInfo.value).fuelOrGasDose) { it.injAftStrokes1 = value }
-    fun editPrimeCold(value: Float) = editFloat(value, PRIME_MIN, PRIME_MAX, ParameterCapabilities(firmwareInfo.value).fuelInjection) { it.injPrimeCold = value }
-    fun editPrimeHot(value: Float) = editFloat(value, PRIME_MIN, PRIME_MAX, ParameterCapabilities(firmwareInfo.value).fuelInjection) { it.injPrimeHot = value }
-    fun editPrimeDelay(value: Float) = editFloat(value, PRIME_DELAY_MIN, PRIME_DELAY_MAX, ParameterCapabilities(firmwareInfo.value).fuelInjection) { it.injPrimeDelay = value }
-    fun editFloodClearThreshold(value: Float) = editFloat(value, FLOOD_CLEAR_MIN, FLOOD_CLEAR_MAX, ParameterCapabilities(firmwareInfo.value).floodClearThreshold) { it.injFloodclearTps = value }
+    fun editCrankToRunCold(value: Float) = editFloat(value, CRANK_TIME_MIN, CRANK_TIME_MAX, source.currentCapabilities.fuelInjection) { it.crankToRunTime = value }
+    fun editCrankToRunHot(value: Float) = editFloat(value, CRANK_TIME_MIN, CRANK_TIME_MAX, source.currentCapabilities.fuelInjection) { it.injCrankToRun_time1 = value }
+    fun editAfterstartPetrol(value: Int) = edit(value in AFTERSTART_MIN..AFTERSTART_MAX && source.currentCapabilities.fuelOrGasDose) { it.injAftstrStroke = value }
+    fun editAfterstartGas(value: Int) = edit(value in AFTERSTART_MIN..AFTERSTART_MAX && source.currentCapabilities.fuelOrGasDose) { it.injAftStrokes1 = value }
+    fun editPrimeCold(value: Float) = editFloat(value, PRIME_MIN, PRIME_MAX, source.currentCapabilities.fuelInjection) { it.injPrimeCold = value }
+    fun editPrimeHot(value: Float) = editFloat(value, PRIME_MIN, PRIME_MAX, source.currentCapabilities.fuelInjection) { it.injPrimeHot = value }
+    fun editPrimeDelay(value: Float) = editFloat(value, PRIME_DELAY_MIN, PRIME_DELAY_MAX, source.currentCapabilities.fuelInjection) { it.injPrimeDelay = value }
+    fun editFloodClearThreshold(value: Float) = editFloat(value, FLOOD_CLEAR_MIN, FLOOD_CLEAR_MAX, source.currentCapabilities.floodClearThreshold) { it.injFloodclearTps = value }
     fun editStblCountdown(value: Int) = edit(value in STBL_MIN..STBL_MAX) { it.stblStrCnt = value }
-    fun setAllowFloodClearStart(value: Boolean) = edit(ParameterCapabilities(firmwareInfo.value).floodClearThreshold) { it.allowStartOnClearFlood = value }
-    fun setLimitCrankingPw(value: Boolean) = edit(ParameterCapabilities(firmwareInfo.value).fuelInjection) { it.limitMaxInjPwOnCranking = value }
+    fun setAllowFloodClearStart(value: Boolean) = edit(source.currentCapabilities.floodClearThreshold) { it.allowStartOnClearFlood = value }
+    fun setLimitCrankingPw(value: Boolean) = edit(source.currentCapabilities.fuelInjection) { it.limitMaxInjPwOnCranking = value }
 
     private inline fun editFloat(
         value: Float,
@@ -89,10 +77,7 @@ class StarterControl internal constructor(
         val before = StarterFields(current)
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket {
-                override fun pack(): IntArray = bytes.copyOf()
-            })
+            source.write(current)
         } catch (_: IllegalArgumentException) {
             false
         }

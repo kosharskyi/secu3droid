@@ -1,6 +1,6 @@
 ## Rollback must restore the received packet in place
 
-`MiscellaneousParamPacket.copy()` does not copy the inherited unknown-parameter tail. Keep a scalar backup only for rollback, restore those fields on the original packet, and capture outgoing bytes with `snapshot()` before handing a command to the asynchronous session.
+`MiscellaneousParamPacket.copy()` does not copy the inherited unknown-parameter tail. Keep a scalar backup only for rollback, restore those fields on the original packet, and validate the EVAP pair before passing the edited fields to the source. The live session owns the immutable command bytes.
 
 ## EVAP edits validate typed and encoded starts together
 

@@ -8,9 +8,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.ChokeControlParPacket
 import javax.inject.Inject
 
@@ -28,19 +25,12 @@ data class ChokeValues(
     val frequency: Int,
 )
 
-/** Owns Choke Control packet edits, firmware admission, and immutable command snapshots. */
+/** Owns Choke Control edits and firmware admission. */
 @ViewModelScoped
-class ChokeControl internal constructor(
-    private val firmwareInfo: StateFlow<FirmwareInfoPacket?>,
-    private val sendPacket: (OutputPacket, ParameterWrite) -> Boolean,
+class ChokeControl @Inject constructor(
     private val manualPosition: ManualPositionDelta,
+    private val source: ParameterSource,
 ) {
-    @Inject
-    constructor(
-        connectionManager: Secu3ConnectionManager,
-        parameterSession: ParameterSession,
-        manualPosition: ManualPositionDelta,
-    ) : this(connectionManager.firmwareInfo, parameterSession::sendPacket, manualPosition)
 
     private val mutableValues = MutableStateFlow<ChokeValues?>(null)
     val values: StateFlow<ChokeValues?> = mutableValues.asStateFlow()
@@ -51,8 +41,8 @@ class ChokeControl internal constructor(
     fun start(scope: CoroutineScope) {
         if (firmwareJob != null) return
         firmwareJob = scope.launch {
-            firmwareInfo.collect { firmware ->
-                if (!ParameterCapabilities(firmware).choke) manualPosition.clear()
+            source.capabilities.collect { capabilities ->
+                if (!capabilities.choke) manualPosition.clear()
             }
         }
     }
@@ -141,26 +131,28 @@ class ChokeControl internal constructor(
     }
 
     fun toggleTest(): Boolean {
-        if (!ParameterCapabilities(firmwareInfo.value).choke) return false
+        if (!canControl()) return false
+        val ecu = source.ecu ?: return false
         val current = packet ?: return false
         current.testing = !current.testing
-        return sendOrdinary(current, ParameterWrite.Operational)
+        publishValues()
+        return ecu.sendCommand(current.snapshotWithManualPosition(0))
     }
 
     fun manualStep(direction: Int) {
-        if (!ParameterCapabilities(firmwareInfo.value).choke || packet == null) return
+        if (source.ecu == null || !canControl() || packet == null) return
         manualPosition.add(direction)
     }
 
     fun flushManual(): Boolean {
-        if (!ParameterCapabilities(firmwareInfo.value).choke) {
+        if (!canControl()) {
             manualPosition.clear()
             return false
         }
         val current = packet ?: return false
         val delta = manualPosition.take()
         if (delta == 0) return false
-        return sendPacket(current.snapshotWithManualPosition(delta), ParameterWrite.Operational)
+        return source.ecu?.sendCommand(current.snapshotWithManualPosition(delta)) == true
     }
 
     fun finishManual(): Boolean = flushManual()
@@ -170,13 +162,13 @@ class ChokeControl internal constructor(
         packet?.manualPositionD = 0
     }
 
-    private fun canControl() = ParameterCapabilities(firmwareInfo.value).choke
+    private fun canControl() = source.currentCapabilities.choke
 
-    private fun canEditCarburetorFields() = canControl() && ParameterCapabilities(firmwareInfo.value).carburetor
+    private fun canEditCarburetorFields() = canControl() && source.currentCapabilities.carburetor
 
-    private fun sendOrdinary(current: ChokeControlParPacket, kind: ParameterWrite = ParameterWrite.Configuration): Boolean {
+    private fun sendOrdinary(current: ChokeControlParPacket): Boolean {
         publishValues()
-        return sendPacket(current.snapshotWithManualPosition(0), kind)
+        return source.write(current)
     }
 
     private fun publishValues() {

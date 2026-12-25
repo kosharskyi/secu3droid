@@ -15,10 +15,10 @@ class FuelInjectionControlTest {
     private val firmware = MutableStateFlow<FirmwareInfoPacket?>(FirmwareInfoPacket(options = (1 shl 28)))
     private val densitySettings = MutableStateFlow(FuelDensities(.710f, .536f))
     private var admitSend = true
-    private val control = FuelInjectionControl(firmware, densitySettings) { packet ->
+    private val control = FuelInjectionControl(densitySettings, TestParameterSource({ firmware.value }) { packet, _ ->
         sends += packet
         admitSend
-    }.also { it.start(CoroutineScope(Dispatchers.Unconfined)) }
+    }).also { it.start(CoroutineScope(Dispatchers.Unconfined)) }
 
     private fun packet() = InjctrParPacket(
         flags = 0x80, config = intArrayOf(0x11, 0x11), flowRate = floatArrayOf(300f, 400f),
@@ -168,7 +168,7 @@ class FuelInjectionControlTest {
     }
 
     @Test fun derivedEditsFailClosedUntilDensityReadAndRejectedAdmissionRestoresThePacket() {
-        val waiting = FuelInjectionControl(firmware, MutableStateFlow<FuelDensities?>(null)) { sends += it; true }
+        val waiting = FuelInjectionControl(MutableStateFlow<FuelDensities?>(null), TestParameterSource({ firmware.value }) { it, _ -> sends += it; true })
         val pending = packet()
         waiting.receive(pending)
         val originalConstants = pending.sdIglConst.copyOf()

@@ -13,9 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.LambdaParamPacket
 import javax.inject.Inject
 
@@ -47,14 +44,7 @@ data class LambdaValues(
 
 /** Owns Lambda packet edits, firmware admission, rollback, and immutable parameter writes. */
 @ViewModelScoped
-class LambdaControl internal constructor(
-    private val firmwareInfo: kotlinx.coroutines.flow.StateFlow<FirmwareInfoPacket?>,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        connectionManager.firmwareInfo,
-        parameterSession::sendPacket,
-    )
+class LambdaControl @Inject constructor(private val source: ParameterSource) {
 
     private var packet: LambdaParamPacket? = null
     private val mutableValues = MutableStateFlow<LambdaValues?>(null)
@@ -64,7 +54,7 @@ class LambdaControl internal constructor(
     fun receive(received: LambdaParamPacket) { packet = received; publish() }
 
     fun editStrokesPerStep(value: Int) = edit(value in 0..255) { it.strPerStp = value }
-    fun editMsPerStep(value: Int) = edit(value in 0..2500 && ParameterCapabilities(firmwareInfo.value).lambdaMsEditing(packet?.strPerStp ?: -1)) {
+    fun editMsPerStep(value: Int) = edit(value in 0..2500 && source.currentCapabilities.lambdaMsEditing(packet?.strPerStp ?: -1)) {
         it.msPerStp = (value / 10) * 10
     }
     fun editPositiveStep(value: Float) = edit(value in 0f..45f) { it.stepSizeP = value }
@@ -76,7 +66,7 @@ class LambdaControl internal constructor(
     fun editRpmThreshold(value: Int) = edit(value in 0..30000) { it.rpmThrd = value }
     fun editActivationDelay(value: Int) = edit(value in 0..255) { it.activDelay = value }
     fun editDeadband(value: Float) = edit(value in 0f..5f) { it.deadBand = value }
-    fun editStoichiometricRatio(value: Float) = edit(value in 8f..22f && ParameterCapabilities(firmwareInfo.value).lambdaStoich) { it.gdStoichval = value }
+    fun editStoichiometricRatio(value: Float) = edit(value in 8f..22f && source.currentCapabilities.lambdaStoich) { it.gdStoichval = value }
     fun editColdHeatingTime(value: Int) = edit(value in 0..255) { it.heatingTime0 = value }
     fun editHotHeatingTime(value: Int) = edit(value in 0..255) { it.heatingTime1 = value }
     fun editHeatingTemperature(value: Int) = edit(value in 0..255) { it.temperThrd = value }
@@ -88,20 +78,19 @@ class LambdaControl internal constructor(
     fun setBeforeCranking(enabled: Boolean) = edit { it.heatingBeforeCranking = enabled }
     fun setMixSensors(enabled: Boolean) = edit { it.mixSenorsValue = enabled }
     fun selectSensorType(code: Int) = edit(code == 0 || code == 1) { it.senstype = code }
-    fun setChannelSelected(index: Int, selected: Boolean) = edit(index in 0..7 && ParameterCapabilities(firmwareInfo.value).lambdaChannelSelection) {
+    fun setChannelSelected(index: Int, selected: Boolean) = edit(index in 0..7 && source.currentCapabilities.lambdaChannelSelection) {
         val bit = 1 shl index
         it.lambdaSelectedChanel = if (selected) it.lambdaSelectedChanel or bit else it.lambdaSelectedChanel and bit.inv()
     }
 
     private inline fun edit(valid: Boolean = true, change: (LambdaParamPacket) -> Unit): Boolean {
         val current = packet ?: return false
-        val capabilities = ParameterCapabilities(firmwareInfo.value)
+        val capabilities = source.currentCapabilities
         if (!valid || !capabilities.lambdaBaseEditing) return false
         val before = LambdaFields(current)
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket { override fun pack(): IntArray = bytes.copyOf() })
+            source.write(current)
         } catch (_: IllegalArgumentException) { false }
         if (!admitted) { before.restore(current); return false }
         publish()

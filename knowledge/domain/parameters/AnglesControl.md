@@ -4,7 +4,7 @@ The desktop clears `zero_adv_ang_oct` when enabling ZERO and clears the raw `zer
 
 ## Rejected edits restore the original packet in place
 
-Angles packets may carry unhandled extension bytes and unknown ignition flag bits. Snapshot the packed command before sending and restore all known fields and the full flag byte on admission refusal; replacing the packet would discard its extension bytes.
+Angles packets may carry unhandled extension bytes and unknown ignition flag bits. The ECU session snapshots the command before asynchronous transport. Restore all known fields and the full flag byte on admission refusal; replacing the packet would discard its extension bytes.
 
 ## Incoming numeric values stay raw until their own explicit edit
 

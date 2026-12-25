@@ -23,7 +23,7 @@ class IdlingControlTest {
     @Test
     fun receiveIsPassiveAndPublishedValuesUseExplicitWireSigns() {
         val sent = mutableListOf<IntArray>()
-        val control = IdlingControl({ null }, { sent += it.pack(); true })
+        val control = IdlingControl(TestParameterSource({ null }) { it, _ -> sent += it.pack(); true })
         val received = packet()
         control.receive(received)
 
@@ -36,7 +36,7 @@ class IdlingControlTest {
 
     @Test
     fun receiveMapsAll24RawNumericFieldsAndSevenFlagsByName() {
-        val control = IdlingControl({ null }, { false })
+        val control = IdlingControl(TestParameterSource({ null }) { it, _ -> false })
         control.receive(IdlingParamPacket(
             idlFlags = 0b0111_1111,
             iFac1 = -1.25f, iFac2 = 2.5f, idlregMaxAngle = 20f, idlregMinAngle = -5f,
@@ -67,7 +67,7 @@ class IdlingControlTest {
     @Test
     fun positiveAndNegativePAndICommandsUseFirmwareWireIndexes() {
         val sent = mutableListOf<IntArray>()
-        val control = IdlingControl({ null }, { sent += it.pack(); true })
+        val control = IdlingControl(TestParameterSource({ null }) { it, _ -> sent += it.pack(); true })
         val p = packet()
         control.receive(p)
 
@@ -90,7 +90,7 @@ class IdlingControlTest {
     @Test
     fun all24NamedNumericCommandsAndSevenFlagsPublishTheirOwnFields() {
         val sent = mutableListOf<IntArray>()
-        val control = IdlingControl({ null }, { sent += it.pack(); true })
+        val control = IdlingControl(TestParameterSource({ null }) { it, _ -> sent += it.pack(); true })
         val packet = packet()
         control.receive(packet)
         val edits = listOf<() -> Boolean>(
@@ -145,7 +145,7 @@ class IdlingControlTest {
     fun limitsNonfiniteValuesAndStaleThrottleGateAreRejectedWithoutWrites() {
         var firmware: FirmwareInfoPacket? = null
         val sent = mutableListOf<IntArray>()
-        val control = IdlingControl({ firmware }, { sent += it.pack(); true })
+        val control = IdlingControl(TestParameterSource({ firmware }) { it, _ -> sent += it.pack(); true })
         val p = packet()
         control.receive(p)
 
@@ -164,7 +164,7 @@ class IdlingControlTest {
     fun firmwareGatesAreLiveAndUnknownFirmwareRemainsPermissive() {
         var firmware: FirmwareInfoPacket? = FirmwareInfoPacket(options = 0)
         val sent = mutableListOf<IntArray>()
-        val control = IdlingControl({ firmware }, { sent += it.pack(); true })
+        val control = IdlingControl(TestParameterSource({ firmware }) { it, _ -> sent += it.pack(); true })
         control.receive(packet())
         assertFalse(control.editMapThreshold(30f))
         assertTrue(control.editIFac1(2f))
@@ -177,7 +177,7 @@ class IdlingControlTest {
         firmware = FirmwareInfoPacket(options = 0)
         assertFalse(control.editMapThreshold(31f))
 
-        val unknown = IdlingControl({ null }, { true })
+        val unknown = IdlingControl(TestParameterSource({ null }))
         unknown.receive(packet())
         assertTrue(unknown.editDifferential(1f))
     }
@@ -185,7 +185,7 @@ class IdlingControlTest {
     @Test
     fun refusedCommandRestoresKnownPacketFieldsAndSnapshotDoesNotAliasArrays() {
         val outgoing = mutableListOf<org.secu3.android.models.packets.base.OutputPacket>()
-        val control = IdlingControl({ null }, { outgoing += it; false })
+        val control = IdlingControl(TestParameterSource({ null }) { it, _ -> outgoing += it; false })
         val p = packet()
         val before = p.pack()
         control.receive(p)
@@ -204,7 +204,7 @@ class IdlingControlTest {
     @Test
     fun unrelatedEditsPreserveRawSignedAndUnsignedOutOfBoundsFieldsUnknownFlagsAndTail() {
         val sent = mutableListOf<IntArray>()
-        val control = IdlingControl({ null }, { sent += it.pack(); true })
+        val control = IdlingControl(TestParameterSource({ null }) { it, _ -> sent += it.pack(); true })
         val encoded = packet().also {
             it.idlFlags = 0x80
             it.iFac1 = -127.5f
@@ -235,7 +235,7 @@ class IdlingControlTest {
     @Test
     fun resetReturnsToNullAndNonStepIntegerRpmValuesRemainRawInState() {
         val sent = mutableListOf<IntArray>()
-        val control = IdlingControl({ null }, { sent += it.pack(); true })
+        val control = IdlingControl(TestParameterSource({ null }) { it, _ -> sent += it.pack(); true })
         val p = packet()
         control.receive(p)
         assertTrue(control.editRpmAddOnRun(15))

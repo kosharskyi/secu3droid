@@ -8,7 +8,7 @@ import org.secu3.android.models.packets.out.params.UniOutParamPacket
 class UniversalOutputsControlTest {
     @Test fun namedCommandsEditAllSixOutputsIndependentlyAndSnapshotBytes() {
         val sends = mutableListOf<OutputPacket>()
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { sends += it; true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource { it, _ -> sends += it; true })
         val packet = UniOutParamPacket()
         control.receive(packet)
         for (i in 1..6) {
@@ -44,7 +44,7 @@ class UniversalOutputsControlTest {
     }
 
     @Test fun defaultSelectionReencodesEqualDisplayThresholdsAndUnknownRawWordsSurviveOtherEdits() {
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource())
         val bytes = UniOutParamPacket().apply {
             output1Use = true; output1Condition1 = 13; output1OnThrd1 = 55f; output1OffThrd1 = 50f
             output3Condition1 = 250
@@ -62,7 +62,7 @@ class UniversalOutputsControlTest {
 
     @Test fun rejectedCommandsAndFailedAdmissionRestoreEveryRawFieldAndTail() {
         var admit = false
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { admit }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource { it, _ -> admit })
         val original = UniOutParamPacket().apply { output1Use = true; output3Use = true; output3Condition1 = 5 }
         val payload = original.pack().drop(1).toIntArray().also { raw ->
             raw[1] = 250; raw[2] = 251
@@ -97,7 +97,7 @@ class UniversalOutputsControlTest {
 
     @Test fun finiteThresholdValidationUsesKnownConditionBoundsAndDoesNotSendInvalidValues() {
         var sends = 0
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { sends++; true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource { it, _ -> sends++; true })
         val packet = UniOutParamPacket().apply { output1Use = true; output1Condition1 = 0 }
         control.receive(packet)
         val before = packet.pack()
@@ -111,7 +111,7 @@ class UniversalOutputsControlTest {
 
     @Test fun addI2ThresholdAcceptsFiveVoltsAndRejectsValuesAboveFirmwareRangeForAllOutputsAndSlots() {
         var sends = 0
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { sends++; true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource { it, _ -> sends++; true })
         val packet = UniOutParamPacket().apply {
             output1Use = true; output1LogicFunc = 0; output1Condition1 = 16; output1Condition2 = 16
             output2Use = true; output2LogicFunc = 0; output2Condition1 = 16; output2Condition2 = 16
@@ -142,7 +142,7 @@ class UniversalOutputsControlTest {
     }
 
     @Test fun pairRequiresBothOutputsAndSlotTwoRequiresNonNoneLogic() {
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource())
         val p = UniOutParamPacket().apply { output1Use = true; output1LogicFunc = 15; output2Use = true }
         control.receive(p)
         assertTrue(control.selectPairFunction(1))
@@ -158,7 +158,7 @@ class UniversalOutputsControlTest {
 
     @Test fun resetIsPassiveAndStaleThresholdEditorCannotWriteAfterConditionChange() {
         val sends = mutableListOf<OutputPacket>()
-        val control = UniversalOutputsControl(UniversalOutputConditions()) { sends += it; true }
+        val control = UniversalOutputsControl(UniversalOutputConditions(), TestParameterSource { it, _ -> sends += it; true })
         control.receive(UniOutParamPacket().apply { output1Use = true })
         assertTrue(control.selectCondition(1, 1, 14))
         val count = sends.size

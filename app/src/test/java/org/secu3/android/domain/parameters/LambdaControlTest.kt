@@ -12,7 +12,7 @@ import org.secu3.android.models.packets.out.params.LambdaParamPacket
 
 class LambdaControlTest {
     private fun control(firmware: MutableStateFlow<FirmwareInfoPacket?> = MutableStateFlow(FirmwareInfoPacket(options = 1 shl 28)), admit: (OutputPacket) -> Boolean = { true }) =
-        LambdaControl(firmware, admit)
+        LambdaControl(TestParameterSource({ firmware.value }) { packet, _ -> admit(packet) })
 
     @Test fun receiveAndResetArePassiveAndPublishEveryNamedField() {
         var sends = 0

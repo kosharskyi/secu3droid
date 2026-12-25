@@ -81,6 +81,7 @@ fun ChokeScreen(
     onManualStep: (Int) -> Unit, onManualFlush: () -> Unit, onManualRelease: () -> Unit, onManualCancel: () -> Unit,
     onTest: () -> Unit, isActive: Boolean = true,
     capabilities: ParameterCapabilities = ParameterCapabilities.All,
+    ecuActions: Boolean = true,
 ) {
     val pageScrollState = rememberScrollState()
     if (values == null) {
@@ -96,18 +97,18 @@ fun ChokeScreen(
                 ManualPositionButton(
                     testTag = "choke_manual_dec", direction = -1,
                     label = stringResource(R.string.choke_manual_decrease), icon = "‹", leading = true,
-                    enabled = isActive && capabilities.choke, onStep = onManualStep, onFlush = onManualFlush,
+                    enabled = ecuActions && isActive && capabilities.choke, onStep = onManualStep, onFlush = onManualFlush,
                     onRelease = onManualRelease, onCancel = onManualCancel,
                 )
                 ManualPositionButton(
                     testTag = "choke_manual_inc", direction = 1,
                     label = stringResource(R.string.choke_manual_increase), icon = "›", leading = false,
-                    enabled = isActive && capabilities.choke, onStep = onManualStep, onFlush = onManualFlush,
+                    enabled = ecuActions && isActive && capabilities.choke, onStep = onManualStep, onFlush = onManualFlush,
                     onRelease = onManualRelease, onCancel = onManualCancel,
                 )
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = onTest, enabled = capabilities.choke, modifier = Modifier.testTag("choke_test"), colors = ButtonDefaults.buttonColors(
+            Button(onClick = onTest, enabled = ecuActions && capabilities.choke, modifier = Modifier.testTag("choke_test"), colors = ButtonDefaults.buttonColors(
                 containerColor = if (values.testing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )) {
                 Text(if (values.testing) stringResource(R.string.choke_test_active) else stringResource(R.string.test))

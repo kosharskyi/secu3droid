@@ -4,7 +4,7 @@ The desktop editor permits writing valid keys while the immobilizer is disabled.
 
 ## Credential snapshots are write-only and admission controls buffer clearing
 
-`SecurityParamPacket.credentialsSnapshot()` temporarily mutates the received packet and redacts the credentials in `finally`. The ViewModel retains name and password text when validation fails or `ParameterSession` refuses admission, and clears it only when admission succeeds.
+`SecurityParamPacket.credentialsSnapshot()` temporarily mutates the received packet and redacts the credentials in `finally`. The ViewModel retains name and password text when validation fails or the source refuses admission, and clears it only when admission succeeds.
 
 ## Restore Security fields in place after refused sends
 

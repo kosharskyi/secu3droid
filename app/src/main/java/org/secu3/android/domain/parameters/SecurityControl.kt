@@ -13,7 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.models.packets.base.OutputPacket
 import org.secu3.android.models.packets.out.params.SecurityParamPacket
 import javax.inject.Inject
 
@@ -31,11 +30,7 @@ enum class SecurityCredentialsResult { INVALID, NOT_ADMITTED, ADMITTED }
 
 /** Owns the received Security packet and admission of its ECU commands. */
 @ViewModelScoped
-class SecurityControl internal constructor(
-    private val sendPacket: (OutputPacket, ParameterWrite) -> Boolean,
-) {
-    @Inject
-    constructor(parameterSession: ParameterSession) : this(parameterSession::sendPacket)
+class SecurityControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<SecurityValues?>(null)
     val values: StateFlow<SecurityValues?> = mutableValues.asStateFlow()
@@ -72,6 +67,7 @@ class SecurityControl internal constructor(
     }
 
     fun applyCredentials(name: String, password: String): SecurityCredentialsResult {
+        val ecu = source.ecu ?: return SecurityCredentialsResult.NOT_ADMITTED
         val current = packet ?: return SecurityCredentialsResult.NOT_ADMITTED
         if (!current.useBt) return SecurityCredentialsResult.NOT_ADMITTED
         if (name.isEmpty() || password.length !in 4..8 || !password.all { it in '0'..'9' }) {
@@ -82,7 +78,7 @@ class SecurityControl internal constructor(
         } catch (_: IllegalArgumentException) {
             return SecurityCredentialsResult.INVALID
         }
-        return if (sendPacket(snapshot, ParameterWrite.Operational)) SecurityCredentialsResult.ADMITTED else SecurityCredentialsResult.NOT_ADMITTED
+        return if (ecu.sendCommand(snapshot)) SecurityCredentialsResult.ADMITTED else SecurityCredentialsResult.NOT_ADMITTED
     }
 
     private fun edit(kind: ParameterWrite = ParameterWrite.Configuration, change: (SecurityParamPacket) -> Unit): Boolean {
@@ -90,7 +86,7 @@ class SecurityControl internal constructor(
         val before = PacketFields(current)
         val admitted = try {
             change(current)
-            sendPacket(current.packedSnapshot(), kind)
+            source.write(current, kind)
         } catch (_: IllegalArgumentException) {
             false
         }

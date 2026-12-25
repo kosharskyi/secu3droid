@@ -13,7 +13,7 @@ import org.secu3.android.models.packets.out.params.LtftParamPacket
 class LtftControlTest {
     @Test fun receiveIsPassiveAndAllFourModesAndOffModeEditsAreAccepted() {
         val sent = mutableListOf<IntArray>()
-        val control = LtftControl({ null }, { packet -> sent += packet.pack(); true })
+        val control = LtftControl(TestParameterSource({ null }) { packet, _ -> sent += packet.pack(); true })
         val packet = LtftParamPacket(mode = 99, learnClt = -12.25f, min = -25f, max = -1f)
         control.receive(packet)
         assertEquals(99, control.values.value?.mode)
@@ -33,7 +33,7 @@ class LtftControlTest {
             learnGrad = .25f, learnGpa = 100f, learnGpd = 12f, min = -10f, max = 15f,
             learnRpm0 = 800, learnRpm1 = 5000, learnLoad0 = 20f, learnLoad1 = 300f,
             deadBand0 = 1.2f, deadBand1 = 3.4f)
-        val control = LtftControl({ null }, { true })
+        val control = LtftControl(TestParameterSource({ null }))
         control.receive(packet)
         val cases = listOf<() -> Boolean>(
             { control.editLowerClt(100.25f) }, { control.editUpperClt(10.75f) },
@@ -61,7 +61,7 @@ class LtftControlTest {
 
     @Test fun rejectsInvalidExplicitInputsAndUnknownModeCodes() {
         val sent = mutableListOf<OutputPacket>()
-        val control = LtftControl({ null }, { sent += it; true })
+        val control = LtftControl(TestParameterSource({ null }) { it, _ -> sent += it; true })
         control.receive(LtftParamPacket())
         assertFalse(control.editLowerClt(Float.NaN))
         assertFalse(control.editLearningGradient(1f))
@@ -76,7 +76,7 @@ class LtftControlTest {
     @Test fun admissionUsesCurrentFiCapabilityAndNullFirmwareRemainsPermissive() {
         var firmware: FirmwareInfoPacket? = FirmwareInfoPacket(options = 1 shl 28)
         var sends = 0
-        val control = LtftControl({ firmware }, { sends++; false })
+        val control = LtftControl(TestParameterSource({ firmware }) { it, _ -> sends++; false })
         val packet = LtftParamPacket()
         control.receive(packet)
         assertFalse(control.editLowerClt(20f)) // sender refusal rolls back
@@ -92,7 +92,7 @@ class LtftControlTest {
     }
 
     @Test fun refusedCommandRestoresEveryFieldAndPublishedState() {
-        val control = LtftControl({ null }, { false })
+        val control = LtftControl(TestParameterSource({ null }) { it, _ -> false })
         val packet = LtftParamPacket(mode = 88, learnClt = -2.5f, learnCltUp = 999f, learnIatUp = 1.125f,
             learnGrad = .777f, learnGpa = 600f, learnGpd = -4f, min = -25f, max = 99f,
             learnRpm0 = 65535, learnRpm1 = 12, learnLoad0 = -2f, learnLoad1 = 600f,
@@ -108,7 +108,7 @@ class LtftControlTest {
     @Test fun packedCommandsAreImmutableAndKeepUnknownTail() {
         val outputs = mutableListOf<OutputPacket>()
         var reject = false
-        val control = LtftControl({ null }, { output ->
+        val control = LtftControl(TestParameterSource({ null }) { output, _ ->
             val snapshot = output.pack()
             outputs += output
             snapshot[0] = 0
@@ -136,7 +136,7 @@ class LtftControlTest {
         packed[13] = 0x80 // signed lower-limit byte -128 -> -25 percent under the current codec.
         packed[14] = 0xFF // existing Android top-limit decoding remains unsigned.
         val packet = LtftParamPacket().parse(intArrayOf('@'.code) + packed + intArrayOf(0xCA, 0xFE)) as LtftParamPacket
-        val control = LtftControl({ null }, { true })
+        val control = LtftControl(TestParameterSource({ null }))
         control.receive(packet)
         assertEquals(-25f, control.values.value?.bottomLimit)
         assertEquals(255f * (100f / 512f), control.values.value?.topLimit!!, .0001f)
@@ -150,7 +150,7 @@ class LtftControlTest {
     }
 
     @Test fun resetDropsPacketAndValues() {
-        val control = LtftControl({ null }, { true })
+        val control = LtftControl(TestParameterSource({ null }))
         control.receive(LtftParamPacket())
         control.reset()
         assertNull(control.values.value)

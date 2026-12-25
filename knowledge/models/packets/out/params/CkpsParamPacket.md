@@ -4,4 +4,4 @@ Both Hall angle words are signed 16-bit values divided by 32. Preserve negative 
 
 ## Mutable CKPS commands are snapshotted before asynchronous send
 
-`snapshot()` captures the packed bytes and returns a fresh copy from `pack()`. Keep this separate from normal packet packing so the connection queue never observes later edits to the control's mutable receive packet.
+`ParameterSession.write` captures the packed bytes and returns a fresh copy from `pack()`. Keep this separate from normal packet packing so the connection queue never observes later edits to the control's mutable receive packet.

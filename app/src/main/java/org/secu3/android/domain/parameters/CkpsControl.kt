@@ -13,9 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.CkpsParamPacket
 import javax.inject.Inject
 import kotlin.math.ceil
@@ -37,17 +34,9 @@ data class CkpsValues(
     val teethBeforeTdcOptions: List<Int>,
 )
 
-/** Owns CKPS packet edits, firmware admission, geometry, and immutable commands. */
+/** Owns CKPS edits, firmware checks and wheel geometry. */
 @ViewModelScoped
-class CkpsControl internal constructor(
-    private val firmwareInfo: StateFlow<FirmwareInfoPacket?>,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        connectionManager.firmwareInfo,
-        parameterSession::sendPacket,
-    )
+class CkpsControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<CkpsValues?>(null)
     val values: StateFlow<CkpsValues?> = mutableValues.asStateFlow()
@@ -64,7 +53,7 @@ class CkpsControl internal constructor(
     }
 
     fun editWheel(value: Float): Boolean {
-        if (!value.isFinite() || value % 1f != 0f || value !in WHEEL_MIN..WHEEL_MAX || !ParameterCapabilities(firmwareInfo.value).ckps) return false
+        if (!value.isFinite() || value % 1f != 0f || value !in WHEEL_MIN..WHEEL_MAX || !source.currentCapabilities.ckps) return false
         val current = packet ?: return false
         current.ckpsCogsNum = value.toInt()
         return sendOrdinary(current)
@@ -73,28 +62,28 @@ class CkpsControl internal constructor(
     fun editMissingTeeth(value: Float): Boolean {
         if (!value.isFinite() || value % 1f != 0f || value !in MISSING_MIN..MISSING_MAX) return false
         val current = packet ?: return false
-        if (!ParameterCapabilities(firmwareInfo.value).ckps) return false
+        if (!source.currentCapabilities.ckps) return false
         current.ckpsMissNum = value.toInt()
         if (current.ckpsMissNum > 0) current.mttf = MTTF_BY_MISSING_TEETH[current.ckpsMissNum]
         return sendOrdinary(current)
     }
 
     fun editIgnitionPulseCount(value: Float): Boolean {
-        if (!value.isFinite() || value % 1f != 0f || value !in PULSE_MIN..PULSE_MAX || !ParameterCapabilities(firmwareInfo.value).ignitionCogs) return false
+        if (!value.isFinite() || value % 1f != 0f || value !in PULSE_MIN..PULSE_MAX || !source.currentCapabilities.ignitionCogs) return false
         val current = packet ?: return false
         current.ckpsIgnitCogs = value.toInt()
         return sendOrdinary(current)
     }
 
     fun editHallWindowWidth(value: Float): Boolean {
-        if (!value.isFinite() || !ParameterCapabilities(firmwareInfo.value).hallWindow) return false
+        if (!value.isFinite() || !source.currentCapabilities.hallWindow) return false
         val current = packet ?: return false
         current.hallWndWidth = value
         return sendOrdinary(current)
     }
 
     fun editHallDegreesBeforeTdc(value: Float): Boolean {
-        if (!value.isFinite() || !ParameterCapabilities(firmwareInfo.value).hallWindow) return false
+        if (!value.isFinite() || !source.currentCapabilities.hallWindow) return false
         val current = packet ?: return false
         current.hallDegreesBtdc = value
         return sendOrdinary(current)
@@ -103,7 +92,7 @@ class CkpsControl internal constructor(
     fun editMttf(value: Float): Boolean {
         if (!value.isFinite()) return false
         val current = packet ?: return false
-        if (!ParameterCapabilities(firmwareInfo.value).mttfEnabled(current.ckpsMissNum.toFloat())) return false
+        if (!source.currentCapabilities.mttfEnabled(current.ckpsMissNum.toFloat())) return false
         current.mttf = value
         return sendOrdinary(current)
     }
@@ -112,31 +101,31 @@ class CkpsControl internal constructor(
     fun setReferenceEdge(value: Boolean) = edit { it.refsEdge = value }
 
     fun setRisingSpark(value: Boolean): Boolean {
-        if (!ParameterCapabilities(firmwareInfo.value).risingSpark) return false
+        if (!source.currentCapabilities.risingSpark) return false
         return edit { it.risingSpark = value }
     }
 
     fun setMergeOutputs(value: Boolean): Boolean {
-        if (!ParameterCapabilities(firmwareInfo.value).inputsMerging) return false
+        if (!source.currentCapabilities.inputsMerging) return false
         return edit { it.mergeOuts = value }
     }
 
     fun setCamReference(value: Boolean): Boolean {
         val current = packet ?: return false
-        if (!ParameterCapabilities(firmwareInfo.value).camReferenceEnabled(current.ckpsMissNum.toFloat())) return false
+        if (!source.currentCapabilities.camReferenceEnabled(current.ckpsMissNum.toFloat())) return false
         return edit { it.useCamRef = value }
     }
 
     fun selectTeethBeforeTdc(value: Int): Boolean {
         val current = packet ?: return false
-        if (!ParameterCapabilities(firmwareInfo.value).cogsBtdc || value !in teethOptions(current.ckpsCogsNum, current.ckpsEngineCyl)) return false
+        if (!source.currentCapabilities.cogsBtdc || value !in teethOptions(current.ckpsCogsNum, current.ckpsEngineCyl)) return false
         current.ckpsCogsBtdc = value
         return sendOrdinary(current)
     }
 
     fun selectCylinders(value: Int): Boolean {
         val current = packet ?: return false
-        val capabilities = ParameterCapabilities(firmwareInfo.value)
+        val capabilities = source.currentCapabilities
         if (value !in capabilities.ckpsCylinderOptions(current.mergeOuts)) return false
         current.ckpsEngineCyl = value
         return sendOrdinary(current)
@@ -150,7 +139,7 @@ class CkpsControl internal constructor(
 
     private fun sendOrdinary(current: CkpsParamPacket): Boolean {
         publishValues()
-        return sendPacket(current.snapshot())
+        return source.write(current)
     }
 
     private fun publishValues() {

@@ -19,7 +19,7 @@ class SecurityControlTest {
 
     @Test fun receivesAndResetsPassivelyAndDoesNotSendBeforeReceive() {
         val sent = mutableListOf<OutputPacket>()
-        val control = SecurityControl { packet, _ -> sent += packet; true }
+        val control = SecurityControl(TestParameterSource { packet, _ -> sent += packet; true })
         assertFalse(control.changeBluetooth(true))
         control.receive(packet())
         assertTrue(sent.isEmpty())
@@ -35,7 +35,7 @@ class SecurityControlTest {
         val source = SecurityParamPacket().parse(
             intArrayOf('@'.code, '#'.code, 0, 0, 0xA0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0xFE, 0x77),
         ) as SecurityParamPacket
-        val control = SecurityControl { packet, _ -> sent += packet; true }
+        val control = SecurityControl(TestParameterSource { packet, _ -> sent += packet; true })
         control.receive(source)
 
         assertTrue(control.changeKey(0, "112233445566"))
@@ -53,7 +53,7 @@ class SecurityControlTest {
 
     @Test fun flagsPreserveUnknownBitsAndBluetoothToggleSetsBaudBitOnDisable() {
         val sent = mutableListOf<OutputPacket>()
-        val control = SecurityControl { packet, _ -> sent += packet; true }
+        val control = SecurityControl(TestParameterSource { packet, _ -> sent += packet; true })
         val source = packet(flags = 0xA1)
         control.receive(source)
         assertTrue(control.changeBluetooth(false))
@@ -66,7 +66,7 @@ class SecurityControlTest {
         val sent = mutableListOf<OutputPacket>()
         val source = packet()
         val kinds = mutableListOf<ParameterWrite>()
-        val control = SecurityControl { packet, kind -> kinds += kind; sent += packet; true }
+        val control = SecurityControl(TestParameterSource { packet, kind -> kinds += kind; sent += packet; true })
         control.receive(source)
 
         assertEquals(SecurityCredentialsResult.NOT_ADMITTED, control.applyCredentials("ECU", "1234"))
@@ -87,7 +87,7 @@ class SecurityControlTest {
     @Test fun rejectedCommandsRollbackReceivedPacketAndDoNotChangePublishedValues() {
         val source = packet(flags = 0xA0)
         val before = source.pack()
-        val control = SecurityControl { _, _ -> false }
+        val control = SecurityControl(TestParameterSource { _, _ -> false })
         control.receive(source)
         assertFalse(control.changeType(2))
         assertFalse(control.changeKey(0, "112233445566"))
@@ -97,7 +97,7 @@ class SecurityControlTest {
     }
 
     @Test fun parserRequiresCompleteHexKeyAndReversesBytes() {
-        val control = SecurityControl { _, _ -> true }
+        val control = SecurityControl(TestParameterSource { _, _ -> true })
         assertEquals(true, control.isValidKey("112233445566"))
         assertFalse(control.isValidKey("11223344556"))
         assertFalse(control.isValidKey("11223344556G"))

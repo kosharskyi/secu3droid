@@ -13,9 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.AccelerationParamPacket
 import javax.inject.Inject
 
@@ -43,15 +40,7 @@ data class AccelerationValues(
 
 /** Owns Acceleration packet edits while preserving all received fields until explicitly changed. */
 @ViewModelScoped
-class AccelerationControl internal constructor(
-    private val firmwareInfo: StateFlow<FirmwareInfoPacket?>,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        connectionManager.firmwareInfo,
-        parameterSession::sendPacket,
-    )
+class AccelerationControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<AccelerationValues?>(null)
     val values: StateFlow<AccelerationValues?> = mutableValues.asStateFlow()
@@ -70,32 +59,29 @@ class AccelerationControl internal constructor(
     fun editTpsThreshold(value: Int) = edit(value in BYTE_MIN..BYTE_MAX) { it.injAeTpsdotThrd = value }
     fun editColdMultiplier(value: Int) = edit(value in COLD_MIN..COLD_MAX) { it.injAeColdaccMult = value.toFloat() }
     fun editDecayTime(value: Int) = edit(value in BYTE_MIN..BYTE_MAX) { it.injAeDecayTime = value }
-    fun editAeTime(value: Int) = edit(value in BYTE_MIN..BYTE_MAX && ParameterCapabilities(firmwareInfo.value).accelerationTimeEnabled(packet?.injAeType ?: -1)) { it.injAeTime = value }
+    fun editAeTime(value: Int) = edit(value in BYTE_MIN..BYTE_MAX && source.currentCapabilities.accelerationTimeEnabled(packet?.injAeType ?: -1)) { it.injAeTime = value }
     fun editMapdotThreshold(value: Int) = edit(value in BYTE_MIN..BYTE_MAX) { it.injAeMapdotThrd = value }
-    fun editXtauStart(value: Int) = edit(value in XTAU_MIN..XTAU_MAX && ParameterCapabilities(firmwareInfo.value).fuelInjection && (packet?.wallwetModel ?: 0) > 0) { it.injXtauSThrd = value.toFloat() }
-    fun editXtauFinish(value: Int) = edit(value in XTAU_MIN..XTAU_MAX && ParameterCapabilities(firmwareInfo.value).fuelInjection && (packet?.wallwetModel ?: 0) > 0) { it.injXtauFThrd = value.toFloat() }
+    fun editXtauStart(value: Int) = edit(value in XTAU_MIN..XTAU_MAX && source.currentCapabilities.fuelInjection && (packet?.wallwetModel ?: 0) > 0) { it.injXtauSThrd = value.toFloat() }
+    fun editXtauFinish(value: Int) = edit(value in XTAU_MIN..XTAU_MAX && source.currentCapabilities.fuelInjection && (packet?.wallwetModel ?: 0) > 0) { it.injXtauFThrd = value.toFloat() }
     fun setBalance(value: Float) = edit(value.isFinite() && value in 0f..100f) { it.injAeBallance = value }
 
     fun selectAeType(code: Int) = edit(code in 0..1) { it.injAeType = code }
 
     fun selectWallwetModel(code: Int): Boolean = edit(
-        valid = code in 0..3 && ParameterCapabilities(firmwareInfo.value).fuelInjection,
+        valid = code in 0..3 && source.currentCapabilities.fuelInjection,
     ) { it.wallwetModel = code }
 
     private inline fun edit(
         valid: Boolean,
         change: (AccelerationParamPacket) -> Unit,
     ): Boolean {
-        val capabilities = ParameterCapabilities(firmwareInfo.value)
+        val capabilities = source.currentCapabilities
         if (!valid || !capabilities.fuelOrGasDose) return false
         val current = packet ?: return false
         val before = AccelerationFields(current)
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket {
-                override fun pack(): IntArray = bytes.copyOf()
-            })
+            source.write(current)
         } catch (_: IllegalArgumentException) {
             false
         }

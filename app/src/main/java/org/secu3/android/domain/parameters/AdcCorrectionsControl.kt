@@ -13,9 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.AdcCorrectionsParamPacket
 import javax.inject.Inject
 
@@ -55,14 +52,7 @@ data class AdcCorrectionsValues(
 
 /** Owns ADC correction edits, firmware gates, and transactional raw-word-safe sends. */
 @ViewModelScoped
-class AdcCorrectionsControl internal constructor(
-    private val firmwareInfo: StateFlow<FirmwareInfoPacket?>,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        connectionManager.firmwareInfo, parameterSession::sendPacket,
-    )
+class AdcCorrectionsControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<AdcCorrectionsValues?>(null)
     val values: StateFlow<AdcCorrectionsValues?> = mutableValues.asStateFlow()
@@ -115,7 +105,7 @@ class AdcCorrectionsControl internal constructor(
         crossinline change: (AdcCorrectionsParamPacket) -> Unit,
     ): Boolean {
         if (!value.isFinite() || (if (factor) value !in 0f..3.999f else value !in -2f..1.999f)) return false
-        if (!ParameterCapabilities(firmwareInfo.value).adcChannelEnabled(channel)) return false
+        if (!source.currentCapabilities.adcChannelEnabled(channel)) return false
         val current = packet ?: return false
         return editPacket(current) {
             it.markChannelEdited(channel)
@@ -130,10 +120,7 @@ class AdcCorrectionsControl internal constructor(
         val checkpoint = current.checkpoint()
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket {
-                override fun pack(): IntArray = bytes.copyOf()
-            })
+            source.write(current)
         } catch (_: RuntimeException) {
             false
         }

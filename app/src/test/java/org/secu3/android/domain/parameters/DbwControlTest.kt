@@ -22,7 +22,7 @@ class DbwControlTest {
     fun receiveIsPassiveEveryNamedEditMapsToItsFieldAndKeepsHomePosition() {
         val writes = mutableListOf<IntArray>()
         val snapshots = mutableListOf<OutputPacket>()
-        val control = DbwControl({ true }, { packet -> snapshots += packet; writes += packet.pack(); true })
+        val control = DbwControl(TestParameterSource(isDbwSupported = { true }) { packet, _ -> snapshots += packet; writes += packet.pack(); true })
         val packet = DbwParamPacket(.1f, .2f, .3f, 40f, 50f, .12f, 6f, 7f, 8f, 9f, 43.21f)
 
         control.receive(packet)
@@ -77,7 +77,7 @@ class DbwControlTest {
     @Test
     fun fixedPointEncodingMatchesDesktopAndOmitsReadOnlyHomePosition() {
         val writes = mutableListOf<IntArray>()
-        val control = DbwControl({ true }, { packet -> writes += packet.pack(); true })
+        val control = DbwControl(TestParameterSource(isDbwSupported = { true }) { packet, _ -> writes += packet.pack(); true })
         control.receive(DbwParamPacket(.125f, .25f, .5f, 45.5f, 50f, .12f, 6.25f, 7.5f, 8f, 9.5f, 77f))
         assertTrue(control.editEtcP(.125f))
         assertArrayEquals(
@@ -98,7 +98,7 @@ class DbwControlTest {
         assertEquals(47.5f, received.homePosition_edited, 0f)
 
         var sent: OutputPacket? = null
-        val control = DbwControl({ true }, { sent = it; true })
+        val control = DbwControl(TestParameterSource(isDbwSupported = { true }) { it, _ -> sent = it; true })
         control.receive(received)
         assertTrue(control.editEtcI(.375f))
         val repacked = requireNotNull(sent).pack()
@@ -113,7 +113,7 @@ class DbwControlTest {
         var accept = true
         val writes = mutableListOf<IntArray>()
         val packet = DbwParamPacket(1f, homePosition_edited = 12.5f)
-        val control = DbwControl({ dbwSupported }, { output -> writes += output.pack(); accept })
+        val control = DbwControl(TestParameterSource(isDbwSupported = { dbwSupported }) { output, _ -> writes += output.pack(); accept })
         control.receive(packet)
         val initial = control.values.value
 
@@ -150,7 +150,7 @@ class DbwControlTest {
     @Test
     fun everyEditorRejectsNonFiniteAndOutOfRangeValues() {
         var sends = 0
-        val control = DbwControl({ true }, { sends++; true })
+        val control = DbwControl(TestParameterSource(isDbwSupported = { true }) { it, _ -> sends++; true })
         control.receive(DbwParamPacket())
         val edits = listOf(
             Triple(control::editEtcP, 0f, 5f),
@@ -178,7 +178,7 @@ class DbwControlTest {
     @Test
     fun unrelatedEditKeepsReceivedValuesOutsideEditorBounds() {
         var sent: OutputPacket? = null
-        val control = DbwControl({ true }, { sent = it; true })
+        val control = DbwControl(TestParameterSource(isDbwSupported = { true }) { it, _ -> sent = it; true })
         control.receive(DbwParamPacket(etc_p = 6.25f, pid_period = .3f))
 
         assertTrue(control.editEtcI(1f))

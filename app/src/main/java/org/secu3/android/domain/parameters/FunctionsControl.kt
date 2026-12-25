@@ -20,10 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.models.FnName
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.FunSetParamPacket
 import javax.inject.Inject
 import kotlin.math.abs
@@ -50,7 +47,7 @@ data class PressureCurveInput(
 
 data class PressureCurvePreview(val offsetVolts: Float, val gradientKpaPerVolt: Float)
 
-internal enum class PositionSensor { TPS, APPS1 }
+enum class PositionSensor { TPS, APPS1 }
 
 internal sealed interface PositionLearningState {
     val sensor: PositionSensor
@@ -141,21 +138,7 @@ data class FunctionsValues(
 
 /** Owns live Functions commands while retaining read-only packet fields and unknown bytes. */
 @ViewModelScoped
-class FunctionsControl internal constructor(
-    private val firmware: () -> FirmwareInfoPacket?,
-    private val isFunctionsPageActive: () -> Boolean = { false },
-    private val readPositionVoltage: suspend (PositionSensor) -> Float? = { null },
-    private val isDbwSupported: () -> Boolean = { false },
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        firmware = { connectionManager.fwInfo },
-        isFunctionsPageActive = parameterSession::isFunctionsPageActive,
-        readPositionVoltage = parameterSession::readPositionVoltage,
-        isDbwSupported = parameterSession::isDbwSupported,
-        sendPacket = parameterSession::sendPacket,
-    )
+class FunctionsControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<FunctionsValues?>(null)
     val values: StateFlow<FunctionsValues?> = mutableValues.asStateFlow()
@@ -179,10 +162,10 @@ class FunctionsControl internal constructor(
     }
 
     fun editLoadLower(value: Float) = editFloat(value, .25f, 105f,
-        { ParameterCapabilities(firmware()).functionsLowerLoadEnabled(it.useLoadGrid) }) { it.loadLower = value }
+        { source.currentCapabilities.functionsLowerLoadEnabled(it.useLoadGrid) }) { it.loadLower = value }
 
     fun editLoadUpper(value: Float) = editFloat(value, .25f, 500f,
-        { ParameterCapabilities(firmware()).functionsUpperLoadEnabled(it.useLoadGrid, it.loadSrcCfg) }) { it.loadUpper = value }
+        { source.currentCapabilities.functionsUpperLoadEnabled(it.useLoadGrid, it.loadSrcCfg) }) { it.loadUpper = value }
 
     fun editMapCurveOffset(value: Float) = editFloat(value, -5f, 5f) { it.mapCurveOffset = value }
     fun editMapCurveGradient(value: Float) = editFloat(value, -150f, 150f) { it.mapCurveGradient = value }
@@ -190,12 +173,12 @@ class FunctionsControl internal constructor(
     fun editTpsCurveGradient(value: Float) = editFloat(value, -100f, 100f) { it.tpsCurveGradient = value }
     fun editMap2CurveOffset(value: Float) = editFloat(value, -5f, 5f) { it.map2CurveOffset = value }
     fun editMap2CurveGradient(value: Float) = editFloat(value, -150f, 150f) { it.map2CurveGradient = value }
-    fun editGpsCurveOffset(value: Float) = editFloat(value, -5f, 5f, { ParameterCapabilities(firmware()).nonSecu3T }) { it.gpsCurveOffset = value }
-    fun editGpsCurveGradient(value: Float) = editFloat(value, -150f, 150f, { ParameterCapabilities(firmware()).nonSecu3T }) { it.gpsCurveGradient = value }
-    fun editFpsCurveOffset(value: Float) = editFloat(value, -5f, 5f, { ParameterCapabilities(firmware()).nonSecu3T }) { it.fpsCurveOffset = value }
-    fun editFpsCurveGradient(value: Float) = editFloat(value, -500f, 500f, { ParameterCapabilities(firmware()).nonSecu3T }) { it.fpsCurveGradient = value }
-    fun editApps1CurveOffset(value: Float) = editFloat(value, -5f, 5f, { isDbwSupported() }) { it.apps1CurveOffset = value }
-    fun editApps1CurveGradient(value: Float) = editFloat(value, -500f, 500f, { isDbwSupported() }) { it.apps1CurveGradient = value }
+    fun editGpsCurveOffset(value: Float) = editFloat(value, -5f, 5f, { source.currentCapabilities.nonSecu3T }) { it.gpsCurveOffset = value }
+    fun editGpsCurveGradient(value: Float) = editFloat(value, -150f, 150f, { source.currentCapabilities.nonSecu3T }) { it.gpsCurveGradient = value }
+    fun editFpsCurveOffset(value: Float) = editFloat(value, -5f, 5f, { source.currentCapabilities.nonSecu3T }) { it.fpsCurveOffset = value }
+    fun editFpsCurveGradient(value: Float) = editFloat(value, -500f, 500f, { source.currentCapabilities.nonSecu3T }) { it.fpsCurveGradient = value }
+    fun editApps1CurveOffset(value: Float) = editFloat(value, -5f, 5f, { source.isDbwSupported() }) { it.apps1CurveOffset = value }
+    fun editApps1CurveGradient(value: Float) = editFloat(value, -500f, 500f, { source.isDbwSupported() }) { it.apps1CurveGradient = value }
 
     internal fun startPositionLearning(sensor: PositionSensor) {
         if (packet == null || !canLearnPosition(sensor)) return
@@ -213,7 +196,7 @@ class FunctionsControl internal constructor(
         positionCaptureJob = scope.launch {
             delay(POSITION_SETTLE_MILLIS)
             val voltage = try {
-                if (canLearnPosition(step.sensor)) readPositionVoltage(step.sensor) else null
+                if (canLearnPosition(step.sensor)) source.ecu?.readPositionVoltage(step.sensor) else null
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -239,7 +222,7 @@ class FunctionsControl internal constructor(
     }
 
     internal fun discardUnavailableApps1Learning() {
-        if (positionLearning.value?.sensor == PositionSensor.APPS1 && !isDbwSupported()) cancelPositionLearning()
+        if (positionLearning.value?.sensor == PositionSensor.APPS1 && !source.isDbwSupported()) cancelPositionLearning()
     }
 
     internal fun applyPositionLearning(): Boolean {
@@ -264,7 +247,7 @@ class FunctionsControl internal constructor(
     }
 
     private fun canLearnPosition(sensor: PositionSensor): Boolean =
-        isFunctionsPageActive() && (sensor == PositionSensor.TPS || isDbwSupported())
+        source.ecu?.isFunctionsPageActive() == true && (sensor == PositionSensor.TPS || source.isDbwSupported())
 
     private fun FunSetParamPacket.canEncodePositionCurve(sensor: PositionSensor, offset: Float, gradient: Float): Boolean =
         when (sensor) {
@@ -350,7 +333,7 @@ class FunctionsControl internal constructor(
     }
 
     private fun pressureSensorSupported(sensor: PressureSensor): Boolean = when (sensor) {
-        PressureSensor.GPS, PressureSensor.FPS -> ParameterCapabilities(firmware()).nonSecu3T
+        PressureSensor.GPS, PressureSensor.FPS -> source.currentCapabilities.nonSecu3T
         else -> true
     }
 
@@ -383,18 +366,18 @@ class FunctionsControl internal constructor(
     fun selectMapsForPetrol(code: Int) = edit({ isOutputCode(code) }) { it.mapselUniPetrol = code }
     fun selectMapsForGas(code: Int) = edit({ isOutputCode(code) }) { it.mapselUniGas = code }
     fun selectBarometricCorrection(code: Int) = edit({ code in 0..3 }) { it.barocorrType = code }
-    fun selectVe2Function(code: Int) = edit({ code in 0..2 && ParameterCapabilities(firmware()).fuelInjection }) { it.ve2MapFunc = code }
+    fun selectVe2Function(code: Int) = edit({ code in 0..2 && source.currentCapabilities.fuelInjection }) { it.ve2MapFunc = code }
     fun selectGasVoltageInput(code: Int) = edit({ isOutputCode(code) }) { it.gasVUni = code }
 
     fun engineDisplacementForMafEditor(): Float? {
         val current = packet ?: return null
-        if (current.loadSrcCfg != MAF_LOAD_SOURCE || ParameterCapabilities(firmware()).fuelInjection || current.ckpsEngineCyl <= 0) return null
+        if (current.loadSrcCfg != MAF_LOAD_SOURCE || source.currentCapabilities.fuelInjection || current.ckpsEngineCyl <= 0) return null
         return current.injCylDisp * current.ckpsEngineCyl
     }
 
     fun updateMafEngineDisplacement(value: Float): Boolean {
         val current = packet ?: return false
-        val firmwareSupportsFuelInjection = ParameterCapabilities(firmware()).fuelInjection
+        val firmwareSupportsFuelInjection = source.currentCapabilities.fuelInjection
         if (current.loadSrcCfg != MAF_LOAD_SOURCE || firmwareSupportsFuelInjection || current.ckpsEngineCyl <= 0 ||
             !value.isFinite() || value !in .01f..8f
         ) return false
@@ -421,10 +404,7 @@ class FunctionsControl internal constructor(
         val before = Fields(current)
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket {
-                override fun pack() = bytes.copyOf()
-            })
+            source.write(current)
         } catch (_: IllegalArgumentException) {
             false
         }

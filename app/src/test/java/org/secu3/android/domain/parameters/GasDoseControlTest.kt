@@ -162,15 +162,11 @@ class GasDoseControlTest {
         var admitted = true
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val kinds = mutableListOf<ParameterWrite>()
-        val control = GasDoseControl(
-            firmware,
-            { packet, kind ->
+        val control = GasDoseControl(ManualPositionDelta(), TestParameterSource({ firmware.value }, updates = firmware) { packet, kind ->
                 kinds += kind
                 sent += packet
                 admitted
-            },
-            ManualPositionDelta(),
-        )
+            })
 
         init {
             control.start(scope)

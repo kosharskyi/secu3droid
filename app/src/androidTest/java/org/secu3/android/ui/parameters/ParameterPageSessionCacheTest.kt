@@ -79,6 +79,7 @@ import org.secu3.android.ui.parameters.pages.compose.AdcNumber
 import org.secu3.android.models.packets.out.ChangeModePacket
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.ui.MainActivity
+import org.secu3.android.ui.MainActivityViewModel
 import org.secu3.android.ui.LTFT_MAPS_ROUTE
 import org.secu3.android.ui.compose.SecuComposeTheme
 import org.secu3.android.ui.PARAMETERS_ROUTE
@@ -107,6 +108,7 @@ import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class ParameterPageSessionCacheTest {
+
     @get:Rule val compose = androidx.compose.ui.test.junit4.v2.createAndroidComposeRule<MainActivity>()
 
     @Before fun grantBluetoothPermissions() {
@@ -2758,8 +2760,9 @@ class ParameterPageSessionCacheTest {
         } catch (failure: TimeoutCancellationException) {
             throw AssertionError("MainActivity did not regain window focus before fake USB installation", failure)
         }
-        val managerField = ParamsViewModel::class.java.getDeclaredField("secu3ConnectionManager").apply { isAccessible = true }
-        val manager = managerField.get(vm) as Secu3ConnectionManager
+        val manager = compose.runOnUiThread {
+            ViewModelProvider(compose.activity)[MainActivityViewModel::class.java].connectionManager
+        }
         val prefs = Secu3ConnectionManager::class.java.getDeclaredField("mPrefs").apply { isAccessible = true }.get(manager) as UserPrefs
         val originalWakeLockPreference = prefs.settings.first().isWakeLockEnabled
         manager.onBackgroundWorkPreferenceChanged(false)

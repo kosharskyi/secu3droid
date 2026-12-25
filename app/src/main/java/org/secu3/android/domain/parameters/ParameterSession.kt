@@ -18,9 +18,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.ConnectionState
@@ -86,17 +89,17 @@ sealed interface ParameterSessionEvent {
 /** Owns parameter page reads, cache validity, command ordering, and session cleanup. */
 @ViewModelScoped
 class ParameterSession internal constructor(
-    private val connectionStates: Flow<ConnectionState>,
+    override val connectionStates: Flow<ConnectionState>,
     private val isTransportConnected: () -> Boolean,
-    private val firmware: () -> FirmwareInfoPacket?,
+    private val firmware: StateFlow<FirmwareInfoPacket?>,
     private val exchange: ParameterExchange,
     private val sendPacketToEcu: (OutputPacket) -> Deferred<WriteOutcome>?,
-) {
+) : ParameterSource, ParameterSource.EcuActions {
     @Inject
     constructor(connectionManager: Secu3ConnectionManager, exchange: ParameterExchange) : this(
         connectionStates = connectionManager.connectionStateFlow,
         isTransportConnected = { connectionManager.isConnected },
-        firmware = { connectionManager.fwInfo },
+        firmware = connectionManager.firmwareInfo,
         exchange = exchange,
         sendPacketToEcu = connectionManager::sendOutPacket,
     )
@@ -111,18 +114,27 @@ class ParameterSession internal constructor(
     private var dbwProbeJob: Job? = null
     private val mutableDbwSupport = MutableStateFlow<Boolean?>(null)
     internal val dbwSupport = mutableDbwSupport.asStateFlow()
+
+    override val ecu get() = this
+    override val ready = connectionStates.map { it == Connected }
+    override val capabilities = combine(firmware, dbwSupport, ::capabilitiesFor)
+    override val currentCapabilities get() = capabilitiesFor(firmware.value, dbwSupport.value)
+
+    private fun capabilitiesFor(info: FirmwareInfoPacket?, dbw: Boolean?) =
+        ParameterCapabilities(info, dbwConfirmed = info != null && dbw == true)
+
     private var connected = false
     private var paused = false
     private var activePage: ParameterPage? = null
     private var sessionId = 0
     private val mutableSaveState = MutableStateFlow(ParameterSaveState())
-    val saveState = mutableSaveState.asStateFlow()
+    override val saveState = mutableSaveState.asStateFlow()
     private var configurationRevision = 0L
     private val failedPages = mutableSetOf<ParameterPage?>()
     private var writeSession = 0L
     private var writeRevision = 0L
 
-    fun start(scope: CoroutineScope, eventHandler: (ParameterSessionEvent) -> Unit) {
+    override fun start(scope: CoroutineScope, eventHandler: (ParameterSessionEvent) -> Unit) {
         if (connectionJob != null) return
         this.scope = scope
         this.eventHandler = eventHandler
@@ -131,7 +143,7 @@ class ParameterSession internal constructor(
         }
     }
 
-    fun activatePage(page: ParameterPage) {
+    override fun activatePage(page: ParameterPage) {
         if (!connected || !isTransportConnected()) return
         if (page == ParameterPage.EL_THROTTLE && !hasConfirmedDbw()) return
         if (!readGate.isActive(page)) dbwProbeJob?.cancel()
@@ -142,7 +154,7 @@ class ParameterSession internal constructor(
         loadPage(page)
     }
 
-    fun deactivatePage() {
+    override fun deactivatePage() {
         dbwProbeJob?.cancel()
         val functionsWasActive = readGate.isActive(ParameterPage.FUNCTIONS)
         readGate.deactivate()
@@ -150,7 +162,7 @@ class ParameterSession internal constructor(
     }
 
     /** A host pause cancels pending work and forces a fresh read when the route resumes. */
-    fun pause() {
+    override fun pause() {
         paused = true
         sessionId++
         activePage = null
@@ -160,20 +172,20 @@ class ParameterSession internal constructor(
         cancelPendingWork()
     }
 
-    fun refreshPage(page: ParameterPage) {
+    override fun refreshPage(page: ParameterPage) {
         if (!canOperate()) return
         loadedPages.remove(page)
         loadPage(page)
     }
 
-    fun isFunctionsPageActive(): Boolean = canOperate() && readGate.isActive(ParameterPage.FUNCTIONS)
+    override fun isFunctionsPageActive(): Boolean = canOperate() && readGate.isActive(ParameterPage.FUNCTIONS)
 
-    internal fun isDbwSupported(): Boolean = canOperate() && hasConfirmedDbw()
+    override fun isDbwSupported(): Boolean = canOperate() && hasConfirmedDbw()
 
     private fun hasConfirmedDbw(): Boolean =
-        ParameterCapabilities(firmware(), dbwConfirmed = dbwSupport.value == true).supports(ParameterPage.EL_THROTTLE)
+        currentCapabilities.supports(ParameterPage.EL_THROTTLE)
 
-    internal suspend fun readPositionVoltage(sensor: PositionSensor): Float? {
+    override suspend fun readPositionVoltage(sensor: PositionSensor): Float? {
         fun canRead() = isFunctionsPageActive() && (sensor == PositionSensor.TPS || isDbwSupported())
         if (!canRead()) return null
         dbwProbeJob?.cancel()
@@ -193,9 +205,24 @@ class ParameterSession internal constructor(
         }
     }
 
-    fun sendPacket(packet: OutputPacket): Boolean = sendPacket(packet, ParameterWrite.Configuration)
+    override fun <P> write(parameters: P, kind: ParameterWrite): Boolean where P : InputPacket, P : OutputPacket {
+        require(kind != ParameterWrite.Operational)
+        val snapshot = when (parameters) {
+            is ChokeControlParPacket -> parameters.snapshotWithManualPosition(0)
+            is GasDoseParamPacket -> parameters.snapshotWithManualPosition(0)
+            else -> Snapshot(parameters)
+        }
+        return sendPacket(snapshot, kind)
+    }
 
-    internal fun sendPacket(packet: OutputPacket, kind: ParameterWrite): Boolean {
+    override fun sendCommand(snapshot: OutputPacket): Boolean = sendPacket(snapshot, ParameterWrite.Operational)
+
+    internal class Snapshot(packet: OutputPacket) : OutputPacket {
+        private val bytes = packet.pack().copyOf()
+        override fun pack() = bytes.copyOf()
+    }
+
+    private fun sendPacket(packet: OutputPacket, kind: ParameterWrite): Boolean {
         val scope = scope ?: return false
         val result = if (canOperate()) sendPacketToEcu(packet) else null
         if (result == null) {
@@ -237,7 +264,7 @@ class ParameterSession internal constructor(
         return true
     }
 
-    fun save() {
+    override fun save() {
         val scope = scope ?: return
         if (!canOperate() || !saveState.value.canSave) return
         val session = sessionId
@@ -277,7 +304,7 @@ class ParameterSession internal constructor(
     }
 
     /** Ends a route-owned parameter view and emits a final UI invalidation. */
-    fun closePageSession(preserveWrites: Boolean = false) {
+    override fun closePageSession(preserveWrites: Boolean) {
         paused = true
         sessionId++
         activePage = null
@@ -369,8 +396,8 @@ class ParameterSession internal constructor(
 
     private fun probeDbwAfterLoad(page: ParameterPage) {
         val scope = scope ?: return
-        if (page !in loadedPages || !canOperate() || !readGate.isActive(page) || firmware()?.isSecu3T != false ||
-            dbwSupport.value != null || dbwProbeJob?.isActive == true || saveJob?.isActive == true
+        if (page !in loadedPages || !canOperate() || !readGate.isActive(page) || firmware.value?.isSecu3T != false ||
+            mutableDbwSupport.value != null || dbwProbeJob?.isActive == true || saveJob?.isActive == true
         ) return
         val session = sessionId
         val probe = scope.launch(start = CoroutineStart.LAZY) {
@@ -405,12 +432,12 @@ class ParameterSession internal constructor(
             ParameterPage.ADC_ERRORS -> packet(Task.Secu3ReadAdcErrorsCorrectionsParam, AdcCorrectionsParamPacket::class.java)
             ParameterPage.KNOCK -> packet(Task.Secu3ReadKnockParam, KnockParamPacket::class.java)
             ParameterPage.LAMBDA_CONTROL -> {
-                val info = firmware() ?: return null
+                val info = firmware.value ?: return null
                 if (!info.isFuelInjectEnabled && !info.isCarbAfrEnabled && !info.isGdControlEnabled) null
                 else packet(Task.Secu3ReadLambdaParam, LambdaParamPacket::class.java)
             }
             ParameterPage.ACCELERATION -> {
-                val info = firmware() ?: return null
+                val info = firmware.value ?: return null
                 if (!info.isFuelInjectEnabled && !info.isGdControlEnabled) null
                 else packet(Task.Secu3ReadAccelerationParam, AccelerationParamPacket::class.java)
             }
@@ -420,12 +447,12 @@ class ParameterSession internal constructor(
             ParameterPage.SECURITY -> packet(Task.Secu3ReadSecurityParam, SecurityParamPacket::class.java)
             ParameterPage.CHOKE_CONTROL -> packet(Task.Secu3ReadChokeControlParam, ChokeControlParPacket::class.java)
             ParameterPage.GAS_DOSE -> {
-                if (firmware()?.isGdControlEnabled != true) null
+                if (firmware.value?.isGdControlEnabled != true) null
                 else packet(Task.Secu3ReadGasDoseParam, GasDoseParamPacket::class.java)
             }
             ParameterPage.EL_THROTTLE -> if (isDbwSupported()) packet(Task.Secu3ReadDbwParam, DbwParamPacket::class.java) else null
             ParameterPage.FUEL_INJECTION -> {
-                if (firmware()?.isFuelInjectEnabled != true) null
+                if (firmware.value?.isFuelInjectEnabled != true) null
                 else packet(Task.Secu3ReadFuelInjectionParam, InjctrParPacket::class.java)
             }
             ParameterPage.UNIVERSAL_OUTPUTS -> packet(Task.Secu3ReadUniversalOutputsParam, UniOutParamPacket::class.java)

@@ -1,6 +1,10 @@
 package org.secu3.android.domain.parameters
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.secu3.android.models.packets.base.InputPacket
+import org.secu3.android.models.packets.base.OutputPacket
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +16,45 @@ import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.StarterParamPacket
 
 class StarterControlTest {
+    @Test
+    fun pageFromMemoryReceivesUnquantizedFieldsAndCanRejectAnEdit() = runBlocking {
+        val packet = StarterParamPacket(injAftstrStroke = 13, strtFlags = 0xA4)
+        val edits = mutableListOf<Int>()
+        val source = object : TestParameterSource() {
+            override val ecu = null
+            private lateinit var emit: (ParameterSessionEvent) -> Unit
+
+            override fun start(scope: CoroutineScope, eventHandler: (ParameterSessionEvent) -> Unit) {
+                emit = eventHandler
+            }
+
+            override fun activatePage(page: ParameterPage) {
+                emit(ParameterSessionEvent.PageLoaded(page, ParameterReadResult.Packet(packet)))
+            }
+
+            override fun <P> write(parameters: P, kind: ParameterWrite): Boolean
+                where P : InputPacket, P : OutputPacket {
+                val starter = parameters as StarterParamPacket
+                edits += starter.injAftstrStroke
+                return edits.size == 1
+            }
+        }
+        val control = StarterControl(source)
+        source.start(this) { event ->
+            val result = (event as ParameterSessionEvent.PageLoaded).result as ParameterReadResult.Packet
+            control.receive(result.packet as StarterParamPacket)
+        }
+        source.activatePage(ParameterPage.STARTER)
+        assertEquals(13, control.values.value?.afterstartPetrol)
+        assertTrue(control.editAfterstartPetrol(17))
+        assertFalse(control.editAfterstartPetrol(21))
+        assertFalse(control.editAfterstartPetrol(-1))
+        assertEquals(listOf(17, 21), edits)
+        assertEquals(17, packet.injAftstrStroke)
+        assertEquals(17, control.values.value?.afterstartPetrol)
+        assertEquals(0xA4, packet.strtFlags)
+    }
+
     @Test
     fun receiveAndResetArePassiveAndValuesKeepRawPacketFields() {
         val sent = mutableListOf<IntArray>()
@@ -207,5 +250,5 @@ class StarterControlTest {
     private fun control(
         firmware: MutableStateFlow<FirmwareInfoPacket?> = MutableStateFlow(null),
         send: (org.secu3.android.models.packets.base.OutputPacket) -> Boolean,
-    ) = StarterControl(firmware, send)
+    ) = StarterControl(TestParameterSource({ firmware.value }) { packet, _ -> send(packet) })
 }

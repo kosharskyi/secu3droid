@@ -10,7 +10,7 @@ The firmware's option bit 2 is shared with the desktop controller's ODDFIRE_ALGO
 
 ## Page labels and order stay in the UI while support stays here
 
-`ParameterPageSpec` owns localized titles and the stable page order; this class decides whether a `ParameterPage` is supported. The ViewModel derives one snapshot from the manager's current firmware flow and session DBW confirmation, and the route passes that same snapshot to page rendering and page-list filtering so an ECU change updates both consistently.
+`ParameterPageSpec` owns localized titles and the stable page order; this class decides whether a `ParameterPage` is supported. The source produces the capability snapshot from firmware and DBW confirmation for the current editor, and the route passes that same snapshot to page rendering and page-list filtering so an ECU change updates both consistently.
 ## Functions load thresholds share the UI and command predicates
 
 Lower load is editable only when load-grid mode is off. Upper load also stays disabled for protocol source `1` (MAP barometric correction). The same `ParameterCapabilities` predicates drive the screen styling and `FunctionsControl` stale-command guard; unknown firmware remains permissive for family-gated pressure controls, while manual APPS1 calibration requires DBW confirmation.
@@ -22,3 +22,7 @@ ADC channels 0–5 are always available, channel 7 (ADD_I4) follows TPIC8101, an
 ## Lambda base controls allow unknown firmware but gate known unsupported ECUs
 
 Base Lambda numerics, flags, and sensor selection are previewable while firmware discovery is incomplete; a known ECU without Lambda support disables them. Lambda channel selection remains restricted to known FI, GD, or CARB_AFR, and STOICH remains restricted to known FI/GD. MS additionally requires the current strokes-per-step value to be zero, and command admission rechecks that value and current firmware.
+
+## Recheck support at the moment of command admission
+
+Forms collect `capabilities` for rendering. Domain edits read `currentCapabilities` synchronously because a pending UI callback can outlive the last collected snapshot. The live source additionally requires an active connection when admitting DBW edits, independently of the probe result retained through pause.

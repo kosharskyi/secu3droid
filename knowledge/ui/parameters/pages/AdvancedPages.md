@@ -102,3 +102,7 @@ MAP through ADD_I2 remain enabled. ADD_I4 uses the independent TPIC8101 option, 
 ## Universal Outputs selectors send named field commands
 
 The screen reports one switch, condition, inversion, logic, or threshold intent at a time; it does not submit a full output snapshot. Threshold editors capture their condition ID on open so a stale confirmation cannot be applied after a condition change. The pair selector is enabled only when outputs 1 and 2 are active. Unknown ECU condition and logic codes remain visible until explicit selection.
+
+## Actuator tests, sensor learning and Bluetooth credentials require ECU actions
+
+A source may expose ordinary choke, gas-dose, sensor or security settings while the corresponding device cannot be operated. Keep the use-Bluetooth flag and iButton editing separate from the write-only name/password controls. Sensor learning and manual movement also check source actions at the point of execution, even for callbacks retained by adjacent pages.

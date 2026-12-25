@@ -144,9 +144,11 @@ internal fun ParameterPageContent(
                 onApplyPressureCurve = { sensor, input ->
                     isActiveNow() && viewModel.applyFunctionsPressureCurve(sensor, input)
                 },
-                onStartPositionLearning = { if (isActiveNow()) viewModel.functionsControl.startPositionLearning(it) },
+                onStartPositionLearning = if (viewModel.hasEcuActions) {
+                    { if (isActiveNow()) viewModel.functionsControl.startPositionLearning(it) }
+                } else null,
             )
-            if (isActive) {
+            if (viewModel.hasEcuActions && isActive) {
                 positionLearning?.takeIf { it.sensor == PositionSensor.TPS || capabilities.dbw }?.let { state ->
                     PositionLearningDialog(
                         state = state,
@@ -276,7 +278,7 @@ internal fun ParameterPageContent(
             }, viewModel::toggleChoke, viewModel::selectChokeFrequency,
                 { if (isActiveNow()) viewModel.stepChoke(it) }, { if (isActiveNow()) viewModel.flushChokeManual() },
                 { if (isActiveNow()) viewModel.finishChokeManual() }, viewModel::cancelChokeManual,
-                viewModel::toggleChokeTest, isActive = isActive, capabilities = capabilities)
+                viewModel::toggleChokeTest, isActive = isActive, capabilities = capabilities, ecuActions = viewModel.hasEcuActions)
         }
         ParameterPage.SECURITY -> {
             val values by viewModel.securityControl.values.collectAsStateWithLifecycle()
@@ -287,7 +289,7 @@ internal fun ParameterPageContent(
                 { expanded = it }, viewModel::changeSecurityType, viewModel::changeSecurityBluetooth,
                 viewModel::changeSecurityImmobilizer, viewModel::changeSecurityName, viewModel::changeSecurityPassword,
                 { viewModel.changeSecurityKey(0, it) }, { viewModel.changeSecurityKey(1, it) },
-                viewModel::applySecurityCredentials, viewModel::requestSecurityKey)
+                viewModel::applySecurityCredentials.takeIf { viewModel.hasEcuActions }, viewModel::requestSecurityKey)
             if (isActive && values != null) viewModel.pendingSecurityKey?.let { index ->
                 ConfirmationDialog(
                     title = if (index == 0) R.string.sec_key1_confirm else R.string.sec_key2_confirm,
@@ -353,7 +355,7 @@ internal fun ParameterPageContent(
                 else floatEdit(n.title, n.value(v), n.step, n.max, n.min, n.precision) { viewModel.editGasDose(n, it.toFloat()) }
             } }, viewModel::selectGasDoseFrequency, viewModel::setGasDoseMaximumFrequency,
                 { if (isActiveNow()) viewModel.stepGasDose(it) }, viewModel::finishGasDoseManual, viewModel::cancelGasDoseManual,
-                viewModel::toggleGasDoseTest, { if (isActiveNow()) viewModel.flushGasDoseManual() }, isActive = isActive)
+                viewModel::toggleGasDoseTest, { if (isActiveNow()) viewModel.flushGasDoseManual() }, isActive = isActive, ecuActions = viewModel.hasEcuActions)
         }
         ParameterPage.LTFT -> {
             val values by viewModel.ltftControl.values.collectAsStateWithLifecycle()
@@ -366,7 +368,7 @@ internal fun ParameterPageContent(
                     }
                 }
             }, viewModel::selectLtftMode,
-                onOpenMaps = onOpenLtftMaps,
+                onOpenMaps = onOpenLtftMaps.takeIf { viewModel.hasEcuActions },
                 mapsEnabled = isActive && !saving && (values != null || viewModel.failedPage == ParameterPage.LTFT),
                 readFailed = viewModel.failedPage == ParameterPage.LTFT,
                 onRetry = { viewModel.refreshPage(ParameterPage.LTFT) },
@@ -380,7 +382,9 @@ internal fun ParameterPageContent(
                         viewModel.editDbw(number, it.toFloat())
                     }
                 }
-            }, onRefresh = { viewModel.refreshPage(ParameterPage.EL_THROTTLE) })
+            }, onRefresh = if (viewModel.hasEcuActions) {
+                { viewModel.refreshPage(ParameterPage.EL_THROTTLE) }
+            } else null)
         }
     }
 }

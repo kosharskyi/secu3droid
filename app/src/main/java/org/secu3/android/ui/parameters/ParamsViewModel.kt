@@ -32,19 +32,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import org.secu3.android.R
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.ui.PARAMETERS_ROUTE
-import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.domain.parameters.EepromSaveResult
 import org.secu3.android.domain.parameters.ParameterPage
 import org.secu3.android.domain.parameters.ParameterCapabilities
 import org.secu3.android.domain.parameters.ParameterReadResult
-import org.secu3.android.domain.parameters.ParameterSession
+import org.secu3.android.domain.parameters.ParameterSaveState
+import org.secu3.android.domain.parameters.ParameterSource
 import org.secu3.android.domain.parameters.ParameterWrite
 import org.secu3.android.domain.parameters.ParameterSessionEvent
 import org.secu3.android.domain.parameters.GasDoseControl
@@ -119,8 +120,7 @@ import javax.inject.Inject
 @HiltViewModel
 class ParamsViewModel @Inject constructor(
     @ApplicationContext private val context: Context, // TODO: move this out
-    private val secu3ConnectionManager: Secu3ConnectionManager,
-    private val parameterSession: ParameterSession,
+    private val source: ParameterSource,
     internal val chokeControl: ChokeControl,
     internal val gasDoseControl: GasDoseControl,
     internal val fuelInjectionControl: FuelInjectionControl,
@@ -152,11 +152,10 @@ class ParamsViewModel @Inject constructor(
     internal var failedPage: ParameterPage? by mutableStateOf(null)
         private set
 
-    val connectionState = secu3ConnectionManager.connectionStateFlow
-    val capabilities = combine(secu3ConnectionManager.firmwareInfo, parameterSession.dbwSupport) { firmware, dbw ->
-        ParameterCapabilities(firmware, dbwConfirmed = firmware != null && dbw == true)
-    }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ParameterCapabilities(secu3ConnectionManager.fwInfo))
+    internal val ready = source.ready
+    internal val connectionState = source.ecu?.connectionStates
+    internal val hasEcuActions get() = source.ecu != null
+    val capabilities = source.capabilities.stateIn(viewModelScope, SharingStarted.Eagerly, source.currentCapabilities)
 
     internal fun parameterPages(capabilities: ParameterCapabilities): List<ParameterPageSpec> =
         parameterPageCatalog.pages(capabilities)
@@ -532,29 +531,29 @@ class ParamsViewModel @Inject constructor(
     internal var securityError by mutableStateOf("")
         private set
 
-    internal val saveState = parameterSession.saveState
+    internal val saveState = source.ecu?.saveState ?: MutableStateFlow(ParameterSaveState()).asStateFlow()
     private var leaveOnConfirmation = false
     internal var exitConfirmed by mutableStateOf(false)
         private set
 
     init {
-        parameterSession.start(viewModelScope, ::onParameterSessionEvent)
+        source.start(viewModelScope, ::onParameterSessionEvent)
         chokeControl.start(viewModelScope)
         gasDoseControl.start(viewModelScope)
         fuelInjectionControl.start(viewModelScope)
     }
 
-    internal fun activatePage(page: ParameterPage) = parameterSession.activatePage(page)
+    internal fun activatePage(page: ParameterPage) = source.activatePage(page)
 
-    internal fun deactivatePage() = parameterSession.deactivatePage()
+    internal fun deactivatePage() = source.deactivatePage()
 
     internal fun pausePageSession() {
         leaveOnConfirmation = false
         exitConfirmed = false
-        parameterSession.pause()
+        source.pause()
     }
 
-    internal fun refreshPage(page: ParameterPage) = parameterSession.refreshPage(page)
+    internal fun refreshPage(page: ParameterPage) = source.refreshPage(page)
 
     internal fun cancelManualCommands() {
         chokeControl.cancelManual()
@@ -801,7 +800,7 @@ class ParamsViewModel @Inject constructor(
         }
     }
 
-    internal fun clearPageState(preserveWrites: Boolean = false) = parameterSession.closePageSession(preserveWrites)
+    internal fun clearPageState(preserveWrites: Boolean = false) = source.closePageSession(preserveWrites)
 
     private fun onParameterSessionEvent(event: ParameterSessionEvent) {
         when (event) {
@@ -919,9 +918,10 @@ class ParamsViewModel @Inject constructor(
         (result as ParameterReadResult.Packet).packet as T
 
     internal fun savePacket(leaveAfterSave: Boolean = false) {
-        if (!saveState.value.canSave) return
+        val ecu = source.ecu ?: return
+        if (!ecu.saveState.value.canSave) return
         leaveOnConfirmation = leaveAfterSave
-        parameterSession.save()
+        ecu.save()
     }
 
     internal fun showUiMessage(textRes: Int, duration: UiMessageDuration) {

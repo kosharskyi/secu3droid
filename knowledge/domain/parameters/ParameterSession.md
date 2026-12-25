@@ -35,3 +35,7 @@ Observe transport failures across pauses. Only session invalidation detaches old
 The read cache revision also changes on pause and on transient commands. Track a separate configuration revision on transport completion. A save cannot start with pending writes. An acknowledgement cannot cover a newer revision, a still queued edit or a failed snapshot. Each successful full configuration snapshot supersedes failures for its own page only.
 
 Firmware may persist settings independently. The marker means this session lacks confirmation, not that the ECU is known to have unsaved data. Choke and Gas Dose test or movement actions share the configuration descriptor but target transient firmware fields. Classify them at the action source.
+
+## Capture outgoing bytes synchronously at the ECU boundary
+
+Edit controls lend mutable typed fields to `write`. Capture the complete packed frame, including the unknown tail, before queue admission. Return a fresh byte array for each transport pack. Ordinary choke and gas-dose changes force a zero movement delta even if the received model contains a nonzero delta. Keep operational snapshots separate so a credential or a movement does not increment the EEPROM revision.

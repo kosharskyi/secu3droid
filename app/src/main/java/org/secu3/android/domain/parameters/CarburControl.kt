@@ -13,9 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.CarburParamPacket
 import javax.inject.Inject
 
@@ -36,17 +33,9 @@ data class CarburValues(
     val ignitionCutOutput: Int,
 )
 
-/** Owns Carbur packet edits, live firmware gates, and immutable command snapshots. */
+/** Owns Carbur edits and live firmware gates. */
 @ViewModelScoped
-class CarburControl internal constructor(
-    private val firmware: () -> FirmwareInfoPacket?,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        firmware = { connectionManager.fwInfo },
-        sendPacket = parameterSession::sendPacket,
-    )
+class CarburControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<CarburValues?>(null)
     val values: StateFlow<CarburValues?> = mutableValues.asStateFlow()
@@ -72,10 +61,10 @@ class CarburControl internal constructor(
     fun editCutoffDelay(value: Float) = editFloat(value, CUTOFF_DELAY_MIN, CUTOFF_DELAY_MAX) { it.shutoffDelay = value }
     fun editValvePressure(value: Float) = editFloat(value, VALVE_PRESSURE_MIN, VALVE_PRESSURE_MAX) { it.feOnThresholds = value }
     fun editTpsThreshold(value: Float) = editFloat(value, TPS_MIN, TPS_MAX) { it.tpsThreshold = value }
-    fun editMapThreshold(value: Float) = editFloat(value, MAP_MIN, MAP_MAX, ParameterCapabilities(firmware()).fuelInjection) { it.fuelcutMapThrd = value }
-    fun editCoolantThreshold(value: Float) = editFloat(value, CTS_MIN, CTS_MAX, ParameterCapabilities(firmware()).fuelInjection) { it.fuelcutCtsThrd = value }
-    fun editRevLimitLowRpm(value: Int) = edit(value in REV_RPM_MIN..REV_RPM_MAX && ParameterCapabilities(firmware()).fuelOrGasDose) { it.revlimLot = value }
-    fun editRevLimitHighRpm(value: Int) = edit(value in REV_RPM_MIN..REV_RPM_MAX && ParameterCapabilities(firmware()).fuelOrGasDose) { it.revlimHit = value }
+    fun editMapThreshold(value: Float) = editFloat(value, MAP_MIN, MAP_MAX, source.currentCapabilities.fuelInjection) { it.fuelcutMapThrd = value }
+    fun editCoolantThreshold(value: Float) = editFloat(value, CTS_MIN, CTS_MAX, source.currentCapabilities.fuelInjection) { it.fuelcutCtsThrd = value }
+    fun editRevLimitLowRpm(value: Int) = edit(value in REV_RPM_MIN..REV_RPM_MAX && source.currentCapabilities.fuelOrGasDose) { it.revlimLot = value }
+    fun editRevLimitHighRpm(value: Int) = edit(value in REV_RPM_MIN..REV_RPM_MAX && source.currentCapabilities.fuelOrGasDose) { it.revlimHit = value }
 
     fun setInverted(enabled: Boolean) = edit { it.carbInvers = if (enabled) 1 else 0 }
 
@@ -83,7 +72,7 @@ class CarburControl internal constructor(
     fun selectIgnitionCutOutput(index: Int) = selectOutput(index, ignition = true)
 
     private fun selectOutput(index: Int, ignition: Boolean): Boolean {
-        val allowed = ignition || ParameterCapabilities(firmware()).fuelInjection
+        val allowed = ignition || source.currentCapabilities.fuelInjection
         val code = selectorCodes.getOrNull(index) ?: return false
         return edit(allowed) { packet ->
             if (ignition) packet.igncut_uni = code else packet.fuelcut_uni = code
@@ -104,10 +93,7 @@ class CarburControl internal constructor(
         val before = CarburFields(current)
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket {
-                override fun pack(): IntArray = bytes.copyOf()
-            })
+            source.write(current)
         } catch (_: IllegalArgumentException) {
             false
         }

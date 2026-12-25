@@ -13,9 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.connection.Secu3ConnectionManager
-import org.secu3.android.models.packets.base.OutputPacket
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.out.params.IdlingParamPacket
 import javax.inject.Inject
 
@@ -89,17 +86,9 @@ data class IdlingValues(
     }
 }
 
-/** Owns IDLREG packet edits, live firmware gates, and immutable command snapshots. */
+/** Owns IDLREG edits and live firmware gates. */
 @ViewModelScoped
-class IdlingControl internal constructor(
-    private val firmware: () -> FirmwareInfoPacket?,
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(connectionManager: Secu3ConnectionManager, parameterSession: ParameterSession) : this(
-        firmware = { connectionManager.fwInfo },
-        sendPacket = parameterSession::sendPacket,
-    )
+class IdlingControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<IdlingValues?>(null)
     val values: StateFlow<IdlingValues?> = mutableValues.asStateFlow()
@@ -148,7 +137,7 @@ class IdlingControl internal constructor(
     fun setClosedLoopOnGas(enabled: Boolean) = edit(capabilities().fuelInjection) { it.useClosedLoopOnGas = enabled }
     fun setWorksWithIacRegulator(enabled: Boolean) = edit(capabilities().fuelInjection) { it.idlRegWorksWithIAC = enabled }
 
-    private fun capabilities() = ParameterCapabilities(firmware())
+    private fun capabilities() = source.currentCapabilities
     private fun throttleAssistMap() = packet?.useThrassmap == true
 
     private inline fun editFloat(value: Float, min: Float, max: Float, capability: Boolean = true, change: (IdlingParamPacket) -> Unit) =
@@ -163,10 +152,7 @@ class IdlingControl internal constructor(
         val before = IdlingFields(current)
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket {
-                override fun pack(): IntArray = bytes.copyOf()
-            })
+            source.write(current)
         } catch (_: IllegalArgumentException) {
             false
         }

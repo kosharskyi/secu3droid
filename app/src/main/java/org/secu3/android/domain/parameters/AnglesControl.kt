@@ -13,7 +13,6 @@ import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.secu3.android.models.packets.base.OutputPacket
 import org.secu3.android.models.packets.out.params.AnglesParamPacket
 import javax.inject.Inject
 
@@ -30,15 +29,9 @@ data class AnglesValues(
     val shiftIgnitionTiming: Float,
 )
 
-/** Owns Angles packet edits, desktop-compatible value rules, and immutable command snapshots. */
+/** Owns Angles edits and desktop-compatible value rules. */
 @ViewModelScoped
-class AnglesControl internal constructor(
-    private val sendPacket: (OutputPacket) -> Boolean,
-) {
-    @Inject
-    constructor(parameterSession: ParameterSession) : this(
-        parameterSession::sendPacket,
-    )
+class AnglesControl @Inject constructor(private val source: ParameterSource) {
 
     private val mutableValues = MutableStateFlow<AnglesValues?>(null)
     val values: StateFlow<AnglesValues?> = mutableValues.asStateFlow()
@@ -81,10 +74,7 @@ class AnglesControl internal constructor(
         val before = AnglesFields(current)
         val admitted = try {
             change(current)
-            val bytes = current.pack().copyOf()
-            sendPacket(object : OutputPacket {
-                override fun pack(): IntArray = bytes.copyOf()
-            })
+            source.write(current)
         } catch (_: IllegalArgumentException) {
             false
         }

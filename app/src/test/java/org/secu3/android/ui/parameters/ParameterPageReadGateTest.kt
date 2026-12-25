@@ -9,6 +9,8 @@
  */
 package org.secu3.android.ui.parameters
 
+import org.secu3.android.domain.parameters.TestParameterSource
+
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
@@ -70,7 +72,7 @@ class ParameterPageReadGateTest {
     fun completedPageCanReadChangedSharedFieldsOnReactivation() = runBlocking {
         val gate = ParameterPageReadGate()
         val sent = mutableListOf<IntArray>()
-        val holder = FunctionsControl({ null }) { sent += it.pack(); true }
+        val holder = FunctionsControl(TestParameterSource({ null }) { it, _ -> sent += it.pack(); true })
         var volumePerCylinder = .5f
         var requests = 0
         suspend fun reload() {
