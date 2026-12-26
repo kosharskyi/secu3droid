@@ -253,7 +253,8 @@ class UsbSessionIntegrationTest {
             val intent = Intent(context, MainActivity::class.java).setAction(FirmwareTransferService.SHOW_FIRMWARE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-                onNodeWithText(context.getString(R.string.firmware_boot_info)).assertExists()
+                onNodeWithText(context.getString(R.string.firmware_usb_absent)).assertExists()
+                onNodeWithText(context.getString(R.string.firmware_boot_info)).assertDoesNotExist()
                 scenario.onActivity { activity ->
                     assertEquals(FirmwareTransferState.Idle, activity.firmwareSession.state.value)
                     activity.firmwareSession.startTransfer(context, request)
@@ -309,7 +310,8 @@ class UsbSessionIntegrationTest {
                 val intent = Intent(context, MainActivity::class.java).setAction(FirmwareTransferService.SHOW_FIRMWARE)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-                    onNodeWithText(context.getString(R.string.firmware_boot_info)).assertExists()
+                    onNodeWithText(context.getString(R.string.firmware_usb_absent)).assertExists()
+                    onNodeWithText(context.getString(R.string.firmware_boot_info)).assertDoesNotExist()
                     scenario.onActivity { activity ->
                         val session = activity.firmwareSession
                         runBlocking { session.selectEeprom(context.contentResolver, Uri.fromFile(selected)) }
