@@ -241,7 +241,7 @@ class FirmwareEditorSessionTest {
             assertEquals(Result.Busy, session.confirmImport(prompt))
             assertEquals(Result.Busy, session.importParameters(revision, resolver, uri))
             assertSame(newer, session.state.value)
-            assertEquals(Result.Invalid, session.openDump(source().apply { this[112519] = 0x49 }, newer))
+            assertTrue(session.openDump(source().apply { this[112519] = 0x49 }, newer) is Result.Incompatible)
             assertSame(newer, session.state.value)
         } finally {
             dump.delete()

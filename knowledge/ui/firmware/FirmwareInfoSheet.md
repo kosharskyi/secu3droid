@@ -1,6 +1,6 @@
 ## FLASH checksum values describe the working image
 
-The stored word can differ from the calculation after an ordinary edit or before a build is finalized. Show both numbers only in the details sheet. A dump from the ECU may have no file yet. Base the recalculation hint on the checksum comparison, since an unmodified image can already have a mismatch. Saving and programming prepare a separate copy whose final checksum can differ from either value.
+The stored word can differ from the calculation after an ordinary edit or before a build is finalized. Show both numbers only in the details sheet. A dump from the ECU may have no file yet. Suppress the recalculation hint and option list for copy-only images. For editable images base the recalculation hint on the checksum comparison, since an unmodified image can already have a mismatch. Saving and programming prepare a separate copy whose final checksum can differ from either value.
 
 ## Display the complete firmware tag
 

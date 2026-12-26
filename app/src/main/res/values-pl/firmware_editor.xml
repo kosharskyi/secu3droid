@@ -24,4 +24,9 @@
     <string name="editor_write_changes">Bieżący obraz zawiera niezapisane zmiany.</string>
     <string name="editor_read_success">Odczytano FLASH z ECU</string>
     <string name="editor_read_invalid">Nieprawidłowe lub nieobsługiwane oprogramowanie. Bieżący obraz pozostaje bez zmian.</string>
+    <string name="firmware_incompatible">Niezgodne oprogramowanie</string>
+    <string name="firmware_copy_only">Można tylko zapisać kopię bez zmian. Edycja i zapis do ECU są niedostępne.</string>
+    <string name="firmware_read_open">Otwórz w edytorze</string>
+    <string name="firmware_continue">Kontynuuj</string>
+    <string name="firmware_open_copy">Otwórz</string>
 </resources>

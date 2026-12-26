@@ -61,6 +61,7 @@ internal class FirmwareEditorSession @Inject constructor(
         data object Invalid : Result
         data object Unreadable : Result
         data object SaveFailed : Result
+        class Incompatible internal constructor(val revision: State?, val image: FirmwareInspection, val uri: Uri?) : Result
         class ParameterCrcMismatch internal constructor(val revision: State, val dump: FirmwareFileResult.Eeprom) : Result
     }
 
@@ -77,14 +78,14 @@ internal class FirmwareEditorSession @Inject constructor(
         if (revision === current.value && !requiresConfirmation(discard)) Transfer(revision, writing = false, discard) else null
 
     fun usbWrite(revision: State): Transfer? =
-        if (revision === current.value) Transfer(revision, writing = true) else null
+        if (revision === current.value && revision.image.details.editable) Transfer(revision, writing = true) else null
 
     // Hold the same lock as file actions from admission until service completion, including the handoff.
     inner class Transfer internal constructor(
         private val revision: State?, val writing: Boolean, private val discard: State? = null,
     ) {
         val session get() = this@FirmwareEditorSession
-        val isCurrent get() = current.value === revision && if (writing) revision != null
+        val isCurrent get() = current.value === revision && if (writing) revision?.image?.details?.editable == true
             else !requiresConfirmation(discard)
 
         fun reserve(): Boolean {
@@ -106,7 +107,7 @@ internal class FirmwareEditorSession @Inject constructor(
             check(!writing && operation.holdsLock(this) && isCurrent)
             val image = withContext(Dispatchers.Default) { firmware.inspectForEditor(bytes) } ?: return Result.Invalid
             val name = SimpleDateFormat("'FW'HHmmss-ddMMyyyy'.bin'", Locale.ROOT).format(Date())
-            return accept(image.asFile(name, FirmwareExportFormat.Bin), null)
+            return inspectReplacement(image.asFile(name, FirmwareExportFormat.Bin), null)
         }
     }
 
@@ -124,8 +125,16 @@ internal class FirmwareEditorSession @Inject constructor(
             } catch (_: IOException) {
                 return@exclusive Result.Unreadable
             }
-            accept(image, uri)
+            inspectReplacement(image, uri)
         }
+
+    private suspend fun inspectReplacement(image: FirmwareInspection, uri: Uri?): Result =
+        if (image.details.editable) accept(image, uri) else Result.Incompatible(current.value, image, uri)
+
+    suspend fun confirmCopy(prompt: Result.Incompatible): Result = exclusive {
+        if (current.value !== prompt.revision) return@exclusive Result.UnsavedChanges
+        accept(prompt.image, prompt.uri)
+    }
 
     suspend fun close(discard: State? = null): Result = exclusive {
         if (requiresConfirmation(discard)) return@exclusive Result.UnsavedChanges
@@ -142,13 +151,13 @@ internal class FirmwareEditorSession @Inject constructor(
 
     fun beginParameters(): ParameterEdit? {
         val revision = current.value ?: return null
-        if (operation.isLocked) return null
+        if (!revision.image.details.editable || operation.isLocked) return null
         return ParameterEdit(revision, importedParameters ?: baseline ?: return null)
     }
 
     inner class ParameterEdit internal constructor(private val revision: State, private val saved: FirmwareInspection) {
         val fields = FirmwareParameters(revision.image)
-        val options = revision.image.details.options
+        val options = checkNotNull(revision.image.details.options)
         val isCurrent get() = current.value === revision
         var constantCylinders = calculationCylinders ?: fields.read(FirmwareParameters.Field.CKPS_ENGINE_CYL)
         val savedConstantCylinders get() = savedCalculationCylinders ?: savedValue(FirmwareParameters.Field.CKPS_ENGINE_CYL)
@@ -171,6 +180,7 @@ internal class FirmwareEditorSession @Inject constructor(
 
     suspend fun importParameters(revision: State, resolver: ContentResolver, uri: Uri): Result = exclusive {
         if (current.value !== revision) return@exclusive Result.Busy
+        if (!revision.image.details.editable) return@exclusive Result.Invalid
         when (val file = files.readEeprom(resolver, uri)) {
             FirmwareFileResult.Unreadable -> Result.Unreadable
             is FirmwareFileResult.Eeprom -> {

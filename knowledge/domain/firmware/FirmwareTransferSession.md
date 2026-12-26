@@ -1,8 +1,8 @@
 ## FLASH reads install a document only after loader completion
 
-Read pages 0 through 511 on ATmega1284, including the boot section. Preserve the raw bytes until save or write preparation. FLASH admission requires a document transfer in both directions. Only EEPROM accepts a direct file or destination URI.
+Read pages 0 through 511 on ATmega1284, including the boot section. Preserve the raw bytes until save or write preparation. A FLASH read targets either the editor or a destination URI. Only the editor path inspects the image. A direct backup must preserve even unrecognized bytes and must never replace the current revision. FLASH writes still require an editable document.
 
-## Close USB before writing the EEPROM destination
+## Close USB before writing a backup destination
 
 The document picker runs before the USB request. The session keeps a complete dump after a save failure so another destination can be selected without reopening the ECU. A partial read is never saved. A failed read can leave the ECU in its boot loader.
 

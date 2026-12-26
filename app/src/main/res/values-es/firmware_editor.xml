@@ -24,4 +24,9 @@
     <string name="editor_write_changes">La imagen actual contiene cambios sin guardar.</string>
     <string name="editor_read_success">FLASH leída de la ECU</string>
     <string name="editor_read_invalid">Firmware no válido o no compatible. La imagen actual no ha cambiado.</string>
+    <string name="firmware_incompatible">Firmware incompatible</string>
+    <string name="firmware_copy_only">Solo se puede guardar una copia sin cambios. No se puede editar ni escribir en la ECU.</string>
+    <string name="firmware_read_open">Abrir en el editor</string>
+    <string name="firmware_continue">Continuar</string>
+    <string name="firmware_open_copy">Abrir</string>
 </resources>

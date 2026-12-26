@@ -32,13 +32,14 @@ internal data class FirmwareFileDetails(
     val format: String,
     val size: Int,
     val tag: String,
-    val version: String,
+    val version: String?,
     val storedCrc: Int,
     val calculatedCrc: Int,
-    val options: Int,
+    val options: Int?,
     val structureVersion: String? = null,
     val ioVersion: String? = null,
 ) {
+    val editable get() = options != null
     val crcVerified: Boolean get() = storedCrc == calculatedCrc
 }
 
@@ -47,10 +48,12 @@ internal class FirmwareInspection(val details: FirmwareFileDetails, private val 
     fun sameContent(other: FirmwareInspection): Boolean = image.contentEquals(other.image)
 
     fun tableNames(firmware: FirmwareImage): List<String> {
+        check(details.editable)
         return firmware.tableNames(image)
     }
 
     fun copyParameterFields(): ByteArray {
+        check(details.editable)
         val start = FirmwareImage.DATA_START
         return image.copyOfRange(start, start + FirmwareParameters.FIELD_BYTES)
     }
@@ -93,14 +96,14 @@ internal class FirmwareImage @Inject constructor() {
     internal fun inspectForEditor(bytes: ByteArray, name: String? = null): FirmwareInspection? {
         val (image, format) = decodeImage(bytes, name) ?: return null
         if (!hasFirmwareSignature(image)) return null
-        if (!hasKnownLayout(image) || !hasPlatformOption(image) ||
-            (image[VERSION_OFFSET].toInt() and 0xff) < FIRST_EDITOR_VERSION
-        ) return null
-        return FirmwareInspection(details(image, name.orEmpty(), format), image)
+        val known = hasKnownLayout(image)
+        if (known && !hasPlatformOption(image)) return null
+        val editable = known && (image[VERSION_OFFSET].toInt() and 0xff) >= FIRST_EDITOR_VERSION
+        return FirmwareInspection(details(image, name.orEmpty(), format, editable), image)
     }
 
     internal fun editData(source: FirmwareInspection, offset: Int, data: ByteArray): FirmwareInspection? {
-        if (offset !in DATA_START until STRUCTURE_VERSION_OFFSET ||
+        if (!source.details.editable || offset !in DATA_START until STRUCTURE_VERSION_OFFSET ||
             data.isEmpty() || data.size > STRUCTURE_VERSION_OFFSET - offset
         ) return null
         val image = source.originalBytes()
@@ -114,7 +117,7 @@ internal class FirmwareImage @Inject constructor() {
             readU16(eeprom, EEPROM_PARAMS_START + PARAMS_BYTES) == crc16(eeprom, EEPROM_PARAMS_START, PARAMS_BYTES)
 
     internal fun importParameters(source: FirmwareInspection, eeprom: ByteArray): FirmwareInspection? {
-        if (eeprom.size != FirmwareMemory.Eeprom.size) return null
+        if (!source.details.editable || eeprom.size != FirmwareMemory.Eeprom.size) return null
         val parameters = eeprom.copyOfRange(EEPROM_PARAMS_START, EEPROM_PARAMS_START + PARAMS_BYTES)
         // The ECU clears BTF_SET_BBR in EEPROM after setting the Bluetooth baud rate.
         val flags = FirmwareParameters.Field.BT_FLAGS.offset(0)
@@ -123,6 +126,7 @@ internal class FirmwareImage @Inject constructor() {
     }
 
     internal fun prepareEditorSave(inspection: FirmwareInspection): FirmwareInspection {
+        if (!inspection.details.editable) return inspection
         val image = inspection.originalBytes()
         // Manager's IORemUpdateInfo uses the first matching init plug, including inverted matches.
         val io = DATA_START - CODE_DATA_SIZE
@@ -171,7 +175,11 @@ internal class FirmwareImage @Inject constructor() {
         return image to if (isBinary) "BIN" else "HEX"
     }
 
-    private fun details(image: ByteArray, name: String, format: String): FirmwareFileDetails {
+    private fun details(image: ByteArray, name: String, format: String, editable: Boolean = true): FirmwareFileDetails {
+        if (!editable) return FirmwareFileDetails(
+            name, format, image.size, tag = "", version = null,
+            storedCrc = readU16(image, CRC_OFFSET), calculatedCrc = crc16(image, 0, CRC_OFFSET), options = null,
+        )
         val tag = String(image, TAG_OFFSET, TAG_SIZE, charset("IBM866")).substringBefore('\u0000').trim()
         fun version(offset: Int): String {
             val packed = image[offset].toInt() and 255

@@ -6,6 +6,10 @@ The Start action stops a pending transport without changing the user's Cancel ch
 
 The USB status counts only supported serial adapters. A single adapter enables reading but does not confirm a response from the ECU. A failed device query must remain distinct from an empty list. Refresh on resume and attachment changes. Choosing a file requires no adapter or USB permission. Only show the bootloader signature and query action for one detected adapter. Keep manual entry available before attachment so the user can select it before powering up the ECU.
 
+## A FLASH backup does not replace the document
+
+Only ask about discarding changes after choosing the editor as the read destination. A failed backup retains its own memory target even after the user closes or edits the FLASH document. Retry uses the retained dump without USB and must never apply the EEPROM filename or format to FLASH.
+
 ## FLASH and EEPROM can both have a name
 
 Bind confirmation and progress to the memory of the request even when both cards have content. FLASH uses a document revision, EEPROM uses a separate raw snapshot. Changing or clearing either must preserve the other, including a pending EEPROM save retry.

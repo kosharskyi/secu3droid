@@ -24,4 +24,9 @@
     <string name="editor_write_changes">The current image includes unsaved changes.</string>
     <string name="editor_read_success">FLASH read from ECU</string>
     <string name="editor_read_invalid">Invalid or unsupported firmware. The current image is unchanged.</string>
+    <string name="firmware_incompatible">Incompatible firmware</string>
+    <string name="firmware_copy_only">Only an unchanged copy can be saved. Editing and writing to the ECU are unavailable.</string>
+    <string name="firmware_read_open">Open in editor</string>
+    <string name="firmware_continue">Continue</string>
+    <string name="firmware_open_copy">Open</string>
 </resources>

@@ -1,3 +1,7 @@
+## Copy-only confirmation binds the inspected bytes to the previous revision
+
+A provider may change the file during the prompt. Keep the inspected image until confirmation and reject a stale decision. Neither a format conversion nor a save may normalize I/O or CRC on these bytes. Reopening an exported copy still requires confirmation.
+
 ## A clean dump can still need saving
 
 A null URI identifies a read from the ECU. Its suggested BIN name is not evidence of a saved copy. Even after undoing every edit, replacing or closing this document requires a decision. Only a successful Save As establishes a file baseline.

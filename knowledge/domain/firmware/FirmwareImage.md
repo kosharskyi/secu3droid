@@ -16,7 +16,7 @@ The draft contains the original bytes of unrelated fields too. Applying it to an
 
 ## Read the version and configuration only after proving the layout
 
-The data, code-data and I/O sizes and I/O major identify the offsets. Releases 4.9 and 5.0 both use structure byte zero, and the text tag can be changed. Reject an unknown layout or a release before 5.0 before creating a document. Do not read the configuration bit at the v5 offset until the layout matches. The platform marker, application boundary and CRC location remain fixed for a complete ATmega1284 image.
+The data, code-data and I/O sizes and I/O major identify the offsets. Releases 4.9 and 5.0 both use structure byte zero, and the text tag can be changed. An unknown layout or release before 5.0 has no option snapshot. Null distinguishes copy-only images from a build with all options disabled. Keep the marker and signature checks, and check the platform option only for recognized layouts. Do not read the configuration bit at the v5 offset until the layout matches. The platform marker, application boundary and CRC location remain fixed for a complete ATmega1284 image.
 
 ## LTFT requires a finalized image and a recognized layout
 

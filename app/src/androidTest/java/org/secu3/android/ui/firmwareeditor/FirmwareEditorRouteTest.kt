@@ -47,6 +47,10 @@ import org.junit.Test
 import org.secu3.android.R
 import org.secu3.android.domain.firmware.FirmwareEditorSession
 import org.secu3.android.domain.firmware.FirmwareFileStore
+import org.secu3.android.domain.firmware.FirmwareDump
+import org.secu3.android.domain.firmware.FirmwareExportFormat
+import org.secu3.android.domain.firmware.FirmwareMemory
+import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.domain.firmware.FirmwareImage
 import org.secu3.android.domain.firmware.FirmwareTransferSession
 import org.secu3.android.connection.UsbFirmwareConnection
@@ -105,6 +109,67 @@ class FirmwareEditorRouteTest {
     private fun edit() {
         runBlocking { assertEquals(FirmwareEditorSession.Result.Success, session.editData(112522, byteArrayOf(42))) }
         compose.waitForIdle()
+    }
+
+    @Test fun incompatibleImageRequiresConfirmationAndSavesTheInspectedBytesOnly() {
+        val input = File.createTempFile("old-", ".bin", context.cacheDir)
+        val output = File.createTempFile("copy-", ".bin", context.cacheDir)
+        try {
+            val original = source().apply { this[112519] = 0x49 }
+            input.writeBytes(original)
+            val restoration = launchTools()
+            click(R.string.editor_open)
+            respond(Uri.fromFile(input))
+            answer(android.R.string.cancel)
+            assertNull(session.state.value)
+            click(R.string.editor_open)
+            respond(Uri.fromFile(input))
+            restoration.emulateSavedInstanceStateRestore()
+            input.writeBytes(source())
+            answer(R.string.firmware_open_copy)
+            compose.waitUntil(timeoutMillis = 5000) { session.state.value != null }
+            compose.onNodeWithText(context.getString(R.string.firmware_copy_only)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.dashboard_editor_edit)).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.firmware_write)).assertDoesNotExist()
+            click(R.string.sec_information)
+            compose.onNodeWithText(context.getString(R.string.firmware_crc_recalculation_hint)).assertDoesNotExist()
+            compose.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
+            click(R.string.editor_save_as)
+            answer(R.string.firmware_destination)
+            respond(Uri.fromFile(output))
+            assertArrayEquals(original, output.readBytes())
+            assertFalse(session.state.value!!.image.details.editable)
+        } finally {
+            input.delete()
+            output.delete()
+        }
+    }
+
+    @Test fun retryRawFlashExportKeepsTheDirtyDocumentAndFormatAcrossRotation() {
+        val raw = ByteArray(131072) { it.toByte() }
+        runBlocking {
+            session.openDump(source())
+            session.editData(112522, byteArrayOf(42))
+            transfers.saveDump(context.contentResolver, Uri.parse("content://missing.firmware.test/output"),
+                FirmwareExportFormat.Bin, FirmwareDump(FirmwareMemory.Flash, raw))
+        }
+        val dirty = checkNotNull(session.state.value)
+        assertTrue(dirty.modified)
+        val output = File.createTempFile("backup-", ".hex", context.cacheDir)
+        try {
+            val restoration = launchTools()
+            click(R.string.firmware_retry_save)
+            compose.onNodeWithText("HEX").performClick()
+            answer(R.string.firmware_destination)
+            restoration.emulateSavedInstanceStateRestore()
+            compose.runOnIdle { assertEquals("SECU-3-FLASH.hex", picker.intent.getStringExtra(Intent.EXTRA_TITLE)) }
+            respond(Uri.fromFile(output))
+            compose.waitUntil(timeoutMillis = 5000) { transfers.state.value is FirmwareTransferState.Saved }
+            assertSame(dirty, session.state.value)
+            assertArrayEquals(image.encodeHex(raw), output.readBytes())
+        } finally {
+            output.delete()
+        }
     }
 
     @Test fun openSaveAsAndRestorePendingDestinationWithoutRelaunch() {

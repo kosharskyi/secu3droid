@@ -114,6 +114,9 @@ internal fun FirmwareToolsRoute(
     )
     val requestPermission = FirmwareUsbPermission(vm)
     FirmwareDocumentDialogs(editor, step, vm::clearEditorErrors)
+    LaunchedEffect(transfer) {
+        (transfer as? FirmwareTransferState.ConfirmCopy)?.let { editor.showReadWarning(it.prompt) }
+    }
     LifecycleResumeEffect(step) {
         val read = step as? EditorStep.Read
         if (read != null && editor.claimRead(read)) vm.beginEditorTransfer(read.transfer)?.let(requestPermission)
@@ -130,10 +133,25 @@ internal fun FirmwareToolsRoute(
     val destination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
         vm.destinationResult(it)?.let(requestPermission)
     }
-    fun pickDestination(retry: Boolean) {
-        if (!vm.beginEepromDestination(retry)) return
-        try { destination.launch("SECU-3-EEPROM.bin") }
+    var readDialog by rememberSaveable { mutableStateOf<FlashReadDialog?>(null) }
+    fun pickDestination(memory: FirmwareMemory, format: FirmwareExportFormat, retry: Boolean) {
+        if (!vm.beginDestination(memory, format, retry)) return
+        try { destination.launch("SECU-3-${memory.label}.${format.extension}") }
         catch (_: android.content.ActivityNotFoundException) { vm.destinationLaunchFailed() }
+    }
+    when (val dialog = readDialog) {
+        FlashReadDialog.Destination -> FlashReadDestinationDialog(onDismiss = { readDialog = null }) { toFile ->
+            readDialog = if (toFile) FlashReadDialog.Export else null
+            if (!toFile) editor.request(EditorStep.Next.Read)
+        }
+        FlashReadDialog.Export, FlashReadDialog.Retry -> {
+            var format by rememberSaveable { mutableStateOf(FirmwareExportFormat.Bin) }
+            FirmwareFormatDialog(format, onFormat = { format = it }, onDismiss = { readDialog = null }) {
+                readDialog = null
+                pickDestination(FirmwareMemory.Flash, format, dialog == FlashReadDialog.Retry)
+            }
+        }
+        null -> Unit
     }
     FirmwareToolsScreen(
         state, back, onSelect = {
@@ -142,8 +160,14 @@ internal fun FirmwareToolsRoute(
                 catch (_: android.content.ActivityNotFoundException) { vm.selectionResult(null, launchFailed = true) }
             }
         }, onClear = vm::clearFile,
-        onRead = { if (it == FirmwareMemory.Flash) editor.request(EditorStep.Next.Read) else pickDestination(false) },
-        onRetry = { pickDestination(true) }, onManual = vm::setManual,
+        onRead = {
+            if (it == FirmwareMemory.Flash) readDialog = FlashReadDialog.Destination
+            else pickDestination(it, FirmwareExportFormat.Bin, false)
+        },
+        onRetry = {
+            if (it == FirmwareMemory.Flash) readDialog = FlashReadDialog.Retry
+            else pickDestination(it, FirmwareExportFormat.Bin, true)
+        }, onManual = vm::setManual,
         onInfo = { vm.beginInfo()?.let(requestPermission) },
         onPreserveCalibrations = vm::setPreserveCalibrations,
         onOpen = { editor.request(EditorStep.Next.Open) },
@@ -218,6 +242,40 @@ internal fun FirmwareUsbPermission(vm: FirmwareToolsViewModel): (String) -> Unit
     return ::requestPermission
 }
 
+private enum class FlashReadDialog { Destination, Export, Retry }
+
+@Composable
+internal fun FlashReadDestinationDialog(onDismiss: () -> Unit, onConfirm: (Boolean) -> Unit) {
+    var toFile by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.editor_read)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                FirmwareChoice(stringResource(R.string.firmware_read_open), !toFile) { toFile = false }
+                FirmwareChoice(stringResource(R.string.firmware_read, "FLASH"), toFile) { toFile = true }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(toFile) }) { Text(stringResource(R.string.firmware_continue)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun FirmwareChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+            selected = selected, role = Role.RadioButton, onClick = onClick,
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(label, Modifier.padding(start = 12.dp))
+    }
+}
+
 @Composable
 internal fun FirmwareFormatDialog(
     format: FirmwareExportFormat, onFormat: (FirmwareExportFormat) -> Unit, onDismiss: () -> Unit, onConfirm: () -> Unit,
@@ -227,15 +285,7 @@ internal fun FirmwareFormatDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                 FirmwareExportFormat.entries.forEach { item ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
-                            selected = format == item, role = Role.RadioButton, onClick = { onFormat(item) },
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = format == item, onClick = null)
-                        Text(item.extension.uppercase(), Modifier.padding(start = 12.dp))
-                    }
+                    FirmwareChoice(item.extension.uppercase(), format == item) { onFormat(item) }
                 }
             }
         },
@@ -339,7 +389,7 @@ internal fun FirmwareWriteConfirmation(state: FirmwareToolsState, onWriteAnswer:
                         Text(stringResource(R.string.firmware_file_details, "BIN", FirmwareMemory.Eeprom.size))
                         Text(stringResource(R.string.firmware_eeprom_overwrite))
                     } else {
-                        Text(stringResource(R.string.firmware_version, file.version))
+                        Text(stringResource(R.string.firmware_version, checkNotNull(file.version)))
                         if (state.modified && !state.preserveCalibrations) {
                             Text(stringResource(R.string.editor_write_changes))
                         }
@@ -496,7 +546,8 @@ private fun FlashCard(
                 }
             } else {
                 Text(file.name, style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.firmware_version, file.version))
+                if (file.editable) Text(stringResource(R.string.firmware_version, checkNotNull(file.version)))
+                else Text(stringResource(R.string.firmware_copy_only))
                 if (file.tag.isNotBlank()) Text(file.tag, style = MaterialTheme.typography.bodyMedium)
                 if (state.fromEcu) Text(stringResource(R.string.editor_dump_title))
                 if (state.modified) Text(stringResource(R.string.dashboard_editor_unsaved_title), color = MaterialTheme.colorScheme.primary)
@@ -505,7 +556,7 @@ private fun FlashCard(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.sec_information))
                 }
-                FilledTonalButton(onClick = onEditor, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                if (file.editable) FilledTonalButton(onClick = onEditor, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                     Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.dashboard_editor_edit))
@@ -513,6 +564,7 @@ private fun FlashCard(
                 OutlinedButton(onClick = onSave, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.editor_save_as))
                 }
+                if (!file.editable) return@Column
                 HorizontalDivider()
                 FirmwarePreserveCalibration(state, onPreserve)
                 Button(onClick = onWrite, enabled = state.canOperate, modifier = Modifier.fillMaxWidth()) {

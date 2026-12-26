@@ -24,4 +24,9 @@
     <string name="editor_write_changes">Текущий образ содержит несохранённые изменения.</string>
     <string name="editor_read_success">FLASH считана из ЭБУ</string>
     <string name="editor_read_invalid">Некорректная или неподдерживаемая прошивка. Текущий образ не изменён.</string>
+    <string name="firmware_incompatible">Несовместимая прошивка</string>
+    <string name="firmware_copy_only">Можно только сохранить копию без изменений. Редактирование и запись в ЭБУ недоступны.</string>
+    <string name="firmware_read_open">Открыть в редакторе</string>
+    <string name="firmware_continue">Продолжить</string>
+    <string name="firmware_open_copy">Открыть</string>
 </resources>

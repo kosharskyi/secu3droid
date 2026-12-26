@@ -65,7 +65,7 @@ internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, onParameters: () -
     val revision by vm.document.collectAsStateWithLifecycle()
     val step by vm.step.collectAsStateWithLifecycle()
     val document = revision
-    if (document == null) {
+    if (document == null || !document.image.details.editable) {
         LifecycleResumeEffect(Unit) { onBack(); onPauseOrDispose {} }
         return
     }
@@ -85,7 +85,7 @@ internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, onParameters: () -
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(file.name, style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.firmware_version, file.version))
+                        Text(stringResource(R.string.firmware_version, checkNotNull(file.version)))
                         if (file.tag.isNotBlank()) Text(file.tag, style = MaterialTheme.typography.bodyMedium)
                         if (document.modified) Text(stringResource(R.string.dashboard_editor_unsaved_title), color = MaterialTheme.colorScheme.primary)
                     }
@@ -153,6 +153,15 @@ internal fun FirmwareDocumentDialogs(vm: FirmwareEditorViewModel, step: EditorSt
     }
     val cancel = { vm.dismiss(step) }
     when (step) {
+        is EditorStep.CopyWarning -> AlertDialog(
+            onDismissRequest = cancel,
+            title = { Text(stringResource(R.string.firmware_incompatible)) },
+            text = { Text(stringResource(R.string.firmware_copy_only), Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                TextButton(onClick = { vm.confirmCopy(step, onSuccess) }) { Text(stringResource(R.string.firmware_open_copy)) }
+            },
+            dismissButton = { TextButton(onClick = cancel) { Text(stringResource(android.R.string.cancel)) } },
+        )
         is EditorStep.ImportWarning -> AlertDialog(
             onDismissRequest = cancel,
             title = { Text(stringResource(R.string.editor_import_parameters)) },

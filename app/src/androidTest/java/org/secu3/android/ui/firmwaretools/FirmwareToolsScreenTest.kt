@@ -50,6 +50,35 @@ class FirmwareToolsScreenTest {
     @get:Rule val compose = createComposeRule()
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun flashReadDestinationChangesOnlyOnConfirmationAcrossWindowSizes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        var result: Boolean? = null
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                SecuComposeTheme { FlashReadDestinationDialog({}, { result = it }) }
+            }
+        }
+        val open = compose.onNodeWithText(context.getString(R.string.firmware_read_open))
+        val backup = compose.onNodeWithText(context.getString(R.string.firmware_read, "FLASH"))
+        val confirm = compose.onNodeWithText(context.getString(R.string.firmware_continue))
+        open.assertIsSelected()
+        for (size in listOf(DpSize(360.dp, 800.dp), DpSize(800.dp, 360.dp),
+            DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
+            compose.runOnIdle { window = size }
+            backup.performScrollTo().assertIsDisplayed().performClick()
+            backup.assertIsSelected()
+            assertEquals(null, result)
+            open.performScrollTo().assertIsDisplayed().performClick()
+        }
+        confirm.performClick()
+        assertEquals(false, result)
+        backup.performScrollTo().performClick()
+        confirm.performClick()
+        assertEquals(true, result)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
     @Test fun selectedFileDetailsSurviveResizeAndStaySeparateFromMenu() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = FirmwareFileDetails(

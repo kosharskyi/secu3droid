@@ -81,7 +81,7 @@ class FirmwareImageTest {
             assertFalse(firmware.hasValidParameterCrc(invalid))
             assertNull(firmware.importParameters(source, invalid))
         }
-        assertNull(firmware.inspectForEditor(original.apply { this[112519] = 0x49 }))
+        assertFalse(checkNotNull(firmware.inspectForEditor(original.apply { this[112519] = 0x49 })).details.editable)
     }
 
     @Test fun parameterFieldsCoverOnlyThePackedDataBeforeReservedBytesAndEepromCrc() {
@@ -275,9 +275,22 @@ class FirmwareImageTest {
         assertTrue(current.needsSave)
         assertNull(session.usbRead(current))
         for (source in listOf(editorImage().apply { this[112519] = 0x49 }, editorImage().apply { this[129020] = 0 })) {
-            assertEquals(Result.Invalid, session.openDump(source, current))
+            val warning = session.openDump(source, current) as Result.Incompatible
             assertSame(current, session.state.value)
+            assertArrayEquals(source, warning.image.originalBytes())
         }
+        val old = editorImage().apply { this[112519] = 0x49 }
+        val warning = session.openDump(old, current) as Result.Incompatible
+        val expected = old.copyOf()
+        old.fill(0)
+        assertEquals(Result.Success, session.confirmCopy(warning))
+        val copy = checkNotNull(session.state.value)
+        assertNull(session.usbWrite(copy))
+        assertNull(session.beginParameters())
+        assertEquals(Result.Invalid, session.editData(112522, byteArrayOf(1)))
+        assertNull(firmware.importParameters(copy.image, ByteArray(4096)))
+        assertArrayEquals(expected, firmware.prepareEditorSave(copy.image).originalBytes())
+        assertEquals(Result.UnsavedChanges, session.confirmCopy(warning))
     }
 
     @Test
@@ -359,7 +372,10 @@ class FirmwareImageTest {
             val image = editorImage().apply {
                 if (offset == 112509 || offset == 112519) this[offset] = value.toByte() else putWord(this, offset, value)
             }
-            assertNull(firmware.inspectForEditor(image))
+            val details = checkNotNull(firmware.inspectForEditor(image)).details
+            assertNull(details.options)
+            assertNull(details.version)
+            assertFalse(details.editable)
         }
     }
 
@@ -368,7 +384,7 @@ class FirmwareImageTest {
         val source = editorImage().apply { this[112512] = 0 }
         assertNull(firmware.inspectForEditor(source))
         putWord(source, 129020, 0xffff)
-        assertNull(firmware.inspectForEditor(source))
+        assertNull(checkNotNull(firmware.inspectForEditor(source)).details.options)
         "128 ".toByteArray().copyInto(source, source.size - 4)
         assertNull(firmware.inspectForEditor(source))
     }

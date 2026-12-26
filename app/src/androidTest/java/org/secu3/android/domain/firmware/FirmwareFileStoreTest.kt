@@ -130,6 +130,23 @@ class FirmwareFileStoreTest {
         } finally { input.delete() }
     }
 
+    @Test fun rawFlashRetryDoesNotRequireARecognizedImage() = runBlocking {
+        val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
+        val session = FirmwareTransferSession(UsbFirmwareConnection(transport), firmware, files, transport)
+        val bytes = ByteArray(131072) { (it * 7).toByte() }
+        val file = File.createTempFile("flash-retry-", ".hex", context.cacheDir)
+        try {
+            session.saveDump(resolver, Uri.parse("content://missing.firmware.test/output"),
+                FirmwareExportFormat.Bin, FirmwareDump(FirmwareMemory.Flash, bytes))
+            assertEquals(FirmwareTransferState.SaveFailed(FirmwareMemory.Flash), session.state.value)
+            session.retrySave(resolver, Uri.fromFile(file), FirmwareExportFormat.Hex)
+            assertEquals(FirmwareTransferState.Saved(FirmwareMemory.Flash), session.state.value)
+            assertArrayEquals(firmware.encodeHex(bytes), file.readBytes())
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun retryKeepsEepromTargetAndNeverEncodesAsHex() = runBlocking {
         val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
         val session = FirmwareTransferSession(UsbFirmwareConnection(transport), firmware, files, transport)

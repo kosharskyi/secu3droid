@@ -85,7 +85,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
     private var picking = false
     val busy get() = mutableState.value.busy || transfer.value is FirmwareTransferState.Active
     private var pending: Request? = null
-    private var retryingSave = false
+    private var retryFormat: FirmwareExportFormat? = null
     private val permissionRequest get() = pending?.takeIf {
         mutableState.value.writeConfirmation == null && (it.format == null || it.uri != null)
     }
@@ -183,26 +183,27 @@ internal class FirmwareToolsViewModel @Inject constructor(
         return checkPermission(request)
     }
 
-    fun beginEepromDestination(retry: Boolean): Boolean {
-        if (!retry) return beginRequest(FirmwareMemory.Eeprom, FirmwareExportFormat.Bin) != null
-        if (busy || transfer.value != FirmwareTransferState.SaveFailed(FirmwareMemory.Eeprom)) return false
-        retryingSave = true
+    fun beginDestination(memory: FirmwareMemory, format: FirmwareExportFormat, retry: Boolean): Boolean {
+        if (!memory.supports(format)) return false
+        if (!retry) return beginRequest(memory, format) != null
+        if (busy || transfer.value != FirmwareTransferState.SaveFailed(memory)) return false
+        retryFormat = format
         mutableState.value = mutableState.value.copy(busy = true, readError = null)
         return true
     }
 
     fun destinationResult(uri: Uri?): String? {
-        val retry = retryingSave
-        if (!retry && (pending?.format == null || pending?.uri != null)) return null
-        retryingSave = false
+        val retry = retryFormat
+        if (retry == null && (pending?.format == null || pending?.uri != null)) return null
+        retryFormat = null
         if (uri == null) {
             pending = null
             mutableState.value = mutableState.value.copy(busy = false)
             return null
         }
-        if (retry) {
+        if (retry != null) {
             viewModelScope.launch {
-                try { session.retrySave(resolver, uri, FirmwareExportFormat.Bin) }
+                try { session.retrySave(resolver, uri, retry) }
                 finally { mutableState.value = mutableState.value.copy(busy = false) }
             }
             return null
@@ -242,7 +243,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun destinationLaunchFailed() {
         pending = null
-        retryingSave = false
+        retryFormat = null
         mutableState.value = mutableState.value.copy(busy = false, readError = R.string.firmware_picker_failed)
     }
 
@@ -278,7 +279,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
             return false
         }
         pending = null
-        retryingSave = false
+        retryFormat = null
         picking = false
         selection?.cancel()
         session.leaveTools()

@@ -24,4 +24,9 @@
     <string name="editor_write_changes">Das aktuelle Abbild enthält ungespeicherte Änderungen.</string>
     <string name="editor_read_success">FLASH aus dem Steuergerät gelesen</string>
     <string name="editor_read_invalid">Ungültige oder nicht unterstützte Firmware. Das aktuelle Abbild bleibt unverändert.</string>
+    <string name="firmware_incompatible">Inkompatible Firmware</string>
+    <string name="firmware_copy_only">Nur eine unveränderte Kopie kann gespeichert werden. Bearbeiten und Schreiben ins Steuergerät sind nicht möglich.</string>
+    <string name="firmware_read_open">Im Editor öffnen</string>
+    <string name="firmware_continue">Weiter</string>
+    <string name="firmware_open_copy">Öffnen</string>
 </resources>

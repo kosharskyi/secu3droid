@@ -205,7 +205,12 @@ class FirmwareTransferSessionTest {
         assertFalse(stale.reserve())
         assertNull(editor.usbWrite(dirty))
         val current = editor.state.value!!
-        assertEquals(FirmwareEditorSession.Result.Invalid, editor.openDump(ecu.apply { this[112519] = 0x49 }, current))
+        val read = checkNotNull(editor.usbRead(current, current))
+        assertTrue(read.reserve())
+        val warning = read.acceptRead(ecu.apply { this[112519] = 0x49 }) as FirmwareEditorSession.Result.Incompatible
+        read.release()
+        assertNull(warning.uri)
+        assertFalse(warning.image.details.editable)
         assertSame(current, editor.state.value)
     }
 

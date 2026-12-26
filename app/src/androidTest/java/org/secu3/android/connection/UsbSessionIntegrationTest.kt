@@ -139,7 +139,9 @@ class UsbSessionIntegrationTest {
             usbDevice("/test/firmware", 0x10c4, 0xea60), BootLoaderStartMode.Manual, FirmwareMemory.Flash, FirmwareExportFormat.Hex,
             file = null, preserveCalibrations = false, uri = Uri.parse("content://test/flash.hex"),
         )
-        assertFalse(direct.canTransfer)
+        assertTrue(direct.canTransfer)
+        assertFalse(direct.copy(uri = null).canTransfer)
+        assertFalse(direct.copy(preserveCalibrations = true).canTransfer)
         val editor = FirmwareEditorSession(image, FirmwareFileStore(image))
         val request = direct.copy(format = null, uri = null, editor = checkNotNull(editor.usbRead(null)))
         val unsupported = direct.copy(memory = FirmwareMemory.Eeprom)

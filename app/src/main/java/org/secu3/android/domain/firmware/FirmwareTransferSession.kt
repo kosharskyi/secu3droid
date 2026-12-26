@@ -60,6 +60,7 @@ internal sealed interface FirmwareTransferState {
     data class InfoFailed(val stage: FirmwareFailure) : FirmwareTransferState
     data class Saving(val memory: FirmwareMemory) : Active
     data object ReadIntoEditor : FirmwareTransferState
+    class ConfirmCopy(val prompt: FirmwareEditorSession.Result.Incompatible) : FirmwareTransferState
     data object InvalidEditorImage : FirmwareTransferState
     data class Saved(val memory: FirmwareMemory) : FirmwareTransferState
     data class ReadFailed(val memory: FirmwareMemory, val stage: FirmwareFailure) : FirmwareTransferState
@@ -102,9 +103,9 @@ internal class FirmwareTransferSession @Inject constructor(
             get() = when {
                 editor != null -> memory == FirmwareMemory.Flash && format == null && uri == null && file == null &&
                     (writing || !preserveCalibrations) && editor.isCurrent
-                memory != FirmwareMemory.Eeprom || preserveCalibrations -> false
-                file == null -> format == FirmwareExportFormat.Bin && uri != null
-                else -> file is FirmwareFileResult.Eeprom && format == null && uri == null
+                preserveCalibrations -> false
+                file == null -> format != null && memory.supports(format) && uri != null
+                else -> memory == FirmwareMemory.Eeprom && file is FirmwareFileResult.Eeprom && format == null && uri == null
             }
 
         val initialState: FirmwareTransferState.Active
@@ -168,7 +169,8 @@ internal class FirmwareTransferSession @Inject constructor(
     }
 
     fun clearEditorResult(document: FirmwareEditorSession) {
-        if (editor === document && writeMemory == FirmwareMemory.Flash && state.value !is FirmwareTransferState.Active) {
+        if (editor === document && writeMemory == FirmwareMemory.Flash &&
+            state.value !is FirmwareTransferState.Active && unsavedDump == null) {
             mutableState.value = FirmwareTransferState.Idle
         }
     }
@@ -286,8 +288,11 @@ internal class FirmwareTransferSession @Inject constructor(
                 readMemory(loader, request.memory) { mutableState.value = it }
             }
             if (request.editor != null) {
-                mutableState.value = if (request.editor.acceptRead(image.bytes) == FirmwareEditorSession.Result.Success)
-                    FirmwareTransferState.ReadIntoEditor else FirmwareTransferState.InvalidEditorImage
+                mutableState.value = when (val result = request.editor.acceptRead(image.bytes)) {
+                    FirmwareEditorSession.Result.Success -> FirmwareTransferState.ReadIntoEditor
+                    is FirmwareEditorSession.Result.Incompatible -> FirmwareTransferState.ConfirmCopy(result)
+                    else -> FirmwareTransferState.InvalidEditorImage
+                }
             } else {
                 saveDump(resolver, requireNotNull(request.uri), requireNotNull(request.format), image)
             }
@@ -322,7 +327,7 @@ internal class FirmwareTransferSession @Inject constructor(
     }
 
     internal suspend fun saveDump(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat, dump: FirmwareDump) {
-        require(dump.memory == FirmwareMemory.Eeprom)
+        if (!dump.memory.supports(format)) return
         mutableState.value = FirmwareTransferState.Saving(dump.memory)
         val saved = try {
             files.save(resolver, uri, dump, format)

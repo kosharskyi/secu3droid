@@ -55,6 +55,7 @@ internal sealed interface EditorStep {
     sealed interface Picker : EditorStep
     class Open(val discard: State?) : Picker
     class Import(val revision: State) : Picker
+    class CopyWarning(val prompt: Result.Incompatible) : EditorStep
     class ImportWarning(val prompt: Result.ParameterCrcMismatch) : EditorStep
     class Save(val format: FirmwareExportFormat, val next: Next?, val name: String) : Picker
     class Waiting(val picker: Picker) : EditorStep
@@ -114,10 +115,26 @@ internal class FirmwareEditorViewModel @Inject constructor(
         if (current.value === EditorStep.Ready) session.usbWrite(revision) else null
 
     fun canOpenParameters(revision: State) =
-        current.value === EditorStep.Ready && document.value === revision
+        current.value === EditorStep.Ready && document.value === revision && revision.image.details.editable
 
     fun importParameters(revision: State) {
         if (canOpenParameters(revision)) current.value = EditorStep.Import(revision)
+    }
+
+    fun showReadWarning(prompt: Result.Incompatible) {
+        current.compareAndSet(EditorStep.Ready, EditorStep.CopyWarning(prompt))
+    }
+
+    fun confirmCopy(warning: EditorStep.CopyWarning, onSuccess: () -> Unit) {
+        if (!current.compareAndSet(warning, EditorStep.Working)) return
+        viewModelScope.launch {
+            val result = session.confirmCopy(warning.prompt)
+            if (result == Result.Success) {
+                transfers.clearEditorResult(session)
+                onSuccess()
+                current.value = EditorStep.Ready
+            } else current.value = failure(result)
+        }
     }
 
     fun confirmImport(warning: EditorStep.ImportWarning, onSuccess: () -> Unit = {}) {
@@ -141,7 +158,9 @@ internal class FirmwareEditorViewModel @Inject constructor(
     }
 
     fun dismiss(dialog: EditorStep) {
-        current.compareAndSet(dialog, EditorStep.Ready)
+        if (current.compareAndSet(dialog, EditorStep.Ready) && dialog is EditorStep.CopyWarning && dialog.prompt.uri == null) {
+            transfers.clearEditorResult(session)
+        }
     }
 
     fun beginPicker(picker: EditorStep.Picker) = current.compareAndSet(picker, EditorStep.Waiting(picker))
@@ -159,7 +178,8 @@ internal class FirmwareEditorViewModel @Inject constructor(
                 is EditorStep.Save -> session.save(resolver, uri, request.format)
                 is EditorStep.Import -> return@launch finishImport(session.importParameters(request.revision, resolver, uri), onSuccess)
             }
-            if (result != Result.Success) current.value = failure(result)
+            if (result is Result.Incompatible) current.value = EditorStep.CopyWarning(result)
+            else if (result != Result.Success) current.value = failure(result)
             else {
                 transfers.clearEditorResult(session)
                 onSuccess()
