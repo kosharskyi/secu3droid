@@ -16,8 +16,12 @@
     <string name="pref_write_log_summary">Показувати кнопки початку запису та додавання міток на екрані «Датчики». Кнопка зупинки завжди доступна під час запису.</string>
     <string name="pref_always_write_log_title">Автоматично починати запис під час підключення до ЕБУ</string>
     <string name="pref_always_write_log_summary">Автоматично починати запис під час підключення до ЕБУ та продовжувати його під час повторних спроб підключення. Вимкнення зупиняє лише автоматично розпочатий запис.</string>
-    <string name="pref_write_binary_log_title">Записувати логи у двійковому форматі (S3L)</string>
-    <string name="pref_log_csv_write_title">Додавати назви стовпців до текстових логів (CSV)</string>
+    <string name="log_format_title">Формат запису</string>
+    <string name="log_format_csv">CSV — текстовий</string>
+    <string name="log_format_s3l">S3L — двійковий</string>
+    <string name="log_format_summary">Зміни формату та параметрів CSV застосовуються до наступного файлу.</string>
+    <string name="log_csv_settings_title">Параметри CSV</string>
+    <string name="pref_log_csv_write_title">Додавати назви стовпців</string>
     <string name="pref_log_csv_delimeter_title">Роздільник полів логу</string>
     <string name="pref_wakelock_title">Дозволити роботу у фоновому режимі</string>
     <string name="pref_wakelock_summary">Підтримувати з’єднання через USB і Bluetooth та запис логів у фоновому режимі</string>

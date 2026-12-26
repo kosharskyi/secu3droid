@@ -24,25 +24,36 @@
  */
 package org.secu3.android.ui.logger.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
@@ -82,7 +93,9 @@ internal fun LogSettingsScreen(
         val delimiterIndex = delimiterValues.indexOf(state.csvDelimiter).takeIf { it >= 0 } ?: 1
         Column(
             Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .wrapContentWidth().widthIn(max = 720.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SettingsSection {
                 SettingsToggleRow(
@@ -98,25 +111,51 @@ internal fun LogSettingsScreen(
                     checked = state.alwaysWriteLog,
                     testTag = "settings-toggle-${R.string.pref_always_write_log_key}",
                 ) { onToggle(R.string.pref_always_write_log_key, it) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsToggleRow(
-                    title = stringResource(R.string.pref_log_csv_write_title),
-                    checked = state.writeCsvHeader,
-                    testTag = "settings-toggle-${R.string.pref_log_csv_write_title_key}",
-                ) { onToggle(R.string.pref_log_csv_write_title_key, it) }
+            }
+            SettingsSection(title = stringResource(R.string.log_format_title)) {
+                Column(Modifier.selectableGroup()) {
+                    for (binary in listOf(false, true)) {
+                        if (binary) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val selected = state.writeBinaryLog == binary
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                .selectable(selected = selected, role = Role.RadioButton) {
+                                    if (!selected) onToggle(R.string.pref_write_binary_log_key, binary)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            RadioButton(selected = selected, onClick = null)
+                            Text(stringResource(if (binary) R.string.log_format_s3l else R.string.log_format_csv))
+                        }
+                    }
+                }
+            }
+            Text(
+                stringResource(R.string.log_format_summary),
+                modifier = Modifier.padding(horizontal = 14.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SettingsSection(title = stringResource(R.string.log_csv_settings_title)) {
+                Box(Modifier.alpha(if (state.writeBinaryLog) 0.38f else 1f)) {
+                    SettingsToggleRow(
+                        title = stringResource(R.string.pref_log_csv_write_title),
+                        checked = state.writeCsvHeader,
+                        enabled = !state.writeBinaryLog,
+                        testTag = "settings-toggle-${R.string.pref_log_csv_write_title_key}",
+                    ) { onToggle(R.string.pref_log_csv_write_title_key, it) }
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsActionRow(
                     title = stringResource(R.string.pref_log_csv_delimeter_title),
                     summary = delimiterLabels[delimiterIndex],
                     onClick = onOpenDelimiter,
+                    enabled = !state.writeBinaryLog,
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsToggleRow(
-                    title = stringResource(R.string.pref_write_binary_log_title),
-                    checked = state.writeBinaryLog,
-                    testTag = "settings-toggle-${R.string.pref_write_binary_log_key}",
-                ) { onToggle(R.string.pref_write_binary_log_key, it) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            SettingsSection {
                 SettingsActionRow(
                     title = stringResource(R.string.pref_log_export_directory_title),
                     summary = state.exportFolder,
@@ -125,7 +164,9 @@ internal fun LogSettingsScreen(
                 )
             }
         }
-        if (showDelimiter) {
+        if (showDelimiter && state.writeBinaryLog) {
+            LaunchedEffect(Unit) { onDismissDelimiter() }
+        } else if (showDelimiter) {
             ChoiceDialog(
                 title = {
                     Text(

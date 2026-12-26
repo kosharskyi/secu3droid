@@ -31,6 +31,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -81,7 +85,6 @@ class LogSettingsScreenTest {
             Triple(R.string.pref_write_log_key, R.string.pref_write_log_title, initial.showLogControls),
             Triple(R.string.pref_always_write_log_key, R.string.pref_always_write_log_title, initial.alwaysWriteLog),
             Triple(R.string.pref_log_csv_write_title_key, R.string.pref_log_csv_write_title, initial.writeCsvHeader),
-            Triple(R.string.pref_write_binary_log_key, R.string.pref_write_binary_log_title, initial.writeBinaryLog),
         )
         toggles.forEach { (key, title, checked) ->
             val toggle = compose.onNodeWithTag("settings-toggle-$key").performScrollTo()
@@ -89,6 +92,52 @@ class LogSettingsScreenTest {
             compose.onNodeWithText(context.getString(title)).performClick()
         }
         compose.runOnIdle { assertEquals(toggles.map { (key, _, checked) -> key to !checked }, toggled) }
+    }
+
+    @Test fun formatUsesCommittedSelectionAndDisablesCsvUntilRestored() {
+        val state = mutableStateOf(initial)
+        val showDelimiter = mutableStateOf(false)
+        val changes = mutableListOf<Pair<Int, Boolean>>()
+        compose.setContent {
+            SecuComposeTheme {
+                LogSettingsScreen(
+                    state = state.value,
+                    showDelimiter = showDelimiter.value,
+                    onNavigateUp = {},
+                    onToggle = { key, value -> changes += key to value },
+                    onOpenDelimiter = { showDelimiter.value = true },
+                    onSelectDelimiter = {},
+                    onDismissDelimiter = { showDelimiter.value = false },
+                    onChooseFolder = {},
+                )
+            }
+        }
+        val csv = compose.onNodeWithText(context.getString(R.string.log_format_csv))
+        val binary = compose.onNodeWithText(context.getString(R.string.log_format_s3l))
+        val header = compose.onNodeWithTag("settings-toggle-${R.string.pref_log_csv_write_title_key}")
+        val delimiter = compose.onNodeWithText(context.getString(R.string.pref_log_csv_delimeter_title))
+        csv.performScrollTo().assertIsSelected().performClick()
+        binary.performScrollTo().assertIsNotSelected().performClick()
+        csv.assertIsSelected()
+        compose.runOnIdle { assertEquals(listOf(R.string.pref_write_binary_log_key to true), changes) }
+        delimiter.performScrollTo().performClick()
+        compose.runOnIdle {
+            assertTrue(showDelimiter.value)
+            state.value = initial.copy(writeBinaryLog = true)
+        }
+        binary.performScrollTo().assertIsSelected().performClick()
+        csv.assertIsNotSelected()
+        compose.runOnIdle { assertEquals(false, showDelimiter.value) }
+        header.performScrollTo().assertIsNotEnabled().assertIsOn()
+        delimiter.performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("settings-export-folder-row").assertIsEnabled()
+        csv.performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(true, false).map { R.string.pref_write_binary_log_key to it }, changes)
+            state.value = initial
+        }
+        header.performScrollTo().assertIsEnabled().assertIsOn()
+        delimiter.performScrollTo().assertIsEnabled()
     }
 
     @Test fun longExportLocationWrapsAndRowActionWorksAtNarrowWidthAndLargeFontInBothThemes() {

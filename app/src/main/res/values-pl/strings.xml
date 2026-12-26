@@ -14,8 +14,12 @@
     <string name="pref_write_log_summary">Pokaż na ekranie czujników przyciski rozpoczynania nagrywania i dodawania znaczników. Podczas nagrywania przycisk zatrzymania jest zawsze dostępny.</string>
     <string name="pref_always_write_log_title">Automatycznie rozpocznij nagrywanie przy łączeniu z ECU</string>
     <string name="pref_always_write_log_summary">Rozpoczynaj nagrywanie przy łączeniu z ECU i kontynuuj je podczas kolejnych prób połączenia. Wyłączenie tej opcji zatrzymuje tylko nagrywanie rozpoczęte automatycznie.</string>
-    <string name="pref_write_binary_log_title">Zapisuj dzienniki w formacie binarnym (S3L)</string>
-    <string name="pref_log_csv_write_title">Zapisuj nazwy kolumn w dziennikach tekstowych (CSV)</string>
+    <string name="log_format_title">Format zapisu</string>
+    <string name="log_format_csv">CSV — tekstowy</string>
+    <string name="log_format_s3l">S3L — binarny</string>
+    <string name="log_format_summary">Zmiany formatu i ustawień CSV będą dotyczyć następnego pliku.</string>
+    <string name="log_csv_settings_title">Ustawienia CSV</string>
+    <string name="pref_log_csv_write_title">Dodawaj nazwy kolumn</string>
     <string name="pref_log_csv_delimeter_title">Separator pól dziennika</string>
     <string name="pref_wakelock_title">Zezwól na działanie w tle</string>
     <string name="pref_wakelock_summary">Utrzymuje połączenia USB i Bluetooth oraz nagrywanie w tle</string>

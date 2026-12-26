@@ -30,6 +30,9 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsDisplayed
@@ -209,22 +212,45 @@ class LogSettingsPreferencePersistenceTest {
             fixture.close()
         }
     }
-    @Test fun csvDelimiterSelectionPersistsAndUpdatesSummary() {
+    @Test fun csvSettingsSurviveBinarySelectionAndRecreation() {
         val prefs = compose.activity.userPrefs
-        val original = runBlocking { prefs.settings.first().csvDelimiter }
+        val original = runBlocking { prefs.settings.first() }
         val resources = compose.activity.resources
         val values = resources.getStringArray(R.array.csv_delimeters_values)
-        val labels = resources.getStringArray(R.array.csv_delimeters)
-        val index = values.indexOfFirst { it != original }
+        val label = resources.getStringArray(R.array.csv_delimeters)[values.indexOf("|")]
+        val headerTag = "settings-toggle-${R.string.pref_log_csv_write_title_key}"
         try {
+            runBlocking {
+                prefs.setBinaryLogFormatEnabled(false)
+                prefs.setCsvTitleEnabled(false)
+                prefs.setCsvDelimiter(";")
+            }
             openLogSettings()
+            compose.onNodeWithTag(headerTag).performScrollTo().assertIsOff().performClick()
             compose.onNodeWithText(resources.getString(R.string.pref_log_csv_delimeter_title))
                 .performScrollTo().performClick()
-            compose.onNodeWithText(labels[index]).performClick()
-            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().csvDelimiter == values[index] } }
-            compose.onNodeWithText(labels[index]).assertIsDisplayed()
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            compose.waitUntil(5_000) {
+                runBlocking { prefs.settings.first().let { it.csvDelimiter == "|" && it.isCsvTitleEnabled } }
+            }
+            compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(resources.getString(R.string.log_format_s3l)).performScrollTo().performClick()
+            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isBinaryLogFormatEnabled } }
+            compose.activityRule.scenario.recreate()
+            compose.waitForIdle()
+            compose.onNodeWithText(resources.getString(R.string.log_format_s3l)).performScrollTo().assertIsSelected()
+            compose.onNodeWithTag(headerTag).performScrollTo().assertIsNotEnabled().assertIsOn()
+            compose.onNodeWithText(label).performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText(resources.getString(R.string.log_format_csv)).performScrollTo().performClick()
+            compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().isBinaryLogFormatEnabled } }
+            compose.onNodeWithTag(headerTag).performScrollTo().assertIsEnabled().assertIsOn()
+            compose.onNodeWithText(label).performScrollTo().assertIsEnabled()
         } finally {
-            runBlocking { prefs.setCsvDelimiter(original) }
+            runBlocking {
+                prefs.setCsvDelimiter(original.csvDelimiter)
+                prefs.setCsvTitleEnabled(original.isCsvTitleEnabled)
+                prefs.setBinaryLogFormatEnabled(original.isBinaryLogFormatEnabled)
+            }
         }
     }
 

@@ -41,8 +41,12 @@
     <string name="pref_write_log_summary">Show start and mark buttons on the Sensors screen. Stop is always available while recording.</string>
     <string name="pref_always_write_log_title">Automatically start recording when connecting to the ECU</string>
     <string name="pref_always_write_log_summary">Start recording when a connection request is accepted and keep the same file during retries. Turning this off stops only recordings started automatically.</string>
-    <string name="pref_write_binary_log_title">Record logs in binary format (S3L)</string>
-    <string name="pref_log_csv_write_title">Include column names in text logs (CSV)</string>
+    <string name="log_format_title">Log format</string>
+    <string name="log_format_csv">CSV — text</string>
+    <string name="log_format_s3l">S3L — binary</string>
+    <string name="log_format_summary">Changes to the format and CSV settings apply to the next file.</string>
+    <string name="log_csv_settings_title">CSV settings</string>
+    <string name="pref_log_csv_write_title">Include column names</string>
     <string name="pref_log_csv_delimeter_title">Log field separator</string>
     <string name="pref_wakelock_title">Allow app to run in the background</string>
     <string name="pref_wakelock_summary">Keeps USB and Bluetooth connections and logging active in the background</string>

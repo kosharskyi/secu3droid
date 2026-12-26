@@ -14,8 +14,12 @@
     <string name="pref_write_log_summary">Auf dem Sensorbildschirm Tasten zum Starten der Aufnahme und Setzen von Markierungen anzeigen. Während der Aufnahme ist die Stopptaste immer verfügbar.</string>
     <string name="pref_always_write_log_title">Aufnahme beim Verbinden mit der ECU automatisch starten</string>
     <string name="pref_always_write_log_summary">Aufnahme beim Verbindungsaufbau zum Steuergerät starten und bei erneuten Versuchen fortsetzen. Das Ausschalten beendet nur automatisch gestartete Aufnahmen.</string>
-    <string name="pref_write_binary_log_title">Protokolle im Binärformat aufzeichnen (S3L)</string>
-    <string name="pref_log_csv_write_title">Spaltennamen in Textprotokolle aufnehmen (CSV)</string>
+    <string name="log_format_title">Aufzeichnungsformat</string>
+    <string name="log_format_csv">CSV — Text</string>
+    <string name="log_format_s3l">S3L — Binär</string>
+    <string name="log_format_summary">Änderungen am Format und an den CSV-Einstellungen gelten ab der nächsten Datei.</string>
+    <string name="log_csv_settings_title">CSV-Einstellungen</string>
+    <string name="pref_log_csv_write_title">Spaltennamen hinzufügen</string>
     <string name="pref_log_csv_delimeter_title">Feldtrennzeichen im Protokoll</string>
     <string name="pref_wakelock_title">Hintergrundbetrieb erlauben</string>
     <string name="pref_wakelock_summary">Hält USB- und Bluetooth-Verbindungen sowie die Aufzeichnung im Hintergrund aktiv</string>

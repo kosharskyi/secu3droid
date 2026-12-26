@@ -14,8 +14,12 @@
     <string name="pref_write_log_summary">Mostrar en Sensores los botones para iniciar la grabación y añadir marcas. El botón para detenerla siempre está disponible durante la grabación.</string>
     <string name="pref_always_write_log_title">Iniciar grabación automáticamente al conectar con la ECU</string>
     <string name="pref_always_write_log_summary">Iniciar la grabación al conectar con la ECU y continuarla durante los reintentos. Al desactivar esta opción solo se detienen las grabaciones iniciadas automáticamente.</string>
-    <string name="pref_write_binary_log_title">Grabar registros en formato binario (S3L)</string>
-    <string name="pref_log_csv_write_title">Incluir nombres de columnas en registros de texto (CSV)</string>
+    <string name="log_format_title">Formato de registro</string>
+    <string name="log_format_csv">CSV — texto</string>
+    <string name="log_format_s3l">S3L — binario</string>
+    <string name="log_format_summary">Los cambios de formato y de configuración de CSV se aplicarán al siguiente archivo.</string>
+    <string name="log_csv_settings_title">Configuración de CSV</string>
+    <string name="pref_log_csv_write_title">Incluir nombres de columnas</string>
     <string name="pref_log_csv_delimeter_title">Separador de campos del registro</string>
     <string name="pref_wakelock_title">Permitir ejecución en segundo plano</string>
     <string name="pref_wakelock_summary">Mantiene activas las conexiones USB y Bluetooth y la grabación en segundo plano</string>
