@@ -364,7 +364,7 @@ private fun ParametersToolbar(
         )
     }
     SecuTopAppBar(
-        title = stringResource(if (state == null) R.string.editor_parameters else R.string.title_activity_param),
+        title = stringResource(if (state == null) R.string.editor_reserve else R.string.title_activity_param),
         connectionState = connectionState,
         onNavigateUp = onBack,
         showStatus = state != null,

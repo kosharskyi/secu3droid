@@ -447,7 +447,6 @@ class ParametersNavigationIntegrationTest {
         assertFullScreenComposeRoute(host, FIRMWARE_EDITOR_ROUTE, FIRMWARE_TOOLS_ROUTE)
         val initial = requireNotNull(editor.document.value)
         val params = compose.activity.getString(R.string.editor_reserve)
-        val title = compose.activity.getString(R.string.editor_parameters)
         val back = compose.activity.getString(R.string.back)
         val help = compose.activity.getString(R.string.editor_parameter_help_title)
         val row = compose.onNodeWithTag("starter_starter_off")
@@ -462,7 +461,7 @@ class ParametersNavigationIntegrationTest {
         compose.onNodeWithText(params).performScrollTo().performClick()
         compose.waitForIdle()
         assertFullScreenComposeRoute(host, FIRMWARE_PARAMETERS_ROUTE, FIRMWARE_EDITOR_ROUTE)
-        compose.onNodeWithText(title).assertExists()
+        compose.onNodeWithText(params).assertExists()
         val starter = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_start_title))
         val angles = compose.onNodeWithText(compose.activity.getString(R.string.params_tab_angles_title))
         starter.assertIsSelected()
@@ -588,7 +587,8 @@ class ParametersNavigationIntegrationTest {
         compose.onNodeWithText(params).performScrollTo().performClick()
         assertStarterValue("610")
         compose.onNodeWithContentDescription(back).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(params).fetchSemanticsNodes().isNotEmpty() }
+        val importParameters = compose.activity.getString(R.string.editor_import_parameters)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(importParameters).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription(back).performClick()
         compose.waitForIdle()
         assertFullScreenComposeRoute(nativeHost(), FIRMWARE_TOOLS_ROUTE, START_ROUTE)
