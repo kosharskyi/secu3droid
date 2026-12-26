@@ -546,11 +546,11 @@
     <string name="retry">Erneut versuchen</string>
     <string name="settings_group_auto_launch">Autostart und Verbindung</string>
     <string name="pref_auto_connect_title">Automatisch verbinden</string>
-    <string name="pref_auto_connect_summary">Zuerst USB verwenden. Sonst die Verbindung zum gespeicherten Bluetooth-Adapter versuchen, bis sie steht.</string>
+    <string name="pref_auto_connect_summary">Automatisch über USB oder Bluetooth mit dem Steuergerät verbinden. USB hat Vorrang.</string>
     <string name="auto_connect_bluetooth_unavailable">Aktiviere Bluetooth und tippe auf dem Startbildschirm auf Verbinden.</string>
     <string name="pref_dashboard_mode_title">Cockpit-Modus</string>
     <string name="pref_dashboard_mode_summary">Cockpit beim Start öffnen, automatisch verbinden und Cockpit auch offline anzeigen.</string>
-    <string name="bluetooth_auto_launch">Bei ECU-Erkennung Secu3Droid öffnen und verbinden</string>
+    <string name="bluetooth_auto_launch">Secu3Droid bei Erkennung des Steuergeräts öffnen</string>
     <string name="bluetooth_auto_launch_summary">Erfordert einen zuvor gewählten Adapter, der sich automatisch verbindet oder über Bluetooth LE seine Präsenz meldet.</string>
     <string name="bluetooth_setup_failed">Bluetooth-Einrichtung fehlgeschlagen. Aktiviere Bluetooth und Standort und wähle deine ECU auf dem Startbildschirm.</string>
     <string name="firmware_usb_unavailable">USB-Status nicht verfügbar</string>

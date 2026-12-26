@@ -13,3 +13,7 @@ Revoking overlay access stops the service. When the activity resumes, the contro
 ## Launch events and automatic connection are independent
 
 A foreground start can connect to the saved bonded MAC without overlay permission. Boot and charger launch still require the launch opt-in and permission. A charger event can start Bluetooth in the background only under the existing background work policy. A presence event must match the selected MAC. With background work disabled, an in-memory launch token allows the resumed, unlocked activity to continue the originating request. A token grants no permission to bypass current settings or device identity checks.
+
+## Bluetooth presence grants launch only
+
+A matching presence event can open the app without auto-connect. Never attach a connection token in that case. Both power and presence continuations require effective auto-connect again when the activity resumes, in addition to their own launch setting and device checks.

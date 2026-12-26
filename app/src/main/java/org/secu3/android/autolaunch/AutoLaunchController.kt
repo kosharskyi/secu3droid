@@ -101,8 +101,7 @@ class AutoLaunchController @Inject constructor(
     internal suspend fun onPowerConnected() = autoConnection.withLock {
         val settings = userPrefs.settings.first()
         if (settings.isAutoLaunchEnabled && hasLaunchPermission()) {
-            if (settings.isAutoConnectEnabled) launchForDevice(settings, fromPower = true)
-            else openApp()
+            launchForDevice(settings, fromPower = true)
         }
     }
 
@@ -114,10 +113,14 @@ class AutoLaunchController @Inject constructor(
     }
 
     private suspend fun launchForDevice(settings: UserPrefs.Settings, fromPower: Boolean) {
+        if (!settings.isAutoConnectEnabled) {
+            openApp()
+            return
+        }
         val unlocked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
         val address = BluetoothDeviceAddress.normalize(settings.bluetoothDeviceAddress)
         if (address == null || connections.isConnectionRunning || !canConnect()) {
-            if (fromPower && unlocked) openApp()
+            if (unlocked) openApp()
             return
         }
         if (settings.isWakeLockEnabled) {
@@ -133,9 +136,11 @@ class AutoLaunchController @Inject constructor(
     internal suspend fun onAutomaticLaunchResumed(token: String) = autoConnection.withLock {
         val request = pending?.takeIf { it.token == token } ?: return@withLock
         val settings = userPrefs.settings.first()
-        val enabled = if (request.fromPower) settings.isAutoLaunchEnabled && settings.isAutoConnectEnabled && hasLaunchPermission()
+        val launchEnabled = if (request.fromPower) settings.isAutoLaunchEnabled && hasLaunchPermission()
             else settings.isBluetoothAutoLaunchEnabled
-        if (enabled && BluetoothDeviceAddress.matches(request.address, settings.bluetoothDeviceAddress) && canConnect()) {
+        if (settings.isAutoConnectEnabled && launchEnabled &&
+            BluetoothDeviceAddress.matches(request.address, settings.bluetoothDeviceAddress) && canConnect()
+        ) {
             connections.startBtConnection(request.address)
         }
         pending = null

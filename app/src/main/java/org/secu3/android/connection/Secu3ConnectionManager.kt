@@ -54,13 +54,17 @@ class Secu3ConnectionManager @Inject constructor(
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     @Volatile private var currentConnection: Connection<*>? = null
-    private var automaticBluetoothStart = false
+    private var automaticStart = false
+    private val automaticBluetoothStart get() = automaticStart && currentConnection === btConnection
+    private val _autoConnectEnabled = MutableStateFlow(false)
+    val autoConnectEnabled = _autoConnectEnabled.asStateFlow()
+    val canAutoConnect get() = autoConnectEnabled.value && !automaticConnectionCancelled
     @Volatile var automaticConnectionCancelled = false
         private set
     private var appVisible = false
     private val backgroundWorkEnabled = MutableStateFlow<Boolean?>(null)
     private var automaticLoggingEnabled: Boolean? = null
-    private var connectionSuccessReported = false
+    private var hasConnected = false
     private val initialSettingsHandled = CompletableDeferred<Unit>()
     private val backgroundPreferenceMutex = Mutex()
     private val _connectionState = MutableSharedFlow<ConnectionState>(replay = 1, extraBufferCapacity = 32).also { it.tryEmit(Disconnected) }
@@ -90,7 +94,8 @@ class Secu3ConnectionManager @Inject constructor(
     @Synchronized fun canStartUsbConnection(): Boolean =
         currentConnection == null || (automaticBluetoothStart && btConnection.currentConnectionState != Connected)
 
-    @Synchronized fun startUsbConnection(device: UsbDevice) {
+    @Synchronized fun startUsbConnection(device: UsbDevice, automatic: Boolean = false) {
+        if (automatic && !canAutoConnect) return
         reconcileUsbAttachments(usbConnection.attachedDevicesSnapshot())
         drainCurrentConnectionOutcome()
         if (automaticBluetoothStart) {
@@ -100,9 +105,8 @@ class Secu3ConnectionManager @Inject constructor(
         if (currentConnection != null || !usbConnection.startConnection(device)) return
         usageAnalytics.logConnectionAttempt("usb")
         usageAnalytics.connectionRunStarted("usb")
-        connectionSuccessReported = false
         if (automaticLoggingEnabled == true) secuLogger.startLogging()
-        selectConnection(usbConnection)
+        selectConnection(usbConnection, automatic)
     }
 
     /** Reconcile physical attachment changes without starting a newly discovered device. */
@@ -123,30 +127,31 @@ class Secu3ConnectionManager @Inject constructor(
     }
 
     suspend fun startBtConnection(expectedAddress: String? = null) = coroutineScope {
+        if (expectedAddress != null) initialSettingsHandled.await()
         val callerContext = currentCoroutineContext()
         val start = synchronized(this@Secu3ConnectionManager) {
             drainCurrentConnectionOutcome()
             if (currentConnection != null) return@coroutineScope
             if (expectedAddress != null) {
-                if (automaticConnectionCancelled) return@coroutineScope
+                if (!canAutoConnect) return@coroutineScope
                 val devices = usbConnection.attachedDevicesSnapshot().getOrNull() ?: return@coroutineScope
                 if (devices.any { !it.isMassStorageOnly() && supportsUsbDevice(it) }) return@coroutineScope
             }
             callerContext.ensureActive()
             usageAnalytics.logConnectionAttempt("bluetooth")
             usageAnalytics.connectionRunStarted("bluetooth")
-            connectionSuccessReported = false
             if (automaticLoggingEnabled == true) secuLogger.startLogging()
             launch(start = CoroutineStart.UNDISPATCHED) { btConnection.startConnection(expectedAddress) }
                 .also {
-                    automaticBluetoothStart = expectedAddress != null
-                    selectConnection(btConnection)
+                    selectConnection(btConnection, automatic = expectedAddress != null)
                 }
         }
         start.join()
     }
 
-    private fun selectConnection(connection: Connection<*>) {
+    private fun selectConnection(connection: Connection<*>, automatic: Boolean) {
+        automaticStart = automatic
+        hasConnected = false
         currentConnection = connection
         _firmwareInfo.value = null
         publishConnectionState(Connecting)
@@ -250,9 +255,9 @@ class Secu3ConnectionManager @Inject constructor(
         if (event.state == Connected) usageAnalytics.connectionBecameConnected()
         if (event.end == ConnectionEvent.End.RETRYING) usageAnalytics.connectionRetrying()
         when {
-            stateChanged && event.state == Connected && !connectionSuccessReported -> {
+            stateChanged && event.state == Connected && !hasConnected -> {
                 usageAnalytics.logConnectionResult(transport, "success", "connected", "request")
-                connectionSuccessReported = true
+                hasConnected = true
             }
             stateChanged && event.state is ConnectionFailed -> usageAnalytics.logConnectionResult(
                 transport, "failure", "connection_error", "attempt",
@@ -261,7 +266,7 @@ class Secu3ConnectionManager @Inject constructor(
                 transport,
                 "failure",
                 "retries_exhausted",
-                if (connectionSuccessReported) "recovery" else "request",
+                if (hasConnected) "recovery" else "request",
             )
             stateChanged && (event.state == UsbAwaitingEcu || event.state == UsbReconnectingAwaitingEcu) ->
                 usageAnalytics.logConnectionResult(transport, "failure", "ecu_timeout", "attempt")
@@ -296,7 +301,7 @@ class Secu3ConnectionManager @Inject constructor(
     private fun finishConnection() {
         usageAnalytics.connectionRunEnded()
         currentConnection = null
-        automaticBluetoothStart = false
+        automaticStart = false
         _firmwareInfo.value = null
         secuLogger.stopLogging()
         publishConnectionState(Disconnected)
@@ -307,6 +312,7 @@ class Secu3ConnectionManager @Inject constructor(
         scope.launch {
             mPrefs.observeSettings { failure ->
                 synchronized(this@Secu3ConnectionManager) {
+                    _autoConnectEnabled.value = false
                     backgroundWorkEnabled.value = null
                     initialSettingsHandled.complete(Unit)
                     reconcileConnectionService()
@@ -314,6 +320,11 @@ class Secu3ConnectionManager @Inject constructor(
                 Log.e(javaClass.simpleName, "Could not read background connection preference", failure)
             }.collect { settings ->
                 synchronized(this@Secu3ConnectionManager) {
+                    _autoConnectEnabled.value = settings.isAutoConnectEnabled
+                    if (automaticStart && !settings.isAutoConnectEnabled) {
+                        drainCurrentConnectionOutcome()
+                        if (!hasConnected) stopPendingConnection()
+                    }
                     val previousAutomaticLogging = automaticLoggingEnabled
                     val currentAutomaticLogging = settings.isAlwaysWriteLogEnabled
                     backgroundWorkEnabled.value = settings.isWakeLockEnabled

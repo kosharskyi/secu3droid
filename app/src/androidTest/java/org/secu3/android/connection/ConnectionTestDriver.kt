@@ -49,8 +49,8 @@ internal class ConnectionTestDriver(
         set("connectionJob", runJob)
         set("isRunning", true)
         set("currentConnectionState", Connecting)
-        Secu3ConnectionManager::class.java.getDeclaredMethod("selectConnection", Connection::class.java)
-            .apply { isAccessible = true }.invoke(manager, connection)
+        Secu3ConnectionManager::class.java.getDeclaredMethod("selectConnection", Connection::class.java, Boolean::class.javaPrimitiveType)
+            .apply { isAccessible = true }.invoke(manager, connection, false)
         if (connection is BtConnection) publish(Connected)
         return runJob
     }

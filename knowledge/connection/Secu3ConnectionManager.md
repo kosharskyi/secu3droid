@@ -61,3 +61,7 @@ For USB, emit `Disconnected` after loss cleanup and before retry progress. `UsbR
 ## Connection-duration analytics follows confirmed intervals, not the transport's running lifetime
 
 Forward an admitted request, each confirmed `Connected` transition, `ConnectionEvent.End.RETRYING`, and final `finishConnection()` to the analytics owner. It uses monotonic timestamps to sum enabled-consent Connected intervals; it must not count initial handshake waits, retries, or reconnect delays. Finalization is safe to call more than once because the owner clears the active run after emitting at most one duration event. Do not add a timer or transport contract fields for this measurement.
+
+## Auto-connect governs initial admission, not established recovery
+
+USB and Bluetooth use the effective dashboard-aware preference. Automatic admission stays closed until settings load. An opt-out stops an automatic run only before its first confirmed connection. Drain queued outcomes first because a transport can have connected and entered recovery before the settings observer gets the selection lock. A preference change must never set the explicit user cancellation flag.

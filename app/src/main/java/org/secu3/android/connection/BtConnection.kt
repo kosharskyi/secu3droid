@@ -96,7 +96,7 @@ class BtConnection @Inject constructor(
             }
             if (automatic) {
                 if (!BluetoothDeviceAddress.matches(address, settings.bluetoothDeviceAddress) ||
-                    (!settings.isAutoConnectEnabled && !settings.isBluetoothAutoLaunchEnabled)
+                    (!established && !settings.isAutoConnectEnabled)
                 ) {
                     finishAttempt(job, Disconnected, ConnectionEvent.End.STOPPED)
                     return

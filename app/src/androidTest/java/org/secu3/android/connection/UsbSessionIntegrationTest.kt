@@ -102,6 +102,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.secu3.android.R
+import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.models.RawPacket
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.input.SensorsPacket
@@ -1206,6 +1207,7 @@ class UsbSessionIntegrationTest {
         val store = DelayedPreferencesDataStore(mutablePreferencesOf(key to "02:00:00:00:00:02"))
         val fixture = Fixture(btPrefs = UserPrefs(context, store))
         try {
+            fixture.setAutoConnect(true)
             fixture.setWakeLockPreference(true)
             fixture.manager.onAppBackgrounded()
             val preflight = launch { fixture.manager.startBtConnection("02:00:00:00:00:01") }
@@ -1274,7 +1276,7 @@ class UsbSessionIntegrationTest {
         try {
             fixture.setConnectionRetriesPreference(1)
             fixture.setBluetoothAddressPreference(address)
-            fixture.prefs.setAutoConnectEnabled(true)
+            fixture.setAutoConnect(true)
             fixture.manager.startBtConnection(address)
             fixture.await(10_000) { fixture.states.any { it is ConnectionAttempt && it.currentAttempt == 2 } }
             assertFalse(fixture.states.contains(ConnectionTimeout))
@@ -1297,7 +1299,8 @@ class UsbSessionIntegrationTest {
         val address = "02:00:00:00:00:01"
         try {
             fixture.setBluetoothAddressPreference(address)
-            fixture.prefs.setAutoConnectEnabled(true)
+            fixture.prefs.setBluetoothAutoLaunchEnabled(true)
+            fixture.setAutoConnect(true)
             fixture.manager.startBtConnection(address)
             fixture.await { fixture.manager.currentConnectionState is ConnectionFailed }
             fixture.prefs.setAutoConnectEnabled(false)
@@ -1308,11 +1311,107 @@ class UsbSessionIntegrationTest {
         }
     }
 
+    @Test fun bluetoothPresenceOpensAppWithoutConnectingWhenAutoConnectIsOff() = runBlocking {
+        val fixture = Fixture()
+        val address = "02:00:00:00:00:01"
+        try {
+            val opened = mutableListOf<Intent>()
+            val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+                override fun startActivity(intent: Intent) { opened += intent }
+            }
+            val setup = BluetoothDeviceSetup(context, context.getSystemService(BluetoothManager::class.java)!!, fixture.prefs)
+            val controller = AutoLaunchController(context, fixture.prefs, setup, BluetoothPermissionPolicy(), fixture.manager)
+            fixture.setBluetoothAddressPreference(address)
+            fixture.prefs.setBluetoothAutoLaunchEnabled(true)
+            controller.onBluetoothPresent("02:00:00:00:00:02")
+            assertTrue(opened.isEmpty())
+            controller.onBluetoothPresent(address)
+            assertEquals(AutoLaunchController.ACTION_OPEN_APP, opened.single().action)
+            assertFalse(opened.single().hasExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST))
+            fixture.manager.startBtConnection(address)
+            assertTrue(fixture.states.isEmpty())
+            assertEquals("NONE", fixture.currentTransport())
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test fun autoConnectOffDetectsUsbAndAllowsOnlyManualPermissionAndStart() {
+        val fixture = Fixture()
+        val device = usbDevice("/dev/bus/usb/001/080", 0x10c4, 0xea60)
+        try {
+            val vm = fixture.startViewModel(Result.success(listOf(device)))
+            fixture.usb.testDevice = device
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                vm.onStartRouteActive(true)
+                vm.onStartActivityForegrounded(true)
+                assertNull(vm.synchronizeUsbAttachments())
+                assertSame(device, vm.selectedUsbDevice())
+                val request = requireNotNull(vm.requestUsbConnection(device))
+                vm.permissionGranted = true
+                vm.completeUsbPermissionRequest(device, request.token, true)
+                assertEquals("USB", fixture.currentTransport())
+                fixture.manager.stopConnection()
+                assertNull(vm.synchronizeUsbAttachments())
+                assertEquals("NONE", fixture.currentTransport())
+            }
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test fun disablingAutoConnectRejectsLateUsbGrantAndKeepsManualConnectAvailable() {
+        val fixture = Fixture()
+        val device = usbDevice("/dev/bus/usb/001/081", 0x10c4, 0xea60)
+        try {
+            fixture.setAutoConnect(true)
+            val vm = fixture.startViewModel(Result.success(listOf(device)))
+            fixture.usb.testDevice = device
+            vm.onStartRouteActive(true)
+            vm.onStartActivityForegrounded(true)
+            val request = requireNotNull(vm.synchronizeUsbAttachments())
+            fixture.setAutoConnect(false)
+            vm.permissionGranted = true
+            vm.completeUsbPermissionRequest(device, request.token, true)
+            assertEquals("NONE", fixture.currentTransport())
+            vm.requestUsbConnection(device)
+            assertEquals("USB", fixture.currentTransport())
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test fun disablingAutoConnectStopsInitialUsbButPreservesEstablishedRecovery() = runBlocking {
+        val fixture = Fixture()
+        val device = usbDevice("/dev/bus/usb/001/082", 0x10c4, 0xea60)
+        try {
+            fixture.usb.testDevice = device
+            fixture.allowUsbPortOpen()
+            fixture.setAutoConnect(true)
+            fixture.manager.startUsbConnection(device, automatic = true)
+            fixture.await { fixture.usb.isConnected }
+            fixture.setAutoConnect(false)
+            fixture.await { fixture.currentTransport() == "NONE" }
+            fixture.setAutoConnect(true)
+            fixture.manager.startUsbConnection(device, automatic = true)
+            fixture.confirmFirmware()
+            fixture.setAutoConnect(false)
+            assertTrue(fixture.manager.isUsbReady)
+            fixture.setAutoConnect(true)
+            fixture.failUsbAttempt(noResponse = true)
+            fixture.setAutoConnect(false)
+            assertEquals("USB", fixture.currentTransport())
+        } finally {
+            fixture.close()
+        }
+    }
+
     @SdkSuppress(minSdkVersion = 35)
     @Test fun cancelledAutomaticUsbWaitsForManualConnectOrNextLaunch() {
         val fixture = Fixture()
         val device = usbDevice("/dev/bus/usb/001/079", 0x10c4, 0xea60)
         try {
+            fixture.setAutoConnect(true)
             val vm = fixture.startViewModel(Result.success(listOf(device)))
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 vm.onStartRouteActive(true)
@@ -2017,6 +2116,7 @@ class UsbSessionIntegrationTest {
         val storage = usbDevice("/dev/bus/usb/001/061", 0x46f4, 0x0001, interfaceClass = UsbConstants.USB_CLASS_MASS_STORAGE)
         val adapter = usbDevice("/dev/bus/usb/001/062", 0x10c4, 0xea60, interfaceClass = UsbConstants.USB_CLASS_VENDOR_SPEC)
         try {
+            fixture.setAutoConnect(true)
             val vm = fixture.startViewModel(Result.success(listOf(storage, adapter)))
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 vm.onStartRouteActive(true)
@@ -2096,6 +2196,7 @@ class UsbSessionIntegrationTest {
         val device = usbDevice("/dev/bus/usb/001/061", 0x0403, 0x6001)
         val replacement = usbDevice("/dev/bus/usb/001/061", 0x1a86, 0x7523)
         try {
+            fixture.setAutoConnect(true)
             val vm = fixture.startViewModel(snapshot = Result.success(listOf(device)))
             vm.onStartRouteActive(true)
             vm.onStartActivityForegrounded(true)
@@ -2305,6 +2406,10 @@ class UsbSessionIntegrationTest {
         }
         fun foregroundOnStart() {
             manager.onAppForegrounded()
+        }
+        fun setAutoConnect(enabled: Boolean) = runBlocking {
+            prefs.setAutoConnectEnabled(enabled)
+            await { manager.autoConnectEnabled.value == enabled }
         }
         fun setWakeLockPreference(value: Boolean) = runBlocking { manager.onBackgroundWorkPreferenceChanged(value) }
         fun isBluetoothRunning() = bt.isRunning

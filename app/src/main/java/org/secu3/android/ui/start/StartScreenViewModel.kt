@@ -55,7 +55,7 @@ import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.connection.BluetoothDeviceSetup
 import javax.inject.Inject
 
-internal data class UsbPermissionRequest(val device: UsbDevice, val token: String)
+internal data class UsbPermissionRequest(val device: UsbDevice, val token: String, val automatic: Boolean)
 
 @HiltViewModel
 internal open class StartScreenViewModel @Inject constructor(
@@ -68,6 +68,7 @@ internal open class StartScreenViewModel @Inject constructor(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(StartScreenState())
     val uiState = _uiState.asStateFlow()
+    val autoConnectEnabled = connectionManager.autoConnectEnabled
     private val connectionState = connectionManager.connectionStateFlow
     private var selectedCompanion: BluetoothDevice? = null
     private var usbDevice: UsbDevice? = null
@@ -141,19 +142,19 @@ internal open class StartScreenViewModel @Inject constructor(
         reconcileUsbAttachments(devices)
         val attached = devices.firstOrNull { sameUsbAttachment(it, device) } ?: return null
         if (attached.isMassStorageOnly()) return null
-        return requestUsbConnectionForAttached(attached)
+        return requestUsbConnectionForAttached(attached, automatic = false)
     }
 
-    private fun requestUsbConnectionForAttached(attached: UsbDevice): UsbPermissionRequest? {
+    private fun requestUsbConnectionForAttached(attached: UsbDevice, automatic: Boolean): UsbPermissionRequest? {
         if (!isStartRouteActive || !connectionManager.supportsUsbDevice(attached) || !connectionManager.canStartUsbConnection()) return null
         if (pendingUsbPermission != null) return null
         if (promptedUsbAttachment?.let { !sameUsbAttachment(it, attached) } == true) promptedUsbAttachment = null
         if (hasUsbPermission(attached)) {
-            connectionManager.startUsbConnection(attached)
+            connectionManager.startUsbConnection(attached, automatic)
             return null
         }
         if (promptedUsbAttachment?.let { sameUsbAttachment(it, attached) } == true) return null
-        return UsbPermissionRequest(attached, UUID.randomUUID().toString()).also {
+        return UsbPermissionRequest(attached, UUID.randomUUID().toString(), automatic).also {
             promptedUsbAttachment = attached
             pendingUsbPermission = it
         }
@@ -171,8 +172,8 @@ internal open class StartScreenViewModel @Inject constructor(
         val connectable = candidates.firstOrNull(connectionManager::supportsUsbDevice)
         val selected = connectable ?: candidates.first()
         newUsbDeviceAttached(selected)
-        if (connectionManager.automaticConnectionCancelled) return null
-        return connectable?.let(::requestUsbConnectionForAttached)
+        if (!connectionManager.canAutoConnect) return null
+        return connectable?.let { requestUsbConnectionForAttached(it, automatic = true) }
     }
 
     fun completeUsbPermissionRequest(device: UsbDevice, token: String, permissionGranted: Boolean) {
@@ -184,7 +185,7 @@ internal open class StartScreenViewModel @Inject constructor(
         reconcileUsbAttachments(devices)
         val attached = devices.firstOrNull { sameUsbAttachment(it, request.device) } ?: return
         if (!hasUsbPermission(attached) || !connectionManager.canStartUsbConnection()) return
-        connectionManager.startUsbConnection(attached)
+        connectionManager.startUsbConnection(attached, request.automatic)
     }
 
     fun cancelUsbPermissionRequest(token: String) {

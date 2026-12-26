@@ -49,3 +49,7 @@ The selected attachment controls both the USB hint and the Connect button. Exclu
 ## A Bluetooth permission result belongs to one launcher and one Start entry
 
 A canceled request can return while a later request is waiting at the same step. Clearing the step also advances the ID used to key both Compose launchers. Keep that ID through configuration changes and temporary backgrounding. Leaving Start, canceling, or selecting USB invalidates the request. Consume a matching result before continuing so a duplicate callback cannot repeat the action.
+
+## USB detection and permission requests have different lifetimes
+
+Always reconcile and display adapters even with auto-connect off. Revisit the current attachment when the first enabled settings snapshot arrives after resume. Keep the automatic or manual origin with the permission token until admission, since a late grant must respect an opt-out without blocking explicit Connect.

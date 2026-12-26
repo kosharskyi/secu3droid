@@ -365,8 +365,10 @@ internal fun ConnectionEntryEffect(
     }
     LaunchedEffect(entry, activity, vm) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            synchronizeUsb()
-            connectAutomatically()
+            vm.autoConnectEnabled.collect { enabled ->
+                synchronizeUsb()
+                if (enabled) connectAutomatically()
+            }
         }
     }
     return { device -> if (device != null) vm.requestUsbConnection(device)?.let(requestUsbPermission) }
