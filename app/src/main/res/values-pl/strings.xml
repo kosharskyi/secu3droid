@@ -525,11 +525,9 @@
     <string name="firmware_usb_detected">Wykryto adapter USB</string>
     <string name="firmware_file_details">%1$s · %2$d bajtów</string>
     <string name="firmware_crc_verified">Zweryfikowano CRC</string>
-    <string name="firmware_crc_recalculated">Przeliczono CRC do zapisu</string>
     <string name="firmware_file_actions">Operacje na pliku</string>
     <string name="firmware_crc_stored">CRC16 w pliku: 0x%1$04X</string>
     <string name="firmware_crc_calculated">Obliczone CRC16: 0x%1$04X</string>
-    <string name="firmware_unknown_layout">Nieznany układ firmware. Znacznik, wersja i opcje kompilacji są niedostępne.</string>
     <string name="firmware_preserve_mode">Z zachowaniem kalibracji ECU</string>
     <string name="firmware_full_mode">Pełny zapis z kalibracjami</string>
     <string name="firmware_select_file">Wybierz plik</string>
@@ -540,7 +538,7 @@
     <string name="firmware_write_question">Zapisać firmware?</string>
     <string name="firmware_confirm_write">Zapisz</string>
     <string name="firmware_full_write">Pełny zapis zastępuje kod firmware i wszystkie kalibracje w pamięci FLASH.</string>
-    <string name="firmware_preserve_calibrations">Zachowaj kalibracje</string>
+    <string name="firmware_preserve_calibrations">Zachowaj kalibracje ECU</string>
     <string name="firmware_preserve_hint">Używaj tylko do aktualizacji w obrębie tego samego wydania firmware.</string>
     <string name="firmware_preserve_write">Sterownik zachowa własne parametry zapasowe i mapy. Zmiany tych danych w obrazie zostaną pominięte. Nowy kod użyje kalibracji z ECU. Jeśli układy we/wy są niezgodne, zostaną użyte przypisania pinów z pliku.</string>
     <string name="firmware_reading_calibrations">Odczyt kalibracji z ECU…</string>
@@ -589,7 +587,7 @@
     <string name="firmware_saved">Zapisano %1$s</string>
     <string name="firmware_retry_hint">Dane są dostępne do opuszczenia tego ekranu. Możesz je zapisać ponownie bez odczytu z ECU.</string>
     <string name="firmware_retry_save">Zapisz ponownie</string>
-    <string name="firmware_manual">Uruchomienie ręczne (zworka BL)</string>
+    <string name="firmware_manual">Program rozruchowy uruchomiony ręcznie (zworka BL)</string>
     <string name="firmware_boot_info">Informacje o bootloaderze</string>
     <string name="firmware_start_failed">Nie udało się uruchomić bootloadera</string>
     <string name="firmware_signature_failed">Nie udało się rozpoznać bootloadera</string>

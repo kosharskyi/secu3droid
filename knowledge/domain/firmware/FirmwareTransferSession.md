@@ -1,8 +1,8 @@
-## A read includes the boot section and preserves every byte
+## FLASH reads install a document only after loader completion
 
-Read pages 0 through 511 on ATmega1284. A dump need not pass the finalized-image CRC checks. BIN preserves the bytes directly, while HEX encodes the same bytes with Manager's segment convention. A90 remains an input format.
+Read pages 0 through 511 on ATmega1284, including the boot section. Preserve the raw bytes until save or write preparation. FLASH admission requires a document transfer in both directions. Only EEPROM accepts a direct file or destination URI.
 
-## Close USB before writing the selected document
+## Close USB before writing the EEPROM destination
 
 The document picker runs before the USB request. The session keeps a complete dump after a save failure so another destination can be selected without reopening the ECU. A partial read is never saved. A failed read can leave the ECU in its boot loader.
 
@@ -42,6 +42,6 @@ The classic loader reports all 4096 bytes before sending its only XOR. A retry o
 
 The loader can spend several attempts reading before choosing a protocol. A null write progress value covers this probe. The first zero count precedes the first write command and a later zero may restart a classic attempt after modifying blocks. An interruption with zero verified blocks or zero sent bytes still needs a partial-write warning. Classic completion requires the final XOR even at 4096 bytes. A failed software exit after confirmation is a separate result.
 
-## An editor transfer owns a document independently of the direct file selection
+## A retained FLASH document does not reserve the USB port
 
-An editor request has no file, output URI or format. Its direction comes from the reserved document operation. A pending direct dump still needs its original retry target and prevents USB admission from either screen. An active reservation ends on service failure or completion, while the document survives until explicit editor exit so the same working bytes and baseline are available after task removal.
+An editor request has no file, output URI or format. Its direction comes from the reserved document operation. A pending direct dump still needs its original retry target and prevents USB admission from either screen. An active reservation ends on service failure or completion, while the document survives until explicit document close or tools exit so the same working bytes and baseline are available after task removal.

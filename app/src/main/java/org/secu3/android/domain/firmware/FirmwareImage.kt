@@ -32,10 +32,10 @@ internal data class FirmwareFileDetails(
     val format: String,
     val size: Int,
     val tag: String,
-    val version: String?,
+    val version: String,
     val storedCrc: Int,
     val calculatedCrc: Int,
-    val options: Int?,
+    val options: Int,
     val structureVersion: String? = null,
     val ioVersion: String? = null,
 ) {
@@ -43,17 +43,14 @@ internal data class FirmwareFileDetails(
 }
 
 internal class FirmwareInspection(val details: FirmwareFileDetails, private val image: ByteArray) {
-    val editable: Boolean get() = details.version != null
     fun originalBytes(): ByteArray = image.copyOf()
     fun sameContent(other: FirmwareInspection): Boolean = image.contentEquals(other.image)
 
     fun tableNames(firmware: FirmwareImage): List<String> {
-        require(editable)
         return firmware.tableNames(image)
     }
 
     fun copyParameterFields(): ByteArray {
-        require(editable)
         val start = FirmwareImage.DATA_START
         return image.copyOfRange(start, start + FirmwareParameters.FIELD_BYTES)
     }
@@ -96,20 +93,20 @@ internal class FirmwareImage @Inject constructor() {
     internal fun inspectForEditor(bytes: ByteArray, name: String? = null): FirmwareInspection? {
         val (image, format) = decodeImage(bytes, name) ?: return null
         if (!hasFirmwareSignature(image)) return null
-        val knownLayout = hasKnownLayout(image)
-        if (knownLayout && !hasPlatformOption(image)) return null
-        val editable = knownLayout && (image[VERSION_OFFSET].toInt() and 0xff) >= FIRST_EDITOR_VERSION
-        return FirmwareInspection(details(image, name.orEmpty(), format, editable), image)
+        if (!hasKnownLayout(image) || !hasPlatformOption(image) ||
+            (image[VERSION_OFFSET].toInt() and 0xff) < FIRST_EDITOR_VERSION
+        ) return null
+        return FirmwareInspection(details(image, name.orEmpty(), format), image)
     }
 
     internal fun editData(source: FirmwareInspection, offset: Int, data: ByteArray): FirmwareInspection? {
-        if (!source.editable || offset !in DATA_START until STRUCTURE_VERSION_OFFSET ||
+        if (offset !in DATA_START until STRUCTURE_VERSION_OFFSET ||
             data.isEmpty() || data.size > STRUCTURE_VERSION_OFFSET - offset
         ) return null
         val image = source.originalBytes()
         data.copyInto(image, offset)
         if (!hasFirmwareSignature(image)) return null
-        return FirmwareInspection(details(image, source.details.name, source.details.format, true), image)
+        return FirmwareInspection(details(image, source.details.name, source.details.format), image)
     }
 
     fun hasValidParameterCrc(eeprom: ByteArray): Boolean =
@@ -117,7 +114,7 @@ internal class FirmwareImage @Inject constructor() {
             readU16(eeprom, EEPROM_PARAMS_START + PARAMS_BYTES) == crc16(eeprom, EEPROM_PARAMS_START, PARAMS_BYTES)
 
     internal fun importParameters(source: FirmwareInspection, eeprom: ByteArray): FirmwareInspection? {
-        if (!source.editable || eeprom.size != FirmwareMemory.Eeprom.size) return null
+        if (eeprom.size != FirmwareMemory.Eeprom.size) return null
         val parameters = eeprom.copyOfRange(EEPROM_PARAMS_START, EEPROM_PARAMS_START + PARAMS_BYTES)
         // The ECU clears BTF_SET_BBR in EEPROM after setting the Bluetooth baud rate.
         val flags = FirmwareParameters.Field.BT_FLAGS.offset(0)
@@ -126,7 +123,6 @@ internal class FirmwareImage @Inject constructor() {
     }
 
     internal fun prepareEditorSave(inspection: FirmwareInspection): FirmwareInspection {
-        if (!inspection.editable) return inspection
         val image = inspection.originalBytes()
         // Manager's IORemUpdateInfo uses the first matching init plug, including inverted matches.
         val io = DATA_START - CODE_DATA_SIZE
@@ -157,15 +153,6 @@ internal class FirmwareImage @Inject constructor() {
             text.contains("SECU-3 Firmware, Copyright (C) 2007 A. Shabelnikov, http://secu-3.org")
     }
 
-    internal fun prepareForWrite(bytes: ByteArray, name: String): FirmwareFileResult {
-        val (image, format) = decodeImage(bytes, name) ?: return FirmwareFileResult.Invalid
-        val knownLayout = hasKnownLayout(image)
-        if (knownLayout && !hasPlatformOption(image)) return FirmwareFileResult.Invalid
-        val details = details(image, name, format, knownLayout)
-        writeCrc(image, details.calculatedCrc)
-        return FirmwareFileResult.Flash(details, image)
-    }
-
     internal fun fileFormat(name: String): FirmwareExportFormat? = when (name.substringAfterLast('.', "").lowercase()) {
         "bin" -> FirmwareExportFormat.Bin
         "hex", "a90" -> FirmwareExportFormat.Hex
@@ -184,12 +171,9 @@ internal class FirmwareImage @Inject constructor() {
         return image to if (isBinary) "BIN" else "HEX"
     }
 
-    private fun details(image: ByteArray, name: String, format: String, knownLayout: Boolean): FirmwareFileDetails {
-        val tag = if (knownLayout) {
-            String(image, TAG_OFFSET, TAG_SIZE, charset("IBM866")).substringBefore('\u0000').trim()
-        } else ""
-        fun version(offset: Int): String? {
-            if (!knownLayout) return null
+    private fun details(image: ByteArray, name: String, format: String): FirmwareFileDetails {
+        val tag = String(image, TAG_OFFSET, TAG_SIZE, charset("IBM866")).substringBefore('\u0000').trim()
+        fun version(offset: Int): String {
             val packed = image[offset].toInt() and 255
             return "${packed ushr 4}.${packed and 15}"
         }
@@ -197,7 +181,7 @@ internal class FirmwareImage @Inject constructor() {
             name, format, image.size, tag, version(VERSION_OFFSET),
             storedCrc = readU16(image, CRC_OFFSET),
             calculatedCrc = crc16(image, 0, CRC_OFFSET),
-            options = if (knownLayout) config(image).toInt() else null,
+            options = config(image).toInt(),
             structureVersion = version(STRUCTURE_VERSION_OFFSET),
             ioVersion = version(IOREM_VERSION_OFFSET),
         )

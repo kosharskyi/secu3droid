@@ -550,11 +550,9 @@
     <string name="firmware_usb_detected">USB-адаптер виявлено</string>
     <string name="firmware_file_details">%1$s · %2$d байтів</string>
     <string name="firmware_crc_verified">CRC перевірено</string>
-    <string name="firmware_crc_recalculated">CRC перераховано для запису</string>
     <string name="firmware_file_actions">Дії з файлом</string>
     <string name="firmware_crc_stored">CRC16 у файлі: 0x%1$04X</string>
     <string name="firmware_crc_calculated">Обчислена CRC16: 0x%1$04X</string>
-    <string name="firmware_unknown_layout">Невідома структура прошивки. Сигнатура, версія та опції збірки недоступні.</string>
     <string name="firmware_preserve_mode">Зі збереженням калібрувань блока</string>
     <string name="firmware_full_mode">Повний запис із заміною калібрувань</string>
     <string name="firmware_select_file">Вибрати файл</string>
@@ -565,7 +563,7 @@
     <string name="firmware_write_question">Записати прошивку?</string>
     <string name="firmware_confirm_write">Записати</string>
     <string name="firmware_full_write">Повний запис замінить програмний код і всі калібрування у FLASH.</string>
-    <string name="firmware_preserve_calibrations">Зберегти калібрування</string>
+    <string name="firmware_preserve_calibrations">Зберегти калібрування ЕБУ</string>
     <string name="firmware_preserve_hint">Використовуйте лише для оновлень у межах одного релізу прошивки.</string>
     <string name="firmware_preserve_write">ЕБУ збереже власні резервні параметри й таблиці. Зміни цих даних в образі не буде записано в ЕБУ. Новий код використовуватиме калібрування з блока. Якщо структури входів і виходів несумісні, залишаться призначення з файла.</string>
     <string name="firmware_reading_calibrations">Зчитування калібрувань із блока…</string>
@@ -614,7 +612,7 @@
     <string name="firmware_saved">%1$s збережено</string>
     <string name="firmware_retry_hint">Зчитані дані доступні до виходу з екрана. Збережіть їх повторно без нового зчитування.</string>
     <string name="firmware_retry_save">Зберегти повторно</string>
-    <string name="firmware_manual">Ручний запуск (перемичка BL)</string>
+    <string name="firmware_manual">Завантажувач запущено вручну (перемичка BL)</string>
     <string name="firmware_boot_info">Інформація про завантажувач</string>
     <string name="firmware_start_failed">Не вдалося запустити завантажувач</string>
     <string name="firmware_signature_failed">Не вдалося визначити завантажувач</string>

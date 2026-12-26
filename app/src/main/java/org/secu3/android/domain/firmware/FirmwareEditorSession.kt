@@ -46,7 +46,12 @@ internal class FirmwareEditorSession @Inject constructor(
     private val files: FirmwareFileStore,
 ) {
     // A null URI identifies an ECU dump. A discard decision applies to this exact revision.
-    class State(val image: FirmwareInspection, val uri: Uri?, val modified: Boolean)
+    class State(
+        val image: FirmwareInspection, val uri: Uri?, val modified: Boolean,
+        val originalCrcVerified: Boolean = image.details.crcVerified,
+    ) {
+        val needsSave get() = modified || uri == null
+    }
 
     sealed interface Result {
         data object Success : Result
@@ -54,7 +59,6 @@ internal class FirmwareEditorSession @Inject constructor(
         data object Busy : Result
         data object UnsavedChanges : Result
         data object NoImage : Result
-        data object ReadOnly : Result
         data object Invalid : Result
         data object Unreadable : Result
         data object SaveFailed : Result
@@ -74,14 +78,14 @@ internal class FirmwareEditorSession @Inject constructor(
         if (revision === current.value && !requiresConfirmation(discard)) Transfer(revision, writing = false, discard) else null
 
     fun usbWrite(revision: State): Transfer? =
-        if (revision === current.value && revision.image.editable) Transfer(revision, writing = true) else null
+        if (revision === current.value) Transfer(revision, writing = true) else null
 
     // Hold the same lock as file actions from admission until service completion, including the handoff.
     inner class Transfer internal constructor(
         private val revision: State?, val writing: Boolean, private val discard: State? = null,
     ) {
         val session get() = this@FirmwareEditorSession
-        val isCurrent get() = current.value === revision && if (writing) revision?.image?.editable == true
+        val isCurrent get() = current.value === revision && if (writing) revision != null
             else !requiresConfirmation(discard)
 
         fun reserve(): Boolean {
@@ -134,18 +138,18 @@ internal class FirmwareEditorSession @Inject constructor(
 
     private fun requiresConfirmation(discard: State?): Boolean {
         val active = current.value ?: return false
-        return active.modified && active !== discard
+        return active.needsSave && active !== discard
     }
 
     fun beginParameters(): ParameterEdit? {
         val revision = current.value ?: return null
-        if (!revision.image.editable || operation.isLocked) return null
+        if (operation.isLocked) return null
         return ParameterEdit(revision, importedParameters ?: baseline ?: return null)
     }
 
     inner class ParameterEdit internal constructor(private val revision: State, private val saved: FirmwareInspection) {
         val fields = FirmwareParameters(revision.image)
-        val options = checkNotNull(revision.image.details.options)
+        val options = revision.image.details.options
         val isCurrent get() = current.value === revision
         var constantCylinders = calculationCylinders ?: fields.read(FirmwareParameters.Field.CKPS_ENGINE_CYL)
         val savedConstantCylinders get() = savedCalculationCylinders ?: savedValue(FirmwareParameters.Field.CKPS_ENGINE_CYL)
@@ -168,8 +172,7 @@ internal class FirmwareEditorSession @Inject constructor(
 
     suspend fun importParameters(revision: State, resolver: ContentResolver, uri: Uri): Result = exclusive {
         if (current.value !== revision) return@exclusive Result.Busy
-        if (!revision.image.editable) return@exclusive Result.ReadOnly
-        when (val file = files.readForWrite(resolver, uri, FirmwareMemory.Eeprom)) {
+        when (val file = files.readEeprom(resolver, uri)) {
             FirmwareFileResult.Unreadable -> Result.Unreadable
             is FirmwareFileResult.Eeprom -> {
                 val bytes = file.preparedBytes()
@@ -199,7 +202,6 @@ internal class FirmwareEditorSession @Inject constructor(
 
     suspend fun editData(offset: Int, data: ByteArray): Result = exclusive {
         val active = current.value ?: return@exclusive Result.NoImage
-        if (!active.image.editable) return@exclusive Result.ReadOnly
         val edited = withContext(Dispatchers.Default) {
             firmware.editData(active.image, offset, data)
         } ?: return@exclusive Result.Invalid
@@ -208,7 +210,7 @@ internal class FirmwareEditorSession @Inject constructor(
     }
 
     private fun update(edited: FirmwareInspection, active: State) {
-        current.value = State(edited, active.uri, !edited.sameContent(checkNotNull(baseline)))
+        current.value = State(edited, active.uri, !edited.sameContent(checkNotNull(baseline)), active.originalCrcVerified)
     }
 
     suspend fun save(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat): Result = exclusive {

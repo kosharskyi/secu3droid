@@ -1,3 +1,11 @@
+## A clean dump can still need saving
+
+A null URI identifies a read from the ECU. Its suggested BIN name is not evidence of a saved copy. Even after undoing every edit, replacing or closing this document requires a decision. Only a successful Save As establishes a file baseline.
+
+## A checksum mismatch after editing has two possible origins
+
+Keep the original CRC status across edits and imports. A changed calculation on an initially valid image is expected. An initial mismatch must remain visible until a successful save or replacement, even if the edited bytes happen to match the stored CRC.
+
 ## Discard confirmation belongs to one revision
 
 Retain the state shown in the confirmation dialog and pass that instance when retrying replacement or close. Fetching the latest state at confirmation time could authorize discarding later edits. An invalid replacement or a canceled picker leaves the current revision intact.
@@ -8,7 +16,7 @@ An unchanged build may still need I/O and CRC normalization. Stage both fixes on
 
 ## Writing the ECU never saves the document
 
-Normalize I/O and application CRC on a separate copy of the confirmed revision. Calibration preservation then merges into that copy using the same path as direct programming. Keep the original stored CRC, URI, dirty state and comparison baseline even after a successful write.
+Normalize I/O and application CRC on a separate copy of the confirmed revision. Calibration preservation then merges into that copy before the first write command. Keep the original stored CRC, URI, dirty state and comparison baseline even after a successful write.
 
 ## USB holds the file operation lock across the service handoff
 

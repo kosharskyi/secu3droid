@@ -16,4 +16,4 @@ A document picker URI can have any suffix. Use the same memory and format rule a
 
 ## The editor reopens documents by their provider display names
 
-The system picker may rename a document after the format was chosen. For editor saves, use a recognized final display name suffix to match the decoder, including A90 as HEX. An opaque name keeps the requested format. Direct transfers keep their explicitly selected format regardless of the name.
+The system picker may rename a document after the format was chosen. For editor saves, use a recognized final display name suffix to match the decoder, including A90 as HEX. An opaque name keeps the requested format. The independent EEPROM transfer always uses raw BIN bytes regardless of the name.

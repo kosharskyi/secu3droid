@@ -81,8 +81,7 @@ class FirmwareImageTest {
             assertFalse(firmware.hasValidParameterCrc(invalid))
             assertNull(firmware.importParameters(source, invalid))
         }
-        val legacy = checkNotNull(firmware.inspectForEditor(original.apply { this[112519] = 0x49 }))
-        assertNull(firmware.importParameters(legacy, dump))
+        assertNull(firmware.inspectForEditor(original.apply { this[112519] = 0x49 }))
     }
 
     @Test fun parameterFieldsCoverOnlyThePackedDataBeforeReservedBytesAndEepromCrc() {
@@ -237,7 +236,8 @@ class FirmwareImageTest {
         assertEquals(Result.Success, session.editData(112522, ByteArray(3)))
         assertFalse(checkNotNull(session.state.value).modified)
         assertArrayEquals(original, session.state.value!!.image.originalBytes())
-        assertEquals(Result.Success, session.close())
+        assertEquals(Result.UnsavedChanges, session.close())
+        assertEquals(Result.Success, session.close(session.state.value))
         assertNull(session.state.value)
     }
 
@@ -268,15 +268,15 @@ class FirmwareImageTest {
         assertNull(session.state.value)
     }
 
-    @Test fun editorOnlyCopiesUnknownLayoutsAndOldReleases() = runBlocking {
+    @Test fun unsupportedReplacementsPreserveTheCurrentDump() = runBlocking {
         val session = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
+        assertEquals(Result.Success, session.openDump(editorImage()))
+        val current = checkNotNull(session.state.value)
+        assertTrue(current.needsSave)
+        assertNull(session.usbRead(current))
         for (source in listOf(editorImage().apply { this[112519] = 0x49 }, editorImage().apply { this[129020] = 0 })) {
-            assertEquals(Result.Success, session.openDump(source))
-            val initial = checkNotNull(session.state.value)
-            assertEquals(Result.ReadOnly, session.editData(112522, byteArrayOf(1)))
-            assertThrows(IllegalArgumentException::class.java) { FirmwareParameters(initial.image) }
-            assertSame(initial, session.state.value)
-            assertArrayEquals(source, firmware.prepareEditorSave(initial.image).originalBytes())
+            assertEquals(Result.Invalid, session.openDump(source, current))
+            assertSame(current, session.state.value)
         }
     }
 
@@ -295,7 +295,6 @@ class FirmwareImageTest {
             "build.hEx" to hex, "build.A90" to hex, "document" to hex,
         )) {
             val inspection = checkNotNull(firmware.inspectForEditor(bytes, name))
-            assertTrue(inspection.editable)
             val details = inspection.details
             assertEquals(name.orEmpty(), details.name)
             assertEquals(if (bytes === source) "BIN" else "HEX", details.format)
@@ -323,7 +322,6 @@ class FirmwareImageTest {
         source[129024] = 0x23
         val original = source.copyOf()
         val inspected = checkNotNull(firmware.inspectForEditor(source))
-        assertTrue(inspected.editable)
         assertFalse(inspected.details.crcVerified)
         assertEquals(crc xor 1, inspected.details.storedCrc)
         assertEquals(crc, inspected.details.calculatedCrc)
@@ -339,13 +337,13 @@ class FirmwareImageTest {
     fun editorSearchesForEitherExactManagerBannerWithoutChangingWriteOrLtftRules() {
         val source = managerImage()
         assertNull(firmware.inspectForEditor(source))
-        val prepared = firmware.prepareForWrite(source, "raw.bin") as FirmwareFileResult.Flash
-        assertArrayEquals(prepared.preparedBytes(), firmware.parse(prepared.preparedBytes()))
+        firmware.updateCrc(source)
+        assertArrayEquals(source, firmware.parse(source))
 
         for (signature in listOf(oldBanner, banner)) {
             val offset = source.size - signature.size - 4
             val image = source.copyOf().apply { signature.copyInto(this, offset) }
-            assertTrue(checkNotNull(firmware.inspectForEditor(image)).editable)
+            checkNotNull(firmware.inspectForEditor(image))
             for (index in listOf(0, signature.size / 2, signature.lastIndex)) {
                 val changed = image.copyOf().apply { this[offset + index] = 0 }
                 assertNull(firmware.inspectForEditor(changed))
@@ -361,17 +359,7 @@ class FirmwareImageTest {
             val image = editorImage().apply {
                 if (offset == 112509 || offset == 112519) this[offset] = value.toByte() else putWord(this, offset, value)
             }
-            val inspection = checkNotNull(firmware.inspectForEditor(image))
-            assertFalse(inspection.editable)
-            val details = inspection.details
-            assertEquals("", details.tag)
-            assertNull(details.version)
-            assertNull(details.ioVersion)
-            assertNull(details.structureVersion)
-            assertNull(details.options)
-            assertEquals(firmware.readU16(image, 129022), details.storedCrc)
-            assertEquals(firmware.crc16(image, 0, 129022), details.calculatedCrc)
-            assertArrayEquals(image, inspection.originalBytes())
+            assertNull(firmware.inspectForEditor(image))
         }
     }
 
@@ -380,9 +368,7 @@ class FirmwareImageTest {
         val source = editorImage().apply { this[112512] = 0 }
         assertNull(firmware.inspectForEditor(source))
         putWord(source, 129020, 0xffff)
-        val legacy = checkNotNull(firmware.inspectForEditor(source))
-        assertFalse(legacy.editable)
-        assertNull(legacy.details.options)
+        assertNull(firmware.inspectForEditor(source))
         "128 ".toByteArray().copyInto(source, source.size - 4)
         assertNull(firmware.inspectForEditor(source))
     }
@@ -395,7 +381,6 @@ class FirmwareImageTest {
             "version 4.9".toByteArray().copyInto(this, 128967)
         }
         val inspection = checkNotNull(firmware.inspectForEditor(image))
-        assertTrue(inspection.editable)
         assertEquals("6.1", inspection.details.version)
         assertEquals("4.9", inspection.details.ioVersion)
         assertEquals("0.0", inspection.details.structureVersion)
@@ -522,76 +507,6 @@ class FirmwareImageTest {
         assertEquals(oldIo, firmware.calibrationReadStart(target))
         firmware.mergeCalibrations(target, old.copyOfRange(oldIo, 129024))
         assertArrayEquals(expected, target)
-    }
-
-    @Test
-    fun preparesBinHexAndA90WithoutChangingInputOrBootSection() {
-        val source = managerImage().apply { byteArrayOf(0xa3.toByte(), 0xf7.toByte(), 0x6d, 0x30).copyInto(this, 112512) }
-        val original = source.copyOf()
-        val hex = firmware.encodeHex(source)
-        val expected = source.copyOf().also(firmware::updateCrc)
-        assertFalse(expected.contentEquals(original))
-
-        for ((name, bytes) in listOf("test.bin" to source, "test.hex" to hex, "test.A90" to hex, "firmware" to hex)) {
-            val file = firmware.prepareForWrite(bytes, name) as FirmwareFileResult.Flash
-            assertEquals(name, file.details.name)
-            assertEquals(if (name.endsWith(".bin")) "BIN" else "HEX", file.details.format)
-            assertEquals(131072, file.details.size)
-            assertEquals("ECU test", file.details.tag)
-            assertEquals("5.2", file.details.version)
-            assertEquals(0, file.details.storedCrc)
-            assertEquals(firmware.crc16(original, 0, 129022), file.details.calculatedCrc)
-            assertEquals(0x306df7a3, file.details.options)
-            assertFalse(file.details.crcVerified)
-            assertArrayEquals(expected, file.preparedBytes())
-            assertNull(firmware.parse(bytes))
-            file.preparedBytes().fill(0)
-            assertArrayEquals(expected, file.preparedBytes())
-        }
-        assertArrayEquals(original, source)
-        assertArrayEquals(firmware.encodeHex(original), hex)
-        assertArrayEquals(original.copyOfRange(129024, 131072), expected.copyOfRange(129024, 131072))
-        assertTrue((firmware.prepareForWrite(expected, "final.bin") as FirmwareFileResult.Flash).details.crcVerified)
-    }
-
-    @Test
-    fun acceptsNonzeroMismatchedCrcAndTakesIndependentSnapshot() {
-        val source = managerImage().also(firmware::updateCrc)
-        val expected = source.copyOf()
-        source[129022] = (source[129022].toInt() xor 1).toByte()
-        val original = source.copyOf()
-        val file = firmware.prepareForWrite(source, "changed.bin") as FirmwareFileResult.Flash
-        assertFalse(file.details.crcVerified)
-        assertEquals(firmware.readU16(original, 129022), file.details.storedCrc)
-        assertEquals(firmware.readU16(expected, 129022), file.details.calculatedCrc)
-        assertArrayEquals(original, source)
-        source[0] = 0
-        assertArrayEquals(expected, file.preparedBytes())
-    }
-
-    @Test
-    fun acceptsSupportedMarkerWithoutEditorLayoutAndOmitsUnknownMetadata() {
-        val source = managerImage().apply { this[129020] = 0 }
-        val file = firmware.prepareForWrite(source, "legacy.bin") as FirmwareFileResult.Flash
-        assertEquals("", file.details.tag)
-        assertNull(file.details.version)
-        assertNull(file.details.options)
-        assertNull(firmware.parse(file.preparedBytes()))
-    }
-
-    @Test
-    fun rejectsUnsupportedPlatformAndMalformedFiles() {
-        val source = managerImage()
-        val legacy = source.copyOf().apply { "128 ".toByteArray().copyInto(this, size - 4) }
-        val unknown = source.copyOf().apply { this[size - 1] = 0 }
-        val wrongOption = source.copyOf().apply { this[112512] = 0 }
-        val invalidHex = firmware.encodeHex(source).apply { this[9] = 'X'.code.toByte() }
-        for (bytes in listOf(legacy, unknown, wrongOption, source.copyOf(131071), invalidHex)) {
-            assertEquals(FirmwareFileResult.Invalid, firmware.prepareForWrite(bytes, "invalid"))
-        }
-        assertEquals(FirmwareFileResult.Invalid, firmware.prepareForWrite(source, "not-hex.HEX"))
-        assertEquals(FirmwareFileResult.Invalid, firmware.prepareForWrite(source, "not-hex.a90"))
-        assertEquals(FirmwareFileResult.Invalid, firmware.prepareForWrite(firmware.encodeHex(source), "not-bin.BIN"))
     }
 
     private fun managerImage(): ByteArray = ByteArray(131072).apply {

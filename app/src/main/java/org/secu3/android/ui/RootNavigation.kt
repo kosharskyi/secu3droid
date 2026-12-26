@@ -263,12 +263,6 @@ internal fun RootNavigation(activity: MainActivity) {
                 }
             }
             composable(FIRMWARE_TOOLS_ROUTE) { entry ->
-                if (activity.firmwareSession.editor != null) {
-                    LaunchedEffect(entry) {
-                        if (navController.currentBackStackEntry === entry) navController.navigate(FIRMWARE_EDITOR_ROUTE)
-                    }
-                    return@composable
-                }
                 org.secu3.android.ui.firmwaretools.FirmwareToolsRoute(
                     entry, activity,
                     onBack = { if (navController.currentBackStackEntry === entry) activity.openStart() },
@@ -279,7 +273,7 @@ internal fun RootNavigation(activity: MainActivity) {
             }
             composable(FIRMWARE_EDITOR_ROUTE) { entry ->
                 org.secu3.android.ui.firmwareeditor.FirmwareEditorRoute(
-                    entry, activity,
+                    remember(entry) { navController.getBackStackEntry(FIRMWARE_TOOLS_ROUTE) }, activity,
                     onParameters = {
                         if (navController.currentBackStackEntry === entry) navController.navigate(FIRMWARE_PARAMETERS_ROUTE)
                     },
@@ -322,7 +316,7 @@ internal fun RootNavigation(activity: MainActivity) {
                     defaultValue = true
                 }),
             ) { entry ->
-                val parent = remember(entry) { navController.getBackStackEntry(FIRMWARE_EDITOR_ROUTE) }
+                val parent = remember(entry) { navController.getBackStackEntry(FIRMWARE_TOOLS_ROUTE) }
                 val editor: FirmwareEditorViewModel = viewModel(
                     viewModelStoreOwner = parent,
                     factory = activity.defaultViewModelProviderFactory,

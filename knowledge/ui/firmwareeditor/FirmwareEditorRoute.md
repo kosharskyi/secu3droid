@@ -1,6 +1,10 @@
+## Back from editing leaves the document open
+
+Only tools handles close, replacement, USB reads and exit confirmation. A parameter edit or EEPROM import updates the same document before returning. The import launcher belongs to the editor so only the resumed destination can consume its picker request.
+
 ## A resumed route claims a document picker only once
 
-The activity result registry restores the launcher key after rotation. Move a request to Waiting before launch so the resumed editor can accept the original result without opening a second picker. Consume a result only for a pending request in the retained ViewModel. After process death a restored result has no matching in-memory image or request.
+The activity result registry restores the launcher key after rotation. Move a request to Waiting before launch so the resumed owner can accept the original result without opening a second picker. Consume a result only for a pending request in the retained ViewModel. After process death a restored result has no matching in-memory image or request.
 
 ## A deferred action follows only a successful save
 

@@ -42,11 +42,12 @@ import org.secu3.android.domain.firmware.FirmwareEditorSession.State
 import org.secu3.android.domain.firmware.FirmwareExportFormat
 import org.secu3.android.domain.firmware.FirmwareTransferSession
 import org.secu3.android.ui.FIRMWARE_EDITOR_ROUTE
+import org.secu3.android.ui.FIRMWARE_TOOLS_ROUTE
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.messages.UiMessageQueue
 
 internal sealed interface EditorStep {
-    enum class Next { Open, Read, Leave }
+    enum class Next { Open, Read, Close, Leave }
     class Read(val transfer: FirmwareEditorSession.Transfer) : EditorStep
     data object Ready : EditorStep
     class Confirm(val next: Next, val revision: State) : EditorStep
@@ -78,7 +79,7 @@ internal class FirmwareEditorViewModel @Inject constructor(
     fun request(next: EditorStep.Next) {
         if (current.value !== EditorStep.Ready) return
         val revision = document.value
-        if (revision?.modified == true) current.value = EditorStep.Confirm(next, revision)
+        if (revision?.needsSave == true) current.value = EditorStep.Confirm(next, revision)
         else proceed(next)
     }
 
@@ -94,13 +95,13 @@ internal class FirmwareEditorViewModel @Inject constructor(
                 current.value = session.usbRead(discard ?: document.value, discard)?.let(EditorStep::Read)
                     ?: EditorStep.Error(R.string.editor_conflict)
             }
-            EditorStep.Next.Leave -> {
+            EditorStep.Next.Close, EditorStep.Next.Leave -> {
                 current.value = EditorStep.Working
                 viewModelScope.launch {
                     val result = session.close(discard)
                     if (result == Result.Success) {
                         transfers.leaveEditor(session)
-                        current.value = EditorStep.Leave
+                        current.value = if (next == EditorStep.Next.Leave) EditorStep.Leave else EditorStep.Ready
                     } else current.value = failure(result)
                 }
             }
@@ -113,7 +114,7 @@ internal class FirmwareEditorViewModel @Inject constructor(
         if (current.value === EditorStep.Ready) session.usbWrite(revision) else null
 
     fun canOpenParameters(revision: State) =
-        current.value === EditorStep.Ready && document.value === revision && revision.image.editable
+        current.value === EditorStep.Ready && document.value === revision
 
     fun importParameters(revision: State) {
         if (canOpenParameters(revision)) current.value = EditorStep.Import(revision)
@@ -125,8 +126,6 @@ internal class FirmwareEditorViewModel @Inject constructor(
     }
 
     fun parametersApplied() = transfers.clearEditorResult(session)
-
-    val hasTransfer get() = transfers.editor === session
 
     fun saveAs() {
         val active = current.value
@@ -165,7 +164,7 @@ internal class FirmwareEditorViewModel @Inject constructor(
                 transfers.clearEditorResult(session)
                 onSuccess()
                 if (request is EditorStep.Save && request.next == null) {
-                    messages.publish(R.string.editor_saved, UiMessageDuration.SHORT, FIRMWARE_EDITOR_ROUTE)
+                    messages.publish(R.string.editor_saved, UiMessageDuration.SHORT, FIRMWARE_TOOLS_ROUTE)
                 }
                 proceed((request as? EditorStep.Save)?.next)
             }

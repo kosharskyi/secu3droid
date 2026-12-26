@@ -137,7 +137,7 @@ private fun TransferProgress(completed: Int, total: Int, text: Int = R.string.fi
 @Composable
 internal fun FirmwareResult(state: FirmwareToolsState, onRetry: (FirmwareMemory) -> Unit) {
     val transfer = state.transfer
-    val error = state.readError ?: state.error.takeIf { state.fileName != null && it != R.string.firmware_picker_failed }
+    val error = state.readError
     val result = when {
         state.readError != null -> stringResource(state.readError)
         transfer is FirmwareTransferState.SaveFailed -> stringResource(R.string.firmware_save_failed, transfer.memory.label)

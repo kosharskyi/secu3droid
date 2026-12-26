@@ -62,17 +62,12 @@ internal sealed interface FirmwareFileResult {
 
 @Singleton
 internal class FirmwareFileStore @Inject constructor(private val firmware: FirmwareImage) {
-    suspend fun readForWrite(
-        resolver: ContentResolver, uri: Uri, memory: FirmwareMemory,
-    ): FirmwareFileResult = withContext(Dispatchers.IO) {
+    suspend fun readEeprom(resolver: ContentResolver, uri: Uri): FirmwareFileResult = withContext(Dispatchers.IO) {
         try {
             val name = displayName(resolver, uri)
-            val bytes = readBytes(resolver, uri, memory) ?: return@withContext FirmwareFileResult.Invalid
-            when (memory) {
-                FirmwareMemory.Flash -> firmware.prepareForWrite(bytes, name)
-                FirmwareMemory.Eeprom -> if (bytes.size == memory.size) FirmwareFileResult.Eeprom(name, bytes)
-                    else FirmwareFileResult.Invalid
-            }
+            val bytes = readBytes(resolver, uri, FirmwareMemory.Eeprom)
+            if (bytes?.size == FirmwareMemory.Eeprom.size) FirmwareFileResult.Eeprom(name, bytes)
+            else FirmwareFileResult.Invalid
         } catch (_: IOException) {
             FirmwareFileResult.Unreadable
         }

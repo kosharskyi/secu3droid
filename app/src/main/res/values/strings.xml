@@ -732,11 +732,9 @@
     <string name="firmware_usb_detected">USB adapter detected</string>
     <string name="firmware_file_details">%1$s · %2$d bytes</string>
     <string name="firmware_crc_verified">CRC verified</string>
-    <string name="firmware_crc_recalculated">CRC recalculated for writing</string>
     <string name="firmware_file_actions">File actions</string>
     <string name="firmware_crc_stored">CRC16 in file: 0x%1$04X</string>
     <string name="firmware_crc_calculated">Calculated CRC16: 0x%1$04X</string>
-    <string name="firmware_unknown_layout">Unknown firmware layout. The tag, version and build options are unavailable.</string>
     <string name="firmware_preserve_mode">Keeping ECU calibrations</string>
     <string name="firmware_full_mode">Full write including calibrations</string>
     <string name="firmware_select_file">Select file</string>
@@ -747,7 +745,7 @@
     <string name="firmware_write_question">Write firmware?</string>
     <string name="firmware_confirm_write">Write</string>
     <string name="firmware_full_write">Full write replaces the firmware code and all calibrations in FLASH.</string>
-    <string name="firmware_preserve_calibrations">Keep calibrations</string>
+    <string name="firmware_preserve_calibrations">Keep ECU calibrations</string>
     <string name="firmware_preserve_hint">Use only for updates within the same firmware release.</string>
     <string name="firmware_preserve_write">The ECU keeps its own reserve parameters and maps. Edits to them in this image will be skipped. The new code will use the calibrations from the ECU. If the I/O layouts are incompatible, the pin assignments from the file will be used.</string>
     <string name="firmware_reading_calibrations">Reading calibrations from the ECU…</string>
@@ -796,7 +794,7 @@
     <string name="firmware_saved">%1$s saved</string>
     <string name="firmware_retry_hint">The data stays available until you leave this screen. You can save it again without reading the ECU.</string>
     <string name="firmware_retry_save">Save again</string>
-    <string name="firmware_manual">Manual start (BL jumper)</string>
+    <string name="firmware_manual">Bootloader started manually (BL jumper)</string>
     <string name="firmware_boot_info">Boot loader information</string>
     <string name="firmware_start_failed">Could not start boot loader</string>
     <string name="firmware_signature_failed">Could not identify boot loader</string>

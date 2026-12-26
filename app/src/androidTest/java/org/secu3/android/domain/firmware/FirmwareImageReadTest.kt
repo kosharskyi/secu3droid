@@ -24,18 +24,15 @@
  */
 package org.secu3.android.domain.firmware
 
-import android.hardware.usb.UsbManager
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
-import org.secu3.android.connection.UsbFirmwareConnection
-import org.secu3.android.connection.UsbSerialTransport
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
 class FirmwareImageReadTest {
-    @Test fun preparesSelectedFileAndClearsFailedReplacement() = runBlocking {
+    @Test fun openedFlashSurvivesSourceChangesAndFailedReplacement() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val image = FirmwareImage()
         val bytes = ByteArray(131072)
@@ -51,14 +48,15 @@ class FirmwareImageReadTest {
         bytes[112519] = 0x52
         "Test ECU".toByteArray().copyInto(bytes, 128967)
         "1284".toByteArray().copyInto(bytes, bytes.size - 4)
+        "SECU-3 Firmware, Copyright (C) 2007 A. Shabelnikov, http://secu-3.org".toByteArray().copyInto(bytes, 20)
         image.updateCrc(bytes)
         val file = File.createTempFile("firmware-read-", ".bin", context.cacheDir)
         try {
-            val transport = UsbSerialTransport(context.getSystemService(UsbManager::class.java)!!)
-            val session = FirmwareTransferSession(UsbFirmwareConnection(transport), image, FirmwareFileStore(image), transport)
+            val session = FirmwareEditorSession(image, FirmwareFileStore(image))
             val uri = Uri.fromFile(file)
             file.writeBytes(bytes)
-            val valid = session.selectFile(context.contentResolver, uri, FirmwareMemory.Flash) as FirmwareFileResult.Flash
+            assertEquals(FirmwareEditorSession.Result.Success, session.openFile(context.contentResolver, uri))
+            val valid = session.state.value!!.image
             assertEquals(file.name, valid.details.name)
             assertEquals("Test ECU", valid.details.tag)
             assertEquals("5.2", valid.details.version)
@@ -66,24 +64,17 @@ class FirmwareImageReadTest {
             assertTrue(valid.details.crcVerified)
             bytes[0] = 1
             file.writeBytes(bytes)
-            assertEquals(0, session.selectedFile!!.preparedBytes()[0].toInt())
-            val replacement = session.selectFile(context.contentResolver, uri, FirmwareMemory.Flash) as FirmwareFileResult.Flash
-            assertFalse(replacement.details.crcVerified)
-            assertArrayEquals(bytes.copyOf().also(image::updateCrc), replacement.preparedBytes())
-            assertArrayEquals(bytes, file.readBytes())
+            assertEquals(0, valid.originalBytes()[0].toInt())
+            assertEquals(FirmwareEditorSession.Result.Success, session.openFile(context.contentResolver, uri))
+            val replacement = session.state.value!!
+            assertFalse(replacement.originalCrcVerified)
+            assertArrayEquals(bytes, replacement.image.originalBytes())
             file.writeBytes(byteArrayOf(1))
-            assertEquals(FirmwareFileResult.Invalid, session.selectFile(context.contentResolver, uri, FirmwareMemory.Flash))
-            assertNull(session.selectedFile)
-
-            file.writeBytes(bytes)
-            session.selectFile(context.contentResolver, uri, FirmwareMemory.Flash)
-            assertNotNull(session.selectedFile)
-            session.clearSelectedFile()
-            assertNull(session.selectedFile)
+            assertEquals(FirmwareEditorSession.Result.Invalid, session.openFile(context.contentResolver, uri))
+            assertSame(replacement, session.state.value)
             file.delete()
-            assertEquals(FirmwareFileResult.Unreadable, session.selectFile(context.contentResolver, uri, FirmwareMemory.Flash))
-            assertEquals(FirmwareFileResult.Unreadable, session.selectFile(context.contentResolver, Uri.parse("content://missing.firmware.test/private"), FirmwareMemory.Flash))
-            assertNull(session.selectedFile)
+            assertEquals(FirmwareEditorSession.Result.Unreadable, session.openFile(context.contentResolver, uri))
+            assertSame(replacement, session.state.value)
         } finally { file.delete() }
     }
 }

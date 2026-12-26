@@ -45,8 +45,7 @@ class FirmwareTransferSessionTest {
         for (state in listOf(
             FirmwareTransferState.Opening, FirmwareTransferState.Starting, FirmwareTransferState.ReadingCalibrations(0, 69),
             FirmwareTransferState.PreparingCalibrations, FirmwareTransferState.Writing(1), FirmwareTransferState.Exiting(FirmwareMemory.Flash),
-            FirmwareTransferState.Reading(1), FirmwareTransferState.Saving(FirmwareMemory.Flash),
-            FirmwareTransferState.Saved(FirmwareMemory.Flash), FirmwareTransferState.SaveFailed(FirmwareMemory.Flash),
+            FirmwareTransferState.Reading(1), FirmwareTransferState.ReadIntoEditor, FirmwareTransferState.InvalidEditorImage,
             FirmwareTransferState.ServiceFailed, FirmwareTransferState.ReadFailed(FirmwareMemory.Flash, FirmwareFailure.Start),
             FirmwareTransferState.WritingEeprom(), FirmwareTransferState.Written(FirmwareMemory.Eeprom),
             FirmwareTransferState.Exiting(FirmwareMemory.Eeprom), *FirmwareTransferState.EepromWriteFailed.entries.toTypedArray(),
@@ -123,7 +122,12 @@ class FirmwareTransferSessionTest {
             this[129021] = 0x40
             "1284".toByteArray().copyInto(this, size - 4)
         }
-        val file = firmware.prepareForWrite(source, "firmware.bin") as FirmwareFileResult.Valid
+        val template = editorImage()
+        // The first two pages retain the zero XOR expected by the loader replies.
+        template.copyInto(source, 512, 20, 100)
+        template.copyInto(source, 112509, 112509, 112522)
+        val prepared = firmware.prepareEditorSave(checkNotNull(firmware.inspectForEditor(source, "firmware.bin")))
+        val file = FirmwareFileResult.Flash(prepared.details, prepared.originalBytes())
         source.fill(0)
         return file
     }
@@ -200,8 +204,9 @@ class FirmwareTransferSessionTest {
         assertFalse(replace.reserve())
         assertFalse(stale.reserve())
         assertNull(editor.usbWrite(dirty))
-        editor.openDump(ecu.apply { this[112519] = 0x49 })
-        assertNull(editor.usbWrite(editor.state.value!!))
+        val current = editor.state.value!!
+        assertEquals(FirmwareEditorSession.Result.Invalid, editor.openDump(ecu.apply { this[112519] = 0x49 }, current))
+        assertSame(current, editor.state.value)
     }
 
     @Test fun editorWritesASeparateNormalizedCopyWithOrWithoutEcuCalibrations() = runBlocking {

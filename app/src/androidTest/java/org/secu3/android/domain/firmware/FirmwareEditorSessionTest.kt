@@ -236,20 +236,20 @@ class FirmwareEditorSessionTest {
                 transfer.release()
             }
             assertSame(revision, session.state.value)
-            assertEquals(Result.Success, session.openDump(source()))
+            assertEquals(Result.Success, session.openDump(source(), revision))
             val newer = checkNotNull(session.state.value)
             assertEquals(Result.Busy, session.confirmImport(prompt))
             assertEquals(Result.Busy, session.importParameters(revision, resolver, uri))
             assertSame(newer, session.state.value)
-            assertEquals(Result.Success, session.openDump(source().apply { this[112519] = 0x49 }))
-            assertEquals(Result.ReadOnly, session.importParameters(session.state.value!!, resolver, uri))
+            assertEquals(Result.Invalid, session.openDump(source().apply { this[112519] = 0x49 }, newer))
+            assertSame(newer, session.state.value)
         } finally {
             dump.delete()
         }
     }
 
-    @Test fun readOnlyCopiesReopenWithTheFinalDocumentFormat() = runBlocking {
-        val bytes = source().apply { this[129020] = 0 }
+    @Test fun savedImagesReopenWithTheFinalDocumentFormat() = runBlocking {
+        val bytes = source()
         assertEquals(Result.Success, session.openDump(bytes))
         for ((suffix, requested) in listOf(
             ".HeX" to FirmwareExportFormat.Bin, ".A90" to FirmwareExportFormat.Bin,
@@ -260,13 +260,14 @@ class FirmwareEditorSessionTest {
             try {
                 assertEquals(Result.Success, session.save(resolver, uri, requested))
                 val saved = checkNotNull(session.state.value)
-                assertFalse(saved.image.editable)
-                assertFalse(saved.image.details.crcVerified)
+                assertTrue(saved.image.details.crcVerified)
+                assertFalse(saved.needsSave)
+                val normalized = saved.image.originalBytes()
                 assertEquals(output.name, saved.image.details.name)
                 assertEquals(if (suffix == ".bin") "BIN" else "HEX", saved.image.details.format)
-                assertArrayEquals(if (suffix == ".bin") bytes else firmware.encodeHex(bytes), output.readBytes())
+                assertArrayEquals(if (suffix == ".bin") normalized else firmware.encodeHex(normalized), output.readBytes())
                 assertEquals(Result.Success, session.openFile(resolver, uri))
-                assertArrayEquals(bytes, session.state.value!!.image.originalBytes())
+                assertArrayEquals(normalized, session.state.value!!.image.originalBytes())
             } finally {
                 output.delete()
             }

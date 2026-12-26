@@ -14,12 +14,18 @@
     <string name="editor_unsaved">Änderungen an %1$s speichern?</string>
     <string name="editor_save_failed">Die Firmware konnte nicht gespeichert werden. Das Abbild bleibt geöffnet.</string>
     <string name="editor_conflict">Das Firmware-Abbild wurde geändert oder ist in Verwendung. Bitte erneut versuchen.</string>
-    <string name="editor_copy_only">Unbekannte Struktur oder Firmware vor Version 5.0. Nur eine Kopie mit den Originaldaten kann gespeichert werden.</string>
-    <string name="editor_crc_mismatch">CRC stimmt nicht überein</string>
     <string name="editor_structure">Datenstruktur %1$s</string>
     <string name="editor_io">E/A-Struktur %1$s</string>
     <string name="editor_read">FLASH aus dem Steuergerät lesen</string>
-    <string name="editor_read_success">FLASH in den Editor geladen</string>
-    <string name="editor_read_invalid">Das Steuergerät hat ein ungültiges Firmware-Abbild geliefert. Das aktuelle Dokument bleibt unverändert.</string>
-    <string name="editor_retry_pending">Speichern Sie vor der nächsten USB-Übertragung den vorherigen Speicherabzug im Bereich Firmware.</string>
+    <string name="editor_empty">Keine Firmware geöffnet</string>
+    <string name="editor_open">Datei öffnen</string>
+    <string name="editor_close">Firmware schließen</string>
+    <string name="editor_reserve">Reserveparameter</string>
+    <string name="editor_dump_title">Aus dem Steuergerät gelesen, nicht gespeichert</string>
+    <string name="editor_dump_warning">Die ausgelesene Firmware liegt nur im Arbeitsspeicher. Vor dem Fortfahren in einer Datei speichern?</string>
+    <string name="editor_crc_pending">Die CRC wird beim Speichern oder Schreiben aktualisiert</string>
+    <string name="editor_crc_mismatch">Die Prüfsumme des ursprünglichen Abbilds stimmt nicht überein</string>
+    <string name="editor_write_changes">Das aktuelle Abbild enthält ungespeicherte Änderungen.</string>
+    <string name="editor_read_success">FLASH aus dem Steuergerät gelesen</string>
+    <string name="editor_read_invalid">Ungültige oder nicht unterstützte Firmware. Das aktuelle Abbild bleibt unverändert.</string>
 </resources>

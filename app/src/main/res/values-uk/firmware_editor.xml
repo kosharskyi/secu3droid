@@ -14,12 +14,18 @@
     <string name="editor_unsaved">Зберегти зміни у файлі %1$s?</string>
     <string name="editor_save_failed">Не вдалося зберегти прошивку. Образ залишається відкритим.</string>
     <string name="editor_conflict">Образ прошивки змінився або зайнятий. Спробуйте ще раз.</string>
-    <string name="editor_copy_only">Непідтримувана структура або прошивка до 5.0. Можна зберегти лише копію з оригінальними даними.</string>
-    <string name="editor_crc_mismatch">CRC не збігаються</string>
     <string name="editor_structure">Структура даних %1$s</string>
     <string name="editor_io">Структура входів і виходів %1$s</string>
     <string name="editor_read">Зчитати FLASH із блока</string>
-    <string name="editor_read_success">FLASH завантажено в редактор</string>
-    <string name="editor_read_invalid">Блок повернув некоректний образ прошивки. Поточний документ не змінено.</string>
-    <string name="editor_retry_pending">Перед новою операцією USB збережіть попередній дамп на екрані «Прошивка».</string>
+    <string name="editor_empty">Прошивку не відкрито</string>
+    <string name="editor_open">Відкрити файл</string>
+    <string name="editor_close">Закрити прошивку</string>
+    <string name="editor_reserve">Резервні параметри</string>
+    <string name="editor_dump_title">Зчитано з ЕБУ, не збережено</string>
+    <string name="editor_dump_warning">Зчитана з ЕБУ прошивка доступна лише в пам’яті застосунку. Зберегти її у файл перед продовженням?</string>
+    <string name="editor_crc_pending">CRC буде оновлено під час збереження або запису</string>
+    <string name="editor_crc_mismatch">Контрольна сума вихідного образу не збігається</string>
+    <string name="editor_write_changes">Поточний образ містить незбережені зміни.</string>
+    <string name="editor_read_success">FLASH зчитано з ЕБУ</string>
+    <string name="editor_read_invalid">Некоректна або непідтримувана прошивка. Поточний образ не змінено.</string>
 </resources>

@@ -83,7 +83,7 @@ internal fun FirmwareInfoSheet(
 }
 
 @Composable
-internal fun FirmwareFileInfoSheet(file: FirmwareFileDetails, onDismiss: () -> Unit) {
+internal fun FirmwareFileInfoSheet(file: FirmwareFileDetails, crcLabel: Int, onDismiss: () -> Unit) {
     FirmwareSheet(onDismiss) {
         Text(file.name, style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.firmware_file_details, file.format, file.size))
@@ -91,16 +91,14 @@ internal fun FirmwareFileInfoSheet(file: FirmwareFileDetails, onDismiss: () -> U
         Text(stringResource(R.string.firmware_crc_stored, file.storedCrc), fontFamily = FontFamily.Monospace)
         Text(stringResource(R.string.firmware_crc_calculated, file.calculatedCrc), fontFamily = FontFamily.Monospace)
         Text(
-            stringResource(if (file.crcVerified) R.string.firmware_crc_verified else R.string.firmware_crc_recalculated),
+            stringResource(crcLabel),
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.height(16.dp))
-        if (file.options != null && file.version != null) {
-            Text(stringResource(R.string.firmware_version, file.version), style = MaterialTheme.typography.titleMedium)
-            FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options))
-        } else {
-            Text(stringResource(R.string.firmware_unknown_layout), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(stringResource(R.string.firmware_version, file.version), style = MaterialTheme.typography.titleMedium)
+        file.structureVersion?.let { Text(stringResource(R.string.editor_structure, it)) }
+        file.ioVersion?.let { Text(stringResource(R.string.editor_io, it)) }
+        FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options), editor = true)
     }
 }
 

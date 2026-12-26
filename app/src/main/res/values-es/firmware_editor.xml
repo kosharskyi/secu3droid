@@ -14,12 +14,18 @@
     <string name="editor_unsaved">¿Guardar los cambios en %1$s?</string>
     <string name="editor_save_failed">No se pudo guardar el firmware. La imagen sigue abierta.</string>
     <string name="editor_conflict">La imagen de firmware ha cambiado o está en uso. Inténtalo de nuevo.</string>
-    <string name="editor_copy_only">Estructura no compatible o firmware anterior a 5.0. Solo se puede guardar una copia con los datos originales.</string>
-    <string name="editor_crc_mismatch">El CRC no coincide</string>
     <string name="editor_structure">Estructura de datos %1$s</string>
     <string name="editor_io">Estructura de E/S %1$s</string>
     <string name="editor_read">Leer FLASH de la ECU</string>
-    <string name="editor_read_success">FLASH cargada en el editor</string>
-    <string name="editor_read_invalid">La ECU devolvió una imagen de firmware no válida. El documento actual no ha cambiado.</string>
-    <string name="editor_retry_pending">Guarde el volcado pendiente en Firmware antes de iniciar otra transferencia USB.</string>
+    <string name="editor_empty">No hay firmware abierto</string>
+    <string name="editor_open">Abrir archivo</string>
+    <string name="editor_close">Cerrar firmware</string>
+    <string name="editor_reserve">Parámetros de reserva</string>
+    <string name="editor_dump_title">Leído de la ECU, sin guardar</string>
+    <string name="editor_dump_warning">El firmware leído de la ECU solo está en la memoria de la aplicación. ¿Guardarlo en un archivo antes de continuar?</string>
+    <string name="editor_crc_pending">El CRC se actualizará al guardar o escribir</string>
+    <string name="editor_crc_mismatch">La suma de comprobación de la imagen original no coincide</string>
+    <string name="editor_write_changes">La imagen actual contiene cambios sin guardar.</string>
+    <string name="editor_read_success">FLASH leída de la ECU</string>
+    <string name="editor_read_invalid">Firmware no válido o no compatible. La imagen actual no ha cambiado.</string>
 </resources>

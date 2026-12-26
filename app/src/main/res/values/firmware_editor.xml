@@ -14,12 +14,18 @@
     <string name="editor_unsaved">Save changes to %1$s?</string>
     <string name="editor_save_failed">Could not save the firmware. The image is still open.</string>
     <string name="editor_conflict">The firmware image changed or is busy. Try again.</string>
-    <string name="editor_copy_only">Unsupported layout or firmware older than 5.0. You can only save a copy with the original data.</string>
-    <string name="editor_crc_mismatch">CRC mismatch</string>
     <string name="editor_structure">Data structure %1$s</string>
     <string name="editor_io">I/O layout %1$s</string>
     <string name="editor_read">Read FLASH from ECU</string>
-    <string name="editor_read_success">FLASH loaded into the editor</string>
-    <string name="editor_read_invalid">The ECU returned an invalid firmware image. The current document is unchanged.</string>
-    <string name="editor_retry_pending">Save the pending dump in Firmware before starting another USB transfer.</string>
+    <string name="editor_empty">No firmware open</string>
+    <string name="editor_open">Open file</string>
+    <string name="editor_close">Close firmware</string>
+    <string name="editor_reserve">Reserve parameters</string>
+    <string name="editor_dump_title">Read from ECU, not saved</string>
+    <string name="editor_dump_warning">The firmware read from the ECU is only in memory. Save it to a file before continuing?</string>
+    <string name="editor_crc_pending">CRC will be updated when saving or writing</string>
+    <string name="editor_crc_mismatch">The original image checksum does not match</string>
+    <string name="editor_write_changes">The current image includes unsaved changes.</string>
+    <string name="editor_read_success">FLASH read from ECU</string>
+    <string name="editor_read_invalid">Invalid or unsupported firmware. The current image is unchanged.</string>
 </resources>

@@ -423,9 +423,6 @@ class ParametersNavigationIntegrationTest {
         compose.onNodeWithTag("start-firmware").performScrollTo().performClick()
         compose.waitForIdle()
         assertFullScreenComposeRoute(host, FIRMWARE_TOOLS_ROUTE, START_ROUTE)
-        compose.onNodeWithText(compose.activity.getString(R.string.firmware_editor)).performScrollTo().performClick()
-        compose.waitForIdle()
-        assertFullScreenComposeRoute(host, FIRMWARE_EDITOR_ROUTE, FIRMWARE_TOOLS_ROUTE)
         val editor = firmwareEditor()
         val input = ByteArray(131072).apply {
             "SECU-3 Firmware, Copyright (C) 2007 A. Shabelnikov, http://secu-3.org".toByteArray().copyInto(this, 20)
@@ -445,8 +442,11 @@ class ParametersNavigationIntegrationTest {
             "1284".toByteArray().copyInto(this, size - 4)
         }
         runBlocking { assertEquals(FirmwareEditorSession.Result.Success, editor.session.openDump(input)) }
+        compose.onNodeWithText(compose.activity.getString(R.string.firmware_editor)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFullScreenComposeRoute(host, FIRMWARE_EDITOR_ROUTE, FIRMWARE_TOOLS_ROUTE)
         val initial = requireNotNull(editor.document.value)
-        val params = compose.activity.getString(R.string.title_activity_param)
+        val params = compose.activity.getString(R.string.editor_reserve)
         val title = compose.activity.getString(R.string.editor_parameters)
         val back = compose.activity.getString(R.string.back)
         val help = compose.activity.getString(R.string.editor_parameter_help_title)
@@ -590,6 +590,10 @@ class ParametersNavigationIntegrationTest {
         compose.onNodeWithContentDescription(back).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(params).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription(back).performClick()
+        compose.waitForIdle()
+        assertFullScreenComposeRoute(nativeHost(), FIRMWARE_TOOLS_ROUTE, START_ROUTE)
+        compose.onNodeWithText(compose.activity.getString(R.string.dashboard_editor_unsaved_title)).assertExists()
+        compose.onNodeWithContentDescription(back).performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.dashboard_editor_discard)).assertExists()
     }
 
@@ -597,7 +601,7 @@ class ParametersNavigationIntegrationTest {
         lateinit var viewModel: FirmwareEditorViewModel
         compose.activityRule.scenario.onActivity { activity ->
             val controller = requireNotNull(activity.rootNavigationController)
-            val entry = controller.getBackStackEntry(FIRMWARE_EDITOR_ROUTE)
+            val entry = controller.getBackStackEntry(FIRMWARE_TOOLS_ROUTE)
             viewModel = ViewModelProvider(
                 entry.viewModelStore,
                 activity.defaultViewModelProviderFactory,
@@ -612,13 +616,8 @@ class ParametersNavigationIntegrationTest {
         compose.onNodeWithTag("start-firmware").performScrollTo().performClick()
         compose.waitForIdle()
         assertFullScreenComposeRoute(host, FIRMWARE_TOOLS_ROUTE, START_ROUTE)
-        compose.onNodeWithText(compose.activity.getString(R.string.firmware_editor)).performScrollTo().performClick()
-        compose.waitForIdle()
-        assertFullScreenComposeRoute(host, FIRMWARE_EDITOR_ROUTE, FIRMWARE_TOOLS_ROUTE)
-        compose.onNodeWithText(compose.activity.getString(R.string.firmware_select_file)).assertIsEnabled()
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).performClick()
-        compose.waitForIdle()
-        assertFullScreenComposeRoute(host, FIRMWARE_TOOLS_ROUTE, START_ROUTE)
+        compose.onNodeWithText(compose.activity.getString(R.string.editor_open)).assertIsEnabled()
+        compose.onNodeWithText(compose.activity.getString(R.string.firmware_editor)).assertDoesNotExist()
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
         assertNativeHostRestored(host, START_ROUTE)

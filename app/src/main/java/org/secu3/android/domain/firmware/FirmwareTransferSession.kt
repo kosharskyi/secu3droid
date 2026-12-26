@@ -102,9 +102,9 @@ internal class FirmwareTransferSession @Inject constructor(
             get() = when {
                 editor != null -> memory == FirmwareMemory.Flash && format == null && uri == null && file == null &&
                     (writing || !preserveCalibrations) && editor.isCurrent
-                file == null -> format != null && memory.supports(format) && uri != null
-                else -> file.memory == memory && format == null && uri == null &&
-                    (memory == FirmwareMemory.Flash || !preserveCalibrations)
+                memory != FirmwareMemory.Eeprom || preserveCalibrations -> false
+                file == null -> format == FirmwareExportFormat.Bin && uri != null
+                else -> file is FirmwareFileResult.Eeprom && format == null && uri == null
             }
 
         val initialState: FirmwareTransferState.Active
@@ -123,20 +123,21 @@ internal class FirmwareTransferSession @Inject constructor(
     var editor: FirmwareEditorSession? = null
         private set
     private var reserved: FirmwareEditorSession.Transfer? = null
-    var editorPreserveCalibrations = false
+    var writeMemory = FirmwareMemory.Flash
         private set
     val restoreTools get() = editor != null || state.value.restoreTools
 
     fun startTransfer(context: Context, request: Request): Boolean {
         if (state.value is FirmwareTransferState.Active || unsavedDump != null) return false
         if (!request.canTransfer || (request.file != null && request.file !== selectedFile)) return false
-        if (editor != null && editor !== request.editor?.session) return false
+        if (request.editor != null && editor != null && editor !== request.editor.session) return false
         if (request.editor != null) {
             if (!request.editor.reserve()) return false
             reserved = request.editor
             editor = request.editor.session
-            if (request.writing) editorPreserveCalibrations = request.preserveCalibrations
         }
+        writeMemory = request.memory
+        if (request.writing && request.memory == FirmwareMemory.Flash) preserveCalibrations = request.preserveCalibrations
         mutableMode.value = request.mode
         queued = request
         mutableState.value = request.initialState
@@ -167,7 +168,7 @@ internal class FirmwareTransferSession @Inject constructor(
     }
 
     fun clearEditorResult(document: FirmwareEditorSession) {
-        if (editor === document && state.value !is FirmwareTransferState.Active) {
+        if (editor === document && writeMemory == FirmwareMemory.Flash && state.value !is FirmwareTransferState.Active) {
             mutableState.value = FirmwareTransferState.Idle
         }
     }
@@ -176,7 +177,6 @@ internal class FirmwareTransferSession @Inject constructor(
         if (editor !== document || state.value is FirmwareTransferState.Active) return
         clearEditorResult(document)
         editor = null
-        editorPreserveCalibrations = false
     }
 
     suspend fun transfer(request: Request, resolver: ContentResolver) {
@@ -205,20 +205,20 @@ internal class FirmwareTransferSession @Inject constructor(
         mutableState.value = FirmwareTransferState.Idle
     }
 
-    var selectedFile: FirmwareFileResult.Valid? = null
+    var selectedFile: FirmwareFileResult.Eeprom? = null
         private set
 
-    suspend fun selectFile(resolver: ContentResolver, uri: Uri, memory: FirmwareMemory): FirmwareFileResult {
+    suspend fun selectEeprom(resolver: ContentResolver, uri: Uri): FirmwareFileResult {
         clearSelectedFile()
-        val result = files.readForWrite(resolver, uri, memory)
+        val result = files.readEeprom(resolver, uri)
         currentCoroutineContext().ensureActive()
-        selectedFile = result as? FirmwareFileResult.Valid
+        selectedFile = result as? FirmwareFileResult.Eeprom
         return result
     }
 
     fun clearSelectedFile() {
         selectedFile = null
-        clearWriteResult()
+        if (writeMemory == FirmwareMemory.Eeprom) clearWriteResult()
     }
 
     fun clearWriteResult() {
@@ -322,6 +322,7 @@ internal class FirmwareTransferSession @Inject constructor(
     }
 
     internal suspend fun saveDump(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat, dump: FirmwareDump) {
+        require(dump.memory == FirmwareMemory.Eeprom)
         mutableState.value = FirmwareTransferState.Saving(dump.memory)
         val saved = try {
             files.save(resolver, uri, dump, format)

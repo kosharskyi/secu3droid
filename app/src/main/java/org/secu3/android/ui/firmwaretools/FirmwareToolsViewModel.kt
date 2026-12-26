@@ -49,6 +49,9 @@ internal data class FirmwareToolsState(
     val usbDeviceCount: Int? = 0,
     val writeMemory: FirmwareMemory = FirmwareMemory.Flash,
     val file: FirmwareFileDetails? = null,
+    val modified: Boolean = false,
+    val fromEcu: Boolean = false,
+    val originalCrcVerified: Boolean = file?.crcVerified == true,
     val eepromName: String? = null,
     val error: Int? = null,
     val loading: Boolean = false,
@@ -57,7 +60,12 @@ internal data class FirmwareToolsState(
     val readError: Int? = null,
     val writeConfirmation: String? = null,
 ) {
-    val fileName get() = file?.name ?: eepromName
+    val crcLabel get() = when {
+        !originalCrcVerified -> R.string.editor_crc_mismatch
+        modified -> R.string.editor_crc_pending
+        else -> R.string.firmware_crc_verified
+    }
+    val fileName get() = if (writeMemory == FirmwareMemory.Flash) file?.name else eepromName
     val canOpenEditor get() = !busy && !loading && writeConfirmation == null && transfer !is FirmwareTransferState.Active
     val canOperate: Boolean get() = usbDeviceCount == 1 && !busy && !loading && transfer !is FirmwareTransferState.SaveFailed
     val mode get() = if (manual) BootLoaderStartMode.Manual else BootLoaderStartMode.Software
@@ -71,20 +79,19 @@ internal class FirmwareToolsViewModel @Inject constructor(
 ) : ViewModel() {
     private val resolver get() = context.contentResolver
     private val mutableState = MutableStateFlow(FirmwareToolsState(
-        writeMemory = session.selectedFile?.memory ?: FirmwareMemory.Flash,
-        file = (session.selectedFile as? FirmwareFileResult.Flash)?.details,
-        eepromName = (session.selectedFile as? FirmwareFileResult.Eeprom)?.name,
+        writeMemory = session.writeMemory,
+        eepromName = session.selectedFile?.name,
         manual = session.mode.value == BootLoaderStartMode.Manual,
-        preserveCalibrations = if (session.editor != null) session.editorPreserveCalibrations else session.preserveCalibrations,
+        preserveCalibrations = session.preserveCalibrations,
     ))
     val state = mutableState.asStateFlow()
     val transfer = session.state
     val signature = session.signature
     private var selection: Job? = null
-    private var pickerMemory: FirmwareMemory? = null
+    private var picking = false
     val busy get() = mutableState.value.busy || transfer.value is FirmwareTransferState.Active
     private var pending: Request? = null
-    private var retryFormat: FirmwareExportFormat? = null
+    private var retryingSave = false
     private val permissionRequest get() = pending?.takeIf {
         mutableState.value.writeConfirmation == null && (it.format == null || it.uri != null)
     }
@@ -108,13 +115,9 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun setPreserveCalibrations(value: Boolean) {
         if (busy) return
-        session.clearWriteResult()
+        if (session.writeMemory == FirmwareMemory.Flash) session.clearWriteResult()
         session.preserveCalibrations = value
         mutableState.value = mutableState.value.copy(preserveCalibrations = value)
-    }
-
-    fun setEditorPreserveCalibrations(value: Boolean) {
-        if (!busy) mutableState.value = mutableState.value.copy(preserveCalibrations = value)
     }
 
     private fun devices() = usb.attachedDevicesSnapshot().getOrNull()?.filter(usb::supportsSerialConnection)
@@ -142,7 +145,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
         val writing = file != null || editor?.writing == true
         val device = devices()?.singleOrNull()
         if (device == null || editor?.isCurrent == false) {
-            finishRequest(writing = writing)
+            finishRequest()
             return null
         }
         val request = Request(device, current.mode, memory, format, file,
@@ -150,7 +153,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
             editor = editor)
         pending = request
         mutableState.value = current.copy(
-            busy = true, readError = null, error = current.error.takeIf { current.fileName == null },
+            busy = true, readError = null, error = current.error.takeIf { current.eepromName == null }, writeMemory = memory,
             writeConfirmation = request.token.takeIf { writing },
         )
         return request
@@ -164,12 +167,11 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun beginWrite() {
         val file = session.selectedFile ?: return
-        if (file.memory != mutableState.value.writeMemory) return
         beginRequest(memory = file.memory, file = file)
     }
 
     fun clearEditorErrors() {
-        mutableState.value = mutableState.value.copy(readError = null, error = null)
+        mutableState.value = mutableState.value.copy(readError = null)
     }
 
     fun beginEditorTransfer(editor: FirmwareEditorSession.Transfer): String? {
@@ -187,26 +189,26 @@ internal class FirmwareToolsViewModel @Inject constructor(
         return checkPermission(request)
     }
 
-    fun beginDestination(memory: FirmwareMemory, format: FirmwareExportFormat, retry: Boolean): Boolean {
-        if (!retry) return beginRequest(memory, format) != null
-        if (busy || transfer.value != FirmwareTransferState.SaveFailed(memory)) return false
-        retryFormat = format
+    fun beginEepromDestination(retry: Boolean): Boolean {
+        if (!retry) return beginRequest(FirmwareMemory.Eeprom, FirmwareExportFormat.Bin) != null
+        if (busy || transfer.value != FirmwareTransferState.SaveFailed(FirmwareMemory.Eeprom)) return false
+        retryingSave = true
         mutableState.value = mutableState.value.copy(busy = true, readError = null)
         return true
     }
 
     fun destinationResult(uri: Uri?): String? {
-        val format = retryFormat
-        if (format == null && (pending?.format == null || pending?.uri != null)) return null
-        retryFormat = null
+        val retry = retryingSave
+        if (!retry && (pending?.format == null || pending?.uri != null)) return null
+        retryingSave = false
         if (uri == null) {
             pending = null
             mutableState.value = mutableState.value.copy(busy = false)
             return null
         }
-        if (format != null) {
+        if (retry) {
             viewModelScope.launch {
-                try { session.retrySave(resolver, uri, format) }
+                try { session.retrySave(resolver, uri, FirmwareExportFormat.Bin) }
                 finally { mutableState.value = mutableState.value.copy(busy = false) }
             }
             return null
@@ -230,9 +232,9 @@ internal class FirmwareToolsViewModel @Inject constructor(
         return null
     }
 
-    // A lost permission denial during recreation must not trap the editor in the waiting state.
-    fun cancelEditorPermission(): Boolean {
-        if (permissionRequest?.editor == null || transfer.value is FirmwareTransferState.Active) return false
+    // A permission denial broadcast can be lost during recreation.
+    fun cancelPermission(): Boolean {
+        if (permissionRequest == null || transfer.value is FirmwareTransferState.Active) return false
         pending = null
         mutableState.value = mutableState.value.copy(busy = false)
         return true
@@ -246,7 +248,7 @@ internal class FirmwareToolsViewModel @Inject constructor(
 
     fun destinationLaunchFailed() {
         pending = null
-        retryFormat = null
+        retryingSave = false
         mutableState.value = mutableState.value.copy(busy = false, readError = R.string.firmware_picker_failed)
     }
 
@@ -263,15 +265,14 @@ internal class FirmwareToolsViewModel @Inject constructor(
         pending = null
         mutableState.value = mutableState.value.copy(busy = false)
         if (request.editor != null || request.file != null || request.format != null) {
-            if (!session.startTransfer(context, request)) finishRequest(request.writing)
+            if (!session.startTransfer(context, request)) finishRequest()
         } else viewModelScope.launch { session.readSignature(attached, request.mode) }
     }
 
-    private fun finishRequest(writing: Boolean = pending?.writing == true) {
+    private fun finishRequest() {
         pending = null
         val error = R.string.firmware_read_device_error
-        mutableState.value = if (writing) mutableState.value.copy(busy = false, error = error, readError = null, writeConfirmation = null)
-            else mutableState.value.copy(busy = false, readError = error)
+        mutableState.value = mutableState.value.copy(busy = false, readError = error, writeConfirmation = null)
     }
 
     fun canOpenEditor(): Boolean = state.value.canOpenEditor && transfer.value !is FirmwareTransferState.Active
@@ -283,52 +284,44 @@ internal class FirmwareToolsViewModel @Inject constructor(
             return false
         }
         pending = null
-        retryFormat = null
-        pickerMemory = null
+        retryingSave = false
+        picking = false
         selection?.cancel()
         session.leaveTools()
         mutableState.value = mutableState.value.copy(busy = false)
         return true
     }
 
-    fun setWriteMemory(memory: FirmwareMemory) {
-        if (busy || mutableState.value.writeMemory == memory) return
-        clearFile()
-        mutableState.value = mutableState.value.copy(writeMemory = memory)
-    }
-
     fun clearFile() {
         if (busy) return
         selection?.cancel()
         session.clearSelectedFile()
-        mutableState.value = mutableState.value.copy(file = null, eepromName = null, error = null, loading = false)
+        mutableState.value = mutableState.value.copy(eepromName = null, error = null, loading = false)
     }
 
     fun beginSelection(): Boolean {
         if (busy || mutableState.value.loading) return false
-        pickerMemory = mutableState.value.writeMemory
+        picking = true
         mutableState.value = mutableState.value.copy(busy = true)
         return true
     }
 
     fun selectionResult(uri: Uri?, launchFailed: Boolean = false) {
-        val memory = pickerMemory ?: return
-        pickerMemory = null
+        if (!picking) return
+        picking = false
         mutableState.value = mutableState.value.copy(
             busy = false, error = if (launchFailed) R.string.firmware_picker_failed else mutableState.value.error,
         )
         if (uri == null) return
-        mutableState.value = mutableState.value.copy(file = null, eepromName = null, error = null, loading = true)
+        mutableState.value = mutableState.value.copy(eepromName = null, error = null, loading = true)
         selection = viewModelScope.launch {
-            val result = session.selectFile(resolver, uri, memory)
+            val result = session.selectEeprom(resolver, uri)
             mutableState.value = mutableState.value.copy(
-                file = (result as? FirmwareFileResult.Flash)?.details,
                 eepromName = (result as? FirmwareFileResult.Eeprom)?.name,
                 loading = false,
                 error = when (result) {
                     is FirmwareFileResult.Valid -> null
-                    FirmwareFileResult.Invalid -> if (memory == FirmwareMemory.Eeprom) R.string.firmware_invalid_eeprom
-                        else R.string.firmware_invalid_file
+                    FirmwareFileResult.Invalid -> R.string.firmware_invalid_eeprom
                     FirmwareFileResult.Unreadable -> R.string.firmware_unreadable
                 },
             )

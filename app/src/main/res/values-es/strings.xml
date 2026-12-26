@@ -525,11 +525,9 @@
     <string name="firmware_usb_detected">Adaptador USB detectado</string>
     <string name="firmware_file_details">%1$s · %2$d bytes</string>
     <string name="firmware_crc_verified">CRC verificado</string>
-    <string name="firmware_crc_recalculated">CRC recalculado para la escritura</string>
     <string name="firmware_file_actions">Acciones de archivo</string>
     <string name="firmware_crc_stored">CRC16 del archivo: 0x%1$04X</string>
     <string name="firmware_crc_calculated">CRC16 calculado: 0x%1$04X</string>
-    <string name="firmware_unknown_layout">Estructura de firmware desconocida. Etiqueta, versión y opciones de compilación no disponibles.</string>
     <string name="firmware_preserve_mode">Se conservan las calibraciones de la ECU</string>
     <string name="firmware_full_mode">Escritura completa con calibraciones</string>
     <string name="firmware_select_file">Seleccionar archivo</string>
@@ -540,7 +538,7 @@
     <string name="firmware_write_question">¿Escribir el firmware?</string>
     <string name="firmware_confirm_write">Escribir</string>
     <string name="firmware_full_write">La escritura completa sustituye el código del firmware y todas las calibraciones de la memoria FLASH.</string>
-    <string name="firmware_preserve_calibrations">Conservar calibraciones</string>
+    <string name="firmware_preserve_calibrations">Conservar las calibraciones de la ECU</string>
     <string name="firmware_preserve_hint">Usar solo para actualizaciones dentro de la misma versión del firmware.</string>
     <string name="firmware_preserve_write">La ECU conservará sus parámetros de reserva y sus mapas. Los cambios de estos datos en la imagen se omitirán. El nuevo código usará las calibraciones de la ECU. Si las configuraciones de E/S son incompatibles, se usará la asignación de pines del archivo.</string>
     <string name="firmware_reading_calibrations">Leyendo calibraciones de la ECU…</string>
@@ -589,7 +587,7 @@
     <string name="firmware_saved">%1$s guardado</string>
     <string name="firmware_retry_hint">Los datos estarán disponibles hasta que salgas de esta pantalla. Puedes volver a guardarlos sin leer de nuevo la ECU.</string>
     <string name="firmware_retry_save">Volver a guardar</string>
-    <string name="firmware_manual">Inicio manual (puente BL)</string>
+    <string name="firmware_manual">Gestor de arranque iniciado manualmente (puente BL)</string>
     <string name="firmware_boot_info">Información del gestor de arranque</string>
     <string name="firmware_start_failed">No se pudo iniciar el gestor de arranque</string>
     <string name="firmware_signature_failed">No se pudo identificar el gestor de arranque</string>

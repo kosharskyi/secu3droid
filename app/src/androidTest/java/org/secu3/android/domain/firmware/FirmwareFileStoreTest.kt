@@ -52,14 +52,14 @@ class FirmwareFileStoreTest {
         try {
             for (size in listOf(4095, 4097)) {
                 file.writeBytes(ByteArray(size))
-                assertEquals(FirmwareFileResult.Invalid, files.readForWrite(resolver, uri, FirmwareMemory.Eeprom))
+                assertEquals(FirmwareFileResult.Invalid, files.readEeprom(resolver, uri))
             }
             for (bytes in listOf(ByteArray(4096) { -1 }, ByteArray(4096) { it.toByte() })) {
                 file.writeBytes(bytes)
-                val selected = files.readForWrite(resolver, uri, FirmwareMemory.Eeprom) as FirmwareFileResult.Eeprom
+                val selected = files.readEeprom(resolver, uri) as FirmwareFileResult.Eeprom
                 assertEquals(file.name, selected.name)
                 assertEquals(FirmwareMemory.Eeprom, selected.memory)
-                assertEquals(FirmwareFileResult.Invalid, files.readForWrite(resolver, uri, FirmwareMemory.Flash))
+                assertNull(files.readForEditor(resolver, uri))
                 file.writeBytes(byteArrayOf(1))
                 selected.preparedBytes().fill(0)
                 assertArrayEquals(bytes, selected.preparedBytes())
@@ -84,13 +84,9 @@ class FirmwareFileStoreTest {
             input.writeBytes(ByteArray(4096) { -1 })
             withContext(Dispatchers.Main) {
                 val vm = FirmwareToolsViewModel(context, transport, session)
-                assertEquals(FirmwareMemory.Flash, vm.state.value.writeMemory)
                 vm.setPreserveCalibrations(true)
-                vm.setWriteMemory(FirmwareMemory.Eeprom)
                 assertTrue(vm.beginSelection())
-                vm.setWriteMemory(FirmwareMemory.Flash)
                 assertFalse(vm.beginSelection())
-                assertEquals(FirmwareMemory.Eeprom, vm.state.value.writeMemory)
                 vm.selectionResult(null)
                 assertTrue(vm.beginSelection())
                 vm.selectionResult(null, launchFailed = true)
@@ -100,18 +96,16 @@ class FirmwareFileStoreTest {
                 withTimeout(5000) { vm.state.first { !it.loading } }
                 assertNull(vm.state.value.error)
                 assertNull(vm.state.value.file)
-                assertEquals(input.name, vm.state.value.fileName)
+                assertEquals(input.name, vm.state.value.eepromName)
                 val restored = FirmwareToolsViewModel(context, transport, session)
                 val state = restored.state.value
-                assertEquals(FirmwareMemory.Eeprom, state.writeMemory)
-                assertEquals(input.name, state.fileName)
+                assertEquals(input.name, state.eepromName)
                 assertTrue(state.preserveCalibrations)
                 assertEquals(FirmwareMemory.Eeprom, session.selectedFile?.memory)
-                restored.setWriteMemory(FirmwareMemory.Flash)
-                assertNull(restored.state.value.fileName)
+                restored.clearFile()
+                assertNull(restored.state.value.eepromName)
                 assertTrue(restored.state.value.preserveCalibrations)
                 assertNull(session.selectedFile)
-                restored.setWriteMemory(FirmwareMemory.Eeprom)
                 assertTrue(restored.beginSelection())
                 restored.selectionResult(uri)
                 withTimeout(5000) { restored.state.first { !it.loading } }
@@ -125,13 +119,12 @@ class FirmwareFileStoreTest {
             input.writeBytes(ByteArray(4095))
             withContext(Dispatchers.Main) {
                 val vm = FirmwareToolsViewModel(context, transport, session)
-                vm.setWriteMemory(FirmwareMemory.Eeprom)
                 assertTrue(vm.beginSelection())
                 vm.selectionResult(uri)
                 withTimeout(5000) { vm.state.first { !it.loading } }
                 assertEquals(R.string.firmware_invalid_eeprom, vm.state.value.error)
                 assertNull(session.selectedFile)
-                vm.setWriteMemory(FirmwareMemory.Flash)
+                vm.clearFile()
                 assertNull(vm.state.value.error)
             }
         } finally { input.delete() }

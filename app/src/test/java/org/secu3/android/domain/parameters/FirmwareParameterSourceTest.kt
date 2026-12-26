@@ -558,11 +558,11 @@ class FirmwareParameterSourceTest {
         assertFalse(editor.state.value!!.modified)
     }
 
-    @Test fun missingAndCopyOnlyDocumentsCannotCreateAParameterDraft() = runBlocking {
+    @Test fun missingAndRejectedDocumentsCannotCreateAParameterDraft() = runBlocking {
         assertFalse(source.open(editor))
         assertEquals(Result.NoImage, source.apply())
         for (bytes in listOf(image().apply { this[112519] = 0x49 }, image().apply { this[129020] = 0 })) {
-            assertEquals(Result.Success, editor.openDump(bytes))
+            assertEquals(Result.Invalid, editor.openDump(bytes))
             assertFalse(source.open(editor))
         }
     }

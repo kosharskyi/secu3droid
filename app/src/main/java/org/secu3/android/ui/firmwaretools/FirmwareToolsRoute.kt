@@ -67,11 +67,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import org.secu3.android.R
-import org.secu3.android.domain.firmware.FirmwareFileDetails
 import org.secu3.android.domain.firmware.FirmwareExportFormat
 import org.secu3.android.domain.firmware.FirmwareMemory
 import org.secu3.android.domain.firmware.FirmwareTransferState
 import org.secu3.android.ui.MainActivity
+import org.secu3.android.ui.firmwareeditor.EditorStep
+import org.secu3.android.ui.firmwareeditor.FirmwareDocumentDialogs
+import org.secu3.android.ui.firmwareeditor.FirmwareEditorViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.secu3.android.ui.compose.LocalSecuPalette
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.ui.firmware.FirmwareFileInfoSheet
@@ -84,55 +87,77 @@ internal fun FirmwareToolsRoute(entry: NavBackStackEntry, activity: MainActivity
         factory = activity.defaultViewModelProviderFactory,
         extras = entry.defaultViewModelCreationExtras,
     )
+    val editor: FirmwareEditorViewModel = viewModel(
+        viewModelStoreOwner = entry,
+        factory = activity.defaultViewModelProviderFactory,
+        extras = entry.defaultViewModelCreationExtras,
+    )
+    FirmwareToolsRoute(vm, editor, onBack, onEditor)
+}
+
+@Composable
+internal fun FirmwareToolsRoute(
+    vm: FirmwareToolsViewModel, editor: FirmwareEditorViewModel, onBack: () -> Unit, onEditor: () -> Unit,
+) {
     val baseState by vm.state.collectAsStateWithLifecycle()
     val transfer by vm.transfer.collectAsStateWithLifecycle()
     val signature by vm.signature.collectAsStateWithLifecycle()
-    val state = baseState.copy(transfer = transfer, signature = signature, busy = baseState.busy || transfer is FirmwareTransferState.Active)
+    val revision by editor.document.collectAsStateWithLifecycle()
+    val document = revision
+    val step by editor.step.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val state = baseState.copy(
+        transfer = transfer, signature = signature,
+        file = document?.image?.details, modified = document?.modified == true,
+        originalCrcVerified = document?.originalCrcVerified == true, fromEcu = document != null && document.uri == null,
+        busy = baseState.busy || transfer is FirmwareTransferState.Active || step !== EditorStep.Ready,
+    )
     val requestPermission = FirmwareUsbPermission(vm)
-    val back = { if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && vm.canLeave()) onBack() }
+    FirmwareDocumentDialogs(editor, step, vm::clearEditorErrors)
+    LifecycleResumeEffect(step) {
+        val read = step as? EditorStep.Read
+        if (read != null && editor.claimRead(read)) vm.beginEditorTransfer(read.transfer)?.let(requestPermission)
+        if (step === EditorStep.Leave && vm.canLeave()) onBack()
+        onPauseOrDispose {}
+    }
+    val back = {
+        if (lifecycle.currentState == Lifecycle.State.RESUMED && !vm.cancelPermission() && !vm.busy) {
+            editor.request(EditorStep.Next.Leave)
+        }
+    }
     BackHandler(onBack = back)
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        vm.selectionResult(uri)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.selectionResult(it) }
+    val destination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        vm.destinationResult(it)?.let(requestPermission)
     }
-    var format by rememberSaveable { mutableStateOf(FirmwareExportFormat.Bin) }
-    var retry by rememberSaveable { mutableStateOf(false) }
-    var choosing by rememberSaveable { mutableStateOf(false) }
-    val destination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        vm.destinationResult(uri)?.let(requestPermission)
-    }
-    fun pickDestination(memory: FirmwareMemory, export: FirmwareExportFormat, retrySave: Boolean) {
-        if (!vm.beginDestination(memory, export, retrySave)) return
-        try { destination.launch("SECU-3-${memory.label}.${export.extension}") }
+    fun pickDestination(retry: Boolean) {
+        if (!vm.beginEepromDestination(retry)) return
+        try { destination.launch("SECU-3-EEPROM.bin") }
         catch (_: android.content.ActivityNotFoundException) { vm.destinationLaunchFailed() }
     }
-    fun chooseDestination(memory: FirmwareMemory, retrySave: Boolean) {
-        if (memory == FirmwareMemory.Eeprom) pickDestination(memory, FirmwareExportFormat.Bin, retrySave)
-        else {
-            retry = retrySave
-            choosing = true
-        }
-    }
-    FirmwareToolsScreen(state, back, {
-        if (vm.beginSelection()) {
-            try { picker.launch(arrayOf("*/*")) }
-            catch (_: android.content.ActivityNotFoundException) { vm.selectionResult(null, launchFailed = true) }
-        }
-    }, vm::clearFile, onWriteMemory = vm::setWriteMemory,
-        onRead = { chooseDestination(it, false) },
-        onRetry = { chooseDestination(it, true) }, onManual = vm::setManual,
+    FirmwareToolsScreen(
+        state, back, onSelect = {
+            if (vm.beginSelection()) {
+                try { picker.launch(arrayOf("*/*")) }
+                catch (_: android.content.ActivityNotFoundException) { vm.selectionResult(null, launchFailed = true) }
+            }
+        }, onClear = vm::clearFile,
+        onRead = { if (it == FirmwareMemory.Flash) editor.request(EditorStep.Next.Read) else pickDestination(false) },
+        onRetry = { pickDestination(true) }, onManual = vm::setManual,
         onInfo = { vm.beginInfo()?.let(requestPermission) },
         onPreserveCalibrations = vm::setPreserveCalibrations,
-        onWrite = vm::beginWrite,
+        onOpen = { editor.request(EditorStep.Next.Open) },
+        onClose = { editor.request(EditorStep.Next.Close) },
+        onSave = editor::saveAs,
+        onWrite = { if (document != null) editor.writeRequest(document)?.let(vm::beginEditorTransfer) },
+        onWriteEeprom = vm::beginWrite, working = step === EditorStep.Working,
         onEditor = {
-            if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && vm.canOpenEditor()) onEditor()
+            if (lifecycle.currentState == Lifecycle.State.RESUMED && vm.canOpenEditor() &&
+                document != null && editor.canOpenParameters(document)
+            ) onEditor()
         },
-        onWriteAnswer = { token, confirmed -> vm.answerWrite(token, confirmed)?.let(requestPermission) })
-    if (choosing) {
-        FirmwareFormatDialog(format, onFormat = { format = it }, onDismiss = { choosing = false }) {
-            choosing = false
-            pickDestination(FirmwareMemory.Flash, format, retry)
-        }
-    }
+        onWriteAnswer = { token, confirmed -> vm.answerWrite(token, confirmed)?.let(requestPermission) },
+    )
 }
 
 @Composable
@@ -225,11 +250,12 @@ internal fun FirmwareToolsScreen(
     onRead: (FirmwareMemory) -> Unit = {}, onRetry: (FirmwareMemory) -> Unit = {}, onManual: (Boolean) -> Unit = {},
     onInfo: () -> Unit = {}, onWrite: () -> Unit = {},
     onPreserveCalibrations: (Boolean) -> Unit = {},
-    onWriteMemory: (FirmwareMemory) -> Unit = {},
+    onOpen: () -> Unit = {}, onClose: () -> Unit = {}, onSave: () -> Unit = {}, onWriteEeprom: () -> Unit = {},
     onWriteAnswer: (String, Boolean) -> Unit = { _, _ -> },
     onEditor: () -> Unit = {},
+    working: Boolean = false,
 ) {
-    var showDetails by rememberSaveable(state.writeMemory) { mutableStateOf(false) }
+    var showDetails by rememberSaveable(state.file?.name) { mutableStateOf(false) }
     val file = state.file
     val openDetails = { showDetails = true }
     Scaffold(topBar = {
@@ -244,11 +270,11 @@ internal fun FirmwareToolsScreen(
                 FirmwareOperation(active, state)
                 return@BoxWithConstraints
             }
+            if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
             val wide = maxWidth >= 600.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val scroll = rememberScrollState()
-            val writeError = state.error.takeIf { state.fileName != null }
-            LaunchedEffect(state.transfer, state.readError, writeError) {
-                if (state.transfer != FirmwareTransferState.Idle || writeError != null || state.readError != null) scroll.scrollTo(0)
+            LaunchedEffect(state.transfer, state.readError) {
+                if (state.transfer != FirmwareTransferState.Idle || state.readError != null) scroll.scrollTo(0)
             }
             Column(
                 Modifier.widthIn(max = if (wide) 960.dp else 560.dp).fillMaxWidth()
@@ -256,28 +282,24 @@ internal fun FirmwareToolsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 FirmwareResult(state, onRetry)
-                FilledTonalButton(
-                    onClick = onEditor, enabled = state.canOpenEditor,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.firmware_editor))
+                val flash: @Composable () -> Unit = {
+                    FlashCard(state, onOpen, onClose, onSave, onEditor, onRead, onWrite, onPreserveCalibrations, openDetails)
+                }
+                val eeprom: @Composable () -> Unit = {
+                    EepromCard(state, onRead, onSelect, onClear, onWriteEeprom)
                 }
                 if (wide) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             UsbCard(state, onManual, onInfo)
-                            ReadCard(state, onRead)
+                            eeprom()
                         }
-                        Column(Modifier.weight(1f)) {
-                            WriteCard(state, onWriteMemory, onSelect, onClear, onWrite, onPreserveCalibrations, openDetails)
-                        }
+                        Column(Modifier.weight(1f)) { flash() }
                     }
                 } else {
                     UsbCard(state, onManual, onInfo)
-                    ReadCard(state, onRead)
-                    WriteCard(state, onWriteMemory, onSelect, onClear, onWrite, onPreserveCalibrations, openDetails)
+                    flash()
+                    eeprom()
                 }
             }
         }
@@ -286,7 +308,7 @@ internal fun FirmwareToolsScreen(
         val dismiss = { showDetails = false }
         Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             FirmwareOverlay(onDismiss = dismiss) {
-                FirmwareFileInfoSheet(file, onDismiss = dismiss)
+                FirmwareFileInfoSheet(file, state.crcLabel, onDismiss = dismiss)
             }
         }
     }
@@ -295,7 +317,7 @@ internal fun FirmwareToolsScreen(
 
 @Composable
 internal fun FirmwareWriteConfirmation(state: FirmwareToolsState, onWriteAnswer: (String, Boolean) -> Unit) {
-    val file = state.file
+    val file = state.file.takeIf { state.writeMemory == FirmwareMemory.Flash }
     val token = state.writeConfirmation
     val name = state.fileName
     if (token != null && name != null) {
@@ -309,7 +331,8 @@ internal fun FirmwareWriteConfirmation(state: FirmwareToolsState, onWriteAnswer:
                         Text(stringResource(R.string.firmware_file_details, "BIN", FirmwareMemory.Eeprom.size))
                         Text(stringResource(R.string.firmware_eeprom_overwrite))
                     } else {
-                        file.version?.let { Text(stringResource(R.string.firmware_version, it)) }
+                        Text(stringResource(R.string.firmware_version, file.version))
+                        if (state.modified) Text(stringResource(R.string.editor_write_changes))
                         Text(stringResource(if (state.preserveCalibrations) R.string.firmware_preserve_write else R.string.firmware_full_write))
                     }
                 }
@@ -372,20 +395,6 @@ internal fun FirmwareUsbStatus(state: FirmwareToolsState, onManual: (Boolean) ->
 }
 
 @Composable
-private fun ReadCard(state: FirmwareToolsState, onRead: (FirmwareMemory) -> Unit) {
-    FirmwareMemory.entries.forEach { memory ->
-        OutlinedButton(
-            onClick = { onRead(memory) }, enabled = state.canOperate,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.firmware_read, memory.label))
-        }
-    }
-}
-
-@Composable
 internal fun FirmwarePreserveCalibration(state: FirmwareToolsState, onPreserveCalibrations: (Boolean) -> Unit) {
     FirmwareCheckbox(
         stringResource(R.string.firmware_preserve_calibrations),
@@ -395,105 +404,116 @@ internal fun FirmwarePreserveCalibration(state: FirmwareToolsState, onPreserveCa
 }
 
 @Composable
-private fun WriteCard(
-    state: FirmwareToolsState, onWriteMemory: (FirmwareMemory) -> Unit, onSelect: () -> Unit, onClear: () -> Unit, onWrite: () -> Unit,
-    onPreserveCalibrations: (Boolean) -> Unit, onDetails: () -> Unit,
+private fun FlashCard(
+    state: FirmwareToolsState, onOpen: () -> Unit, onClose: () -> Unit, onSave: () -> Unit,
+    onEditor: () -> Unit, onRead: (FirmwareMemory) -> Unit, onWrite: () -> Unit,
+    onPreserve: (Boolean) -> Unit, onDetails: () -> Unit,
 ) {
+    val file = state.file
+    val enabled = !state.busy && !state.loading
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.firmware_write_section), style = MaterialTheme.typography.titleMedium)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                FirmwareMemory.entries.forEachIndexed { index, memory ->
-                    SegmentedButton(
-                        selected = state.writeMemory == memory, onClick = { onWriteMemory(memory) }, enabled = !state.busy,
-                        shape = SegmentedButtonDefaults.itemShape(index, FirmwareMemory.entries.size),
-                        label = { Text(memory.label) },
-                    )
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("FLASH", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (file != null) FileMenu(enabled, onOpen, onClose, state.canOperate) { onRead(FirmwareMemory.Flash) }
+            }
+            if (file == null) {
+                Text(stringResource(R.string.editor_empty))
+                Text("BIN · HEX · A90", style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onOpen, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.editor_open))
                 }
-            }
-            val name = state.fileName
-            if (state.error != null && (name == null || state.error == R.string.firmware_picker_failed)) {
-                Text(stringResource(state.error), color = MaterialTheme.colorScheme.error)
-            }
-            if (state.loading) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                TextButton(onClick = onClear, enabled = !state.busy) { Text(stringResource(R.string.firmware_clear_file)) }
-            } else if (name != null) {
-                SelectedFile(name, state.file, !state.busy, onSelect, onClear, onDetails)
+                OutlinedButton(onClick = { onRead(FirmwareMemory.Flash) }, enabled = state.canOperate, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.editor_read))
+                }
             } else {
-                Text(
-                    if (state.writeMemory == FirmwareMemory.Flash) "BIN · HEX · A90"
-                    else stringResource(R.string.firmware_file_details, "BIN", FirmwareMemory.Eeprom.size),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                OutlinedButton(onClick = onSelect, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                    Icon(painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(file.name, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.firmware_version, file.version) + " · " + file.format)
+                if (file.tag.isNotBlank()) Text(file.tag, style = MaterialTheme.typography.bodyMedium)
+                if (state.fromEcu) Text(stringResource(R.string.editor_dump_title))
+                if (state.modified) Text(stringResource(R.string.dashboard_editor_unsaved_title), color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(state.crcLabel), color = when {
+                    !state.originalCrcVerified -> LocalSecuPalette.current.onWarningContainer
+                    state.modified -> MaterialTheme.colorScheme.primary
+                    else -> LocalSecuPalette.current.success
+                })
+                TextButton(onClick = onDetails, enabled = enabled) {
+                    Icon(painterResource(R.drawable.ic_info), null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.firmware_select_file))
+                    Text(stringResource(R.string.firmware_information_title))
                 }
-            }
-            if (state.writeMemory == FirmwareMemory.Flash) {
-                FirmwarePreserveCalibration(state, onPreserveCalibrations)
-            }
-            Button(
-                onClick = onWrite, enabled = state.canOperate && name != null,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text(stringResource(R.string.firmware_write))
+                FilledTonalButton(onClick = onEditor, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                    Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.firmware_editor))
+                }
+                OutlinedButton(onClick = onSave, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.editor_save_as))
+                }
+                HorizontalDivider()
+                FirmwarePreserveCalibration(state, onPreserve)
+                Button(onClick = onWrite, enabled = state.canOperate, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.firmware_write))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SelectedFile(
-    name: String, file: FirmwareFileDetails?, enabled: Boolean, onSelect: () -> Unit, onClear: () -> Unit, onDetails: () -> Unit,
+private fun FileMenu(
+    enabled: Boolean, replace: () -> Unit, clear: () -> Unit, canRead: Boolean = false, read: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
-    OutlinedCard(onClick = if (file == null) onSelect else onDetails, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
+    Box {
+        IconButton(onClick = { menu = true }, enabled = enabled) {
+            Icon(painterResource(R.drawable.ic_more), stringResource(R.string.firmware_file_actions))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.firmware_replace_file)) }, onClick = { menu = false; replace() })
+            if (read != null) DropdownMenuItem(
+                text = { Text(stringResource(R.string.editor_read)) }, enabled = canRead, onClick = { menu = false; read() },
             )
-            Box {
-                IconButton(onClick = { menu = true }, enabled = enabled) {
-                    Icon(painterResource(R.drawable.ic_more), stringResource(R.string.firmware_file_actions))
+            DropdownMenuItem(
+                text = { Text(stringResource(if (read == null) R.string.firmware_clear_file else R.string.editor_close)) },
+                onClick = { menu = false; clear() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EepromCard(
+    state: FirmwareToolsState, onRead: (FirmwareMemory) -> Unit, onSelect: () -> Unit, onClear: () -> Unit, onWrite: () -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("EEPROM", style = MaterialTheme.typography.titleMedium)
+            OutlinedButton(onClick = { onRead(FirmwareMemory.Eeprom) }, enabled = state.canOperate, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.firmware_read, "EEPROM"))
+            }
+            HorizontalDivider()
+            Text(stringResource(R.string.firmware_write_section), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.firmware_file_details, "BIN", FirmwareMemory.Eeprom.size), style = MaterialTheme.typography.bodySmall)
+            if (state.error != null) Text(stringResource(state.error), color = MaterialTheme.colorScheme.error)
+            if (state.loading) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                TextButton(onClick = onClear) { Text(stringResource(R.string.firmware_clear_file)) }
+            } else if (state.eepromName == null) {
+                OutlinedButton(onClick = onSelect, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.firmware_select_file))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.firmware_replace_file)) },
-                        onClick = { menu = false; onSelect() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.firmware_clear_file)) },
-                        onClick = { menu = false; onClear() },
-                    )
+            } else {
+                OutlinedCard(onClick = onSelect, enabled = !state.busy) {
+                    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(state.eepromName, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        FileMenu(!state.busy, onSelect, onClear)
+                    }
+                }
+                Button(onClick = onWrite, enabled = state.canOperate, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.firmware_write))
                 }
             }
-        }
-        if (file == null) {
-            Text(
-                stringResource(R.string.firmware_file_details, "BIN", FirmwareMemory.Eeprom.size),
-                Modifier.padding(start = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyMedium,
-            )
-            return@OutlinedCard
-        }
-        Column(Modifier.padding(horizontal = 12.dp)) {
-            Text(
-                stringResource(R.string.firmware_file_details, file.format, file.size) +
-                    (file.version?.let { " · " + stringResource(R.string.firmware_version, it) } ?: ""),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                stringResource(if (file.crcVerified) R.string.firmware_crc_verified else R.string.firmware_crc_recalculated),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        TextButton(onClick = onDetails, enabled = enabled, modifier = Modifier.padding(start = 4.dp)) {
-            Icon(painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.firmware_information_title))
         }
     }
 }

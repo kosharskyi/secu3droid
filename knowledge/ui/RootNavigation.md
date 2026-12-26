@@ -86,13 +86,13 @@ Start and Home can replace the entire graph with an inclusive pop. Use the Activ
 
 Outgoing destinations can still be composed. Ignore their modal callbacks and reset the blocking flag for each new entry. Remove the overlay immediately on a blocked or ineligible route so its exit animation cannot intercept taps. An unseen release stays pending. A visible banner retains its deadline during configuration changes.
 
-## Restore an editor transfer over its tools entry
+## Restore FLASH transfers on the tools entry
 
-A retained editor document identifies the destination in the running process. Push the editor from the tools root only while that entry is current. This preserves Back to tools and avoids briefly starting an automatic connection. A notification alone cannot reconstruct a document after process death.
+Tools owns the document ViewModel even when the editor and its parameter pages are on top. Resolve both children against FIRMWARE_TOOLS_ROUTE. A retained service document tells a new task which image to adopt. Only an explicit edit action pushes the editor. A notification cannot reconstruct a document after process death.
 
-## Firmware parameters need two distinct back stack owners
+## Parameter settings must retain the parameter entry
 
-Resolve the document from the retained firmware editor entry even for a file opened before any USB transfer. Only the parent knows whether it adopted an earlier editor session from a service. Keep the parameter ViewModel on the child entry, which carries its source selector and survives the shared settings destination. After process death a restored route lacks the in-memory image and must return to the editor.
+Keep the parameter ViewModel on its own entry, which carries the source selector and survives the shared settings destination. After process death a restored parameter route lacks the in-memory image and must unwind through the editor to tools.
 
 ## External design previews can arrive over any destination
 
