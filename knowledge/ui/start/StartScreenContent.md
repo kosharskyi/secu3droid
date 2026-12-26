@@ -5,3 +5,7 @@ Below 480 dp of window height, open fully expanded so the pairing instructions a
 ## Offer app settings only after an explicit permission denial
 
 Android can return false from shouldShowRequestPermissionRationale before the first prompt. Only use that answer to suggest settings for a permission explicitly denied in the current callback and still missing. An empty result ends the attempt. Returning from app settings has no permission result, so recheck the current connection permissions and never reopen the settings dialog automatically.
+
+## Both switch positions represent an active transport
+
+Material3 shrinks an unchecked thumb when its content measures zero. Reserve the icon size even without an icon so the USB thumb matches BT. The switch reports the transport name to accessibility services because its Boolean value only indicates the thumb position.

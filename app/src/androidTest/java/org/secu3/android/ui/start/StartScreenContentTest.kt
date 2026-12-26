@@ -108,10 +108,10 @@ class StartScreenContentTest {
                 }
             }
         }
-        compose.onNodeWithText(ukrainianContext.getString(R.string.usb_device_detected)).assertIsDisplayed()
+        compose.onNodeWithText("USB").assertIsDisplayed()
         compose.runOnIdle { state = state.copy(usbAwaitingEcu = true) }
         compose.onNodeWithText(ukrainianContext.getString(R.string.usb_ignition_required)).assertIsDisplayed()
-        compose.onNodeWithText(ukrainianContext.getString(R.string.usb_device_detected)).assertDoesNotExist()
+        compose.onNodeWithText("USB").assertIsDisplayed()
         compose.runOnIdle { state = StartScreenState() }
         compose.onNodeWithText(ukrainianContext.getString(R.string.usb_ignition_required)).assertDoesNotExist()
     }
@@ -252,12 +252,12 @@ class StartScreenContentTest {
             val settings = compose.onNodeWithTag("start-settings")
                 .assertContentDescriptionEquals(ukrainianContext.getString(R.string.title_activity_settings))
                 .getUnclippedBoundsInRoot()
-            val usb = compose.onNodeWithText(ukrainianContext.getString(R.string.usb_device_detected)).getUnclippedBoundsInRoot()
+            val usb = compose.onNodeWithText("USB").getUnclippedBoundsInRoot()
             assertTrue("Circle clears settings at fontScale=$scale", button.top >= settings.bottom)
-            assertTrue("Tools follow USB hint at fontScale=$scale", logs.top >= usb.bottom)
+            assertTrue("Tools follow USB selector at fontScale=$scale", logs.top >= usb.bottom)
             compose.onNodeWithTag("start-logs").performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("start-settings").performScrollTo()
-            assertTrue("Circle clears USB hint at fontScale=$scale", button.bottom <= usb.top)
+            assertTrue("Circle clears USB selector at fontScale=$scale", button.bottom <= usb.top)
         }
     }
 
@@ -341,12 +341,36 @@ class StartScreenContentTest {
         assertEquals(listOf("logs", "settings"), calls)
     }
 
-    @Test fun usbHintAppearsOnlyWhenDeviceIsPresent() {
-        var deviceDetected by mutableStateOf(true)
-        compose.setContent { StartScreenContent(StartScreenState(usbDeviceDetected = deviceDetected), StartScreenActions()) }
-        compose.onNodeWithText(context.getString(R.string.usb_device_detected)).assertIsDisplayed()
-        compose.runOnIdle { deviceDetected = false }
-        compose.onNodeWithText(context.getString(R.string.usb_device_detected)).assertDoesNotExist()
+    @Test fun transportSelectorKeepsButtonStableAndLocksWhileConnecting() {
+        var state by mutableStateOf(StartScreenState())
+        compose.setContent {
+            StartScreenContent(state, StartScreenActions(onUsbSelected = { state = state.copy(usbSelected = it) }))
+        }
+        val button = compose.onNodeWithTag("start-connect-button")
+        val bounds = button.getUnclippedBoundsInRoot()
+        val usb = compose.onNodeWithText("USB")
+        val bt = compose.onNodeWithText("BT")
+        usb.assertDoesNotExist()
+        bt.assertDoesNotExist()
+        compose.runOnIdle { state = StartScreenState(usbDeviceDetected = true) }
+        usb.assertIsSelected()
+        assertEquals(bounds, button.getUnclippedBoundsInRoot())
+        val transport = compose.onNode(isToggleable())
+        transport.assertIsOff().performClick()
+        bt.assertIsSelected()
+        transport.assertIsOn().performClick()
+        usb.assertIsSelected()
+        bt.performClick().assertIsSelected()
+        usb.assertIsNotSelected()
+        compose.runOnIdle { state = state.copy(connecting = true) }
+        transport.assertIsNotEnabled().assertIsOn()
+        usb.assertIsNotEnabled()
+        bt.assertIsNotEnabled().assertIsSelected()
+        compose.runOnIdle { state = state.copy(connecting = false) }
+        usb.performClick().assertIsSelected()
+        compose.runOnIdle { state = StartScreenState() }
+        usb.assertDoesNotExist()
+        bt.assertDoesNotExist()
     }
 
     @OptIn(ExperimentalTestApi::class)
@@ -365,6 +389,8 @@ class StartScreenContentTest {
         )) {
             compose.runOnIdle { window = size }
             val connect = compose.onNodeWithTag("start-connect-button").assertIsDisplayed().getUnclippedBoundsInRoot()
+            compose.onNodeWithText("USB").assertIsDisplayed().assertIsSelected()
+            compose.onNodeWithText("BT").assertIsDisplayed().assertIsEnabled()
             val logs = compose.onNodeWithTag("start-logs").assertIsDisplayed().getUnclippedBoundsInRoot()
             val firmware = compose.onNodeWithText(context.getString(R.string.start_firmware))
                 .assertIsDisplayed().assertIsEnabled().getUnclippedBoundsInRoot()
@@ -385,7 +411,7 @@ class StartScreenContentTest {
             )
         }
         compose.onNodeWithText(context.getString(R.string.connect)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.usb_device_detected)).assertIsDisplayed()
+        compose.onNodeWithText("USB").assertIsDisplayed()
         compose.onNodeWithTag("start-logs").assertIsDisplayed()
         compose.onNodeWithTag("start-settings").assertIsDisplayed()
     }

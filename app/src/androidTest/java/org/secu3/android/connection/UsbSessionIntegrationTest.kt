@@ -1420,6 +1420,40 @@ class UsbSessionIntegrationTest {
         }
     }
 
+    @Test fun bluetoothChoiceSurvivesResumeAndLateUsbGrantUntilAdapterDetaches() {
+        val fixture = Fixture()
+        val adapter = usbDevice("/dev/bus/usb/001/080", 0x10c4, 0xea60)
+        try {
+            fixture.setAutoConnect(true)
+            fixture.usb.testDevice = adapter
+            val vm = fixture.startViewModel(Result.success(listOf(adapter)))
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                vm.onStartRouteActive(true)
+                vm.onStartActivityForegrounded(true)
+                val request = requireNotNull(vm.synchronizeUsbAttachments())
+                vm.selectUsb(false)
+                assertTrue(vm.uiState.value.usbDeviceDetected)
+                assertNull(vm.selectedUsbDevice())
+                vm.permissionGranted = true
+                vm.completeUsbPermissionRequest(adapter, request.token, true)
+                vm.onStartActivityForegrounded(false)
+                vm.onStartActivityForegrounded(true)
+                assertNull(vm.synchronizeUsbAttachments())
+                assertNull(vm.selectedUsbDevice())
+                assertEquals("NONE", fixture.currentTransport())
+                vm.snapshot = Result.success(emptyList())
+                vm.synchronizeUsbAttachments()
+                assertFalse(vm.uiState.value.usbDeviceDetected)
+                vm.snapshot = Result.success(listOf(adapter))
+                vm.synchronizeUsbAttachments()
+                assertSame(adapter, vm.selectedUsbDevice())
+                assertEquals("USB", fixture.currentTransport())
+            }
+        } finally {
+            fixture.close()
+        }
+    }
+
     @Test fun autoConnectOffDetectsUsbAndAllowsOnlyManualPermissionAndStart() {
         val fixture = Fixture()
         val device = usbDevice("/dev/bus/usb/001/080", 0x10c4, 0xea60)
@@ -2229,9 +2263,18 @@ class UsbSessionIntegrationTest {
         }
     }
 
-    @OptIn(ExperimentalTestApi::class)
     @SdkSuppress(minSdkVersion = 35)
     @Test fun connectOpensBluetoothPickerWithUsbStorageAttached() {
+        checkBluetoothPickerWithUsb(serialAdapter = false)
+    }
+
+    @SdkSuppress(minSdkVersion = 35)
+    @Test fun connectOpensBluetoothPickerWithSerialAdapterInBtMode() {
+        checkBluetoothPickerWithUsb(serialAdapter = true)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun checkBluetoothPickerWithUsb(serialAdapter: Boolean) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val automation = instrumentation.uiAutomation
@@ -2246,9 +2289,10 @@ class UsbSessionIntegrationTest {
         assumeTrue(locationManager != null && LocationManagerCompat.isLocationEnabled(locationManager))
 
         val fixture = Fixture()
-        val storage = usbDevice("/dev/bus/usb/001/061", 0x46f4, 0x0001, UsbConstants.USB_CLASS_MASS_STORAGE)
+        val device = if (serialAdapter) usbDevice("/dev/bus/usb/001/062", 0x10c4, 0xea60)
+        else usbDevice("/dev/bus/usb/001/061", 0x46f4, 0x0001, UsbConstants.USB_CLASS_MASS_STORAGE)
         try {
-            val vm = fixture.startViewModel(Result.success(listOf(storage)))
+            val vm = fixture.startViewModel(Result.success(listOf(device)))
             assumeTrue(vm.bluetoothSetup.supportsSystemPicker)
 
             runEmptyComposeUiTest {
@@ -2264,7 +2308,12 @@ class UsbSessionIntegrationTest {
                     scenario.recreate()
 
                     waitUntil(timeoutMillis = 5_000) { vm.isStartRouteActive }
-                    onNodeWithText(context.getString(R.string.usb_device_detected)).assertDoesNotExist()
+                    if (serialAdapter) {
+                        onNodeWithText("BT").performClick()
+                        assertNull(vm.selectedUsbDevice())
+                    } else {
+                        onNodeWithText("USB").assertDoesNotExist()
+                    }
                     onNodeWithTag("start-connect-button").performClick()
                     waitUntil(timeoutMillis = 10_000) {
                         automation.rootInActiveWindow?.packageName?.toString() == "com.android.companiondevicemanager"

@@ -25,6 +25,7 @@
 package org.secu3.android.ui.start
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,6 +55,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
@@ -65,6 +68,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
@@ -79,6 +84,7 @@ enum class BluetoothPermissionStep { RATIONALE, REQUESTING, SETTINGS, IN_SETTING
 data class StartScreenState(
     val connecting: Boolean = false,
     val usbDeviceDetected: Boolean = false,
+    val usbSelected: Boolean = usbDeviceDetected,
     val usbAwaitingEcu: Boolean = false,
     val bluetoothDevices: List<StartBluetoothDevice>? = null,
     val bluetoothPermissionStep: BluetoothPermissionStep? = null,
@@ -87,6 +93,7 @@ data class StartScreenState(
 
 data class StartScreenActions(
     val onConnectOrCancel: (currentlyConnecting: Boolean) -> Unit = {},
+    val onUsbSelected: (Boolean) -> Unit = {},
     val onLogs: () -> Unit = {},
     val onFirmware: () -> Unit = {},
     val onSettings: () -> Unit = {},
@@ -230,22 +237,53 @@ private fun StartConnection(state: StartScreenState, actions: StartScreenActions
         progressSegmentWidth = 6.dp,
         modifier = Modifier.testTag("start-connect-button"),
     )
-    if (state.usbDeviceDetected) {
-        Box(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                stringResource(
-                    if (state.usbAwaitingEcu) R.string.usb_ignition_required
-                    else R.string.usb_device_detected,
-                ),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                textAlign = TextAlign.Center,
-            )
+    // The idle ring and switch track are inset by 2 dp and 8 dp respectively.
+    Box(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(top = 16.dp - 2.dp - 8.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        if (state.usbDeviceDetected) {
+            val enabled = !state.connecting
+            val colors = MaterialTheme.colorScheme
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TransportLabel("USB", state.usbSelected, enabled) { actions.onUsbSelected(true) }
+                Switch(
+                    checked = !state.usbSelected,
+                    onCheckedChange = { actions.onUsbSelected(!it) },
+                    enabled = enabled,
+                    modifier = Modifier.semantics { stateDescription = if (state.usbSelected) "USB" else "BT" },
+                    thumbContent = { Spacer(Modifier.size(SwitchDefaults.IconSize)) },
+                    colors = SwitchDefaults.colors(
+                        uncheckedTrackColor = colors.primary,
+                        uncheckedThumbColor = colors.onPrimary,
+                        uncheckedBorderColor = colors.primary,
+                    ),
+                )
+                TransportLabel("BT", !state.usbSelected, enabled) { actions.onUsbSelected(false) }
+            }
         }
-    } else {
-        Spacer(Modifier.height(64.dp))
+    }
+    if (state.usbAwaitingEcu) {
+        Text(
+            stringResource(R.string.usb_ignition_required),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun TransportLabel(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.selectable(selected = selected, enabled = enabled, onClick = onClick)
+            .size(48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

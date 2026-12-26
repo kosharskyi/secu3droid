@@ -127,7 +127,7 @@ internal fun StartRoute(
             else pendingBluetoothContinuation.value = true
         }
     }
-    val searchTimedOut = rememberSaveable(state.usbDeviceDetected) { mutableStateOf(false) }
+    val searchTimedOut = rememberSaveable(state.usbSelected) { mutableStateOf(false) }
     val launchAssociation = rememberBluetoothAssociationLauncher(
         activity, vm.bluetoothSetup,
         onError = { activity.uiMessageQueue.publish(R.string.bluetooth_setup_failed, UiMessageDuration.LONG, scope = START_ROUTE) },
@@ -234,7 +234,7 @@ internal fun StartRoute(
             runCatching { context.unregisterReceiver(btReceiver) }
         }
     }
-    val showTimeout = searchTimedOut.value && !state.usbDeviceDetected
+    val showTimeout = searchTimedOut.value && !state.usbSelected
     SideEffect {
         onBannerBlocked(showTimeout || state.bluetoothDevices != null || state.bluetoothPermissionStep != null)
     }
@@ -255,6 +255,7 @@ internal fun StartRoute(
             state,
             StartScreenActions(
                 onAppUpdate = onAppUpdate,
+                onUsbSelected = vm::selectUsb,
                 onConnectOrCancel = { inProgress ->
                     if (inProgress) vm.cancelConnection()
                     else if (vm.selectedUsbDevice() != null) requestUsbPermissionOrConnect(vm.selectedUsbDevice())
@@ -298,7 +299,7 @@ internal fun ConnectionEntryEffect(
         if (vm.isStartRouteActive && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             try {
                 activity.autoLaunch.connectOnStart {
-                    if (vm.selectedUsbDevice() == null) {
+                    if (!vm.uiState.value.usbDeviceDetected) {
                         activity.uiMessageQueue.publish(R.string.auto_connect_bluetooth_unavailable, UiMessageDuration.LONG)
                     }
                 }

@@ -93,7 +93,25 @@ internal open class StartScreenViewModel @Inject constructor(
     }
 
     fun isBtEnabled() = bluetoothSetup.isEnabled
-    fun selectedUsbDevice(): UsbDevice? = usbDevice
+    fun selectedUsbDevice(): UsbDevice? = usbDevice.takeIf { uiState.value.usbSelected }
+
+    fun selectUsb(selected: Boolean) {
+        val state = uiState.value
+        if (!isStartRouteActive || !state.usbDeviceDetected || state.connecting || state.usbSelected == selected) return
+        if (selected) {
+            selectUsbAdapter()
+        } else {
+            cancelPendingUsbPermission()
+            _uiState.value = state.copy(usbSelected = false)
+        }
+    }
+
+    private fun selectUsbAdapter() {
+        clearBluetoothPermission()
+        waitingForBluetoothEnableResult = false
+        _uiState.value = uiState.value.copy(bluetoothDevices = null, usbDeviceDetected = true, usbSelected = true)
+    }
+
     private fun getBluetoothDeviceName(device: BluetoothDevice): String? = try { device.name } catch (_: SecurityException) { null }
     private fun bluetoothAddress(device: BluetoothDevice): String? = try { device.address } catch (_: SecurityException) { null }
 
@@ -168,16 +186,14 @@ internal open class StartScreenViewModel @Inject constructor(
         if (!isStartRouteActive) return null
         val devices = attachedUsbDevicesSnapshot().getOrNull() ?: return null
         reconcileUsbAttachments(devices)
-        val candidates = devices.filterNot { it.isMassStorageOnly() }
-        if (candidates.isEmpty()) {
+        val adapter = devices.firstOrNull { !it.isMassStorageOnly() && connectionManager.supportsUsbDevice(it) }
+        if (adapter == null) {
             newUsbDeviceDetached()
             return null
         }
-        val connectable = candidates.firstOrNull(connectionManager::supportsUsbDevice)
-        val selected = connectable ?: candidates.first()
-        newUsbDeviceAttached(selected)
-        if (!connectionManager.canAutoConnect) return null
-        return connectable?.let { requestUsbConnectionForAttached(it, automatic = true, allowPrompt = allowPrompt) }
+        newUsbDeviceAttached(adapter)
+        if (!uiState.value.usbSelected || !connectionManager.canAutoConnect) return null
+        return requestUsbConnectionForAttached(adapter, automatic = true, allowPrompt = allowPrompt)
     }
 
     fun completeUsbPermissionRequest(device: UsbDevice, token: String, permissionGranted: Boolean) {
@@ -228,7 +244,7 @@ internal open class StartScreenViewModel @Inject constructor(
     }
 
     fun showPairedDevices() {
-        if (!isStartRouteActive || usbDevice != null) return
+        if (!isStartRouteActive || uiState.value.usbSelected) return
         val devices = currentBonds() ?: return
         val rows = devices.mapNotNull { device ->
             val address = bluetoothAddress(device) ?: return@mapNotNull null
@@ -331,7 +347,7 @@ internal open class StartScreenViewModel @Inject constructor(
             UsbAwaitingEcu, UsbReconnecting, UsbReconnectingAwaitingEcu -> true
             else -> connectionManager.isConnectionRunning && !connectionManager.isConnected
         }
-        val usbAwaitingEcu = usbDevice != null &&
+        val usbAwaitingEcu = uiState.value.usbSelected &&
             (connectionState == UsbAwaitingEcu || connectionState == UsbReconnectingAwaitingEcu)
         setConnecting(
             connectionJob?.isActive == true ||
@@ -396,11 +412,10 @@ internal open class StartScreenViewModel @Inject constructor(
         refreshConnecting()
     }
     fun newUsbDeviceAttached(device: UsbDevice) {
-        if (!isStartRouteActive || device.isMassStorageOnly()) return
-        clearBluetoothPermission()
-        dismissBluetoothDevices()
+        if (!isStartRouteActive || device.isMassStorageOnly() || !connectionManager.supportsUsbDevice(device)) return
+        val sameAdapter = usbDevice?.let { sameUsbAttachment(it, device) } == true
         usbDevice = device
-        _uiState.value = _uiState.value.copy(usbDeviceDetected = true)
+        if (!sameAdapter) selectUsbAdapter()
         refreshConnecting()
     }
     fun newUsbDeviceDetached(device: UsbDevice? = usbDevice) {
@@ -409,14 +424,14 @@ internal open class StartScreenViewModel @Inject constructor(
             usbDevice = null
             promptedUsbAttachment = null
             pendingUsbPermission = null
-            _uiState.value = _uiState.value.copy(usbDeviceDetected = false, usbAwaitingEcu = false)
+            _uiState.value = _uiState.value.copy(usbDeviceDetected = false, usbSelected = false, usbAwaitingEcu = false)
             return
         }
         if (promptedUsbAttachment?.let { sameUsbAttachment(it, device) } == true) promptedUsbAttachment = null
         if (pendingUsbPermission?.device?.let { sameUsbAttachment(it, device) } == true) pendingUsbPermission = null
         if (usbDevice?.let { sameUsbAttachment(it, device) } == true) {
             usbDevice = null
-            _uiState.value = _uiState.value.copy(usbDeviceDetected = false, usbAwaitingEcu = false)
+            _uiState.value = _uiState.value.copy(usbDeviceDetected = false, usbSelected = false, usbAwaitingEcu = false)
         }
     }
 }

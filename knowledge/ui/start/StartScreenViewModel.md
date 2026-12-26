@@ -12,7 +12,7 @@ The connecting indicator combines the active preference/preflight job, pending B
 
 ## USB ignition guidance follows the transport's liveness state
 
-The Start route keeps the USB hint generic while permission/open/firmware setup is in progress. `UsbAwaitingEcu` and `UsbReconnectingAwaitingEcu` select the localized ignition prompt after a handshake or packet timeout; generic `UsbReconnecting` does not. Keep the prompt visible through automatic retries while the USB device remains attached; a valid firmware response or detach clears it. Do not infer ECU power from the platform USB attachment, permission result or a session counter.
+`UsbAwaitingEcu` and `UsbReconnectingAwaitingEcu` select the localized ignition prompt after a handshake or packet timeout; generic `UsbReconnecting` does not. Keep the prompt visible through automatic retries while the USB device remains attached; a valid firmware response or detach clears it. Do not infer ECU power from the platform USB attachment, permission result or a session counter.
 
 ## Returning from Bluetooth settings must never select a device
 
@@ -42,9 +42,11 @@ The shared status collector handles both Bluetooth and USB Home transitions. Sta
 
 Retain the selected device until Start is active and unlocked again. Check bonding before saving the device or handing the selection to the connection manager. The system picker and the paired-device sheet have separate lifecycle owners.
 
-## Storage-only USB devices must leave Connect available for Bluetooth
+## The transport choice belongs to the supported USB attachment
 
-The selected attachment controls both the USB hint and the Connect button. Exclude storage-only devices from selection and direct attach requests, while retaining the full snapshot for detach reconciliation. A class-zero device can be a CP2102 with a vendor-specific interface or a flash drive with a mass-storage interface. Composite serial adapters can expose storage alongside their serial interface.
+Only a supported serial adapter exposes the selector. The same attachment can remain present while Connect uses Bluetooth. Preserve that choice across resume and repeated scans, including Bluetooth permission and picker continuations. In BT mode invalidate the pending USB token and skip automatic USB admission, but keep reconciling detach. A new attachment defaults to USB. Dashboard has a separate entry and never inherits this choice.
+
+Exclude storage-only devices from selection and direct attach requests, while retaining the full snapshot for detach reconciliation. A class-zero device can be a CP2102 with a vendor-specific interface or a flash drive with a mass-storage interface. Composite serial adapters can expose storage alongside their serial interface.
 
 ## A Bluetooth permission result belongs to one launcher and one Start entry
 
