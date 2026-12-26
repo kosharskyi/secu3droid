@@ -24,8 +24,10 @@
  */
 package org.secu3.android.ui.firmware
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,10 +41,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,7 +56,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,11 +69,11 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toDrawable
 import org.secu3.android.R
 import org.secu3.android.domain.firmware.FirmwareFileDetails
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
@@ -82,7 +91,7 @@ internal fun FirmwareInfoSheet(
         } else {
             val (minor, major) = firmware.version
             Text(stringResource(R.string.firmware_version, "$major.$minor"), style = MaterialTheme.typography.titleMedium)
-            FirmwareCapabilities(firmware)
+            key(major, minor, firmware.tag, firmware.options) { FirmwareCapabilities(firmware) }
         }
     }
 }
@@ -91,15 +100,13 @@ internal fun FirmwareInfoSheet(
 internal fun FirmwareFileInfoSheet(file: FirmwareFileDetails, onDismiss: () -> Unit) {
     FirmwareSheet(onDismiss) {
         Text(file.name, style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.firmware_file_details, file.format, file.size))
+        Text(stringResource(R.string.firmware_image_size, file.size / 1024))
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.firmware_crc_stored, file.storedCrc), fontFamily = FontFamily.Monospace)
         Text(stringResource(R.string.firmware_crc_calculated, file.calculatedCrc), fontFamily = FontFamily.Monospace)
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.firmware_version, file.version), style = MaterialTheme.typography.titleMedium)
-        file.structureVersion?.let { Text(stringResource(R.string.editor_structure, it)) }
-        file.ioVersion?.let { Text(stringResource(R.string.editor_io, it)) }
-        FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options))
+        key(file) { FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options)) }
     }
 }
 
@@ -150,51 +157,88 @@ private fun FirmwareCapabilities(firmware: FirmwareInfoPacket) {
     val capabilities = remember(firmware.options) {
         with(firmware) {
             listOf(
-                FirmwareCapability("OBD_SUPPORT", isObdSupported),
-                FirmwareCapability("ATMEGA1284", isATMEGA1284),
-                FirmwareCapability("ODDFIRE_ALGO", isOddFireEnabled),
-                FirmwareCapability("SPLIT_ANGLE", isSplitAngle),
-                FirmwareCapability("TPIC8101", isTPIC8101),
-                FirmwareCapability("CAM_SYNC", isCamSyncSupported),
-                FirmwareCapability("DWELL_CONTROL", isDwellControlSupported),
-                FirmwareCapability("COOLINGFAN_PWM", isCoolingFanPwmEnabled),
-                FirmwareCapability("REALTIME_TABLES", isRealTimeTablesEnabled),
-                FirmwareCapability("ICCAVR_COMPILER", isIccAvrCompiler),
-                FirmwareCapability("AVRGCC_COMPILER", isAvrGccCompiler),
-                FirmwareCapability("DEBUG_VARIABLES", isDebugVariablesEnabled),
-                FirmwareCapability("PHASE_SENSOR", isPhaseSensorEnabled),
-                FirmwareCapability("PHASED_IGNITION", isPhasedIgnitionEnabled),
-                FirmwareCapability("FUEL_PUMP", isFuelPumpEnabled),
-                FirmwareCapability("THERMISTOR_CS", isThermistorCsEnabled),
-                FirmwareCapability("SECU3T_COMPAT", isSecu3T),
-                FirmwareCapability("DIAGNOSTICS", isDiagnosticsEnabled),
-                FirmwareCapability("HALL_OUTPUT", isHallOutputEnabled),
-                FirmwareCapability("REV9_BOARD", isRev9Board),
-                FirmwareCapability("STROBOSCOPE", isStroboscopeEnabled),
-                FirmwareCapability("SM_CONTROL", isSmControlEnabled),
-                FirmwareCapability("HALL_SYNC", isHallSyncEnabled),
-                FirmwareCapability("CKPS_2CHIGN", isCkps2ChignEnabled),
-                FirmwareCapability("FUEL_INJECTION", isFuelInjectEnabled),
-                FirmwareCapability("GAS_DOSE", isGdControlEnabled),
-                FirmwareCapability("CARB_AFR", isCarbAfrEnabled),
-                FirmwareCapability("CKPS_NPLUS1", isCkpsNplus1Enabled),
+                FirmwareCapability("OBD_SUPPORT", isObdSupported, R.string.fw_opt_obd_support),
+                FirmwareCapability("ATMEGA1284", isATMEGA1284, R.string.fw_opt_atmega1284),
+                FirmwareCapability("ODDFIRE_ALGO", isOddFireEnabled, R.string.fw_opt_oddfire_algo),
+                FirmwareCapability("SPLIT_ANGLE", isSplitAngle, R.string.fw_opt_split_angle),
+                FirmwareCapability("TPIC8101", isTPIC8101, R.string.fw_opt_tpic8101),
+                FirmwareCapability("CAM_SYNC", isCamSyncSupported, R.string.fw_opt_cam_sync),
+                FirmwareCapability("DWELL_CONTROL", isDwellControlSupported, R.string.fw_opt_dwell_control),
+                FirmwareCapability("COOLINGFAN_PWM", isCoolingFanPwmEnabled, R.string.fw_opt_coolingfan_pwm),
+                FirmwareCapability("REALTIME_TABLES", isRealTimeTablesEnabled, R.string.fw_opt_realtime_tables),
+                FirmwareCapability("DEBUG_VARIABLES", isDebugVariablesEnabled, R.string.fw_opt_debug_variables),
+                FirmwareCapability("PHASE_SENSOR", isPhaseSensorEnabled, R.string.fw_opt_phase_sensor),
+                FirmwareCapability("PHASED_IGNITION", isPhasedIgnitionEnabled, R.string.fw_opt_phased_ignition),
+                FirmwareCapability("FUEL_PUMP", isFuelPumpEnabled, R.string.fw_opt_fuel_pump),
+                FirmwareCapability("THERMISTOR_CS", isThermistorCsEnabled, R.string.fw_opt_thermistor_cs),
+                FirmwareCapability("SECU3T", isSecu3T, R.string.fw_opt_secu3t),
+                FirmwareCapability("DIAGNOSTICS", isDiagnosticsEnabled, R.string.fw_opt_diagnostics),
+                FirmwareCapability("HALL_OUTPUT", isHallOutputEnabled, R.string.fw_opt_hall_output),
+                FirmwareCapability("REV9_BOARD", isRev9Board, R.string.fw_opt_rev9_board),
+                FirmwareCapability("STROBOSCOPE", isStroboscopeEnabled, R.string.fw_opt_stroboscope),
+                FirmwareCapability("SM_CONTROL", isSmControlEnabled, R.string.fw_opt_sm_control),
+                FirmwareCapability("HALL_SYNC", isHallSyncEnabled, R.string.fw_opt_hall_sync),
+                FirmwareCapability("CKPS_2CHIGN", isCkps2ChignEnabled, R.string.fw_opt_ckps_2chign),
+                FirmwareCapability("FUEL_INJECT", isFuelInjectEnabled, R.string.fw_opt_fuel_inject),
+                FirmwareCapability("GD_CONTROL", isGdControlEnabled, R.string.fw_opt_gd_control),
+                FirmwareCapability("CARB_AFR", isCarbAfrEnabled, R.string.fw_opt_carb_afr),
+                FirmwareCapability("CKPS_NPLUS1", isCkpsNplus1Enabled, R.string.fw_opt_ckps_nplus1),
             )
         }
     }
-    val enabled = capabilities.filter { it.enabled }
-    val title = stringResource(R.string.firmware_enabled_capabilities)
-    CapabilitySection(
-        title = "$title (${enabled.size})",
-        capabilities = enabled,
-        enabled = true,
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var selectedLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    val (enabled, disabled) = capabilities.partition { it.enabled }
+    val explain = { option: FirmwareCapability -> selectedLabel = option.label }
+    Text(
+        "${stringResource(R.string.firmware_enabled_capabilities)} (${enabled.size})",
+        color = LocalSecuPalette.current.success,
+        style = MaterialTheme.typography.labelLarge,
     )
+    Spacer(Modifier.height(6.dp))
+    if (enabled.isEmpty()) Text(stringResource(R.string.fw_none))
+    else CapabilitySection(enabled, explain)
 
-    Spacer(modifier = Modifier.height(20.dp))
+    if (disabled.isNotEmpty()) {
+        val state = stringResource(if (expanded) R.string.fw_expanded else R.string.fw_collapsed)
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .semantics { stateDescription = state },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.firmware_disabled_capabilities, disabled.size),
+                Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Icon(painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
+        }
+        AnimatedVisibility(visible = expanded) { CapabilitySection(disabled, explain) }
+    }
 
-    CapabilitySection(
-        title = stringResource(R.string.firmware_disabled_capabilities),
-        capabilities = capabilities.filterNot { it.enabled },
-        enabled = false,
+    capabilities.find { it.label == selectedLabel }?.let { option ->
+        CapabilityExplanation(option) { selectedLabel = null }
+    }
+}
+
+@Composable
+private fun CapabilityExplanation(option: FirmwareCapability, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(option.label) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(if (option.enabled) R.string.fw_enabled else R.string.fw_disabled),
+                    color = if (option.enabled) LocalSecuPalette.current.success else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(stringResource(option.description))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) } },
     )
 }
 
@@ -212,7 +256,7 @@ private fun FirmwareHeader(onDismiss: () -> Unit) {
         )
         IconButton(
             onClick = onDismiss,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(48.dp),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_close),
@@ -226,52 +270,37 @@ private fun FirmwareHeader(onDismiss: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CapabilitySection(
-    title: String,
-    capabilities: List<FirmwareCapability>,
-    enabled: Boolean,
-) {
-    Text(
-        text = title,
-        color = if (enabled) LocalSecuPalette.current.success else MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.labelLarge,
-    )
-    Spacer(modifier = Modifier.height(10.dp))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        capabilities.forEach { capability ->
-            CapabilityChip(
-                label = capability.label,
-                enabled = enabled,
-            )
+private fun CapabilitySection(capabilities: List<FirmwareCapability>, onExplain: (FirmwareCapability) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        capabilities.forEach { option ->
+            CapabilityChip(option.label, option.enabled) { onExplain(option) }
         }
     }
 }
 
 @Composable
-private fun CapabilityChip(
-    label: String,
-    enabled: Boolean,
-) {
-    val contentColor = if (enabled) LocalSecuPalette.current.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant
-    val background = if (enabled) LocalSecuPalette.current.successContainer else MaterialTheme.colorScheme.surfaceVariant
-    val stroke = MaterialTheme.colorScheme.outlineVariant
-
-    Text(
-        text = label,
-        color = contentColor,
-        style = MaterialTheme.typography.labelMedium,
-        fontFamily = FontFamily.Monospace,
-        modifier = Modifier
-            .testTag("firmware-capability-$label-${if (enabled) "enabled" else "disabled"}")
-            .semantics { selected = enabled }
-            .clip(RoundedCornerShape(14.dp))
-            .background(background)
-            .border(1.dp, stroke, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-    )
+private fun CapabilityChip(label: String, enabled: Boolean, onClick: () -> Unit) {
+    val state = stringResource(if (enabled) R.string.fw_enabled else R.string.fw_disabled)
+    val action = stringResource(R.string.fw_explain)
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        Modifier.testTag("firmware-capability-$label-${if (enabled) "enabled" else "disabled"}")
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = action, onClick = onClick)
+            .semantics { stateDescription = state },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (enabled) LocalSecuPalette.current.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.clip(shape)
+                .background(if (enabled) LocalSecuPalette.current.successContainer else MaterialTheme.colorScheme.surfaceVariant)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+        )
+    }
 }
 
 @Composable
@@ -290,6 +319,7 @@ private fun FirmwareLoadingState() {
 private data class FirmwareCapability(
     val label: String,
     val enabled: Boolean,
+    val description: Int,
 )
 
 internal const val FirmwareLoadingTag = "firmware-loading"

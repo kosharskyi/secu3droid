@@ -14,8 +14,6 @@
     <string name="editor_unsaved">Save changes to %1$s?</string>
     <string name="editor_save_failed">Could not save the firmware. The image is still open.</string>
     <string name="editor_conflict">The firmware image changed or is busy. Try again.</string>
-    <string name="editor_structure">Data structure %1$s</string>
-    <string name="editor_io">I/O layout %1$s</string>
     <string name="editor_read">Read FLASH from ECU</string>
     <string name="editor_empty">No firmware open</string>
     <string name="editor_open">Open file</string>

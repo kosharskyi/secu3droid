@@ -14,8 +14,6 @@
     <string name="editor_unsaved">Änderungen an %1$s speichern?</string>
     <string name="editor_save_failed">Die Firmware konnte nicht gespeichert werden. Das Abbild bleibt geöffnet.</string>
     <string name="editor_conflict">Das Firmware-Abbild wurde geändert oder ist in Verwendung. Bitte erneut versuchen.</string>
-    <string name="editor_structure">Datenstruktur %1$s</string>
-    <string name="editor_io">E/A-Struktur %1$s</string>
     <string name="editor_read">FLASH aus dem Steuergerät lesen</string>
     <string name="editor_empty">Keine Firmware geöffnet</string>
     <string name="editor_open">Datei öffnen</string>

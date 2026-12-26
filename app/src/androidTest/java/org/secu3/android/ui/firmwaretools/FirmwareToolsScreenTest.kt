@@ -74,15 +74,17 @@ class FirmwareToolsScreenTest {
         compose.runOnIdle { window = DpSize(800.dp, 360.dp) }
         for (text in listOf(
             file.name, file.tag, context.getString(R.string.firmware_version, "5.0"),
+            context.getString(R.string.firmware_image_size, 128),
             context.getString(R.string.firmware_crc_stored, 0),
             context.getString(R.string.firmware_crc_calculated, 0xEA01),
         )) {
             compose.onNode(hasText(text) and hasAnyAncestor(isDialog()), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         }
         compose.onAllNodesWithText("CRC", substring = true, ignoreCase = true, useUnmergedTree = true).assertCountEquals(2)
-        compose.onNodeWithTag("firmware-capability-OBD_SUPPORT-enabled", useUnmergedTree = true).assertIsSelected()
-        compose.onNodeWithTag("firmware-capability-ATMEGA1284-enabled", useUnmergedTree = true).assertIsSelected()
-        compose.onNodeWithTag("firmware-capability-CKPS_NPLUS1-disabled", useUnmergedTree = true).assertIsNotSelected()
+        compose.onNodeWithText(context.getString(R.string.firmware_file_details, "HEX", 131072)).assertDoesNotExist()
+        compose.onNodeWithTag("firmware-capability-OBD_SUPPORT-enabled", useUnmergedTree = true).assertHasClickAction()
+        compose.onNodeWithTag("firmware-capability-ATMEGA1284-enabled", useUnmergedTree = true).assertHasClickAction()
+        compose.onNodeWithTag("firmware-capability-CKPS_NPLUS1-disabled", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithContentDescription(context.getString(R.string.close)).performScrollTo().performClick()
         compose.onNodeWithTag("firmware-sheet", useUnmergedTree = true).assertDoesNotExist()
     }

@@ -14,8 +14,6 @@
     <string name="editor_unsaved">Zapisać zmiany w pliku %1$s?</string>
     <string name="editor_save_failed">Nie udało się zapisać oprogramowania. Obraz pozostaje otwarty.</string>
     <string name="editor_conflict">Obraz oprogramowania zmienił się lub jest używany. Spróbuj ponownie.</string>
-    <string name="editor_structure">Struktura danych %1$s</string>
-    <string name="editor_io">Struktura we/wy %1$s</string>
     <string name="editor_read">Odczytaj FLASH ze sterownika</string>
     <string name="editor_empty">Nie otwarto oprogramowania</string>
     <string name="editor_open">Otwórz plik</string>

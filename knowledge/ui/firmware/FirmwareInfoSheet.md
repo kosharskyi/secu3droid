@@ -8,7 +8,7 @@ The tag is the fixed-width 52-byte signature in FWINFO and can contain build suf
 
 ## FLASH and FWINFO use the same visible options
 
-Count only enabled options in the shared list, including ODDFIRE_ALGO. Counting set bits would include legacy and reserved flags. FWINFO stores the minor version at index 0 and the major version at index 1. The tag can be edited independently and cannot supply the version.
+Count both groups from the same 26 visible options. Bits 3, 10, 11, 23, 25 and 27 are hidden, including both compiler flags. Use Manager labels SECU3T, FUEL_INJECT and GD_CONTROL even though the Android property names differ. FWINFO stores the minor version at index 0 and the major version at index 1. The tag can be edited independently and cannot supply the version.
 
 ## Keep the sheet's width cap on the touch panel too
 

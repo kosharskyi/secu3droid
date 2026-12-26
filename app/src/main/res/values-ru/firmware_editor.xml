@@ -14,8 +14,6 @@
     <string name="editor_unsaved">Сохранить изменения в файле %1$s?</string>
     <string name="editor_save_failed">Не удалось сохранить прошивку. Образ остаётся открытым.</string>
     <string name="editor_conflict">Образ прошивки изменился или занят. Повторите попытку.</string>
-    <string name="editor_structure">Структура данных %1$s</string>
-    <string name="editor_io">Структура входов и выходов %1$s</string>
     <string name="editor_read">Считать FLASH из блока</string>
     <string name="editor_empty">Прошивка не открыта</string>
     <string name="editor_open">Открыть файл</string>
