@@ -11,9 +11,9 @@
     <string name="pref_connection_retries_hint">Wpisz od %1$d do %2$d. Połączenia automatyczne nie mają limitu prób.</string>
     <string name="connection_attempts_exhausted">Wyczerpano limit prób połączenia. Sprawdź adapter i zapłon, a następnie spróbuj ponownie.</string>
     <string name="pref_write_log_title">Pokaż sterowanie nagrywaniem</string>
-    <string name="pref_write_log_summary">Pokaż na ekranie czujników przyciski rozpoczynania i zatrzymywania nagrywania oraz dodawania znaczników</string>
+    <string name="pref_write_log_summary">Pokaż na ekranie czujników przyciski rozpoczynania nagrywania i dodawania znaczników. Podczas nagrywania przycisk zatrzymania jest zawsze dostępny.</string>
     <string name="pref_always_write_log_title">Automatycznie rozpocznij nagrywanie przy łączeniu z ECU</string>
-    <string name="pref_always_write_log_summary">Nagrywanie zaczyna się po przyjęciu żądania połączenia przez aplikację. Przy kolejnych próbach trwa w tym samym pliku do końca sesji.</string>
+    <string name="pref_always_write_log_summary">Rozpoczynaj nagrywanie przy łączeniu z ECU i kontynuuj je podczas kolejnych prób połączenia. Wyłączenie tej opcji zatrzymuje tylko nagrywanie rozpoczęte automatycznie.</string>
     <string name="pref_write_binary_log_title">Zapisuj dzienniki w formacie binarnym (S3L)</string>
     <string name="pref_log_csv_write_title">Zapisuj nazwy kolumn w dziennikach tekstowych (CSV)</string>
     <string name="pref_log_csv_delimeter_title">Separator pól dziennika</string>

@@ -4,4 +4,4 @@ The tab strip spans the width protected by horizontal system bars, while the pag
 
 ## Logging controls depend on visibility and whether a file is open
 
-The visibility preference applies to Start, Stop, and all mark buttons. When controls are visible, users can stop a file that the manager started automatically or restart it with the same Start action. The screen only needs the logger's active state.
+The visibility preference applies only to Start and marks. Stop doubles as the recording indicator on both tabs and stays available for any open file, even if the user hides the controls mid-recording. Its visibility follows the logger state independently of the automatic recording preference.

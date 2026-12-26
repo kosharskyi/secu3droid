@@ -107,6 +107,7 @@ import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.input.SensorsPacket
 import org.secu3.android.utils.FileHelper
 import org.secu3.android.utils.logger.SecuLogger
+import org.secu3.android.utils.logger.SecuLogger.RecordingOrigin
 import org.secu3.android.utils.logger.SensorLogEncoder
 import org.secu3.android.utils.Task
 import org.secu3.android.utils.prefs.UserPrefs
@@ -1628,7 +1629,7 @@ class UsbSessionIntegrationTest {
             fixture.prefs.setAlwaysWriteLogEnabled(false)
             fixture.await { fixture.automaticLoggingPolicy() == false }
             fixture.selectBluetoothSessionForTest()
-            fixture.logger.startLogging()
+            fixture.logger.startLogging(RecordingOrigin.MANUAL)
             fixture.await { fixture.logger.isLoggerStarted }
 
             fixture.btDriver.fail(Reconnecting, ConnectionEvent.End.RETRYING)
@@ -1688,6 +1689,31 @@ class UsbSessionIntegrationTest {
             start.cancelAndJoin()
         } finally {
             transportStore.releaseInitialRead.complete(Unit)
+            fixture.close()
+        }
+    }
+
+    @Test fun togglingAutomaticLoggingPreservesManualRecordingUntilSessionEnds() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.prefs.setAlwaysWriteLogEnabled(false)
+            fixture.await { fixture.automaticLoggingPolicy() == false }
+            fixture.selectBluetoothSessionForTest()
+            fixture.logger.startLogging(RecordingOrigin.MANUAL)
+            fixture.logger.awaitCommandsForTests()
+            assertTrue(fixture.logger.isLoggerStarted)
+
+            fixture.prefs.setAlwaysWriteLogEnabled(true)
+            fixture.await { fixture.automaticLoggingPolicy() == true }
+            fixture.prefs.setAlwaysWriteLogEnabled(false)
+            fixture.await { fixture.automaticLoggingPolicy() == false }
+            fixture.logger.awaitCommandsForTests()
+            assertTrue(fixture.logger.isLoggerStarted)
+
+            fixture.manager.stopConnection()
+            fixture.logger.awaitCommandsForTests()
+            assertFalse(fixture.logger.isLoggerStarted)
+        } finally {
             fixture.close()
         }
     }

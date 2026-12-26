@@ -63,6 +63,7 @@ import org.secu3.android.ui.logger.settings.LogSettingsViewModel
 import org.secu3.android.utils.prefs.AppPrefs
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
 import org.secu3.android.utils.logger.SecuLogger
+import org.secu3.android.utils.logger.SecuLogger.RecordingOrigin
 import org.secu3.android.utils.logger.SensorLogEncoder
 import org.secu3.android.utils.prefs.UserPrefs
 import retrofit2.Response
@@ -151,7 +152,7 @@ class PreferencesFailureTest {
         val logger = SecuLogger(prefs, files, messages, SensorLogEncoder(), org.secu3.android.utils.analytics.UsageAnalytics(context, prefs))
         try {
             storage.failReads = true
-            logger.startLogging()
+            logger.startLogging(RecordingOrigin.MANUAL)
             withTimeout(5_000) { logger.awaitCommandsForTests() }
             assertFalse(logger.isLoggerStarted)
             val startError = withTimeout(5_000) {
@@ -163,7 +164,7 @@ class PreferencesFailureTest {
             storage.failReads = false
             prefs.setBinaryLogFormatEnabled(true)
             messages.acknowledge(startError.id)
-            logger.startLogging()
+            logger.startLogging(RecordingOrigin.MANUAL)
             withTimeout(5_000) { logger.awaitCommandsForTests() }
             assertTrue(logger.isLoggerStarted)
             withTimeout(5_000) { logger.logPacket(SensorsPacket()) }

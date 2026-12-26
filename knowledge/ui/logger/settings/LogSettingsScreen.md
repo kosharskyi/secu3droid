@@ -1,6 +1,6 @@
 ## Logging preferences still come from the shared settings snapshot
 
-The editor waits for the first successful snapshot. Format changes apply when the logger opens its next file. Hiding the Sensors controls leaves an active file open and does not affect the connection manager's automatic recording preference.
+The editor waits for the first successful snapshot. Format changes apply when the logger opens its next file. Hiding Start and marks on Sensors keeps Stop available for the open file and does not affect the connection manager's automatic recording preference.
 
 ## The delimiter choice stays open while its write is pending
 

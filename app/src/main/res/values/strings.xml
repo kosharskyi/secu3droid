@@ -38,9 +38,9 @@
     <string name="pref_connection_retries_hint">Enter %1$d–%2$d. Automatic connections have no attempt limit.</string>
     <string name="connection_attempts_exhausted">Connection attempts exhausted. Check the adapter and ignition, then try again.</string>
     <string name="pref_write_log_title">Show recording controls</string>
-    <string name="pref_write_log_summary">Show buttons on the Sensors screen to start and stop recording and add marks</string>
+    <string name="pref_write_log_summary">Show start and mark buttons on the Sensors screen. Stop is always available while recording.</string>
     <string name="pref_always_write_log_title">Automatically start recording when connecting to the ECU</string>
-    <string name="pref_always_write_log_summary">Recording starts when the app accepts a connection request. It continues in the same file during retries and stops when the session ends.</string>
+    <string name="pref_always_write_log_summary">Start recording when a connection request is accepted and keep the same file during retries. Turning this off stops only recordings started automatically.</string>
     <string name="pref_write_binary_log_title">Record logs in binary format (S3L)</string>
     <string name="pref_log_csv_write_title">Include column names in text logs (CSV)</string>
     <string name="pref_log_csv_delimeter_title">Log field separator</string>

@@ -24,6 +24,7 @@
  */
 package org.secu3.android.utils.logger
 
+import org.secu3.android.utils.logger.SecuLogger.RecordingOrigin
 import org.secu3.android.utils.FileHelper
 
 import android.content.Context
@@ -101,9 +102,9 @@ class SecuLoggerDeleteTest {
         try {
             analytics.setUserConsent(true)
             analytics.start()
-            recordingLogger.startLogging()
+            recordingLogger.startLogging(RecordingOrigin.MANUAL)
             withTimeout(5_000) { recordingLogger.awaitCommandsForTests() }
-            recordingLogger.startLogging()
+            recordingLogger.startLogging(RecordingOrigin.MANUAL)
             withTimeout(5_000) { recordingLogger.awaitCommandsForTests() }
 
             assertTrue(recordingLogger.isLoggerStarted)
@@ -118,15 +119,33 @@ class SecuLoggerDeleteTest {
     }
 
     @Test
+    fun automaticStopUsesTheOriginOfTheOpenFileInCommandOrder() = runBlocking {
+        prefs.setBinaryLogFormatEnabled(true)
+        logger.startLogging(RecordingOrigin.AUTOMATIC)
+        logger.startLogging(RecordingOrigin.MANUAL)
+        logger.awaitCommandsForTests()
+        assertTrue(logger.isLoggerStarted)
+        logger.stopAutomaticLogging()
+        logger.awaitCommandsForTests()
+        assertFalse(logger.isLoggerStarted)
+
+        logger.startLogging(RecordingOrigin.MANUAL)
+        logger.stopAutomaticLogging()
+        logger.awaitCommandsForTests()
+        assertTrue(logger.isLoggerStarted)
+    }
+
+    @Test
     fun activeCsvLogCannotBeDeletedAndRecordingAndPendingMarkContinue() = runBlocking {
         prefs.setBinaryLogFormatEnabled(false)
-        logger.startLogging()
+        logger.startLogging(RecordingOrigin.MANUAL)
         logger.awaitCommandsForTests()
         val activeFile = files.listOfLogs.single()
         logger.setMark1()
         logger.setMark2()
         logger.setMark3()
-        logger.startLogging()
+        logger.startLogging(RecordingOrigin.AUTOMATIC)
+        logger.stopAutomaticLogging()
 
         assertEquals(LogDeletionResult.Active, logger.deleteLogFile(activeFile))
         assertTrue(logger.isLoggerStarted)
@@ -143,7 +162,7 @@ class SecuLoggerDeleteTest {
 
         val filesBeforeRestart = files.listOfLogs.toSet()
         logger.setMark2()
-        logger.startLogging()
+        logger.startLogging(RecordingOrigin.MANUAL)
         logger.awaitCommandsForTests()
         val restartedFile = files.listOfLogs.singleOrNull { it !in filesBeforeRestart } ?: activeFile
         logger.logPacket(SensorsPacket())
@@ -162,7 +181,7 @@ class SecuLoggerDeleteTest {
     @Test
     fun activeS3lLogCannotBeDeletedAndRecordingContinues() = runBlocking {
         prefs.setBinaryLogFormatEnabled(true)
-        logger.startLogging()
+        logger.startLogging(RecordingOrigin.MANUAL)
         logger.awaitCommandsForTests()
         val activeFile = files.listOfLogs.single()
 
@@ -190,7 +209,7 @@ class SecuLoggerDeleteTest {
         logger.awaitCommandsForTests()
         assertFalse("logger has no automatic-start policy", logger.isLoggerStarted)
 
-        logger.startLogging()
+        logger.startLogging(RecordingOrigin.MANUAL)
         withTimeout(5_000) { logger.state.first { it } }
         val activeFile = files.listOfLogs.single()
         prefs.setShowLogControls(false)
@@ -210,7 +229,7 @@ class SecuLoggerDeleteTest {
         logsPath.deleteRecursively()
         logsPath.writeText("not a directory")
 
-        logger.startLogging()
+        logger.startLogging(RecordingOrigin.MANUAL)
         logger.awaitCommandsForTests()
         assertFalse(logger.isLoggerStarted)
         val error = messages.pending.value.single { it.textRes == org.secu3.android.R.string.sensor_logger_io_error }
@@ -219,7 +238,7 @@ class SecuLoggerDeleteTest {
         assertTrue(messages.pending.value.none { it.textRes == org.secu3.android.R.string.sensor_logger_io_error })
 
         assertTrue(logsPath.delete())
-        logger.startLogging()
+        logger.startLogging(RecordingOrigin.MANUAL)
         logger.awaitCommandsForTests()
         assertTrue(logger.isLoggerStarted)
         logger.stopLogging()
@@ -229,7 +248,7 @@ class SecuLoggerDeleteTest {
     @Test
     fun writeFailureClosesActiveFilePublishesOneErrorAndAllowsRestart() = runBlocking {
         prefs.setBinaryLogFormatEnabled(false)
-        logger.startLogging()
+        logger.startLogging(RecordingOrigin.MANUAL)
         logger.awaitCommandsForTests()
         val activeLogField = SecuLogger::class.java.getDeclaredField("activeLog").apply { isAccessible = true }
         val activeLog = activeLogField.get(logger)
@@ -245,7 +264,7 @@ class SecuLoggerDeleteTest {
             messages.pending.value.count { it.textRes == org.secu3.android.R.string.sensor_logger_io_error },
         )
 
-        logger.startLogging()
+        logger.startLogging(RecordingOrigin.MANUAL)
         logger.awaitCommandsForTests()
         assertTrue(logger.isLoggerStarted)
         assertEquals(
@@ -259,7 +278,7 @@ class SecuLoggerDeleteTest {
     @Test
     fun unrelatedLogCanBeDeletedWhileRecordingAndDeleteFailureIsReported() = runBlocking {
         prefs.setBinaryLogFormatEnabled(false)
-        logger.startLogging()
+        logger.startLogging(RecordingOrigin.MANUAL)
         logger.awaitCommandsForTests()
         val activeFile = files.listOfLogs.single()
         val unrelatedFile = File(files.logsDir, "unrelated.csv").apply { writeText("old") }
@@ -296,7 +315,7 @@ class SecuLoggerDeleteTest {
         }
         try {
             assertTrue(fileEnteredDelete.await(5, TimeUnit.SECONDS))
-            logger.startLogging()
+            logger.startLogging(RecordingOrigin.MANUAL)
             assertFalse(logger.isLoggerStarted)
         } finally {
             allowDelete.countDown()

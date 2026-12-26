@@ -185,12 +185,16 @@ class SensorsTabsScreenTest {
         compose.onNodeWithTag("log-start").assertExists()
     }
 
-    @Test fun loggerControlsFollowOnlyTheShowControlsPreference() {
+    @Test fun hidingControlsKeepsStopAvailableUntilRecordingEnds() {
         val showControls = mutableStateOf(false)
         val started = mutableStateOf(false)
         compose.setContent {
             SecuComposeTheme {
-                SensorsScreen(showLoggerControls = showControls.value, loggerStarted = started.value)
+                SensorsScreen(
+                    showLoggerControls = showControls.value,
+                    loggerStarted = started.value,
+                    stop = { started.value = false },
+                )
             }
         }
         compose.onNodeWithTag("log-start").assertDoesNotExist()
@@ -208,6 +212,11 @@ class SensorsTabsScreenTest {
         compose.onNodeWithTag("log-mark-1").assertExists()
 
         compose.runOnIdle { showControls.value = false }
+        compose.onNodeWithTag("log-start").assertDoesNotExist()
+        for (mark in 1..3) compose.onNodeWithTag("log-mark-$mark").assertDoesNotExist()
+        compose.onNodeWithTag("log-stop").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.menu_raw_sensors)).performClick()
+        compose.onNodeWithTag("log-stop").assertIsDisplayed().performClick()
         compose.onNodeWithTag("log-start").assertDoesNotExist()
         compose.onNodeWithTag("log-stop").assertDoesNotExist()
         compose.onNodeWithTag("log-mark-1").assertDoesNotExist()

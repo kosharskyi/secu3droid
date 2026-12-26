@@ -13,9 +13,9 @@
     <string name="pref_connection_retries_hint">Введите от %1$d до %2$d. Для автоматического подключения число попыток не ограничено.</string>
     <string name="connection_attempts_exhausted">Попытки подключения исчерпаны. Проверьте адаптер и зажигание и повторите подключение.</string>
     <string name="pref_write_log_title">Показывать кнопки записи лога</string>
-    <string name="pref_write_log_summary">Показывать на экране «Датчики» кнопки начала и остановки записи и добавления меток</string>
+    <string name="pref_write_log_summary">Показывать кнопки начала записи и добавления меток на экране «Датчики». Во время записи кнопка остановки всегда доступна.</string>
     <string name="pref_always_write_log_title">Автоматически начинать запись при подключении к ЭБУ</string>
-    <string name="pref_always_write_log_summary">Запись начинается, когда приложение принимает запрос на подключение. При повторных попытках запись продолжается в том же файле до конца сеанса.</string>
+    <string name="pref_always_write_log_summary">Начинать запись при подключении к ЭБУ и продолжать её при повторных попытках подключения. Отключение останавливает только автоматически начатую запись.</string>
     <string name="pref_write_binary_log_title">Записывать логи в двоичном формате (S3L)</string>
     <string name="pref_log_csv_write_title">Добавлять названия столбцов в текстовые логи (CSV)</string>
     <string name="pref_log_csv_delimeter_title">Разделитель полей лога</string>

@@ -35,6 +35,7 @@ import org.secu3.android.models.packets.base.OutputPacket
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.input.SensorsPacket
 import org.secu3.android.utils.logger.SecuLogger
+import org.secu3.android.utils.logger.SecuLogger.RecordingOrigin
 import org.secu3.android.utils.Task
 import org.secu3.android.utils.isMassStorageOnly
 import org.secu3.android.utils.prefs.UserPrefs
@@ -105,7 +106,7 @@ class Secu3ConnectionManager @Inject constructor(
         if (currentConnection != null || !usbConnection.startConnection(device, automatic)) return
         usageAnalytics.logConnectionAttempt("usb")
         usageAnalytics.connectionRunStarted("usb")
-        if (automaticLoggingEnabled == true) secuLogger.startLogging()
+        if (automaticLoggingEnabled == true) secuLogger.startLogging(RecordingOrigin.AUTOMATIC)
         selectConnection(usbConnection, automatic)
     }
 
@@ -140,7 +141,7 @@ class Secu3ConnectionManager @Inject constructor(
             callerContext.ensureActive()
             usageAnalytics.logConnectionAttempt("bluetooth")
             usageAnalytics.connectionRunStarted("bluetooth")
-            if (automaticLoggingEnabled == true) secuLogger.startLogging()
+            if (automaticLoggingEnabled == true) secuLogger.startLogging(RecordingOrigin.AUTOMATIC)
             launch(start = CoroutineStart.UNDISPATCHED) { btConnection.startConnection(expectedAddress) }
                 .also {
                     selectConnection(btConnection, automatic = expectedAddress != null)
@@ -331,8 +332,8 @@ class Secu3ConnectionManager @Inject constructor(
                     backgroundWorkEnabled.value = settings.isWakeLockEnabled
                     automaticLoggingEnabled = currentAutomaticLogging
                     if (currentConnection != null && previousAutomaticLogging != currentAutomaticLogging) {
-                        if (currentAutomaticLogging) secuLogger.startLogging()
-                        else if (previousAutomaticLogging == true) secuLogger.stopLogging()
+                        if (currentAutomaticLogging) secuLogger.startLogging(RecordingOrigin.AUTOMATIC)
+                        else if (previousAutomaticLogging == true) secuLogger.stopAutomaticLogging()
                     }
                     initialSettingsHandled.complete(Unit)
                     applyBackgroundWorkPolicy(settings.isWakeLockEnabled)

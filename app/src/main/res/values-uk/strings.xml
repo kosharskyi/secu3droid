@@ -13,9 +13,9 @@
     <string name="pref_connection_retries_hint">Введіть від %1$d до %2$d. Для автоматичного підключення кількість спроб необмежена.</string>
     <string name="connection_attempts_exhausted">Спроби підключення вичерпано. Перевірте адаптер і запалювання та повторіть підключення.</string>
     <string name="pref_write_log_title">Показувати кнопки запису логу</string>
-    <string name="pref_write_log_summary">Показувати на екрані «Датчики» кнопки початку й зупинки запису та додавання міток</string>
+    <string name="pref_write_log_summary">Показувати кнопки початку запису та додавання міток на екрані «Датчики». Кнопка зупинки завжди доступна під час запису.</string>
     <string name="pref_always_write_log_title">Автоматично починати запис під час підключення до ЕБУ</string>
-    <string name="pref_always_write_log_summary">Запис починається, коли застосунок приймає запит на підключення. Під час повторних спроб запис триває в тому самому файлі до завершення сеансу.</string>
+    <string name="pref_always_write_log_summary">Автоматично починати запис під час підключення до ЕБУ та продовжувати його під час повторних спроб підключення. Вимкнення зупиняє лише автоматично розпочатий запис.</string>
     <string name="pref_write_binary_log_title">Записувати логи у двійковому форматі (S3L)</string>
     <string name="pref_log_csv_write_title">Додавати назви стовпців до текстових логів (CSV)</string>
     <string name="pref_log_csv_delimeter_title">Роздільник полів логу</string>

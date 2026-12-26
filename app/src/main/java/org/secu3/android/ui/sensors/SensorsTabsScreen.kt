@@ -130,12 +130,14 @@ internal fun SensorsTabsScreen(
         },
         floatingActionButtonPosition = FabPosition.Start,
         floatingActionButton = {
-            if (showLoggerControls) Box(Modifier.windowInsetsPadding(additionalFabInsets)) {
+            if (loggerStarted || showLoggerControls) Box(Modifier.windowInsetsPadding(additionalFabInsets)) {
                 if (loggerStarted) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalIconButton(onClick = { onMark(1) }, modifier = Modifier.semantics { contentDescription = mark1Description }.testTag("log-mark-1")) { Icon(painterResource(R.drawable.ic_mark_one), null) }
-                        FilledTonalIconButton(onClick = { onMark(2) }, modifier = Modifier.semantics { contentDescription = mark2Description }.testTag("log-mark-2")) { Icon(painterResource(R.drawable.ic_mark_two), null) }
-                        FilledTonalIconButton(onClick = { onMark(3) }, modifier = Modifier.semantics { contentDescription = mark3Description }.testTag("log-mark-3")) { Icon(painterResource(R.drawable.ic_mark_three), null) }
+                        if (showLoggerControls) {
+                            FilledTonalIconButton(onClick = { onMark(1) }, modifier = Modifier.semantics { contentDescription = mark1Description }.testTag("log-mark-1")) { Icon(painterResource(R.drawable.ic_mark_one), null) }
+                            FilledTonalIconButton(onClick = { onMark(2) }, modifier = Modifier.semantics { contentDescription = mark2Description }.testTag("log-mark-2")) { Icon(painterResource(R.drawable.ic_mark_two), null) }
+                            FilledTonalIconButton(onClick = { onMark(3) }, modifier = Modifier.semantics { contentDescription = mark3Description }.testTag("log-mark-3")) { Icon(painterResource(R.drawable.ic_mark_three), null) }
+                        }
                         FloatingActionButton(onClick = onStopLog, modifier = Modifier.testTag("log-stop"), containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) { Icon(painterResource(R.drawable.ic_stop), stringResource(R.string.stop)) }
                     }
                 } else {

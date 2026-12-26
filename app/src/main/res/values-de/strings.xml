@@ -11,9 +11,9 @@
     <string name="pref_connection_retries_hint">Wert von %1$d bis %2$d eingeben. Automatische Verbindungen haben kein Versuchslimit.</string>
     <string name="connection_attempts_exhausted">Alle Verbindungsversuche fehlgeschlagen. Adapter und Zündung prüfen und erneut versuchen.</string>
     <string name="pref_write_log_title">Aufnahmesteuerung anzeigen</string>
-    <string name="pref_write_log_summary">Tasten zum Starten und Stoppen der Aufnahme und zum Setzen von Markierungen in der Sensoransicht anzeigen</string>
+    <string name="pref_write_log_summary">Auf dem Sensorbildschirm Tasten zum Starten der Aufnahme und Setzen von Markierungen anzeigen. Während der Aufnahme ist die Stopptaste immer verfügbar.</string>
     <string name="pref_always_write_log_title">Aufnahme beim Verbinden mit der ECU automatisch starten</string>
-    <string name="pref_always_write_log_summary">Die Aufnahme beginnt, sobald die App eine Verbindungsanfrage annimmt. Bei weiteren Versuchen läuft sie in derselben Datei bis zum Sitzungsende weiter.</string>
+    <string name="pref_always_write_log_summary">Aufnahme beim Verbindungsaufbau zum Steuergerät starten und bei erneuten Versuchen fortsetzen. Das Ausschalten beendet nur automatisch gestartete Aufnahmen.</string>
     <string name="pref_write_binary_log_title">Protokolle im Binärformat aufzeichnen (S3L)</string>
     <string name="pref_log_csv_write_title">Spaltennamen in Textprotokolle aufnehmen (CSV)</string>
     <string name="pref_log_csv_delimeter_title">Feldtrennzeichen im Protokoll</string>

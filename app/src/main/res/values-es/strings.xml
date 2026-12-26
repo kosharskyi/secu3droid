@@ -11,9 +11,9 @@
     <string name="pref_connection_retries_hint">Introduce un valor entre %1$d y %2$d. La conexión automática no tiene límite de intentos.</string>
     <string name="connection_attempts_exhausted">Se agotaron los intentos de conexión. Comprueba el adaptador y el encendido e inténtalo de nuevo.</string>
     <string name="pref_write_log_title">Mostrar controles de grabación</string>
-    <string name="pref_write_log_summary">Mostrar en Sensores los botones para iniciar y detener la grabación y añadir marcas</string>
+    <string name="pref_write_log_summary">Mostrar en Sensores los botones para iniciar la grabación y añadir marcas. El botón para detenerla siempre está disponible durante la grabación.</string>
     <string name="pref_always_write_log_title">Iniciar grabación automáticamente al conectar con la ECU</string>
-    <string name="pref_always_write_log_summary">La grabación comienza cuando la aplicación acepta una solicitud de conexión. Continúa en el mismo archivo durante los reintentos y se detiene al finalizar la sesión.</string>
+    <string name="pref_always_write_log_summary">Iniciar la grabación al conectar con la ECU y continuarla durante los reintentos. Al desactivar esta opción solo se detienen las grabaciones iniciadas automáticamente.</string>
     <string name="pref_write_binary_log_title">Grabar registros en formato binario (S3L)</string>
     <string name="pref_log_csv_write_title">Incluir nombres de columnas en registros de texto (CSV)</string>
     <string name="pref_log_csv_delimeter_title">Separador de campos del registro</string>

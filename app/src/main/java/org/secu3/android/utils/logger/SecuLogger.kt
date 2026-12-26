@@ -59,7 +59,10 @@ class SecuLogger @Inject constructor(
     private val encoder: SensorLogEncoder,
     private val usageAnalytics: UsageAnalytics,
 ) {
+    enum class RecordingOrigin { MANUAL, AUTOMATIC }
+
     private data class ActiveLog(
+        val origin: RecordingOrigin,
         val file: File,
         val binaryStream: FileOutputStream? = null,
         val csvWriter: FileWriter? = null,
@@ -96,7 +99,7 @@ class SecuLogger @Inject constructor(
         runCatching { first.canonicalFile == second.canonicalFile }
             .getOrElse { first.absoluteFile == second.absoluteFile }
 
-    fun startLogging() {
+    fun startLogging(origin: RecordingOrigin) {
         commands.post {
             if (activeLog != null) return@post
             mark = 0
@@ -111,7 +114,7 @@ class SecuLogger @Inject constructor(
             try {
                 val file = createLogFile(settings.isBinaryLogFormatEnabled)
                 val openedLog = if (settings.isBinaryLogFormatEnabled) {
-                    ActiveLog(file = file, binaryStream = FileOutputStream(file))
+                    ActiveLog(origin = origin, file = file, binaryStream = FileOutputStream(file))
                 } else {
                     val writer = FileWriter(file, true)
                     try {
@@ -124,7 +127,7 @@ class SecuLogger @Inject constructor(
                         throw failure
                     }
                     csvDelimiter = settings.csvDelimiter
-                    ActiveLog(file = file, csvWriter = writer)
+                    ActiveLog(origin = origin, file = file, csvWriter = writer)
                 }
                 activeLog = openedLog
                 mutableState.value = true
@@ -139,9 +142,15 @@ class SecuLogger @Inject constructor(
         }
     }
 
+    fun stopAutomaticLogging() {
+        commands.post {
+            if (activeLog?.origin != RecordingOrigin.AUTOMATIC) return@post
+            closeActiveLog()
+        }
+    }
+
     fun stopLogging() {
         commands.post {
-            mark = 0
             closeActiveLog()
         }
     }
@@ -169,12 +178,12 @@ class SecuLogger @Inject constructor(
             }
             mark = 0
         } catch (failure: IOException) {
-            mark = 0
             closeActiveLog(failure)
         }
     }
 
     private fun closeActiveLog(operationFailure: IOException? = null) {
+        mark = 0
         val current = activeLog ?: return
         activeLog = null
         mutableState.value = false

@@ -22,9 +22,9 @@ The app uses latest-click-wins mark behavior. Each mark has its own bit, but onl
 
 Read the format, delimiter, and CSV header choice from one settings snapshot in the start command. A settings read failure aborts that start and publishes the global logger error. The open file keeps its format across subsequent preference changes. Packet writes need no preference reads.
 
-## All callers use the same start and stop commands
+## Only a successful open determines the recording origin
 
-The logger does not store the origin of a start or the automatic recording preference. The connection manager decides when to call these commands for a connection, and Sensors calls them for manual controls. After a stop or failure, packets alone cannot reopen a file.
+A duplicate start cannot transfer ownership of an open file. Check the origin inside the logger FIFO when processing an automatic stop so a queued manual start and its pending mark survive. Manual stops and terminal disconnects always close the file. After a stop or failure, packets alone cannot reopen it.
 
 ## Recording analytics follows successful file creation
 

@@ -54,6 +54,7 @@ import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.ui.sensors.models.IndicatorItem
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import org.secu3.android.utils.logger.SecuLogger
+import org.secu3.android.utils.logger.SecuLogger.RecordingOrigin
 import org.secu3.android.utils.Task
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.ui.messages.UiMessageDuration
@@ -224,7 +225,7 @@ class SensorsViewModel @Inject constructor(
     }
 
     fun startWriteLog() {
-        secuLogger.startLogging()
+        secuLogger.startLogging(RecordingOrigin.MANUAL)
     }
 
     fun logMark1() = secuLogger.setMark1()
