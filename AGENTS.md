@@ -77,6 +77,13 @@ Do not put display-state ownership into a connection manager: no latest-packet c
 - Name release version-bump commits `Build #<versionCode>`, using the new Android `versionCode` from `app/build.gradle.kts` (for example, `Build #60` when the new code is `60`).
 - Do not add a formatter unless explicitly requested.
 
+## Release Notes
+
+- For each release commit, include `releases/v<versionName>.md` alongside the version bump. Use `releases/v1.4.0.md` as the style example.
+- Compare the candidate with the previous published release for the target release line. Check published notes and equivalent changes on maintenance branches to avoid repeating hotfixes or listing changes absent from the release.
+- Start with `# v<versionName> (for firmware <supported versions and dates>)`, followed by a blank line. Verify firmware compatibility before changing the previous title's compatibility information.
+- Write concise English `- ` bullets under `## New Features`, `## Improvements` and `## Bug Fixes`, in that order. Omit empty sections, internal refactors, tests and documentation. Describe user-visible behavior and use the app's terminology.
+
 ## Reference Implementation Parity
 
 - Before drafting a specification for a major new feature, use `secu_parity` for a read-only comparison with SECU-3 Manager. This step is optional for minor UI changes, localization, behavior-preserving refactors, and Android-only tasks.

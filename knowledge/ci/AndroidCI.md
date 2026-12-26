@@ -6,6 +6,10 @@ The release workflow calls `android-ci.yml` before it restores signing material 
 
 `gh release create --fail-on-no-commits` compares the latest published tag with the default branch and requires an `ahead` result. A maintenance branch can produce a valid patch tag while the default branch reports `diverged` from the previous release. The workflow verifies the remote tag and its Android version before publishing.
 
+## Release notes must be present in the tagged commit
+
+GitHub Actions uses the workflow and Markdown from the tagged revision, including on maintenance branches. A later change on master cannot update a tagged release. Keep firmware compatibility in the first line only. GitHub receives it as the title and the app reads the remaining Markdown as the release body.
+
 ## Compose requires the SDK platform's minor API level
 
 Compose UI 1.13 declares a minimum compile SDK of 37.1 in its AAR metadata. Install `platforms;android-37.1` in both workflows and select minor API level 1 through the Gradle DSL. This requirement only applies to the compile SDK.
