@@ -6,9 +6,9 @@ The stored word can differ from the calculation after an ordinary edit or before
 
 The tag is the fixed-width 52-byte signature in FWINFO and can contain build suffixes that distinguish firmware releases. The sheet already scrolls, so do not cap the tag's line count or ellipsize its trailing bytes.
 
-## FLASH details include one additional flag
+## FLASH and FWINFO use the same visible options
 
-The connected ECU sheet displays its existing 27 flags. FLASH details include ODDFIRE_ALGO after ATMEGA1284 and count just the displayed enabled flags. A population count of FWINFO options would also include legacy and reserved bits. Key the list by the option word and the presentation so switching images or views cannot retain stale chips.
+Count only enabled options in the shared list, including ODDFIRE_ALGO. Counting set bits would include legacy and reserved flags. FWINFO stores the minor version at index 0 and the major version at index 1. The tag can be edited independently and cannot supply the version.
 
 ## Keep the sheet's width cap on the touch panel too
 

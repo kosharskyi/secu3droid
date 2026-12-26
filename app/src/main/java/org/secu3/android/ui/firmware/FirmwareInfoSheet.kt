@@ -77,8 +77,13 @@ internal fun FirmwareInfoSheet(
     onDismiss: () -> Unit,
 ) {
     FirmwareSheet(onDismiss) {
-        if (firmware == null) FirmwareLoadingState()
-        else FirmwareCapabilities(firmware)
+        if (firmware == null) {
+            FirmwareLoadingState()
+        } else {
+            val (minor, major) = firmware.version
+            Text(stringResource(R.string.firmware_version, "$major.$minor"), style = MaterialTheme.typography.titleMedium)
+            FirmwareCapabilities(firmware)
+        }
     }
 }
 
@@ -94,7 +99,7 @@ internal fun FirmwareFileInfoSheet(file: FirmwareFileDetails, onDismiss: () -> U
         Text(stringResource(R.string.firmware_version, file.version), style = MaterialTheme.typography.titleMedium)
         file.structureVersion?.let { Text(stringResource(R.string.editor_structure, it)) }
         file.ioVersion?.let { Text(stringResource(R.string.editor_io, it)) }
-        FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options), fileDetails = true)
+        FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options))
     }
 }
 
@@ -132,7 +137,7 @@ private fun FirmwareSheet(onDismiss: () -> Unit, content: @Composable () -> Unit
 }
 
 @Composable
-private fun FirmwareCapabilities(firmware: FirmwareInfoPacket, fileDetails: Boolean = false) {
+private fun FirmwareCapabilities(firmware: FirmwareInfoPacket) {
     Text(
         text = firmware.tag.ifBlank { stringResource(R.string.firmware_unknown_value) },
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -142,12 +147,12 @@ private fun FirmwareCapabilities(firmware: FirmwareInfoPacket, fileDetails: Bool
 
     Spacer(modifier = Modifier.height(22.dp))
 
-    val capabilities = remember(firmware.options, fileDetails) {
+    val capabilities = remember(firmware.options) {
         with(firmware) {
-            listOfNotNull(
+            listOf(
                 FirmwareCapability("OBD_SUPPORT", isObdSupported),
                 FirmwareCapability("ATMEGA1284", isATMEGA1284),
-                if (fileDetails) FirmwareCapability("ODDFIRE_ALGO", isOddFireEnabled) else null,
+                FirmwareCapability("ODDFIRE_ALGO", isOddFireEnabled),
                 FirmwareCapability("SPLIT_ANGLE", isSplitAngle),
                 FirmwareCapability("TPIC8101", isTPIC8101),
                 FirmwareCapability("CAM_SYNC", isCamSyncSupported),
@@ -179,7 +184,7 @@ private fun FirmwareCapabilities(firmware: FirmwareInfoPacket, fileDetails: Bool
     val enabled = capabilities.filter { it.enabled }
     val title = stringResource(R.string.firmware_enabled_capabilities)
     CapabilitySection(
-        title = if (fileDetails) "$title (${enabled.size})" else title,
+        title = "$title (${enabled.size})",
         capabilities = enabled,
         enabled = true,
     )

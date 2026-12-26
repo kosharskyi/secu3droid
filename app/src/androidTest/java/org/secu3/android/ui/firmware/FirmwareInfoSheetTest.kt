@@ -47,6 +47,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -79,22 +80,25 @@ class FirmwareInfoSheetTest {
     }
 
     @Test
-    fun firmwareShowsTagAndCapabilitySections() {
+    fun firmwareShowsVersionAndCountsOnlyVisibleEnabledOptions() {
         composeTestRule.setContent {
             FirmwareInfoSheet(
                 firmware = FirmwareInfoPacket(
                     tag = "secu3t-v6.4.2+build.2311",
-                    options = enabledOptions(COPT_OBD_SUPPORT, COPT_FUEL_INJECT),
+                    options = enabledOptions(COPT_OBD_SUPPORT, COPT_ODDFIRE_ALGO, COPT_ATMEGA128, COPT_FUEL_INJECT),
+                    version = intArrayOf(4, 6),
                 ),
                 onDismiss = {},
             )
         }
 
+        composeTestRule.onNodeWithText(context.getString(R.string.firmware_version, "6.4")).assertIsDisplayed()
         composeTestRule.onNodeWithText("secu3t-v6.4.2+build.2311").assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.firmware_enabled_capabilities)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.firmware_disabled_capabilities)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.firmware_enabled_capabilities) + " (3)").assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.firmware_disabled_capabilities)).performScrollTo().assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("firmware-capability-OBD_SUPPORT-enabled").assertIsSelected()
+        composeTestRule.onNodeWithTag("firmware-capability-ODDFIRE_ALGO-enabled").assertIsSelected()
         composeTestRule.onNodeWithTag("firmware-capability-FUEL_INJECTION-enabled").assertIsSelected()
         composeTestRule.onNodeWithTag("firmware-capability-GAS_DOSE-disabled").assertIsNotSelected()
         composeTestRule.onNodeWithTag("firmware-capability-ATMEGA1284-disabled").assertIsNotSelected()
@@ -110,6 +114,7 @@ class FirmwareInfoSheetTest {
         }
 
         composeTestRule.onNodeWithTag("firmware-capability-CKPS_NPLUS1-enabled").assertIsSelected()
+        composeTestRule.onNodeWithTag("firmware-capability-ODDFIRE_ALGO-disabled").assertIsNotSelected()
         composeTestRule.onNodeWithTag("firmware-capability-CARB_AFR-disabled").assertIsNotSelected()
     }
 
@@ -182,6 +187,8 @@ class FirmwareInfoSheetTest {
 
     private companion object {
         const val COPT_OBD_SUPPORT = 0
+        const val COPT_ODDFIRE_ALGO = 2
+        const val COPT_ATMEGA128 = 3
         const val COPT_FUEL_INJECT = 28
     }
 }
