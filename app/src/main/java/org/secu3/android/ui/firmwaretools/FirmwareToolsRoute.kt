@@ -109,7 +109,7 @@ internal fun FirmwareToolsRoute(
     val state = baseState.copy(
         transfer = transfer, signature = signature,
         file = document?.image?.details, modified = document?.modified == true,
-        originalCrcVerified = document?.originalCrcVerified == true, fromEcu = document != null && document.uri == null,
+        fromEcu = document != null && document.uri == null,
         busy = baseState.busy || transfer is FirmwareTransferState.Active || step !== EditorStep.Ready,
     )
     val requestPermission = FirmwareUsbPermission(vm)
@@ -308,7 +308,7 @@ internal fun FirmwareToolsScreen(
         val dismiss = { showDetails = false }
         Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             FirmwareOverlay(onDismiss = dismiss) {
-                FirmwareFileInfoSheet(file, state.crcLabel, onDismiss = dismiss)
+                FirmwareFileInfoSheet(file, onDismiss = dismiss)
             }
         }
     }
@@ -365,9 +365,11 @@ private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onIn
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             FirmwareUsbStatus(state, onManual)
-            state.signature?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            TextButton(onClick = onInfo, enabled = state.canOperate) {
-                Text(stringResource(R.string.firmware_boot_info))
+            if (state.usbDeviceCount == 1) {
+                state.signature?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                TextButton(onClick = onInfo, enabled = state.canOperate) {
+                    Text(stringResource(R.string.firmware_boot_info))
+                }
             }
         }
     }
@@ -400,7 +402,9 @@ internal fun FirmwarePreserveCalibration(state: FirmwareToolsState, onPreserveCa
         stringResource(R.string.firmware_preserve_calibrations),
         state.preserveCalibrations, !state.busy, onPreserveCalibrations,
     )
-    Text(stringResource(R.string.firmware_preserve_hint), style = MaterialTheme.typography.bodySmall)
+    if (state.preserveCalibrations) {
+        Text(stringResource(R.string.firmware_preserve_hint), style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable
@@ -428,24 +432,19 @@ private fun FlashCard(
                 }
             } else {
                 Text(file.name, style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.firmware_version, file.version) + " · " + file.format)
+                Text(stringResource(R.string.firmware_version, file.version))
                 if (file.tag.isNotBlank()) Text(file.tag, style = MaterialTheme.typography.bodyMedium)
                 if (state.fromEcu) Text(stringResource(R.string.editor_dump_title))
                 if (state.modified) Text(stringResource(R.string.dashboard_editor_unsaved_title), color = MaterialTheme.colorScheme.primary)
-                Text(stringResource(state.crcLabel), color = when {
-                    !state.originalCrcVerified -> LocalSecuPalette.current.onWarningContainer
-                    state.modified -> MaterialTheme.colorScheme.primary
-                    else -> LocalSecuPalette.current.success
-                })
                 TextButton(onClick = onDetails, enabled = enabled) {
                     Icon(painterResource(R.drawable.ic_info), null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.firmware_information_title))
+                    Text(stringResource(R.string.sec_information))
                 }
                 FilledTonalButton(onClick = onEditor, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                     Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.firmware_editor))
+                    Text(stringResource(R.string.dashboard_editor_edit))
                 }
                 OutlinedButton(onClick = onSave, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.editor_save_as))
@@ -470,7 +469,10 @@ private fun FileMenu(
             Icon(painterResource(R.drawable.ic_more), stringResource(R.string.firmware_file_actions))
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.firmware_replace_file)) }, onClick = { menu = false; replace() })
+            DropdownMenuItem(
+                text = { Text(stringResource(if (read == null) R.string.firmware_replace_file else R.string.firmware_open_another)) },
+                onClick = { menu = false; replace() },
+            )
             if (read != null) DropdownMenuItem(
                 text = { Text(stringResource(R.string.editor_read)) }, enabled = canRead, onClick = { menu = false; read() },
             )

@@ -46,10 +46,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import org.secu3.android.R
 import org.secu3.android.domain.firmware.FirmwareExportFormat
-import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.compose.SecuTopAppBar
-import org.secu3.android.ui.firmware.FirmwareCapabilities
 import org.secu3.android.ui.firmwaretools.FirmwareFormatDialog
 
 @Composable
@@ -83,17 +81,19 @@ internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, onParameters: () -
         ) {
             val wide = maxWidth >= 720.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val file = document.image.details
-            val actions: @Composable () -> Unit = {
+            val summary: @Composable () -> Unit = {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(file.name, style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.firmware_version, file.version))
+                        if (file.tag.isNotBlank()) Text(file.tag, style = MaterialTheme.typography.bodyMedium)
                         if (document.modified) Text(stringResource(R.string.dashboard_editor_unsaved_title), color = MaterialTheme.colorScheme.primary)
                     }
                 }
+            }
+            val actions: @Composable () -> Unit = {
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.editor_editing), style = MaterialTheme.typography.titleMedium)
                         OutlinedButton(
                             onClick = onParameters, enabled = ready, modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -111,13 +111,6 @@ internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, onParameters: () -
                     }
                 }
             }
-            val capabilities: @Composable () -> Unit = {
-                OutlinedCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options), editor = true)
-                    }
-                }
-            }
             Column(
                 Modifier.widthIn(max = if (wide) 1080.dp else 560.dp).fillMaxWidth()
                     .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -126,12 +119,12 @@ internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, onParameters: () -
                 if (step === EditorStep.Working) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (wide) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Column(Modifier.weight(0.45f), verticalArrangement = Arrangement.spacedBy(16.dp)) { actions() }
-                        Column(Modifier.weight(0.55f)) { capabilities() }
+                        Column(Modifier.weight(0.45f)) { summary() }
+                        Column(Modifier.weight(0.55f)) { actions() }
                     }
                 } else {
+                    summary()
                     actions()
-                    capabilities()
                 }
             }
         }

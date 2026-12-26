@@ -4,7 +4,7 @@ The Start action stops a pending transport without changing the user's Cancel ch
 
 ## USB presence does not establish ECU readiness
 
-The USB status counts only supported serial adapters. A single adapter enables reading but does not confirm a response from the ECU. A failed device query must remain distinct from an empty list. Refresh on resume and attachment changes. Choosing a file requires no adapter or USB permission.
+The USB status counts only supported serial adapters. A single adapter enables reading but does not confirm a response from the ECU. A failed device query must remain distinct from an empty list. Refresh on resume and attachment changes. Choosing a file requires no adapter or USB permission. Only show the bootloader signature and query action for one detected adapter. Keep manual entry available before attachment so the user can select it before powering up the ECU.
 
 ## FLASH and EEPROM can both have a name
 

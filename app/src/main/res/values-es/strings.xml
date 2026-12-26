@@ -524,7 +524,6 @@
     <string name="firmware_usb_absent">No se detectó ningún adaptador USB</string>
     <string name="firmware_usb_detected">Adaptador USB detectado</string>
     <string name="firmware_file_details">%1$s · %2$d bytes</string>
-    <string name="firmware_crc_verified">CRC verificado</string>
     <string name="firmware_file_actions">Acciones de archivo</string>
     <string name="firmware_crc_stored">CRC16 del archivo: 0x%1$04X</string>
     <string name="firmware_crc_calculated">CRC16 calculado: 0x%1$04X</string>

@@ -1,5 +1,5 @@
 <resources>
-    <string name="editor_editing">Edición</string>
+    <string name="firmware_open_another">Abrir otro archivo</string>
     <string name="editor_parameters">Parámetros del firmware</string>
     <string name="editor_import_parameters">Importar parámetros de un archivo EEPROM</string>
     <string name="editor_import_crc">La suma de comprobación (CRC16) de los parámetros de la EEPROM no coincide. Los parámetros podrían estar dañados. ¿Importarlos al firmware de todos modos?</string>
@@ -23,8 +23,6 @@
     <string name="editor_reserve">Parámetros de reserva</string>
     <string name="editor_dump_title">Leído de la ECU, sin guardar</string>
     <string name="editor_dump_warning">El firmware leído de la ECU solo está en la memoria de la aplicación. ¿Guardarlo en un archivo antes de continuar?</string>
-    <string name="editor_crc_pending">El CRC se actualizará al guardar o escribir</string>
-    <string name="editor_crc_mismatch">La suma de comprobación de la imagen original no coincide</string>
     <string name="editor_write_changes">La imagen actual contiene cambios sin guardar.</string>
     <string name="editor_read_success">FLASH leída de la ECU</string>
     <string name="editor_read_invalid">Firmware no válido o no compatible. La imagen actual no ha cambiado.</string>

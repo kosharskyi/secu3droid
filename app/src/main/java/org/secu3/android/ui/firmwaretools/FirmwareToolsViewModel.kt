@@ -51,7 +51,6 @@ internal data class FirmwareToolsState(
     val file: FirmwareFileDetails? = null,
     val modified: Boolean = false,
     val fromEcu: Boolean = false,
-    val originalCrcVerified: Boolean = file?.crcVerified == true,
     val eepromName: String? = null,
     val error: Int? = null,
     val loading: Boolean = false,
@@ -60,11 +59,6 @@ internal data class FirmwareToolsState(
     val readError: Int? = null,
     val writeConfirmation: String? = null,
 ) {
-    val crcLabel get() = when {
-        !originalCrcVerified -> R.string.editor_crc_mismatch
-        modified -> R.string.editor_crc_pending
-        else -> R.string.firmware_crc_verified
-    }
     val fileName get() = if (writeMemory == FirmwareMemory.Flash) file?.name else eepromName
     val canOpenEditor get() = !busy && !loading && writeConfirmation == null && transfer !is FirmwareTransferState.Active
     val canOperate: Boolean get() = usbDeviceCount == 1 && !busy && !loading && transfer !is FirmwareTransferState.SaveFailed

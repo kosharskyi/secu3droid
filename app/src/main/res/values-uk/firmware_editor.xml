@@ -1,5 +1,5 @@
 <resources>
-    <string name="editor_editing">Редагування</string>
+    <string name="firmware_open_another">Відкрити інший файл</string>
     <string name="editor_parameters">Параметри прошивки</string>
     <string name="editor_import_parameters">Імпорт параметрів із файла EEPROM</string>
     <string name="editor_import_crc">Контрольна сума параметрів EEPROM (CRC16) не збігається. Параметри можуть бути пошкоджені. Усе одно імпортувати їх у прошивку?</string>
@@ -23,8 +23,6 @@
     <string name="editor_reserve">Резервні параметри</string>
     <string name="editor_dump_title">Зчитано з ЕБУ, не збережено</string>
     <string name="editor_dump_warning">Зчитана з ЕБУ прошивка доступна лише в пам’яті застосунку. Зберегти її у файл перед продовженням?</string>
-    <string name="editor_crc_pending">CRC буде оновлено під час збереження або запису</string>
-    <string name="editor_crc_mismatch">Контрольна сума вихідного образу не збігається</string>
     <string name="editor_write_changes">Поточний образ містить незбережені зміни.</string>
     <string name="editor_read_success">FLASH зчитано з ЕБУ</string>
     <string name="editor_read_invalid">Некоректна або непідтримувана прошивка. Поточний образ не змінено.</string>

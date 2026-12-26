@@ -442,7 +442,7 @@ class ParametersNavigationIntegrationTest {
             "1284".toByteArray().copyInto(this, size - 4)
         }
         runBlocking { assertEquals(FirmwareEditorSession.Result.Success, editor.session.openDump(input)) }
-        compose.onNodeWithText(compose.activity.getString(R.string.firmware_editor)).performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.dashboard_editor_edit)).performScrollTo().performClick()
         compose.waitForIdle()
         assertFullScreenComposeRoute(host, FIRMWARE_EDITOR_ROUTE, FIRMWARE_TOOLS_ROUTE)
         val initial = requireNotNull(editor.document.value)
@@ -617,7 +617,7 @@ class ParametersNavigationIntegrationTest {
         compose.waitForIdle()
         assertFullScreenComposeRoute(host, FIRMWARE_TOOLS_ROUTE, START_ROUTE)
         compose.onNodeWithText(compose.activity.getString(R.string.editor_open)).assertIsEnabled()
-        compose.onNodeWithText(compose.activity.getString(R.string.firmware_editor)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.dashboard_editor_edit)).assertDoesNotExist()
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
         assertNativeHostRestored(host, START_ROUTE)

@@ -549,7 +549,6 @@
     <string name="firmware_usb_absent">USB-адаптер не виявлено</string>
     <string name="firmware_usb_detected">USB-адаптер виявлено</string>
     <string name="firmware_file_details">%1$s · %2$d байтів</string>
-    <string name="firmware_crc_verified">CRC перевірено</string>
     <string name="firmware_file_actions">Дії з файлом</string>
     <string name="firmware_crc_stored">CRC16 у файлі: 0x%1$04X</string>
     <string name="firmware_crc_calculated">Обчислена CRC16: 0x%1$04X</string>

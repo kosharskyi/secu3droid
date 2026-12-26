@@ -1,5 +1,5 @@
 <resources>
-    <string name="editor_editing">Edycja</string>
+    <string name="firmware_open_another">Otwórz inny plik</string>
     <string name="editor_parameters">Parametry oprogramowania</string>
     <string name="editor_import_parameters">Importuj parametry z pliku EEPROM</string>
     <string name="editor_import_crc">Suma kontrolna (CRC16) parametrów EEPROM jest niezgodna. Parametry mogą być uszkodzone. Mimo to zaimportować je do oprogramowania?</string>
@@ -23,8 +23,6 @@
     <string name="editor_reserve">Parametry rezerwowe</string>
     <string name="editor_dump_title">Odczytano z ECU, nie zapisano</string>
     <string name="editor_dump_warning">Oprogramowanie odczytane z ECU znajduje się tylko w pamięci aplikacji. Zapisać je do pliku przed kontynuowaniem?</string>
-    <string name="editor_crc_pending">CRC zostanie zaktualizowana przy zapisie do pliku lub ECU</string>
-    <string name="editor_crc_mismatch">Suma kontrolna oryginalnego obrazu jest niezgodna</string>
     <string name="editor_write_changes">Bieżący obraz zawiera niezapisane zmiany.</string>
     <string name="editor_read_success">Odczytano FLASH z ECU</string>
     <string name="editor_read_invalid">Nieprawidłowe lub nieobsługiwane oprogramowanie. Bieżący obraz pozostaje bez zmian.</string>

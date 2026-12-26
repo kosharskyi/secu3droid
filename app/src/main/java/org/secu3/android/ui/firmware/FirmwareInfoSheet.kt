@@ -83,22 +83,18 @@ internal fun FirmwareInfoSheet(
 }
 
 @Composable
-internal fun FirmwareFileInfoSheet(file: FirmwareFileDetails, crcLabel: Int, onDismiss: () -> Unit) {
+internal fun FirmwareFileInfoSheet(file: FirmwareFileDetails, onDismiss: () -> Unit) {
     FirmwareSheet(onDismiss) {
         Text(file.name, style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.firmware_file_details, file.format, file.size))
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.firmware_crc_stored, file.storedCrc), fontFamily = FontFamily.Monospace)
         Text(stringResource(R.string.firmware_crc_calculated, file.calculatedCrc), fontFamily = FontFamily.Monospace)
-        Text(
-            stringResource(crcLabel),
-            style = MaterialTheme.typography.bodySmall,
-        )
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.firmware_version, file.version), style = MaterialTheme.typography.titleMedium)
         file.structureVersion?.let { Text(stringResource(R.string.editor_structure, it)) }
         file.ioVersion?.let { Text(stringResource(R.string.editor_io, it)) }
-        FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options), editor = true)
+        FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options), fileDetails = true)
     }
 }
 
@@ -136,7 +132,7 @@ private fun FirmwareSheet(onDismiss: () -> Unit, content: @Composable () -> Unit
 }
 
 @Composable
-internal fun FirmwareCapabilities(firmware: FirmwareInfoPacket, editor: Boolean = false) {
+private fun FirmwareCapabilities(firmware: FirmwareInfoPacket, fileDetails: Boolean = false) {
     Text(
         text = firmware.tag.ifBlank { stringResource(R.string.firmware_unknown_value) },
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -146,12 +142,12 @@ internal fun FirmwareCapabilities(firmware: FirmwareInfoPacket, editor: Boolean 
 
     Spacer(modifier = Modifier.height(22.dp))
 
-    val capabilities = remember(firmware.options, editor) {
+    val capabilities = remember(firmware.options, fileDetails) {
         with(firmware) {
             listOfNotNull(
                 FirmwareCapability("OBD_SUPPORT", isObdSupported),
                 FirmwareCapability("ATMEGA1284", isATMEGA1284),
-                if (editor) FirmwareCapability("ODDFIRE_ALGO", isOddFireEnabled) else null,
+                if (fileDetails) FirmwareCapability("ODDFIRE_ALGO", isOddFireEnabled) else null,
                 FirmwareCapability("SPLIT_ANGLE", isSplitAngle),
                 FirmwareCapability("TPIC8101", isTPIC8101),
                 FirmwareCapability("CAM_SYNC", isCamSyncSupported),
@@ -183,7 +179,7 @@ internal fun FirmwareCapabilities(firmware: FirmwareInfoPacket, editor: Boolean 
     val enabled = capabilities.filter { it.enabled }
     val title = stringResource(R.string.firmware_enabled_capabilities)
     CapabilitySection(
-        title = if (editor) "$title (${enabled.size})" else title,
+        title = if (fileDetails) "$title (${enabled.size})" else title,
         capabilities = enabled,
         enabled = true,
     )

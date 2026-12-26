@@ -1,5 +1,5 @@
 <resources>
-    <string name="editor_editing">Editing</string>
+    <string name="firmware_open_another">Open another file</string>
     <string name="editor_parameters">Firmware parameters</string>
     <string name="editor_import_parameters">Import parameters from EEPROM file</string>
     <string name="editor_import_crc">The EEPROM parameter checksum (CRC16) does not match. The parameters may be damaged. Import them into the firmware anyway?</string>
@@ -23,8 +23,6 @@
     <string name="editor_reserve">Reserve parameters</string>
     <string name="editor_dump_title">Read from ECU, not saved</string>
     <string name="editor_dump_warning">The firmware read from the ECU is only in memory. Save it to a file before continuing?</string>
-    <string name="editor_crc_pending">CRC will be updated when saving or writing</string>
-    <string name="editor_crc_mismatch">The original image checksum does not match</string>
     <string name="editor_write_changes">The current image includes unsaved changes.</string>
     <string name="editor_read_success">FLASH read from ECU</string>
     <string name="editor_read_invalid">Invalid or unsupported firmware. The current image is unchanged.</string>

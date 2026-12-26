@@ -66,10 +66,10 @@ class FirmwareToolsScreenTest {
         }
         compose.onNodeWithContentDescription(context.getString(R.string.firmware_file_actions)).performScrollTo().performClick()
         compose.onNodeWithTag("firmware-sheet", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.firmware_replace_file)).performClick()
+        compose.onNodeWithText(context.getString(R.string.firmware_open_another)).performClick()
         compose.runOnIdle { assertEquals(1, replacements) }
-        compose.onNodeWithText(context.getString(R.string.firmware_replace_file)).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.firmware_information_title)).performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.firmware_open_another)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.sec_information)).performScrollTo().performClick()
         compose.onNodeWithTag("firmware-sheet", useUnmergedTree = true).assertIsDisplayed()
         compose.runOnIdle { window = DpSize(800.dp, 360.dp) }
         for (text in listOf(
@@ -79,6 +79,7 @@ class FirmwareToolsScreenTest {
         )) {
             compose.onNode(hasText(text) and hasAnyAncestor(isDialog()), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         }
+        compose.onAllNodesWithText("CRC", substring = true, ignoreCase = true, useUnmergedTree = true).assertCountEquals(2)
         compose.onNodeWithTag("firmware-capability-OBD_SUPPORT-enabled", useUnmergedTree = true).assertIsSelected()
         compose.onNodeWithTag("firmware-capability-ATMEGA1284-enabled", useUnmergedTree = true).assertIsSelected()
         compose.onNodeWithTag("firmware-capability-CKPS_NPLUS1-disabled", useUnmergedTree = true).assertIsNotSelected()
@@ -262,8 +263,6 @@ class FirmwareToolsScreenTest {
             compose.runOnIdle { state = ready.copy(usbDeviceCount = 0) }
             write.assertIsNotEnabled()
             compose.onNodeWithText(context.getString(R.string.firmware_information_title)).assertDoesNotExist()
-            compose.onNodeWithText(context.getString(R.string.editor_crc_mismatch)).assertDoesNotExist()
-            compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).assertDoesNotExist()
             compose.onNodeWithText(size, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
             compose.runOnIdle { state = ready }
             write.performScrollTo().performClick()
@@ -395,6 +394,7 @@ class FirmwareToolsScreenTest {
             compose.onNodeWithText(context.getString(R.string.firmware_read_device_error)).assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.firmware_written, "FLASH")).assertDoesNotExist()
             compose.runOnIdle { state = ready }
+            compose.onNodeWithText(context.getString(R.string.firmware_preserve_hint)).assertDoesNotExist()
             preserve.performScrollTo().performClick().assertIsOn()
             compose.onNodeWithText(context.getString(R.string.firmware_preserve_hint)).performScrollTo().assertIsDisplayed()
             write.performScrollTo().performClick()
@@ -505,8 +505,9 @@ class FirmwareToolsScreenTest {
         for (size in listOf(DpSize(360.dp, 800.dp), DpSize(800.dp, 360.dp),
             DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
             compose.runOnIdle { window = size; state = FirmwareToolsState() }
-            val editor = compose.onNodeWithText(context.getString(R.string.firmware_editor))
+            val editor = compose.onNodeWithText(context.getString(R.string.dashboard_editor_edit))
             editor.assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.firmware_boot_info)).assertDoesNotExist()
             val read = compose.onNodeWithText(context.getString(R.string.editor_read))
             compose.onNodeWithText(context.getString(R.string.firmware_usb_absent)).performScrollTo().assertIsDisplayed()
             read.assertIsNotEnabled()
@@ -531,12 +532,8 @@ class FirmwareToolsScreenTest {
                     file = FirmwareFileDetails("test.bin", "BIN", 131072, "SECU", "5.0", storedCrc = 0, calculatedCrc = 0xEA01, options = 0x306DF7A3)
                 )
             }
-            compose.onNodeWithText(context.getString(R.string.editor_crc_mismatch)).performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).assertDoesNotExist()
-            compose.runOnIdle {
-                state = state.copy(file = state.file?.copy(storedCrc = 0xEA01), originalCrcVerified = true)
-            }
-            compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("CRC", substring = true, ignoreCase = true).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.firmware_version, "5.0")).assertExists()
             editor.performScrollTo().assertIsEnabled()
             compose.onNodeWithText(context.getString(R.string.firmware_write)).performScrollTo().assertIsNotEnabled()
             compose.onNodeWithContentDescription(context.getString(R.string.firmware_file_actions)).performScrollTo().performClick()

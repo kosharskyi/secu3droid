@@ -1,6 +1,6 @@
 ## Back from editing leaves the document open
 
-Only tools handles close, replacement, USB reads and exit confirmation. A parameter edit or EEPROM import updates the same document before returning. The import launcher belongs to the editor so only the resumed destination can consume its picker request.
+Only tools handles close, replacement, USB reads and exit confirmation. The firmware tag identifies the build in both views. Capability flags describe compile-time choices and belong in file details because the editor cannot change them. A parameter edit or EEPROM import updates the same document before returning. The import launcher belongs to the editor so only the resumed destination can consume its picker request.
 
 ## A resumed route claims a document picker only once
 

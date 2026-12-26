@@ -731,7 +731,6 @@
     <string name="firmware_usb_absent">No USB adapter detected</string>
     <string name="firmware_usb_detected">USB adapter detected</string>
     <string name="firmware_file_details">%1$s · %2$d bytes</string>
-    <string name="firmware_crc_verified">CRC verified</string>
     <string name="firmware_file_actions">File actions</string>
     <string name="firmware_crc_stored">CRC16 in file: 0x%1$04X</string>
     <string name="firmware_crc_calculated">Calculated CRC16: 0x%1$04X</string>

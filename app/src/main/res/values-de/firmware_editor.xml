@@ -1,5 +1,5 @@
 <resources>
-    <string name="editor_editing">Bearbeiten</string>
+    <string name="firmware_open_another">Andere Datei öffnen</string>
     <string name="editor_parameters">Firmware-Parameter</string>
     <string name="editor_import_parameters">Parameter aus EEPROM-Datei importieren</string>
     <string name="editor_import_crc">Die Prüfsumme (CRC16) der EEPROM-Parameter stimmt nicht überein. Die Parameter könnten beschädigt sein. Trotzdem in die Firmware importieren?</string>
@@ -23,8 +23,6 @@
     <string name="editor_reserve">Reserveparameter</string>
     <string name="editor_dump_title">Aus dem Steuergerät gelesen, nicht gespeichert</string>
     <string name="editor_dump_warning">Die ausgelesene Firmware liegt nur im Arbeitsspeicher. Vor dem Fortfahren in einer Datei speichern?</string>
-    <string name="editor_crc_pending">Die CRC wird beim Speichern oder Schreiben aktualisiert</string>
-    <string name="editor_crc_mismatch">Die Prüfsumme des ursprünglichen Abbilds stimmt nicht überein</string>
     <string name="editor_write_changes">Das aktuelle Abbild enthält ungespeicherte Änderungen.</string>
     <string name="editor_read_success">FLASH aus dem Steuergerät gelesen</string>
     <string name="editor_read_invalid">Ungültige oder nicht unterstützte Firmware. Das aktuelle Abbild bleibt unverändert.</string>

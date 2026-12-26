@@ -48,7 +48,6 @@ internal class FirmwareEditorSession @Inject constructor(
     // A null URI identifies an ECU dump. A discard decision applies to this exact revision.
     class State(
         val image: FirmwareInspection, val uri: Uri?, val modified: Boolean,
-        val originalCrcVerified: Boolean = image.details.crcVerified,
     ) {
         val needsSave get() = modified || uri == null
     }
@@ -210,7 +209,7 @@ internal class FirmwareEditorSession @Inject constructor(
     }
 
     private fun update(edited: FirmwareInspection, active: State) {
-        current.value = State(edited, active.uri, !edited.sameContent(checkNotNull(baseline)), active.originalCrcVerified)
+        current.value = State(edited, active.uri, !edited.sameContent(checkNotNull(baseline)))
     }
 
     suspend fun save(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat): Result = exclusive {

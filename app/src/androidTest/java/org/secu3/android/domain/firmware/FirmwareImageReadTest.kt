@@ -67,7 +67,7 @@ class FirmwareImageReadTest {
             assertEquals(0, valid.originalBytes()[0].toInt())
             assertEquals(FirmwareEditorSession.Result.Success, session.openFile(context.contentResolver, uri))
             val replacement = session.state.value!!
-            assertFalse(replacement.originalCrcVerified)
+            assertFalse(replacement.image.details.crcVerified)
             assertArrayEquals(bytes, replacement.image.originalBytes())
             file.writeBytes(byteArrayOf(1))
             assertEquals(FirmwareEditorSession.Result.Invalid, session.openFile(context.contentResolver, uri))

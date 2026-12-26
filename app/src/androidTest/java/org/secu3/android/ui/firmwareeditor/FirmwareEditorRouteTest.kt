@@ -90,7 +90,7 @@ class FirmwareEditorRouteTest {
     private fun click(label: Int) = compose.onNodeWithText(context.getString(label)).performScrollTo().performClick()
     private fun replaceFile() {
         compose.onNodeWithContentDescription(context.getString(R.string.firmware_file_actions)).performScrollTo().performClick()
-        compose.onNodeWithText(context.getString(R.string.firmware_replace_file)).performClick()
+        compose.onNodeWithText(context.getString(R.string.firmware_open_another)).performClick()
     }
     private fun up() = compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
     private fun answer(label: Int) =
@@ -117,7 +117,7 @@ class FirmwareEditorRouteTest {
             compose.runOnIdle { assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.intent.action) }
             respond(Uri.fromFile(input))
             compose.onNodeWithText(input.name).performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText(context.getString(R.string.editor_crc_mismatch)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("CRC", substring = true, ignoreCase = true).assertDoesNotExist()
             click(R.string.editor_save_as)
             compose.onNodeWithText("BIN").assertIsSelected()
             compose.onNodeWithText("HEX").performClick()
@@ -132,13 +132,13 @@ class FirmwareEditorRouteTest {
             compose.runOnIdle { assertEquals(2, picker.launches) }
             respond(Uri.fromFile(output))
             compose.onNodeWithText(output.name).performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("CRC", substring = true, ignoreCase = true).assertDoesNotExist()
             assertEquals(R.string.editor_saved, messages.pending.value.single().textRes)
             edit()
-            compose.onNodeWithText(context.getString(R.string.editor_crc_pending)).performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText(context.getString(R.string.editor_crc_mismatch)).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.dashboard_editor_unsaved_title)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("CRC", substring = true, ignoreCase = true).assertDoesNotExist()
             runBlocking { session.editData(112522, byteArrayOf(0)) }
-            compose.onNodeWithText(context.getString(R.string.firmware_crc_verified)).assertExists()
+            compose.onNodeWithText(context.getString(R.string.dashboard_editor_unsaved_title)).assertDoesNotExist()
             assertArrayEquals(session.state.value!!.image.originalBytes(), image.parse(output.readBytes()))
             assertArrayEquals(image.encodeHex(source()), input.readBytes())
         } finally {
@@ -153,7 +153,7 @@ class FirmwareEditorRouteTest {
         edit()
         val revision = session.state.value
         val restoration = launchTools()
-        compose.onNodeWithText(context.getString(R.string.editor_crc_mismatch)).assertExists()
+        compose.onNodeWithText("CRC", substring = true, ignoreCase = true).assertDoesNotExist()
         replaceFile()
         restoration.emulateSavedInstanceStateRestore()
         compose.runOnIdle { assertEquals(0, picker.launches) }
@@ -334,7 +334,8 @@ class FirmwareEditorRouteTest {
                 compose.onNodeWithText(context.getString(id)).assertDoesNotExist()
             }
             compose.onNodeWithTag("firmware-capability-ATMEGA1284-enabled", useUnmergedTree = true)
-                .performScrollTo().assertIsSelected()
+                .assertDoesNotExist()
+            compose.onNodeWithText("FLASH test build").performScrollTo().assertIsDisplayed()
         }
         up()
         compose.runOnIdle { assertEquals(1, exits) }
@@ -345,6 +346,7 @@ class FirmwareEditorRouteTest {
         "SECU-3 Firmware, Copyright (C) 2007 A. Shabelnikov, http://secu-3.org".toByteArray().copyInto(this, 20)
         byteArrayOf(0x40, 0x70, 3, 2).copyInto(this, 112509)
         byteArrayOf(0x50, 0x7a, 3).copyInto(this, 112519)
+        "FLASH test build".toByteArray().copyInto(this, 128967)
         byteArrayOf(0x76, 0x40, 0x34, 0x12).copyInto(this, 129020)
         fill(0x61, 129024, size - 4)
         "1284".toByteArray().copyInto(this, size - 4)
