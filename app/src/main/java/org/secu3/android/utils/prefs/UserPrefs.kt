@@ -69,7 +69,8 @@ class UserPrefs @Inject constructor(
     private val autoConnectKey = booleanPreferencesKey(context.getString(R.string.pref_auto_connect_key))
     private val dashboardModeKey = booleanPreferencesKey(context.getString(R.string.pref_dashboard_mode_key))
     private val tripSummaryKey = booleanPreferencesKey(context.getString(R.string.pref_trip_summary_key))
-    private val autoLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_auto_launch_key))
+    private val bootLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_boot_launch_key))
+    private val powerLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_power_launch_key))
     private val usageAnalyticsEnabledKey = booleanPreferencesKey(USAGE_ANALYTICS_ENABLED_KEY)
     private val notificationPermissionRequestedKey = booleanPreferencesKey(context.getString(R.string.connection_notifications_permission_requested_key))
     private val legacyAppearanceKey = booleanPreferencesKey(context.getString(R.string.pref_night_mode_key))
@@ -117,7 +118,8 @@ class UserPrefs @Inject constructor(
         autoConnect = readAutoConnect(preferences),
         isDashboardModeEnabled = preferences[dashboardModeKey] ?: false,
         showTripSummary = preferences[tripSummaryKey] ?: true,
-        isAutoLaunchEnabled = preferences[autoLaunchKey] ?: false,
+        isBootLaunchEnabled = preferences[bootLaunchKey] ?: preferences[powerLaunchKey] ?: false,
+        isPowerLaunchEnabled = preferences[powerLaunchKey] ?: false,
         isUsageAnalyticsEnabled = preferences[usageAnalyticsEnabledKey] ?: false,
         hasRequestedConnectionNotificationPermission = preferences[notificationPermissionRequestedKey] ?: false,
         appearanceMode = readAppearanceMode(preferences),
@@ -143,7 +145,7 @@ class UserPrefs @Inject constructor(
     )
 
     private fun readAutoConnect(preferences: Preferences): Boolean =
-        preferences[autoConnectKey] ?: (preferences[autoLaunchKey] == true && preferences[legacyConnectOnPowerKey] == true)
+        preferences[autoConnectKey] ?: (preferences[powerLaunchKey] == true && preferences[legacyConnectOnPowerKey] == true)
 
     private fun readAppearanceMode(preferences: Preferences): AppearanceMode {
         if (preferences.contains(appearanceKey)) return AppearanceMode.fromPreference(preferences[appearanceKey])
@@ -163,12 +165,15 @@ class UserPrefs @Inject constructor(
     suspend fun setAutoConnectEnabled(value: Boolean) = update { this[autoConnectKey] = value }
     suspend fun setDashboardModeEnabled(value: Boolean) = update { this[dashboardModeKey] = value }
     suspend fun setShowTripSummary(value: Boolean) = update { this[tripSummaryKey] = value }
-    suspend fun setAutoLaunchEnabled(value: Boolean) = update {
+    suspend fun setBootLaunchEnabled(value: Boolean) = update { this[bootLaunchKey] = value }
+    suspend fun setPowerLaunchEnabled(value: Boolean) = update {
+        // Before the split, auto_launch_enabled also controlled boot.
+        if (!contains(bootLaunchKey)) this[bootLaunchKey] = this[powerLaunchKey] ?: false
         if (contains(legacyConnectOnPowerKey)) {
             this[autoConnectKey] = readAutoConnect(this)
             remove(legacyConnectOnPowerKey)
         }
-        this[autoLaunchKey] = value
+        this[powerLaunchKey] = value
     }
     suspend fun setUsageAnalyticsEnabled(value: Boolean) = update { this[usageAnalyticsEnabledKey] = value }
     suspend fun setConnectionNotificationPermissionRequested(value: Boolean) = update { this[notificationPermissionRequestedKey] = value }
@@ -247,7 +252,8 @@ class UserPrefs @Inject constructor(
         private val autoConnect: Boolean,
         val isDashboardModeEnabled: Boolean,
         val showTripSummary: Boolean,
-        val isAutoLaunchEnabled: Boolean,
+        val isBootLaunchEnabled: Boolean,
+        val isPowerLaunchEnabled: Boolean,
         val isUsageAnalyticsEnabled: Boolean,
         val hasRequestedConnectionNotificationPermission: Boolean,
         val appearanceMode: AppearanceMode,

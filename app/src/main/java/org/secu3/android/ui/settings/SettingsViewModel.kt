@@ -83,9 +83,15 @@ class SettingsViewModel @Inject constructor(
 
     fun hasAutoLaunchPermission(): Boolean = autoLaunch.hasLaunchPermission()
 
-    fun setAutoLaunchEnabled(enabled: Boolean) {
+    fun setBootLaunchEnabled(enabled: Boolean) {
         persist(write = {
-            if (autoLaunch.setEnabled(enabled)) {
+            if (!autoLaunch.setBootLaunchEnabled(enabled)) showAutoLaunchUnavailable()
+        })
+    }
+
+    fun setPowerLaunchEnabled(enabled: Boolean) {
+        persist(write = {
+            if (autoLaunch.setPowerLaunchEnabled(enabled)) {
                 if (enabled) autoLaunchNotificationRequest.trySend(Unit)
             } else {
                 showAutoLaunchUnavailable()
@@ -140,7 +146,8 @@ class SettingsViewModel @Inject constructor(
             fuelFlowPulsesPerLitre = settings.fuelFlowPulsesPerLitre.toString(),
             injectionTimingMode = settings.injectionTimingMode,
             usageAnalyticsEnabled = settings.isUsageAnalyticsEnabled,
-            autoLaunchEnabled = settings.isAutoLaunchEnabled,
+            bootLaunchEnabled = settings.isBootLaunchEnabled,
+            powerLaunchEnabled = settings.isPowerLaunchEnabled,
             autoConnect = settings.isAutoConnectEnabled,
             dashboardMode = settings.isDashboardModeEnabled,
             showTripSummary = settings.showTripSummary,

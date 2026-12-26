@@ -9,7 +9,9 @@
     <string name="log_settings_title">Ustawienia rejestrowania</string>
     <string name="settings_group_connection">Połączenie</string>
     <string name="pref_auto_launch_title">Automatyczne uruchamianie</string>
-    <string name="pref_auto_launch_summary">Otwiera Secu3Droid po uruchomieniu urządzenia lub podłączeniu ładowarki.</string>
+    <string name="pref_boot_launch_title">Otwieraj Secu3Droid po uruchomieniu urządzenia</string>
+    <string name="pref_power_launch_title">Otwieraj Secu3Droid po podłączeniu zasilania</string>
+    <string name="pref_power_launch_summary">Usługa działająca w tle wykrywa podłączenie ładowarki.</string>
     <string name="auto_launch_permission_title">Uprawnienie do automatycznego uruchamiania</string>
     <string name="auto_launch_permission_message">Aby otwierać Secu3Droid z tła, wybierz Secu3Droid w ustawieniach Androida i zezwól na wyświetlanie nad innymi aplikacjami.</string>
     <string name="auto_launch_permission_missing">Automatyczne uruchamianie jest wstrzymane, dopóki nie zezwolisz na wyświetlanie Secu3Droid nad innymi aplikacjami.</string>

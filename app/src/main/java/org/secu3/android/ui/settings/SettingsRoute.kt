@@ -104,6 +104,13 @@ internal fun SettingsRoute(
     }
     var notificationAccessGranted by remember(activity) { mutableStateOf(hasConnectionNotificationAccess()) }
     var autoLaunchPermissionGranted by remember(viewModel) { mutableStateOf(viewModel.hasAutoLaunchPermission()) }
+    var pendingLaunchKey by rememberSaveable { mutableStateOf<Int?>(null) }
+    fun setLaunchEnabled(key: Int, enabled: Boolean) {
+        when (key) {
+            R.string.pref_boot_launch_key -> viewModel.setBootLaunchEnabled(enabled)
+            R.string.pref_power_launch_key -> viewModel.setPowerLaunchEnabled(enabled)
+        }
+    }
     var autoLaunchPermissionDialog by rememberSaveable { mutableStateOf(false) }
     var notificationPermissionDialog by remember { mutableStateOf(false) }
     var notificationSettingsDialog by remember { mutableStateOf(false) }
@@ -114,7 +121,8 @@ internal fun SettingsRoute(
     }
     val autoLaunchPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         autoLaunchPermissionGranted = viewModel.hasAutoLaunchPermission()
-        if (autoLaunchPermissionGranted) viewModel.setAutoLaunchEnabled(true)
+        if (autoLaunchPermissionGranted) pendingLaunchKey?.let { setLaunchEnabled(it, true) }
+        pendingLaunchKey = null
     }
     val requestNotificationPermission: () -> Unit = {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasRuntimeNotificationPermission()) {
@@ -200,15 +208,20 @@ internal fun SettingsRoute(
                             activity.uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
                         }
                     }
-                    key == R.string.pref_auto_launch_key -> {
-                        if (value && !viewModel.hasAutoLaunchPermission()) autoLaunchPermissionDialog = true
-                        else viewModel.setAutoLaunchEnabled(value)
+                    key == R.string.pref_boot_launch_key || key == R.string.pref_power_launch_key -> {
+                        if (value && !viewModel.hasAutoLaunchPermission()) {
+                            pendingLaunchKey = key
+                            autoLaunchPermissionDialog = true
+                        } else setLaunchEnabled(key, value)
                     }
                     else -> viewModel.setBooleanPreference(key, value)
                 }
             },
             autoLaunchPermissionGranted = autoLaunchPermissionGranted,
-            onAutoLaunchPermission = { autoLaunchPermissionDialog = true },
+            onAutoLaunchPermission = {
+                pendingLaunchKey = null
+                autoLaunchPermissionDialog = true
+            },
             onEditRetries = { viewModel.showDialog(SettingsDialog.Retries) },
             onValidateRetries = viewModel::isValidRetries,
             onSaveRetries = viewModel::saveRetries,

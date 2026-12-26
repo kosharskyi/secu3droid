@@ -9,7 +9,9 @@
     <string name="log_settings_title">Ajustes de registro</string>
     <string name="settings_group_connection">Conexión</string>
     <string name="pref_auto_launch_title">Inicio automático</string>
-    <string name="pref_auto_launch_summary">Abre Secu3Droid al iniciar el dispositivo o conectar un cargador.</string>
+    <string name="pref_boot_launch_title">Abrir Secu3Droid al iniciar el dispositivo</string>
+    <string name="pref_power_launch_title">Abrir Secu3Droid al conectar el cargador</string>
+    <string name="pref_power_launch_summary">Un servicio en segundo plano detecta la conexión del cargador.</string>
     <string name="auto_launch_permission_title">Permiso de inicio automático</string>
     <string name="auto_launch_permission_message">Para abrir Secu3Droid desde segundo plano, selecciona Secu3Droid en los ajustes de Android y permite que se muestre sobre otras aplicaciones.</string>
     <string name="auto_launch_permission_missing">El inicio automático está en pausa hasta que permitas que Secu3Droid se muestre sobre otras aplicaciones.</string>

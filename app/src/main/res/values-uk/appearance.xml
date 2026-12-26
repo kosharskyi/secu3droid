@@ -8,7 +8,9 @@
     <string name="log_settings_title">Налаштування запису логів</string>
     <string name="settings_group_connection">З’єднання</string>
     <string name="pref_auto_launch_title">Автозапуск</string>
-    <string name="pref_auto_launch_summary">Відкриває Secu3Droid після запуску пристрою або підключення зарядного пристрою.</string>
+    <string name="pref_boot_launch_title">Відкривати Secu3Droid після запуску пристрою</string>
+    <string name="pref_power_launch_title">Відкривати Secu3Droid при підключенні живлення</string>
+    <string name="pref_power_launch_summary">Фонова служба відстежує підключення зарядного пристрою.</string>
     <string name="auto_launch_permission_title">Дозвіл на автозапуск</string>
     <string name="auto_launch_permission_message">Щоб Secu3Droid міг відкриватися з фону, виберіть його в налаштуваннях Android і дозвольте показ поверх інших застосунків.</string>
     <string name="auto_launch_permission_missing">Автозапуск призупинено. Дозвольте показ Secu3Droid поверх інших застосунків, щоб поновити його.</string>

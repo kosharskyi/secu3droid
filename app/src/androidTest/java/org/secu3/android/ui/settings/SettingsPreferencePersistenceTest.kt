@@ -75,20 +75,32 @@ import java.util.UUID
 class SettingsPreferencePersistenceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun disablingAutoLaunchPersistsAcrossActivityRecreation() {
+    @Test fun launchSwitchesPersistIndependentlyAcrossActivityRecreation() {
         val prefs = compose.activity.userPrefs
-        val original = runBlocking { prefs.settings.first().isAutoLaunchEnabled }
-        val tag = "settings-toggle-${R.string.pref_auto_launch_key}"
+        val original = runBlocking { prefs.settings.first() }
+        val boot = "settings-toggle-${R.string.pref_boot_launch_key}"
+        val tag = "settings-toggle-${R.string.pref_power_launch_key}"
         try {
-            runBlocking { prefs.setAutoLaunchEnabled(true) }
+            runBlocking {
+                prefs.setBootLaunchEnabled(true)
+                prefs.setPowerLaunchEnabled(true)
+            }
             compose.onNodeWithTag("start-settings").performClick()
             compose.onNodeWithTag(tag).performScrollTo().assertIsOn().performClick()
-            compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().isAutoLaunchEnabled } }
+            compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().isPowerLaunchEnabled } }
 
             compose.activityRule.scenario.recreate()
             compose.onNodeWithTag(tag).performScrollTo().assertIsOff()
+            compose.onNodeWithTag(boot).performScrollTo().assertIsOn().performClick()
+            compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().isBootLaunchEnabled } }
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithTag(boot).performScrollTo().assertIsOff()
+            compose.onNodeWithTag(tag).performScrollTo().assertIsOff()
         } finally {
-            runBlocking { prefs.setAutoLaunchEnabled(original) }
+            runBlocking {
+                prefs.setBootLaunchEnabled(original.isBootLaunchEnabled)
+                prefs.setPowerLaunchEnabled(original.isPowerLaunchEnabled)
+            }
         }
     }
 
@@ -100,7 +112,7 @@ class SettingsPreferencePersistenceTest {
         val dashboard = compose.onNodeWithTag("settings-toggle-${R.string.pref_dashboard_mode_key}")
         try {
             runBlocking {
-                prefs.setAutoLaunchEnabled(false)
+                prefs.setPowerLaunchEnabled(false)
                 prefs.setAutoConnectEnabled(false)
             }
             compose.onNodeWithTag("start-settings").performClick()
@@ -120,12 +132,12 @@ class SettingsPreferencePersistenceTest {
             compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isAutoConnectEnabled } }
             compose.activityRule.scenario.recreate()
             autoConnect.performScrollTo().assertIsOn()
-            assertEquals(false, runBlocking { prefs.settings.first().isAutoLaunchEnabled })
+            assertEquals(false, runBlocking { prefs.settings.first().isPowerLaunchEnabled })
         } finally {
             runBlocking {
                 prefs.setShowTripSummary(original.showTripSummary)
                 prefs.setDashboardModeEnabled(original.isDashboardModeEnabled)
-                prefs.setAutoLaunchEnabled(original.isAutoLaunchEnabled)
+                prefs.setPowerLaunchEnabled(original.isPowerLaunchEnabled)
                 prefs.setAutoConnectEnabled(original.isAutoConnectEnabled)
             }
         }

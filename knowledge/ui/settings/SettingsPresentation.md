@@ -40,3 +40,7 @@ Read the current permission after returning from Android settings. First-time op
 ## Trip calibration does not require a sensor subscription
 
 Main Settings observes the saved factor independently of the ECU. Only the trip dialog can offer a live fill-in value. Never parse the rounded field back into the calculation until the user edits it. Keep the frozen volume and factor across recreation, including while storage reconnects.
+
+## Overlay permission is shared but opt-in is per trigger
+
+Keep the selected launch row across recreation while Android settings is open. Returning from the shared permission repair row must leave both choices untouched. Activity resume restores charger monitoring from the saved choice.

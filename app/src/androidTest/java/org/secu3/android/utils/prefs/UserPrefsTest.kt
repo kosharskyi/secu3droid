@@ -70,16 +70,52 @@ class UserPrefsTest {
     }
 
     @Test
+    fun launchChoicesInheritTheCombinedSettingUntilEditedIndependently() = runBlocking {
+        val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
+        try {
+            val prefs = fixture.prefs
+            val legacy = booleanPreferencesKey("auto_launch_enabled")
+            for (stored in listOf(null, false, true)) {
+                for (powerFirst in listOf(false, true)) {
+                    fixture.dataStore.edit {
+                        it.clear()
+                        if (stored != null) it[legacy] = stored
+                        it[booleanPreferencesKey("connect_on_power")] = true
+                    }
+                    val enabled = stored == true
+                    val initial = prefs.settings.first()
+                    assertEquals(enabled, initial.isBootLaunchEnabled)
+                    assertEquals(enabled, initial.isPowerLaunchEnabled)
+                    if (powerFirst) prefs.setPowerLaunchEnabled(!enabled)
+                    else prefs.setBootLaunchEnabled(!enabled)
+                    val changed = prefs.settings.first()
+                    assertEquals(if (powerFirst) enabled else !enabled, changed.isBootLaunchEnabled)
+                    assertEquals(if (powerFirst) !enabled else enabled, changed.isPowerLaunchEnabled)
+                    assertEquals(enabled, changed.isAutoConnectEnabled)
+                    if (powerFirst) prefs.setBootLaunchEnabled(!enabled)
+                    else prefs.setPowerLaunchEnabled(!enabled)
+                    val both = prefs.settings.first()
+                    assertEquals(!enabled, both.isBootLaunchEnabled)
+                    assertEquals(!enabled, both.isPowerLaunchEnabled)
+                    assertEquals(enabled, both.isAutoConnectEnabled)
+                }
+            }
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
     fun onlyAnActiveChargerOptInMigratesAndDashboardModePreservesManualChoice() = runBlocking {
         val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
         try {
             val prefs = fixture.prefs
-            val launch = booleanPreferencesKey(context.getString(R.string.pref_auto_launch_key))
+            val launch = booleanPreferencesKey(context.getString(R.string.pref_power_launch_key))
             fixture.dataStore.edit { it[booleanPreferencesKey("connect_on_power")] = true }
             assertFalse(prefs.settings.first().isAutoConnectEnabled)
             fixture.dataStore.edit { it[launch] = true }
             assertTrue(prefs.settings.first().isAutoConnectEnabled)
-            prefs.setAutoLaunchEnabled(false)
+            prefs.setPowerLaunchEnabled(false)
             assertTrue(prefs.settings.first().isAutoConnectEnabled)
             prefs.setAutoConnectEnabled(false)
             prefs.setDashboardModeEnabled(true)

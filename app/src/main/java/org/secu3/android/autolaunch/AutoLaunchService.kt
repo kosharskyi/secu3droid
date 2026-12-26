@@ -108,7 +108,7 @@ class AutoLaunchService : Service() {
             if (autoLaunch.hasLaunchPermission()) {
                 userPrefs.observeSettings { failure ->
                     Log.w(TAG, "Cannot read auto-launch preference while monitoring the charger", failure)
-                }.first { !it.isAutoLaunchEnabled }
+                }.first { !it.isPowerLaunchEnabled }
             }
             stopSelf(startId)
         }

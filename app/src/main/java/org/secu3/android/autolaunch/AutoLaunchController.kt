@@ -64,12 +64,18 @@ class AutoLaunchController @Inject constructor(
     fun hasLaunchPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
         Settings.canDrawOverlays(context)
 
-    suspend fun setEnabled(enabled: Boolean): Boolean = preferenceUpdate.withLock {
+    suspend fun setBootLaunchEnabled(enabled: Boolean): Boolean = preferenceUpdate.withLock {
+        if (enabled && !hasLaunchPermission()) return@withLock false
+        userPrefs.setBootLaunchEnabled(enabled)
+        true
+    }
+
+    suspend fun setPowerLaunchEnabled(enabled: Boolean): Boolean = preferenceUpdate.withLock {
         if (enabled && !hasLaunchPermission()) return@withLock false
 
-        userPrefs.setAutoLaunchEnabled(enabled)
+        userPrefs.setPowerLaunchEnabled(enabled)
         if (enabled && !startMonitoring()) {
-            userPrefs.setAutoLaunchEnabled(false)
+            userPrefs.setPowerLaunchEnabled(false)
             return@withLock false
         }
         true
@@ -77,7 +83,7 @@ class AutoLaunchController @Inject constructor(
 
     internal suspend fun onAppResumed() = preferenceUpdate.withLock {
         try {
-            if (isEnabled()) startMonitoring()
+            if (userPrefs.settings.first().isPowerLaunchEnabled && hasLaunchPermission()) startMonitoring()
         } catch (failure: IOException) {
             Log.w(TAG, "Cannot restore charger monitoring", failure)
         }
@@ -98,14 +104,15 @@ class AutoLaunchController @Inject constructor(
     }
 
     internal suspend fun onBootCompleted() {
-        if (!isEnabled()) return
-        startMonitoring()
-        openApp()
+        val settings = userPrefs.settings.first()
+        if (!hasLaunchPermission()) return
+        if (settings.isPowerLaunchEnabled) startMonitoring()
+        if (settings.isBootLaunchEnabled) openApp()
     }
 
     internal suspend fun onPowerConnected() = autoConnection.withLock {
         val settings = userPrefs.settings.first()
-        if (settings.isAutoLaunchEnabled && hasLaunchPermission()) {
+        if (settings.isPowerLaunchEnabled && hasLaunchPermission()) {
             launchForDevice(settings)
         }
     }
@@ -134,7 +141,7 @@ class AutoLaunchController @Inject constructor(
     internal suspend fun onAutomaticLaunchResumed(token: String) = autoConnection.withLock {
         val request = pending?.takeIf { it.token == token } ?: return@withLock
         val settings = userPrefs.settings.first()
-        val launchEnabled = settings.isAutoLaunchEnabled && hasLaunchPermission()
+        val launchEnabled = settings.isPowerLaunchEnabled && hasLaunchPermission()
         if (settings.isAutoConnectEnabled && launchEnabled &&
             BluetoothDeviceAddress.matches(request.address, settings.bluetoothDeviceAddress) && canConnect()
         ) {
@@ -147,8 +154,6 @@ class AutoLaunchController @Inject constructor(
         permissions.connectionPermissions().all {
             context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
         } && bluetoothSetup.isEnabled && bluetoothSetup.savedBondedDevice() != null
-
-    private suspend fun isEnabled(): Boolean = userPrefs.settings.first().isAutoLaunchEnabled && hasLaunchPermission()
 
     private fun startMonitoring(): Boolean {
         try {

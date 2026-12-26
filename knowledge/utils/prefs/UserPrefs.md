@@ -61,3 +61,7 @@ The integer `dashboard_error_hold_ms` belongs to the user store. Missing or unsu
 ## Dashboard mode gates the saved trip summary choice without rewriting it
 
 An absent `show_trip_summary` defaults to true even when dashboard mode is off. Preserve an explicit opt-out across mode changes and design resets. The automatic trip baseline never belongs in the user store with the manual reset counters.
+
+## The original launch key remains the charger choice
+
+Until `boot_launch_enabled` is present, boot inherits `auto_launch_enabled` so existing installs keep both triggers. Before changing the charger choice, capture the old boot value and any legacy auto-connect fallback in the same edit. Otherwise enabling charger launch on a fresh install would silently enable boot launch too.

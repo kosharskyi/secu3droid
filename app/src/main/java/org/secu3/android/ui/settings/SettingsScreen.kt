@@ -69,7 +69,8 @@ data class SettingsUiState(
     val fuelFlowPulsesPerLitre: String = "16000",
     val injectionTimingMode: InjectionTimingMode = InjectionTimingMode.Default,
     val usageAnalyticsEnabled: Boolean = false,
-    val autoLaunchEnabled: Boolean = false,
+    val bootLaunchEnabled: Boolean = false,
+    val powerLaunchEnabled: Boolean = false,
     val autoConnect: Boolean = false,
     val dashboardMode: Boolean = false,
     val showTripSummary: Boolean = true,
@@ -185,11 +186,17 @@ internal fun SettingsContent(
             }
             SettingsSection(title = stringResource(R.string.settings_group_auto_launch)) {
                 SettingsToggleRow(
-                    title = stringResource(R.string.pref_auto_launch_title),
-                    summary = stringResource(R.string.pref_auto_launch_summary),
-                    checked = state.autoLaunchEnabled,
-                    testTag = "settings-toggle-${R.string.pref_auto_launch_key}",
-                ) { onToggle(R.string.pref_auto_launch_key, it) }
+                    title = stringResource(R.string.pref_boot_launch_title),
+                    checked = state.bootLaunchEnabled,
+                    testTag = "settings-toggle-${R.string.pref_boot_launch_key}",
+                ) { onToggle(R.string.pref_boot_launch_key, it) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsToggleRow(
+                    title = stringResource(R.string.pref_power_launch_title),
+                    summary = stringResource(R.string.pref_power_launch_summary),
+                    checked = state.powerLaunchEnabled,
+                    testTag = "settings-toggle-${R.string.pref_power_launch_key}",
+                ) { onToggle(R.string.pref_power_launch_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsToggleRow(
                     title = stringResource(R.string.pref_auto_connect_title),
@@ -213,7 +220,7 @@ internal fun SettingsContent(
                     enabled = state.dashboardMode,
                     testTag = "settings-toggle-${R.string.pref_trip_summary_key}",
                 ) { onToggle(R.string.pref_trip_summary_key, it) }
-                if (state.autoLaunchEnabled && !autoLaunchPermissionGranted) {
+                if ((state.bootLaunchEnabled || state.powerLaunchEnabled) && !autoLaunchPermissionGranted) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsActionRow(
                         title = stringResource(R.string.auto_launch_permission_title),
