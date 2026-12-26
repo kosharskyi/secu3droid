@@ -135,7 +135,7 @@ private fun TransferProgress(completed: Int, total: Int, text: Int = R.string.fi
 }
 
 @Composable
-internal fun FirmwareResult(state: FirmwareToolsState, onRetry: (FirmwareMemory) -> Unit) {
+internal fun FirmwareResult(state: FirmwareToolsState, onRetry: (FirmwareMemory) -> Unit, onHelp: () -> Unit) {
     val transfer = state.transfer
     val error = state.readError
     val result = when {
@@ -166,6 +166,13 @@ internal fun FirmwareResult(state: FirmwareToolsState, onRetry: (FirmwareMemory)
         transfer is FirmwareTransferState.InfoFailed -> FirmwareFailureText(transfer.stage)
         else -> return
     }
+    val showHelp = error == null && when (transfer) {
+        is FirmwareTransferState.InfoFailed -> transfer.stage == FirmwareFailure.Start ||
+            transfer.stage == FirmwareFailure.Signature || transfer.stage == FirmwareFailure.Operation
+        is FirmwareTransferState.ReadFailed -> transfer.stage == FirmwareFailure.Start
+        is FirmwareTransferState.WriteFailed -> transfer.stage == FirmwareFailure.Start
+        else -> false
+    }
     val success = error == null && (transfer is FirmwareTransferState.Saved ||
         transfer == FirmwareTransferState.ReadIntoEditor || transfer is FirmwareTransferState.Written)
     Surface(
@@ -178,6 +185,9 @@ internal fun FirmwareResult(state: FirmwareToolsState, onRetry: (FirmwareMemory)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(painterResource(if (success) R.drawable.ic_check_circle else R.drawable.ic_warning), null, Modifier.size(24.dp))
                 Text(result, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (showHelp) {
+                TextButton(onClick = onHelp) { Text(stringResource(R.string.boot_help_action)) }
             }
             if (transfer is FirmwareTransferState.SaveFailed) {
                 Text(

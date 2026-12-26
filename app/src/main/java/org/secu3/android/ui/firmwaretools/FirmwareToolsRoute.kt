@@ -255,6 +255,8 @@ internal fun FirmwareToolsScreen(
     onEditor: () -> Unit = {},
     working: Boolean = false,
 ) {
+    var showHelp by rememberSaveable { mutableStateOf(false) }
+    val openHelp = { showHelp = true }
     var showDetails by rememberSaveable(state.file?.name) { mutableStateOf(false) }
     val file = state.file
     val openDetails = { showDetails = true }
@@ -281,7 +283,7 @@ internal fun FirmwareToolsScreen(
                     .verticalScroll(scroll).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                FirmwareResult(state, onRetry)
+                FirmwareResult(state, onRetry, openHelp)
                 val flash: @Composable () -> Unit = {
                     FlashCard(state, onOpen, onClose, onSave, onEditor, onRead, onWrite, onPreserveCalibrations, openDetails)
                 }
@@ -291,18 +293,21 @@ internal fun FirmwareToolsScreen(
                 if (wide) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            UsbCard(state, onManual, onInfo)
+                            UsbCard(state, onManual, onInfo, openHelp)
                             eeprom()
                         }
                         Column(Modifier.weight(1f)) { flash() }
                     }
                 } else {
-                    UsbCard(state, onManual, onInfo)
+                    UsbCard(state, onManual, onInfo, openHelp)
                     flash()
                     eeprom()
                 }
             }
         }
+    }
+    if (showHelp && state.transfer !is FirmwareTransferState.Active) {
+        BootloaderHelpDialog { showHelp = false }
     }
     if (showDetails && file != null) {
         val dismiss = { showDetails = false }
@@ -366,10 +371,38 @@ internal fun FirmwareCheckbox(text: String, checked: Boolean, enabled: Boolean, 
 }
 
 @Composable
-private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onInfo: () -> Unit) {
+private fun BootloaderHelpDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.boot_help_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                BootloaderHelpSection(R.string.boot_auto_title, R.string.boot_auto_text)
+                BootloaderHelpSection(R.string.boot_manual_title, R.string.boot_manual_text)
+                BootloaderHelpSection(R.string.boot_link_title, R.string.boot_link_text)
+                BootloaderHelpSection(R.string.boot_finish_title, R.string.boot_finish_text)
+                BootloaderHelpSection(R.string.boot_backup_title, R.string.boot_backup_text)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.boot_help_close)) }
+        },
+    )
+}
+
+@Composable
+private fun BootloaderHelpSection(title: Int, body: Int) {
+    Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(body), Modifier.padding(top = 4.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun UsbCard(
+    state: FirmwareToolsState, onManual: (Boolean) -> Unit, onInfo: () -> Unit, onHelp: () -> Unit,
+) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            FirmwareUsbStatus(state, onManual)
+            FirmwareUsbStatus(state, onManual, onHelp)
             if (state.usbDeviceCount == 1) {
                 state.signature?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 TextButton(onClick = onInfo, enabled = state.canOperate) {
@@ -381,7 +414,7 @@ private fun UsbCard(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onIn
 }
 
 @Composable
-internal fun FirmwareUsbStatus(state: FirmwareToolsState, onManual: (Boolean) -> Unit) {
+internal fun FirmwareUsbStatus(state: FirmwareToolsState, onManual: (Boolean) -> Unit, onHelp: () -> Unit) {
     Row(
         Modifier.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -398,7 +431,14 @@ internal fun FirmwareUsbStatus(state: FirmwareToolsState, onManual: (Boolean) ->
             else -> R.string.firmware_single_adapter
         }), style = MaterialTheme.typography.titleMedium)
     }
-    FirmwareCheckbox(stringResource(R.string.firmware_manual), state.manual, !state.busy, onManual)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            FirmwareCheckbox(stringResource(R.string.firmware_manual), state.manual, !state.busy, onManual)
+        }
+        IconButton(onClick = onHelp, modifier = Modifier.size(48.dp)) {
+            Icon(painterResource(R.drawable.ic_info), stringResource(R.string.boot_help_title), Modifier.size(22.dp))
+        }
+    }
 }
 
 @Composable

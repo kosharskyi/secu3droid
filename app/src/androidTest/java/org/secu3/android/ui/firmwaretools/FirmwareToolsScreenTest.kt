@@ -554,6 +554,76 @@ class FirmwareToolsScreenTest {
         }
     }
 
+    @Test fun bootloaderHelpDoesNotChangeModeOrRequestUsb() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        restoration.setContent {
+            SecuComposeTheme {
+                FirmwareToolsScreen(FirmwareToolsState(), {}, {}, {},
+                    onManual = { error("Unexpected manual mode change") },
+                    onInfo = { error("Unexpected USB request") })
+            }
+        }
+        val title = context.getString(R.string.boot_help_title)
+        compose.onNodeWithContentDescription(title).performScrollTo().performClick()
+        compose.onNodeWithText(title).assertIsDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(title).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.boot_backup_text)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.boot_help_close)).performClick()
+        compose.onNodeWithText(title).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.firmware_manual)).assertIsOff()
+    }
+
+    @Test fun helpMatchesOnlyTheVisibleBootloaderFailure() {
+        val c = InstrumentationRegistry.getInstrumentation().targetContext
+        var state by mutableStateOf(FirmwareToolsState())
+        compose.setContent { SecuComposeTheme { FirmwareToolsScreen(state, {}, {}, {}) } }
+        val help = compose.onNodeWithText(c.getString(R.string.boot_help_action))
+        fun show(result: FirmwareTransferState) {
+            compose.runOnIdle { state = state.copy(transfer = result) }
+        }
+        for (stage in FirmwareFailure.entries) {
+            show(FirmwareTransferState.InfoFailed(stage))
+            if (stage == FirmwareFailure.Open || stage == FirmwareFailure.Exit) help.assertDoesNotExist()
+            else help.assertExists()
+            for (failure in listOf(FirmwareTransferState.ReadFailed(FirmwareMemory.Flash, stage),
+                FirmwareTransferState.WriteFailed(stage))) {
+                show(failure)
+                if (stage == FirmwareFailure.Start) help.assertExists() else help.assertDoesNotExist()
+            }
+        }
+        show(FirmwareTransferState.EepromWriteFailed.Blocks)
+        help.assertDoesNotExist()
+        show(FirmwareTransferState.InfoFailed(FirmwareFailure.Start))
+        help.performScrollTo().performClick()
+        compose.onNodeWithText(c.getString(R.string.boot_help_title)).assertIsDisplayed()
+        compose.onNodeWithText(c.getString(R.string.boot_help_close)).performClick()
+        compose.onNodeWithText(c.getString(R.string.firmware_start_failed)).assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(readError = R.string.firmware_read_device_error) }
+        help.assertDoesNotExist()
+    }
+
+    @Test fun captureHelpPreview() {
+        if (InstrumentationRegistry.getArguments().getString("captureFirmwareScreenshots") != "true") return
+        val i = InstrumentationRegistry.getInstrumentation()
+        val c = i.targetContext
+        var state by mutableStateOf(FirmwareToolsState(usbDeviceCount = 1))
+        compose.setContent { SecuComposeTheme { FirmwareToolsScreen(state, {}, {}, {}) } }
+        fun shot(name: String) {
+            compose.waitForIdle()
+            i.uiAutomation.waitForIdle(400, 5000)
+            File(c.getExternalFilesDir(null), "$name.png").outputStream().use {
+                i.uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        shot("usb")
+        compose.runOnIdle { state = state.copy(transfer = FirmwareTransferState.InfoFailed(FirmwareFailure.Start)) }
+        shot("failure")
+        compose.onNodeWithText(c.getString(R.string.boot_help_action)).performClick()
+        shot("help")
+    }
+
     @Test fun manualModeAndInfoFailureAreVisible() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         var state by mutableStateOf(FirmwareToolsState(usbDeviceCount = 1))
