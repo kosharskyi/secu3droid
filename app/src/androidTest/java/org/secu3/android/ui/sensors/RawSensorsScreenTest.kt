@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -68,7 +69,7 @@ class RawSensorsScreenTest {
         compose.setContent { SecuComposeTheme { RawSensorsScreen(packet) } }
 
         val tops = labelIds.map { labelId ->
-            compose.onNodeWithTag("raw-sensor-row-$labelId").fetchSemanticsNode().boundsInRoot.top
+            compose.onNodeWithTag("raw-sensor-row-$labelId").getUnclippedBoundsInRoot().top
         }
         assertTrue("Rows should follow the legacy field order", tops.zipWithNext().all { (before, after) -> before < after })
         labelIds.indices.forEach { index ->
