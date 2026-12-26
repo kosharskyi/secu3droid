@@ -33,6 +33,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.secu3.android.R
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.ConnectionState
 import org.secu3.android.connection.ConnectionTimeout
@@ -40,6 +41,8 @@ import org.secu3.android.connection.Disconnected
 import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.connection.UsbReconnecting
 import org.secu3.android.connection.UsbReconnectingAwaitingEcu
+import org.secu3.android.ui.messages.UiMessageDuration
+import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.utils.prefs.UserPrefs
 import javax.inject.Inject
 
@@ -47,6 +50,7 @@ import javax.inject.Inject
 class MainActivityViewModel @Inject constructor(
     val prefs: UserPrefs,
     val connectionManager: Secu3ConnectionManager,
+    messages: UiMessageQueue,
 ) : ViewModel() {
     // Retain only across Activity recreation. A restored task has no authority to cover Keyguard.
     internal var lockedDashboard by mutableStateOf(false)
@@ -64,6 +68,10 @@ class MainActivityViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             connectionManager.connectionStateFlow.collect { state ->
+                // The first emission replays the current state, including previously handled timeouts.
+                if (state == ConnectionTimeout && latestStateVersion > 0) {
+                    messages.publish(R.string.connection_attempts_exhausted, UiMessageDuration.LONG)
+                }
                 latestStateVersion++
                 if (navigationActive) applyConnectionNavigation(state)
             }

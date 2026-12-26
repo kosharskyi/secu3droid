@@ -6,8 +6,10 @@
     <string name="app_name">Secu3Droid</string>
     <string name="title_activity_param">Parámetros</string>
     <string name="menu_param">Parámetros</string>
-    <string name="pref_connection_retries_title">Intentos de conexión Bluetooth</string>
-    <string name="pref_connection_retries_summary">Intentos de conexión manual: %s</string>
+    <string name="pref_connection_retries_title">Intentos de conexión</string>
+    <string name="pref_connection_retries_summary">Intentos de conexión manual y reconexión por USB y Bluetooth: %s</string>
+    <string name="pref_connection_retries_hint">Introduce un valor entre %1$d y %2$d. La conexión automática no tiene límite de intentos.</string>
+    <string name="connection_attempts_exhausted">Se agotaron los intentos de conexión. Comprueba el adaptador y el encendido e inténtalo de nuevo.</string>
     <string name="pref_write_log_title">Mostrar controles de grabación</string>
     <string name="pref_write_log_summary">Mostrar en Sensores los botones para iniciar y detener la grabación y añadir marcas</string>
     <string name="pref_always_write_log_title">Iniciar grabación automáticamente al conectar con la ECU</string>

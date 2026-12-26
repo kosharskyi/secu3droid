@@ -106,11 +106,11 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun saveRetries(value: String) {
-        if (userPrefs.parsePositiveConnectionRetries(value) == null) return
+        if (userPrefs.parseConnectionRetries(value) == null) return
         persist(write = { userPrefs.saveConnectionRetries(value) }, onSuccess = ::dismissDialog)
     }
 
-    fun isValidRetries(value: String): Boolean = userPrefs.parsePositiveConnectionRetries(value) != null
+    fun isValidRetries(value: String): Boolean = userPrefs.parseConnectionRetries(value) != null
 
     fun saveFuelFlowPulsesPerLitre(value: String) {
         if (userPrefs.parseFuelFlowPulsesPerLitre(value) == null) return
@@ -141,7 +141,7 @@ class SettingsViewModel @Inject constructor(
 
     private fun readSettings(settings: UserPrefs.Settings, correction: Float?): SettingsUiState =
         SettingsUiState(
-            connectionRetries = settings.connectionRetriesText,
+            connectionRetries = settings.connectionRetries.toString(),
             wakeLock = settings.isWakeLockEnabled,
             appearanceMode = settings.appearanceMode,
             tripCorrection = correction,

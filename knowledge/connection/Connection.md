@@ -27,3 +27,7 @@ The drain callback runs with the connection lock held, so its caller must alread
 ## A queued write belongs to the captured endpoint
 
 A null receipt means immediate rejection. Cancelling an observer does not unsend bytes. Written means the transport write returned, before throttling, and says nothing about ECU acceptance. Dropped entries complete as Cancelled.
+
+## Manual retries use the latest limit on both sides of the pause
+
+The first open counts toward the limit. Check the current setting after a failed attempt to avoid a final delay and again before reopening because the user may lower the limit during the pause. An unavailable settings snapshot must not consume an attempt or substitute the default. Automatic runs retain their original mode throughout recovery.

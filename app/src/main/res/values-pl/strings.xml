@@ -6,8 +6,10 @@
     <string name="app_name">Secu3Droid</string>
     <string name="title_activity_param">Parametry</string>
     <string name="menu_param">Parametry</string>
-    <string name="pref_connection_retries_title">Próby połączenia Bluetooth</string>
-    <string name="pref_connection_retries_summary">Próby przy łączeniu ręcznym: %s</string>
+    <string name="pref_connection_retries_title">Liczba prób połączenia</string>
+    <string name="pref_connection_retries_summary">Próby ręcznego połączenia i jego przywrócenia przez USB i Bluetooth: %s</string>
+    <string name="pref_connection_retries_hint">Wpisz od %1$d do %2$d. Połączenia automatyczne nie mają limitu prób.</string>
+    <string name="connection_attempts_exhausted">Wyczerpano limit prób połączenia. Sprawdź adapter i zapłon, a następnie spróbuj ponownie.</string>
     <string name="pref_write_log_title">Pokaż sterowanie nagrywaniem</string>
     <string name="pref_write_log_summary">Pokaż na ekranie czujników przyciski rozpoczynania i zatrzymywania nagrywania oraz dodawania znaczników</string>
     <string name="pref_always_write_log_title">Automatycznie rozpocznij nagrywanie przy łączeniu z ECU</string>

@@ -95,14 +95,14 @@ class Secu3ConnectionManager @Inject constructor(
         currentConnection == null || (automaticBluetoothStart && btConnection.currentConnectionState != Connected)
 
     @Synchronized fun startUsbConnection(device: UsbDevice, automatic: Boolean = false) {
-        if (automatic && !canAutoConnect) return
         reconcileUsbAttachments(usbConnection.attachedDevicesSnapshot())
         drainCurrentConnectionOutcome()
+        if (automatic && !canAutoConnect) return
         if (automaticBluetoothStart) {
             if (usbConnection.eligibleDevice(device) == null || !canStartUsbConnection()) return
             stopConnection()
         }
-        if (currentConnection != null || !usbConnection.startConnection(device)) return
+        if (currentConnection != null || !usbConnection.startConnection(device, automatic)) return
         usageAnalytics.logConnectionAttempt("usb")
         usageAnalytics.connectionRunStarted("usb")
         if (automaticLoggingEnabled == true) secuLogger.startLogging()
@@ -276,6 +276,7 @@ class Secu3ConnectionManager @Inject constructor(
         }
         when (event.end) {
             ConnectionEvent.End.STOPPED -> {
+                if (event.state == ConnectionTimeout) automaticConnectionCancelled = true
                 finishConnection()
                 if (event.state == Disconnected) return
             }

@@ -69,3 +69,7 @@ Until `boot_launch_enabled` is present, boot inherits `auto_launch_enabled` so e
 ## Screen wake and background operation are independent
 
 Both lock-screen choices default off, even when boot or charger launch is inherited. Keep the saved choices when a parent switch is off. Only power launch can enable screen wake, and only dashboard mode can enable locked telemetry.
+
+## USB and Bluetooth share the legacy string key for manual attempts
+
+Keep `connectionRetries` as a stored string for migration compatibility. The snapshot exposes only the effective integer. Old positive Int values above 30 resolve to 30, while missing, malformed, overflowing or nonpositive values resolve to 5 without rewriting storage. New writes must be within 1–30.

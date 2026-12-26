@@ -330,7 +330,26 @@ class UserPrefsTest {
             assertFalse(prefs.saveConnectionRetries("0"))
             assertFalse(prefs.saveConnectionRetries("bad"))
             assertTrue(prefs.saveConnectionRetries("7"))
-            assertEquals("7", prefs.settings.first().connectionRetriesText)
+            assertEquals(7, prefs.settings.first().connectionRetries)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun legacyAttemptLimitsAreNormalizedWithoutRewritingStorage() = runBlocking {
+        val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
+        val key = stringPreferencesKey(context.getString(R.string.pref_connection_retries_key))
+        try {
+            assertEquals(5, fixture.prefs.settings.first().connectionRetries)
+            for ((raw, expected) in mapOf(
+                "" to 5, "abc" to 5, "0" to 5, "-1" to 5, "009" to 9,
+                "50" to 30, "2147483647" to 30, "2147483648" to 5,
+            )) {
+                fixture.dataStore.edit { it[key] = raw }
+                assertEquals(expected, fixture.prefs.settings.first().connectionRetries)
+                assertEquals(raw, fixture.dataStore.data.first()[key])
+            }
         } finally {
             fixture.close()
         }
@@ -341,13 +360,17 @@ class UserPrefsTest {
         val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
         try {
             val prefs = fixture.prefs
-            val original = prefs.settings.first().connectionRetriesText
-            listOf("", "-1", "0", "2147483648", "999999999999999999999999").forEach { invalid ->
+            val original = prefs.settings.first().connectionRetries
+            listOf("", "-1", "0", "31", "2147483647", "2147483648", "999999999999999999999999").forEach { invalid ->
                 assertFalse("$invalid must be rejected", prefs.saveConnectionRetries(invalid))
-                assertEquals(original, prefs.settings.first().connectionRetriesText)
+                assertEquals(original, prefs.settings.first().connectionRetries)
             }
+            for (limit in listOf(1, 30)) {
+                assertTrue(prefs.saveConnectionRetries(limit.toString()))
+                assertEquals(limit, prefs.settings.first().connectionRetries)
+            }
+            assertTrue(runCatching { prefs.setConnectionRetries(31) }.exceptionOrNull() is IllegalArgumentException)
             assertTrue(prefs.saveConnectionRetries("009"))
-            assertEquals("9", prefs.settings.first().connectionRetriesText)
             assertEquals(9, prefs.settings.first().connectionRetries)
         } finally {
             fixture.close()

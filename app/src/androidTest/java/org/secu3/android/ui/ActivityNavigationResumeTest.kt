@@ -33,6 +33,7 @@ import kotlinx.coroutines.runBlocking
 import org.secu3.android.utils.prefs.UserPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.secu3.android.R
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.ConnectionState
 import org.secu3.android.connection.ConnectionTimeout
@@ -47,6 +48,23 @@ import org.secu3.android.ui.start.BluetoothPermissionStep
 import org.secu3.android.ui.start.StartScreenViewModel
 
 class ActivityNavigationResumeTest {
+    @Test fun retryExhaustionMessageIsNotRepeatedOnResume() = withActivity { scenario ->
+        scenario.moveToState(Lifecycle.State.STARTED)
+        scenario.onActivity { publish(it, ConnectionTimeout) }
+        idle()
+        scenario.onActivity { activity ->
+            val queue = activity.uiMessageQueue
+            val message = queue.pending.value.single { it.textRes == R.string.connection_attempts_exhausted }
+            queue.acknowledge(message.id)
+        }
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        idle()
+        scenario.moveToState(Lifecycle.State.STARTED)
+        scenario.onActivity { activity ->
+            assertEquals(0, activity.uiMessageQueue.pending.value.count { it.textRes == R.string.connection_attempts_exhausted })
+        }
+    }
+
     @Test fun dashboardRoutesFollowDashboardModeAfterRetriesEnd() {
         lateinit var prefs: UserPrefs
         withActivity { scenario -> scenario.onActivity { prefs = it.userPrefs } }

@@ -636,6 +636,100 @@ class UsbSessionIntegrationTest {
         }
     }
 
+    @Test fun manualUsbExhaustionBlocksAutomaticRestartButAllowsManualRetry() = runBlocking {
+        val fixture = Fixture()
+        val device = usbDevice("/dev/bus/usb/099/010", 0x1234, 0x5678)
+        try {
+            fixture.analytics.setUserConsent(true)
+            fixture.analytics.start()
+            fixture.setAutoConnect(true)
+            fixture.setConnectionRetriesPreference(2)
+            fixture.startUsbConnection(device)
+            fixture.await(6_000) { fixture.states.lastOrNull() == ConnectionTimeout }
+            assertEquals(2, fixture.usb.openCount)
+            assertEquals(listOf(Disconnected, ConnectionTimeout), fixture.states.takeLast(2))
+            assertEquals("NONE", fixture.currentTransport())
+            assertFalse(fixture.manager.canAutoConnect)
+            assertEquals(1, fixture.analyticsEvents.count { it.second.getString("category") == "retries_exhausted" })
+            fixture.manager.startUsbConnection(device, automatic = true)
+            assertEquals("NONE", fixture.currentTransport())
+            fixture.allowUsbPortOpen()
+            fixture.startUsbConnection(device)
+            fixture.confirmFirmware()
+            assertEquals(3, fixture.usb.openCount)
+            fixture.manager.stopConnection()
+            fixture.manager.onAppLaunch()
+            assertTrue(fixture.manager.canAutoConnect)
+        } finally { fixture.close() }
+    }
+
+    @Test fun manualUsbHandshakeTimeoutUsesOneAttemptAndReleasesDevice() = runBlocking {
+        val fixture = Fixture()
+        val device = usbDevice("/dev/bus/usb/099/011", 0x1234, 0x5678)
+        try {
+            fixture.setConnectionRetriesPreference(1)
+            fixture.allowUsbPortOpen()
+            fixture.startUsbConnection(device)
+            fixture.await(9_000) { fixture.states.lastOrNull() == ConnectionTimeout }
+            assertEquals(1, fixture.usb.openCount)
+            assertFalse(fixture.usb.isConnected)
+            assertFalse(fixture.manager.onUsbDeviceDetached(device.deviceId))
+            assertTrue(fixture.states.contains(UsbAwaitingEcu))
+        } finally { fixture.close() }
+    }
+
+    @Test fun manualUsbRecoveryGetsFullLimitAfterSuccessfulRetry() = runBlocking {
+        val fixture = Fixture()
+        val device = usbDevice("/dev/bus/usb/099/012", 0x1234, 0x5678)
+        try {
+            fixture.setConnectionRetriesPreference(2)
+            fixture.usb.nextPort = {
+                fixture.allowUsbPortOpen()
+                throw IOException("first open failed")
+            }
+            fixture.startUsbConnection(device)
+            fixture.await(5_000) { fixture.usb.isConnected }
+            fixture.confirmFirmware()
+            assertEquals(2, fixture.usb.openCount)
+            fixture.usb.nextPort = { throw IOException("recovery failed") }
+            fixture.closeUsbEndpoint()
+            fixture.await(8_000) { fixture.states.lastOrNull() == ConnectionTimeout }
+            assertEquals(4, fixture.usb.openCount)
+            assertFalse(fixture.serviceIsStarted())
+        } finally { fixture.close() }
+    }
+
+    @Test fun manualUsbRechecksLimitDuringPauseAndClosesAutoLogOnExhaustion() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.prefs.setAlwaysWriteLogEnabled(true)
+            fixture.await { fixture.automaticLoggingPolicy() == true }
+            fixture.setConnectionRetriesPreference(5)
+            fixture.startUsbConnection(usbDevice("/dev/bus/usb/099/014", 0x1234, 0x5678))
+            fixture.await { fixture.usb.openCount == 1 && fixture.logger.isLoggerStarted }
+            fixture.setConnectionRetriesPreference(1)
+            fixture.await(5_000) { fixture.states.lastOrNull() == ConnectionTimeout }
+            fixture.logger.awaitCommandsForTests()
+            assertFalse(fixture.logger.isLoggerStarted)
+            assertEquals(1, fixture.usb.openCount)
+        } finally { fixture.close() }
+    }
+
+    @Test fun automaticUsbIgnoresManualLimit() = runBlocking {
+        val fixture = Fixture()
+        val device = usbDevice("/dev/bus/usb/099/013", 0x1234, 0x5678)
+        try {
+            fixture.setConnectionRetriesPreference(1)
+            fixture.setAutoConnect(true)
+            fixture.usb.testDevice = device
+            fixture.manager.startUsbConnection(device, automatic = true)
+            fixture.await(5_000) { fixture.usb.openCount >= 2 }
+            assertFalse(fixture.states.contains(ConnectionTimeout))
+            fixture.manager.cancelConnection()
+            assertEquals("NONE", fixture.currentTransport())
+        } finally { fixture.close() }
+    }
+
     @Test fun usbOpenFailureRetriesWithoutEndingAttachmentSession() = runBlocking {
         val fixture = Fixture()
         val device = usbDevice("/dev/bus/usb/099/001", 0x1234, 0x5678)
@@ -1452,6 +1546,7 @@ class UsbSessionIntegrationTest {
 
             fixture.await(timeoutMillis = 10_000) { fixture.manager.currentConnectionState == ConnectionTimeout }
             assertEquals(1, fixture.disconnectionCount())
+            assertTrue(fixture.manager.automaticConnectionCancelled)
             assertEquals(ConnectionTimeout, fixture.manager.currentConnectionState)
             assertFalse(fixture.serviceIsStarted())
             assertEquals(false, fixture.serviceContext.commandHistory.last())
@@ -1732,6 +1827,7 @@ class UsbSessionIntegrationTest {
             fixture.await { fixture.manager.currentConnectionState == ConnectionTimeout }
 
             assertEquals(1, fixture.disconnectionCount())
+            assertTrue(fixture.manager.automaticConnectionCancelled)
             assertEquals(ConnectionTimeout, fixture.manager.currentConnectionState)
             assertFalse(fixture.serviceIsStarted())
             assertEquals(false, fixture.serviceContext.commandHistory.last())

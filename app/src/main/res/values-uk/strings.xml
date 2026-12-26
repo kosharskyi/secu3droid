@@ -8,8 +8,10 @@
     <string name="title_activity_param">Параметри</string>
     <string name="menu_param">Параметри</string>
 
-    <string name="pref_connection_retries_title">Кількість спроб підключення через Bluetooth</string>
-    <string name="pref_connection_retries_summary">Кількість спроб під час підключення вручну: %s</string>
+    <string name="pref_connection_retries_title">Кількість спроб підключення</string>
+    <string name="pref_connection_retries_summary">Спроб ручного підключення та відновлення зв’язку через USB і Bluetooth: %s</string>
+    <string name="pref_connection_retries_hint">Введіть від %1$d до %2$d. Для автоматичного підключення кількість спроб необмежена.</string>
+    <string name="connection_attempts_exhausted">Спроби підключення вичерпано. Перевірте адаптер і запалювання та повторіть підключення.</string>
     <string name="pref_write_log_title">Показувати кнопки запису логу</string>
     <string name="pref_write_log_summary">Показувати на екрані «Датчики» кнопки початку й зупинки запису та додавання міток</string>
     <string name="pref_always_write_log_title">Автоматично починати запис під час підключення до ЕБУ</string>

@@ -40,7 +40,7 @@ internal class UsbEcuResponseTimeoutException : IOException("ECU stopped sending
 @Singleton
 open class UsbConnection @Inject constructor(
     private val transport: UsbSerialTransport,
-    prefs: UserPrefs,
+    private val prefs: UserPrefs,
 ) : Connection<UsbSerialPort>() {
     internal fun stopIfPending(): Boolean = synchronized(connectionLock) {
         if (currentConnectionState == Connected) return false
@@ -74,9 +74,9 @@ open class UsbConnection @Inject constructor(
         !isRunning && supportsSerialConnection(it) && hasUsbPermission(it)
     }
 
-    internal fun startConnection(device: UsbDevice): Boolean = synchronized(connectionLock) {
+    internal fun startConnection(device: UsbDevice, automatic: Boolean): Boolean = synchronized(connectionLock) {
         val attached = eligibleDevice(device) ?: return false
-        launchConnection { job -> runConnection(job, attached) }
+        launchConnection { job -> runConnection(job, attached, automatic) }
         activeDevice = attached
         true
     }
@@ -89,7 +89,8 @@ open class UsbConnection @Inject constructor(
         super.stopConnection()
     }
 
-    private suspend fun runConnection(job: Job, device: UsbDevice) {
+    private suspend fun runConnection(job: Job, device: UsbDevice, automatic: Boolean) {
+        var failures = 0
         var established = false
         while (isCurrent(job)) {
             if (!hasUsbPermission(device)) {
@@ -137,7 +138,12 @@ open class UsbConnection @Inject constructor(
                     return
                 }
                 val end = if (currentConnectionState == Connected) ConnectionEvent.End.RETRYING else null
-                if (end == ConnectionEvent.End.RETRYING) established = true
+                if (end == ConnectionEvent.End.RETRYING) {
+                    established = true
+                    failures = 0
+                } else {
+                    failures++
+                }
                 val state = when {
                     failure is UsbEcuResponseTimeoutException || currentConnectionState == UsbAwaitingEcu ||
                         currentConnectionState == UsbReconnectingAwaitingEcu ->
@@ -148,7 +154,14 @@ open class UsbConnection @Inject constructor(
                 finishAttempt(job, state, end)
                 Log.e(javaClass.simpleName, "USB attempt failed: ${failure.message}")
             }
-            delay(RETRY_DELAY_MS)
+            if (!awaitRetry(prefs, automatic, failures)) {
+                synchronized(connectionLock) {
+                    if (!isCurrent(job)) return
+                    activeDevice = null
+                    finishAttempt(job, ConnectionTimeout, ConnectionEvent.End.STOPPED)
+                }
+                return
+            }
         }
     }
 
@@ -198,6 +211,5 @@ open class UsbConnection @Inject constructor(
 
     private companion object {
         const val ECU_PACKET_TIMEOUT_MS = 5_000L
-        const val RETRY_DELAY_MS = 2_000L
     }
 }

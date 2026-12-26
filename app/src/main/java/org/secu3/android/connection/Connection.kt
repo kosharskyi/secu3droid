@@ -82,6 +82,17 @@ abstract class Connection<E : Any> {
         }
     }
 
+    protected suspend fun awaitRetry(prefs: UserPrefs, automatic: Boolean, failures: Int): Boolean {
+        suspend fun exhausted() = !automatic && failures > 0 && failures >= prefs.observeSettings {
+            Log.e(javaClass.simpleName, "Cannot read connection attempt limit", it)
+        }.first().connectionRetries
+
+        if (exhausted()) return false
+        delay(2_000L)
+        // The user may lower the limit during the retry pause.
+        return !exhausted()
+    }
+
     protected fun launchConnection(run: suspend (Job) -> Unit): Job {
         stopConnection()
         val incoming = Channel<RawPacket>(Channel.UNLIMITED)

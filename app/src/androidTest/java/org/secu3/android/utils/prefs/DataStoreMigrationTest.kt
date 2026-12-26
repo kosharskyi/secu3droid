@@ -95,7 +95,7 @@ class DataStoreMigrationTest {
         )
         val settings = UserPrefs(wrappedContext, migratedStore).settings.first()
         assertEquals(AppearanceMode.Dark, settings.appearanceMode)
-        assertEquals("6", settings.connectionRetriesText)
+        assertEquals(6, settings.connectionRetries)
         assertEquals(SensorGaugeStyle.PreciseArc, settings.sensorGaugeStyle)
         assertEquals("Legacy ECU", settings.bluetoothDeviceName)
         assertNull(settings.bluetoothDeviceAddress)
@@ -170,7 +170,7 @@ class DataStoreMigrationTest {
             assertEquals(AppearanceMode.System, settings.appearanceMode)
             assertEquals(";", settings.csvDelimiter)
             assertFalse(settings.isWakeLockEnabled)
-            assertEquals(base.getString(R.string.defaultConnectionRetries), settings.connectionRetriesText)
+            assertEquals(UserPrefs.DEFAULT_CONNECTION_RETRIES, settings.connectionRetries)
             assertTrue(store.data.first().asMap().isEmpty())
         } finally {
             close(scope, job)

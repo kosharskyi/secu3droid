@@ -61,6 +61,7 @@ import org.secu3.android.ui.compose.SettingsSection
 import org.secu3.android.ui.compose.SettingsToggleRow
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.utils.prefs.AppearanceMode
+import org.secu3.android.utils.prefs.UserPrefs
 
 data class SettingsUiState(
     val connectionRetries: String,
@@ -262,6 +263,11 @@ internal fun SettingsContent(
             onValidate = onValidateRetries,
             onConfirm = onSaveRetries,
             onDismiss = onDismissDialog,
+            hint = stringResource(
+                R.string.pref_connection_retries_hint,
+                UserPrefs.MIN_CONNECTION_RETRIES,
+                UserPrefs.MAX_CONNECTION_RETRIES,
+            ),
             textFieldTestTag = "settings-connection-retries-input",
         )
         SettingsDialog.FuelFlowPulsesPerLitre -> RetryDialog(
@@ -270,8 +276,6 @@ internal fun SettingsContent(
             onConfirm = onSaveFuelFlowPulsesPerLitre,
             onDismiss = onDismissDialog,
             titleResource = R.string.pref_fuel_flow_pulses_per_litre_title,
-            preserveInput = true,
-            numericKeyboard = true,
             textFieldTestTag = "settings-fuel-flow-pulses-per-litre-input",
         )
         SettingsDialog.Appearance -> ChoiceDialog(
@@ -309,8 +313,7 @@ private fun RetryDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
     titleResource: Int = R.string.pref_connection_retries_title,
-    preserveInput: Boolean = false,
-    numericKeyboard: Boolean = false,
+    hint: String? = null,
     textFieldTestTag: String? = null,
 ) {
     var text by rememberSaveable(initialValue) { mutableStateOf(initialValue) }
@@ -321,21 +324,24 @@ private fun RetryDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         title = { SettingsDialogTitle(stringResource(titleResource)) },
         text = {
-            OutlinedTextField(
-                modifier = textFieldTestTag?.let { Modifier.testTag(it) } ?: Modifier,
-                value = text,
-                onValueChange = { value -> text = if (preserveInput) value else value.filter(Char::isDigit) },
-                singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                    keyboardType = if (numericKeyboard) KeyboardType.Number else KeyboardType.Text,
-                ),
-                isError = !valid,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-            )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    modifier = textFieldTestTag?.let { Modifier.testTag(it) } ?: Modifier,
+                    value = text,
+                    onValueChange = { value -> text = value },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                    ),
+                    isError = !valid,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                )
+                if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall)
+            }
         },
         confirmButton = {
             Button(onClick = { if (valid) onConfirm(text) }, enabled = valid) {

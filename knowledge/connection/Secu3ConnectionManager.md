@@ -65,3 +65,7 @@ Forward an admitted request, each confirmed `Connected` transition, `ConnectionE
 ## Auto-connect governs initial admission, not established recovery
 
 USB and Bluetooth use the effective dashboard-aware preference. Automatic admission stays closed until settings load. An opt-out stops an automatic run only before its first confirmed connection. Drain queued outcomes first because a transport can have connected and entered recovery before the settings observer gets the selection lock. A preference change must never set the explicit user cancellation flag.
+
+## Manual exhaustion suppresses automatic admission until the next launch
+
+Returning to Start after a timeout can immediately rediscover the attached adapter. Apply the same in-memory suppression as explicit cancellation before publishing the terminal disconnect. Drain pending outcomes before checking automatic admission so a queued timeout cannot be bypassed. Manual commands remain available.

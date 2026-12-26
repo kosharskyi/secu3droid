@@ -129,7 +129,9 @@ class UserPrefs @Inject constructor(
         appearanceMode = readAppearanceMode(preferences),
         bluetoothDeviceName = preferences[bluetoothNameKey],
         bluetoothDeviceAddress = preferences[bluetoothAddressKey],
-        connectionRetriesText = preferences[connectionRetriesKey] ?: context.getString(R.string.defaultConnectionRetries),
+        connectionRetries = preferences[connectionRetriesKey]?.toIntOrNull()
+            ?.takeIf { it >= MIN_CONNECTION_RETRIES }?.coerceAtMost(MAX_CONNECTION_RETRIES)
+            ?: DEFAULT_CONNECTION_RETRIES,
         logExportDirectoryUri = preferences[logExportDirectoryKey],
         oldSensorViewEnabled = preferences[oldSensorsViewKey] ?: false,
         sensorGaugeStyle = SensorGaugeStyle.fromPreference(preferences[sensorGaugeStyleKey]),
@@ -201,7 +203,10 @@ class UserPrefs @Inject constructor(
         remove(bluetoothAddressKey)
         remove(legacyBluetoothAutoLaunchKey)
     }
-    suspend fun setConnectionRetries(value: Int) = update { this[connectionRetriesKey] = value.toString() }
+    suspend fun setConnectionRetries(value: Int) {
+        require(value in MIN_CONNECTION_RETRIES..MAX_CONNECTION_RETRIES)
+        update { this[connectionRetriesKey] = value.toString() }
+    }
 
     suspend fun setLogExportDirectoryUri(value: String?) = update {
         if (value == null) remove(logExportDirectoryKey) else this[logExportDirectoryKey] = value
@@ -227,7 +232,8 @@ class UserPrefs @Inject constructor(
         this[dashboardGaugeStyleKey] = style.preferenceValue
     }
 
-    fun parsePositiveConnectionRetries(value: String): Int? = value.toIntOrNull()?.takeIf { it > 0 }
+    fun parseConnectionRetries(value: String): Int? =
+        value.toIntOrNull()?.takeIf { it in MIN_CONNECTION_RETRIES..MAX_CONNECTION_RETRIES }
 
     fun parseFuelFlowPulsesPerLitre(value: String): Int? = value.toIntOrNull()
         ?.takeIf { it in FUEL_FLOW_PULSES_PER_LITRE_MIN..FUEL_FLOW_PULSES_PER_LITRE_MAX }
@@ -239,7 +245,7 @@ class UserPrefs @Inject constructor(
     }
 
     suspend fun saveConnectionRetries(value: String): Boolean {
-        val retries = parsePositiveConnectionRetries(value) ?: return false
+        val retries = parseConnectionRetries(value) ?: return false
         setConnectionRetries(retries)
         return true
     }
@@ -267,7 +273,7 @@ class UserPrefs @Inject constructor(
         val appearanceMode: AppearanceMode,
         val bluetoothDeviceName: String?,
         val bluetoothDeviceAddress: String?,
-        val connectionRetriesText: String,
+        val connectionRetries: Int,
         val logExportDirectoryUri: String?,
         val oldSensorViewEnabled: Boolean,
         val sensorGaugeStyle: SensorGaugeStyle,
@@ -282,12 +288,14 @@ class UserPrefs @Inject constructor(
         val shouldWakeScreen get() = isPowerLaunchEnabled && wakeScreenOnPower
         val canShowLockedDashboard get() = shouldWakeScreen && isDashboardModeEnabled && dashboardOverLockscreen
         val isAutoConnectEnabled: Boolean get() = autoConnect || isDashboardModeEnabled
-        val connectionRetries: Int get() = connectionRetriesText.toIntOrNull()?.takeIf { it > 0 } ?: 5
         val logExportDestination: LogExportDestination
             get() = logExportDirectoryUri?.let(LogExportDestination::CustomTree) ?: LogExportDestination.DefaultDownloads
     }
 
     companion object {
+        const val MIN_CONNECTION_RETRIES = 1
+        const val MAX_CONNECTION_RETRIES = 30
+        const val DEFAULT_CONNECTION_RETRIES = 5
         const val USER_PREFS_DATASTORE = "userPrefsDataStore"
         const val OLD_SENSORS_VIEW_KEY = "old_sensors_view"
         const val SENSOR_GAUGE_STYLE_KEY = "sensor_gauge_style"

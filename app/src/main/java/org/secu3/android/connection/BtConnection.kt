@@ -85,26 +85,22 @@ class BtConnection @Inject constructor(
         var attempts = 0
         var established = false
         while (isCurrent(job)) {
-            val settings = try {
-                prefs.settings.first()
-            } catch (failure: IOException) {
-                currentCoroutineContext().ensureActive()
-                if (!isCurrent(job)) return
-                publishState(job, ConnectionFailed(failure))
-                delay(RETRY_DELAY_MS)
-                continue
-            }
             if (automatic) {
+                val settings = try {
+                    prefs.settings.first()
+                } catch (failure: IOException) {
+                    currentCoroutineContext().ensureActive()
+                    if (!isCurrent(job)) return
+                    publishState(job, ConnectionFailed(failure))
+                    delay(RETRY_DELAY_MS)
+                    continue
+                }
                 if (!BluetoothDeviceAddress.matches(address, settings.bluetoothDeviceAddress) ||
                     (!established && !settings.isAutoConnectEnabled)
                 ) {
                     finishAttempt(job, Disconnected, ConnectionEvent.End.STOPPED)
                     return
                 }
-            } else if (attempts >= settings.connectionRetries) {
-                publishState(job, Disconnected)
-                finishAttempt(job, ConnectionTimeout, ConnectionEvent.End.STOPPED)
-                return
             }
             publishState(job, if (established) Reconnecting else Connecting)
             attempts++
@@ -113,7 +109,11 @@ class BtConnection @Inject constructor(
                 currentCoroutineContext().ensureActive()
                 if (!isCurrent(job)) return
                 finishAttempt(job, ConnectionFailed(failure))
-                delay(RETRY_DELAY_MS)
+                if (!awaitRetry(prefs, automatic, attempts)) {
+                    publishState(job, Disconnected)
+                    finishAttempt(job, ConnectionTimeout, ConnectionEvent.End.STOPPED)
+                    return
+                }
                 continue
             }
             if (!isCurrent(job)) return

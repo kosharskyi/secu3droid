@@ -253,9 +253,9 @@ class SettingsPreferencePersistenceTest {
 
     @Test fun connectionRetryDraftSurvivesActivityRecreationWithoutSaving() {
         val persisted = runBlocking {
-            compose.activity.userPrefs.settings.first().connectionRetriesText
+            compose.activity.userPrefs.settings.first().connectionRetries
         }
-        val draft = ((persisted.toIntOrNull() ?: 3) + 1).toString()
+        val draft = "31"
         compose.onNodeWithTag("start-settings").performClick()
         compose.waitForIdle()
         assertEquals(SETTINGS_ROUTE, compose.activity.rootNavigationController?.currentDestination?.route)
@@ -266,16 +266,17 @@ class SettingsPreferencePersistenceTest {
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
         compose.onNodeWithTag("settings-connection-retries-input").assertTextEquals(draft)
+        compose.onNodeWithText(compose.activity.getString(android.R.string.ok)).assertIsNotEnabled()
         assertEquals(
             "An unfinished retry edit must not update the preference",
             persisted,
-            runBlocking { compose.activity.userPrefs.settings.first().connectionRetriesText },
+            runBlocking { compose.activity.userPrefs.settings.first().connectionRetries },
         )
 
         compose.onNodeWithText(compose.activity.getString(android.R.string.cancel)).performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.pref_connection_retries_title))
             .performScrollTo().performClick()
-        compose.onNodeWithTag("settings-connection-retries-input").assertTextEquals(persisted)
+        compose.onNodeWithTag("settings-connection-retries-input").assertTextEquals(persisted.toString())
     }
 
     // Window insets can move the Compose root during recreation without moving the visible row.
