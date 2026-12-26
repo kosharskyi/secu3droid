@@ -102,7 +102,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.secu3.android.R
-import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.models.RawPacket
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
 import org.secu3.android.models.packets.input.SensorsPacket
@@ -1301,35 +1300,24 @@ class UsbSessionIntegrationTest {
         val address = "02:00:00:00:00:01"
         try {
             fixture.setBluetoothAddressPreference(address)
-            fixture.prefs.setBluetoothAutoLaunchEnabled(true)
             fixture.setAutoConnect(true)
             fixture.manager.startBtConnection(address)
             fixture.await { fixture.manager.currentConnectionState is ConnectionFailed }
             fixture.prefs.setAutoConnectEnabled(false)
-            fixture.await(5_000) { fixture.currentTransport() == "NONE" }
-            assertEquals(Disconnected, fixture.manager.currentConnectionState)
+            fixture.await(5_000) {
+                fixture.manager.currentConnectionState == Disconnected && fixture.currentTransport() == "NONE"
+            }
         } finally {
             fixture.close()
         }
     }
 
-    @Test fun bluetoothPresenceOpensAppWithoutConnectingWhenAutoConnectIsOff() = runBlocking {
+    @Test fun autoConnectOffRejectsAutomaticBluetoothStart() = runBlocking {
         val fixture = Fixture()
         val address = "02:00:00:00:00:01"
         try {
-            val opened = mutableListOf<Intent>()
-            val context = object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
-                override fun startActivity(intent: Intent) { opened += intent }
-            }
-            val setup = BluetoothDeviceSetup(context, context.getSystemService(BluetoothManager::class.java)!!, fixture.prefs)
-            val controller = AutoLaunchController(context, fixture.prefs, setup, BluetoothPermissionPolicy(), fixture.manager)
             fixture.setBluetoothAddressPreference(address)
-            fixture.prefs.setBluetoothAutoLaunchEnabled(true)
-            controller.onBluetoothPresent("02:00:00:00:00:02")
-            assertTrue(opened.isEmpty())
-            controller.onBluetoothPresent(address)
-            assertEquals(AutoLaunchController.ACTION_OPEN_APP, opened.single().action)
-            assertFalse(opened.single().hasExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST))
+            fixture.setAutoConnect(false)
             fixture.manager.startBtConnection(address)
             assertTrue(fixture.states.isEmpty())
             assertEquals("NONE", fixture.currentTransport())

@@ -39,8 +39,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.TripComputer
-import org.secu3.android.connection.BluetoothDeviceSetup
-import org.secu3.android.connection.BluetoothPermissionPolicy
 import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.utils.prefs.AppearanceMode
 import org.secu3.android.models.InjectionTimingMode
@@ -55,8 +53,6 @@ class SettingsViewModel @Inject constructor(
     private val uiMessageQueue: UiMessageQueue,
     private val usageAnalytics: UsageAnalytics,
     private val autoLaunch: AutoLaunchController,
-    val bluetoothSetup: BluetoothDeviceSetup,
-    val bluetoothPermissions: BluetoothPermissionPolicy,
     internal val tripComputer: TripComputer,
 ) : ViewModel() {
     private val _state = MutableStateFlow<SettingsUiState?>(null)
@@ -95,20 +91,6 @@ class SettingsViewModel @Inject constructor(
                 showAutoLaunchUnavailable()
             }
         })
-    }
-
-    fun setBluetoothAutoLaunch(enabled: Boolean, requestAssociation: ((String) -> Unit)? = null) {
-        persist(write = {
-            if (!bluetoothSetup.setPresenceEnabled(enabled)) {
-                val address = bluetoothSetup.savedBondedDevice()?.address
-                if (enabled && requestAssociation != null && address != null) requestAssociation(address)
-                else showBluetoothSetupError()
-            }
-        })
-    }
-
-    fun showBluetoothSetupError() {
-        uiMessageQueue.publish(R.string.bluetooth_setup_failed, UiMessageDuration.LONG)
     }
 
     fun showAutoLaunchUnavailable() {
@@ -159,8 +141,6 @@ class SettingsViewModel @Inject constructor(
             injectionTimingMode = settings.injectionTimingMode,
             usageAnalyticsEnabled = settings.isUsageAnalyticsEnabled,
             autoLaunchEnabled = settings.isAutoLaunchEnabled,
-            bluetoothPresenceSupported = bluetoothSetup.supportsPresence,
-            bluetoothAutoLaunch = settings.isBluetoothAutoLaunchEnabled,
             autoConnect = settings.isAutoConnectEnabled,
             dashboardMode = settings.isDashboardModeEnabled,
             showTripSummary = settings.showTripSummary,

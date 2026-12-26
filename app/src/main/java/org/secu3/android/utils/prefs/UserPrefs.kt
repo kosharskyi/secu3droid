@@ -37,6 +37,7 @@ import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -63,7 +64,7 @@ class UserPrefs @Inject constructor(
     private val csvTitleKey = booleanPreferencesKey(context.getString(R.string.pref_log_csv_write_title_key))
     private val csvDelimiterKey = stringPreferencesKey(context.getString(R.string.pref_log_csv_delimeter_key))
     private val wakeLockKey = booleanPreferencesKey(context.getString(R.string.pref_wakelock_key))
-    private val bluetoothAutoLaunchKey = booleanPreferencesKey("bluetooth_auto_launch")
+    private val legacyBluetoothAutoLaunchKey = booleanPreferencesKey("bluetooth_auto_launch")
     private val legacyConnectOnPowerKey = booleanPreferencesKey("connect_on_power")
     private val autoConnectKey = booleanPreferencesKey(context.getString(R.string.pref_auto_connect_key))
     private val dashboardModeKey = booleanPreferencesKey(context.getString(R.string.pref_dashboard_mode_key))
@@ -113,7 +114,6 @@ class UserPrefs @Inject constructor(
         isCsvTitleEnabled = preferences[csvTitleKey] ?: false,
         csvDelimiter = preferences[csvDelimiterKey] ?: ";",
         isWakeLockEnabled = preferences[wakeLockKey] ?: false,
-        isBluetoothAutoLaunchEnabled = preferences[bluetoothAutoLaunchKey] ?: false,
         autoConnect = readAutoConnect(preferences),
         isDashboardModeEnabled = preferences[dashboardModeKey] ?: false,
         showTripSummary = preferences[tripSummaryKey] ?: true,
@@ -160,7 +160,6 @@ class UserPrefs @Inject constructor(
     suspend fun setCsvTitleEnabled(value: Boolean) = update { this[csvTitleKey] = value }
     suspend fun setCsvDelimiter(value: String) = update { this[csvDelimiterKey] = value }
     suspend fun setWakeLockEnabled(value: Boolean) = update { this[wakeLockKey] = value }
-    suspend fun setBluetoothAutoLaunchEnabled(value: Boolean) = update { this[bluetoothAutoLaunchKey] = value }
     suspend fun setAutoConnectEnabled(value: Boolean) = update { this[autoConnectKey] = value }
     suspend fun setDashboardModeEnabled(value: Boolean) = update { this[dashboardModeKey] = value }
     suspend fun setShowTripSummary(value: Boolean) = update { this[tripSummaryKey] = value }
@@ -174,15 +173,22 @@ class UserPrefs @Inject constructor(
     suspend fun setUsageAnalyticsEnabled(value: Boolean) = update { this[usageAnalyticsEnabledKey] = value }
     suspend fun setConnectionNotificationPermissionRequested(value: Boolean) = update { this[notificationPermissionRequestedKey] = value }
     suspend fun setAppearanceMode(value: AppearanceMode) = update { this[appearanceKey] = value.preferenceValue }
+    internal suspend fun clearLegacyBluetoothObservation(stop: (String) -> Boolean) {
+        val stored = dataStore.data.first()
+        if (stored[legacyBluetoothAutoLaunchKey] != true) return
+        val address = stored[bluetoothAddressKey]
+        if (address == null || stop(address)) update { remove(legacyBluetoothAutoLaunchKey) }
+    }
+
     suspend fun setBluetoothDevice(address: String?, name: String?) = update {
-        if (!address.equals(this[bluetoothAddressKey], ignoreCase = true)) remove(bluetoothAutoLaunchKey)
+        if (!address.equals(this[bluetoothAddressKey], ignoreCase = true)) remove(legacyBluetoothAutoLaunchKey)
         if (address == null) remove(bluetoothAddressKey) else this[bluetoothAddressKey] = address
         if (name == null) remove(bluetoothNameKey) else this[bluetoothNameKey] = name
     }
 
     suspend fun clearBluetoothDeviceAddress() = update {
         remove(bluetoothAddressKey)
-        remove(bluetoothAutoLaunchKey)
+        remove(legacyBluetoothAutoLaunchKey)
     }
     suspend fun setConnectionRetries(value: Int) = update { this[connectionRetriesKey] = value.toString() }
 
@@ -238,7 +244,6 @@ class UserPrefs @Inject constructor(
         val isCsvTitleEnabled: Boolean,
         val csvDelimiter: String,
         val isWakeLockEnabled: Boolean,
-        val isBluetoothAutoLaunchEnabled: Boolean,
         private val autoConnect: Boolean,
         val isDashboardModeEnabled: Boolean,
         val showTripSummary: Boolean,

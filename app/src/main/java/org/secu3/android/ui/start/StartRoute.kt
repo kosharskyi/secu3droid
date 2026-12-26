@@ -142,7 +142,7 @@ internal fun StartRoute(
                 btEnableLauncher.launch(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
             }
             else -> vm.startBluetoothConnection {
-                if (vm.bluetoothSetup.supportsSystemPicker) launchAssociation(null)
+                if (vm.bluetoothSetup.supportsSystemPicker) launchAssociation()
                 else vm.showPairedDevices()
             }
         }

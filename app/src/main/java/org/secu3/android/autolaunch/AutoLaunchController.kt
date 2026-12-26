@@ -57,7 +57,7 @@ class AutoLaunchController @Inject constructor(
 ) {
     private val preferenceUpdate = Mutex()
 
-    private data class PendingConnection(val token: String, val address: String, val fromPower: Boolean)
+    private data class PendingConnection(val token: String, val address: String)
     private var pending: PendingConnection? = null
     private val autoConnection = Mutex()
 
@@ -81,6 +81,11 @@ class AutoLaunchController @Inject constructor(
         } catch (failure: IOException) {
             Log.w(TAG, "Cannot restore charger monitoring", failure)
         }
+        try {
+            bluetoothSetup.stopLegacyPresenceObservation()
+        } catch (failure: IOException) {
+            Log.w(TAG, "Cannot clear legacy Bluetooth observation", failure)
+        }
     }
 
     internal suspend fun connectOnStart(onBluetoothUnavailable: () -> Unit) = autoConnection.withLock {
@@ -101,18 +106,11 @@ class AutoLaunchController @Inject constructor(
     internal suspend fun onPowerConnected() = autoConnection.withLock {
         val settings = userPrefs.settings.first()
         if (settings.isAutoLaunchEnabled && hasLaunchPermission()) {
-            launchForDevice(settings, fromPower = true)
+            launchForDevice(settings)
         }
     }
 
-    internal suspend fun onBluetoothPresent(address: String) = autoConnection.withLock {
-        val settings = userPrefs.settings.first()
-        if (settings.isBluetoothAutoLaunchEnabled && BluetoothDeviceAddress.matches(address, settings.bluetoothDeviceAddress)) {
-            launchForDevice(settings, fromPower = false)
-        }
-    }
-
-    private suspend fun launchForDevice(settings: UserPrefs.Settings, fromPower: Boolean) {
+    private suspend fun launchForDevice(settings: UserPrefs.Settings) {
         if (!settings.isAutoConnectEnabled) {
             openApp()
             return
@@ -127,7 +125,7 @@ class AutoLaunchController @Inject constructor(
             if (unlocked) openApp()
             connections.startBtConnection(address)
         } else if (unlocked) {
-            val request = PendingConnection(UUID.randomUUID().toString(), address, fromPower)
+            val request = PendingConnection(UUID.randomUUID().toString(), address)
             pending = request
             openApp(request.token)
         }
@@ -136,8 +134,7 @@ class AutoLaunchController @Inject constructor(
     internal suspend fun onAutomaticLaunchResumed(token: String) = autoConnection.withLock {
         val request = pending?.takeIf { it.token == token } ?: return@withLock
         val settings = userPrefs.settings.first()
-        val launchEnabled = if (request.fromPower) settings.isAutoLaunchEnabled && hasLaunchPermission()
-            else settings.isBluetoothAutoLaunchEnabled
+        val launchEnabled = settings.isAutoLaunchEnabled && hasLaunchPermission()
         if (settings.isAutoConnectEnabled && launchEnabled &&
             BluetoothDeviceAddress.matches(request.address, settings.bluetoothDeviceAddress) && canConnect()
         ) {

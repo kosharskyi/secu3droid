@@ -70,8 +70,6 @@ data class SettingsUiState(
     val injectionTimingMode: InjectionTimingMode = InjectionTimingMode.Default,
     val usageAnalyticsEnabled: Boolean = false,
     val autoLaunchEnabled: Boolean = false,
-    val bluetoothPresenceSupported: Boolean = false,
-    val bluetoothAutoLaunch: Boolean = false,
     val autoConnect: Boolean = false,
     val dashboardMode: Boolean = false,
     val showTripSummary: Boolean = true,
@@ -215,15 +213,6 @@ internal fun SettingsContent(
                     enabled = state.dashboardMode,
                     testTag = "settings-toggle-${R.string.pref_trip_summary_key}",
                 ) { onToggle(R.string.pref_trip_summary_key, it) }
-                if (state.bluetoothPresenceSupported || state.bluetoothAutoLaunch) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingsToggleRow(
-                        title = stringResource(R.string.bluetooth_auto_launch),
-                        summary = stringResource(R.string.bluetooth_auto_launch_summary),
-                        checked = state.bluetoothAutoLaunch,
-                        testTag = "bluetooth-auto-launch",
-                    ) { onToggle(R.string.bluetooth_auto_launch, it) }
-                }
                 if (state.autoLaunchEnabled && !autoLaunchPermissionGranted) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsActionRow(

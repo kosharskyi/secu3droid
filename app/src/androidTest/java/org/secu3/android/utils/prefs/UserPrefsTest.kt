@@ -98,10 +98,7 @@ class UserPrefsTest {
             val prefs = fixture.prefs
             val initial = prefs.settings.first()
             assertFalse(initial.isAutoConnectEnabled)
-            assertFalse(initial.isBluetoothAutoLaunchEnabled)
             prefs.setAutoConnectEnabled(true)
-            assertFalse(prefs.settings.first().isBluetoothAutoLaunchEnabled)
-            prefs.setBluetoothAutoLaunchEnabled(true)
             assertFalse(initial.showLogControls)
             assertFalse(initial.isAlwaysWriteLogEnabled)
             assertFalse(initial.isUsageAnalyticsEnabled)
@@ -119,7 +116,6 @@ class UserPrefsTest {
             prefs.setCsvDelimiter("|")
             val updated = prefs.settings.first()
             assertTrue(updated.isAutoConnectEnabled)
-            assertTrue(updated.isBluetoothAutoLaunchEnabled)
             assertTrue(updated.showLogControls)
             assertTrue(updated.isAlwaysWriteLogEnabled)
             assertTrue(updated.isUsageAnalyticsEnabled)
@@ -224,6 +220,28 @@ class UserPrefsTest {
     }
 
     @Test
+    fun retiredBluetoothObservationRetriesWithoutChangingSelectionOrEnablingAutoConnect() = runBlocking {
+        val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
+        val key = booleanPreferencesKey("bluetooth_auto_launch")
+        val address = "00:11:22:33:44:55"
+        try {
+            val prefs = fixture.prefs
+            prefs.setBluetoothDevice(address, "ECU")
+            prefs.clearLegacyBluetoothObservation { error("Fresh install") }
+            val before = prefs.settings.first()
+            fixture.dataStore.edit { it[key] = true }
+            prefs.clearLegacyBluetoothObservation { assertEquals(address, it); false }
+            assertEquals(true, fixture.dataStore.data.first()[key])
+            prefs.clearLegacyBluetoothObservation { assertEquals(address, it); true }
+            assertNull(fixture.dataStore.data.first()[key])
+            assertEquals(before, prefs.settings.first())
+            prefs.clearLegacyBluetoothObservation { error("Already stopped") }
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
     fun bluetoothIdentityAndRetryValidationUseAtomicExplicitWrites() = runBlocking {
         val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
         try {
@@ -232,14 +250,14 @@ class UserPrefsTest {
             val selected = prefs.settings.first()
             assertEquals("00:11:22:33:44:55", selected.bluetoothDeviceAddress)
             assertEquals("ECU", selected.bluetoothDeviceName)
-            prefs.setBluetoothAutoLaunchEnabled(true)
+            val legacyKey = booleanPreferencesKey("bluetooth_auto_launch")
+            fixture.dataStore.edit { it[legacyKey] = true }
             prefs.setBluetoothDevice("00:11:22:33:44:55", "Renamed")
-            assertTrue(prefs.settings.first().isBluetoothAutoLaunchEnabled)
+            assertEquals(true, fixture.dataStore.data.first()[legacyKey])
             prefs.setBluetoothDevice("00:11:22:33:44:66", "Replacement")
-            assertFalse(prefs.settings.first().isBluetoothAutoLaunchEnabled)
-            prefs.setBluetoothAutoLaunchEnabled(true)
+            assertNull(fixture.dataStore.data.first()[legacyKey])
             prefs.clearBluetoothDeviceAddress()
-            assertFalse(prefs.settings.first().isBluetoothAutoLaunchEnabled)
+            assertNull(prefs.settings.first().bluetoothDeviceAddress)
             prefs.setBluetoothDevice(null, null)
             val cleared = prefs.settings.first()
             assertNull(cleared.bluetoothDeviceAddress)

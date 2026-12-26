@@ -38,9 +38,7 @@ import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.Build
 import android.companion.AssociationInfo
-import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
-import java.io.IOException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -49,7 +47,6 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import org.secu3.android.utils.prefs.UserPrefs
 
@@ -61,10 +58,6 @@ class BluetoothDeviceSetup @Inject constructor(
 ) {
     val supportsSystemPicker: Boolean
         get() = context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)
-
-    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
-    val supportsPresence: Boolean
-        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && supportsSystemPicker
 
     val isEnabled: Boolean
         get() = try {
@@ -80,18 +73,16 @@ class BluetoothDeviceSetup @Inject constructor(
         data class Selected(val device: BluetoothDevice) : AssociationResult
     }
 
-    suspend fun requestAssociation(activity: Activity, address: String?): AssociationResult =
+    suspend fun requestAssociation(activity: Activity): AssociationResult =
         suspendCancellableCoroutine { continuation ->
             if (!supportsSystemPicker) {
                 continuation.resumeWithException(IllegalStateException("Companion device setup is unavailable"))
                 return@suspendCancellableCoroutine
             }
 
-            val filterBuilder = BluetoothDeviceFilter.Builder()
-            if (address != null) filterBuilder.setAddress(requireNotNull(BluetoothDeviceAddress.normalize(address)))
             val request = AssociationRequest.Builder()
-                .addDeviceFilter(filterBuilder.build())
-                .setSingleDevice(address != null)
+                .addDeviceFilter(BluetoothDeviceFilter.Builder().build())
+                .setSingleDevice(false)
                 .build()
             val manager = activity.getSystemService(Context.COMPANION_DEVICE_SERVICE) as? CompanionDeviceManager
             if (manager == null) {
@@ -200,41 +191,26 @@ class BluetoothDeviceSetup @Inject constructor(
         BluetoothDevice.BOND_NONE
     }
 
-    suspend fun setPresenceEnabled(enabled: Boolean): Boolean = selectionLock.withLock {
-        val settings = userPrefs.settings.first()
-        val address = BluetoothDeviceAddress.normalize(settings.bluetoothDeviceAddress)
-        val manager = context.getSystemService(CompanionDeviceManager::class.java)
-        if (!enabled) userPrefs.setBluetoothAutoLaunchEnabled(false)
-        if (!supportsPresence || address == null || manager == null) return@withLock !enabled
-        try {
-            val association = findAssociation(manager, address) ?: return@withLock !enabled
-            if (enabled && bondState(bluetoothAdapter()?.getRemoteDevice(address) ?: return@withLock false) != BluetoothDevice.BOND_BONDED) {
-                return@withLock false
-            }
-            observe(manager, association, enabled)
-            if (enabled) {
-                try {
-                    userPrefs.setBluetoothAutoLaunchEnabled(true)
-                } catch (failure: IOException) {
-                    if (!settings.isBluetoothAutoLaunchEnabled) runCatching { observe(manager, association, false) }
-                    throw failure
-                }
-            }
-            true
-        } catch (_: RuntimeException) {
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            !enabled
-        }
-    }
-
     @Suppress("DEPRECATION")
-    @RequiresApi(31)
-    private fun observe(manager: CompanionDeviceManager, association: AssociationAddress, enabled: Boolean) {
-        if (Build.VERSION.SDK_INT >= 36) {
-            val request = ObservingDevicePresenceRequest.Builder().setAssociationId(requireNotNull(association.id)).build()
-            if (enabled) manager.startObservingDevicePresence(request) else manager.stopObservingDevicePresence(request)
-        } else {
-            if (enabled) manager.startObservingDevicePresence(association.address) else manager.stopObservingDevicePresence(association.address)
+    internal suspend fun stopLegacyPresenceObservation() = selectionLock.withLock {
+        userPrefs.clearLegacyBluetoothObservation { address ->
+            if (Build.VERSION.SDK_INT < 31 || !supportsSystemPicker) return@clearLegacyBluetoothObservation true
+            val manager = context.getSystemService(CompanionDeviceManager::class.java)
+                ?: return@clearLegacyBluetoothObservation false
+            try {
+                val association = findAssociation(manager, address) ?: return@clearLegacyBluetoothObservation true
+                if (Build.VERSION.SDK_INT >= 36) {
+                    val request = ObservingDevicePresenceRequest.Builder()
+                        .setAssociationId(requireNotNull(association.id)).build()
+                    manager.stopObservingDevicePresence(request)
+                } else {
+                    manager.stopObservingDevicePresence(association.address)
+                }
+                true
+            } catch (_: RuntimeException) {
+                // Keep the old flag for another attempt on resume. Never remove the bond or association.
+                false
+            }
         }
     }
 

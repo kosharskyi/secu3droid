@@ -52,7 +52,7 @@ internal fun rememberBluetoothAssociationLauncher(
     onError: () -> Unit,
     onTimeout: () -> Unit = onError,
     onSelection: (BluetoothDevice?) -> Unit,
-): (String?) -> Unit {
+): () -> Unit {
     val selection by rememberUpdatedState(onSelection)
     val error by rememberUpdatedState(onError)
     val timeout by rememberUpdatedState(onTimeout)
@@ -71,7 +71,6 @@ internal fun rememberBluetoothAssociationLauncher(
         }
         selection(device)
     }
-    var filterAddress by rememberSaveable { mutableStateOf<String?>(null) }
     var waitingForLocation by rememberSaveable { mutableStateOf(false) }
     fun locationEnabled() = activity.getSystemService(LocationManager::class.java)?.let {
         LocationManagerCompat.isLocationEnabled(it)
@@ -83,7 +82,7 @@ internal fun rememberBluetoothAssociationLauncher(
     LaunchedEffect(preparing) {
         if (preparing) {
             try {
-                when (val result = setup.requestAssociation(activity, filterAddress)) {
+                when (val result = setup.requestAssociation(activity)) {
                     is BluetoothDeviceSetup.AssociationResult.Choose -> {
                         launcher.launch(IntentSenderRequest.Builder(result.sender).build())
                         launched = true
@@ -98,9 +97,8 @@ internal fun rememberBluetoothAssociationLauncher(
             preparing = false
         }
     }
-    return { address ->
+    return {
         if (!launched && !preparing && !waitingForLocation) {
-            filterAddress = address
             if (locationEnabled()) preparing = true
             else {
                 waitingForLocation = true

@@ -34,9 +34,8 @@ Pop the About destination to return to the existing Settings entry. It owns the 
 
 Read the current permission after returning from Android settings. First-time opt-in is only stored after a grant. Revoking the permission suspends a stored opt-in and leaves it visible so the user can turn it off or restore permission.
 
-## Existing Bluetooth selections may need an association
-
-A working Classic bond can predate companion setup. Enabling ECU detection offers a system association filtered to the saved device before observation starts. Direct auto-connect needs only a previously bonded, saved adapter. Dashboard mode displays the effective automatic choice and disables editing it until the mode is turned off.
+## Dashboard mode overrides the displayed auto-connect choice
+ Direct auto-connect needs only a previously bonded, saved adapter. Dashboard mode displays the effective automatic choice and disables editing it until the mode is turned off.
 
 ## Trip calibration does not require a sensor subscription
 

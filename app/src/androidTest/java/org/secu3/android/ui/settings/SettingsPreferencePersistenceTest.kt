@@ -56,9 +56,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.TripComputer
-import android.bluetooth.BluetoothManager
-import org.secu3.android.connection.BluetoothDeviceSetup
-import org.secu3.android.connection.BluetoothPermissionPolicy
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.ABOUT_ROUTE
 import org.secu3.android.ui.MainActivity
@@ -124,7 +121,6 @@ class SettingsPreferencePersistenceTest {
             compose.activityRule.scenario.recreate()
             autoConnect.performScrollTo().assertIsOn()
             assertEquals(false, runBlocking { prefs.settings.first().isAutoLaunchEnabled })
-            assertEquals(original.isBluetoothAutoLaunchEnabled, runBlocking { prefs.settings.first().isBluetoothAutoLaunchEnabled })
         } finally {
             runBlocking {
                 prefs.setShowTripSummary(original.showTripSummary)
@@ -380,8 +376,7 @@ class SettingsPreferencePersistenceTest {
             withContext(Dispatchers.Main) {
                 val prefs = UserPrefs(base, failingStore)
                 val analytics = org.secu3.android.utils.analytics.UsageAnalytics(base, prefs)
-                val setup = BluetoothDeviceSetup(base, base.getSystemService(BluetoothManager::class.java), prefs)
-                viewModel = SettingsViewModel(prefs, messages, analytics, compose.activity.autoLaunch, setup, BluetoothPermissionPolicy(), TripComputer(failingStore))
+                viewModel = SettingsViewModel(prefs, messages, analytics, compose.activity.autoLaunch, TripComputer(failingStore))
                 store.put("fuel-flow-failure", viewModel)
                 viewModel.showDialog(SettingsDialog.FuelFlowPulsesPerLitre)
             }

@@ -575,8 +575,6 @@
     <string name="auto_connect_bluetooth_unavailable">Увімкніть Bluetooth і натисніть «Підключитися» на стартовому екрані.</string>
     <string name="pref_dashboard_mode_title">Режим приладової панелі</string>
     <string name="pref_dashboard_mode_summary">Відкривати панель під час запуску, автоматично підключатися й залишати панель на екрані без зв’язку.</string>
-    <string name="bluetooth_auto_launch">Відкривати Secu3Droid при виявленні ЕБУ</string>
-    <string name="bluetooth_auto_launch_summary">Потрібен попередньо вибраний адаптер, який сам встановлює Bluetooth-з’єднання або передає BLE-оголошення.</string>
     <string name="bluetooth_setup_failed">Не вдалося налаштувати Bluetooth. Увімкніть Bluetooth і геолокацію та виберіть ЕБУ на стартовому екрані.</string>
     <string name="firmware_usb_unavailable">Стан USB недоступний</string>
     <string name="firmware_usb_absent">USB-адаптер не виявлено</string>

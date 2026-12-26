@@ -550,8 +550,6 @@
     <string name="auto_connect_bluetooth_unavailable">Włącz Bluetooth i dotknij Połącz na ekranie startowym.</string>
     <string name="pref_dashboard_mode_title">Tryb pulpitu</string>
     <string name="pref_dashboard_mode_summary">Otwieraj pulpit przy starcie, włącz automatyczne łączenie i pokazuj pulpit także bez połączenia.</string>
-    <string name="bluetooth_auto_launch">Otwórz Secu3Droid po wykryciu ECU</string>
-    <string name="bluetooth_auto_launch_summary">Wymaga wybranego wcześniej adaptera, który łączy się automatycznie lub rozgłasza swoją obecność przez Bluetooth LE.</string>
     <string name="bluetooth_setup_failed">Nie udało się skonfigurować Bluetooth. Włącz Bluetooth i lokalizację, a następnie wybierz ECU na ekranie startowym.</string>
     <string name="firmware_usb_unavailable">Stan USB niedostępny</string>
     <string name="firmware_usb_absent">Nie wykryto adaptera USB</string>
