@@ -558,8 +558,9 @@
     <string name="firmware_usb_detected">Wykryto adapter USB</string>
     <string name="firmware_file_details">%1$s · %2$d bajtów</string>
     <string name="firmware_file_actions">Operacje na pliku</string>
-    <string name="firmware_crc_stored">CRC16 w pliku: 0x%1$04X</string>
+    <string name="firmware_crc_stored">Zapisane CRC16: 0x%1$04X</string>
     <string name="firmware_crc_calculated">Obliczone CRC16: 0x%1$04X</string>
+    <string name="firmware_crc_recalculation_hint">Suma kontrolna zostanie przeliczona podczas zapisywania oprogramowania do pliku lub do ECU.</string>
     <string name="firmware_preserve_mode">Z zachowaniem kalibracji ECU</string>
     <string name="firmware_full_mode">Pełny zapis z kalibracjami</string>
     <string name="firmware_select_file">Wybierz plik</string>

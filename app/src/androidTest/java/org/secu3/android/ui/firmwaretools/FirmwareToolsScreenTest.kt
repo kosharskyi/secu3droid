@@ -71,7 +71,11 @@ class FirmwareToolsScreenTest {
         compose.onNodeWithText(context.getString(R.string.firmware_open_another)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.sec_information)).performScrollTo().performClick()
         compose.onNodeWithTag("firmware-sheet", useUnmergedTree = true).assertIsDisplayed()
-        compose.runOnIdle { window = DpSize(800.dp, 360.dp) }
+        val crcHint = compose.onNodeWithText(context.getString(R.string.firmware_crc_recalculation_hint), useUnmergedTree = true)
+        for (size in listOf(DpSize(360.dp, 800.dp), DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp), DpSize(800.dp, 360.dp))) {
+            compose.runOnIdle { window = size }
+            crcHint.performScrollTo().assertIsDisplayed()
+        }
         for (text in listOf(
             file.name, file.tag, context.getString(R.string.firmware_version, "5.0"),
             context.getString(R.string.firmware_image_size, 128),
@@ -81,6 +85,9 @@ class FirmwareToolsScreenTest {
             compose.onNode(hasText(text) and hasAnyAncestor(isDialog()), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         }
         compose.onAllNodesWithText("CRC", substring = true, ignoreCase = true, useUnmergedTree = true).assertCountEquals(2)
+        compose.runOnIdle { state = state.copy(file = file.copy(storedCrc = file.calculatedCrc)) }
+        crcHint.assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.firmware_crc_stored, file.calculatedCrc), useUnmergedTree = true).assertExists()
         compose.onNodeWithText(context.getString(R.string.firmware_file_details, "HEX", 131072)).assertDoesNotExist()
         compose.onNodeWithTag("firmware-capability-OBD_SUPPORT-enabled", useUnmergedTree = true).assertHasClickAction()
         compose.onNodeWithTag("firmware-capability-ATMEGA1284-enabled", useUnmergedTree = true).assertHasClickAction()

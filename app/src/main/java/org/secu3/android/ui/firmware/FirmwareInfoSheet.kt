@@ -104,6 +104,14 @@ internal fun FirmwareFileInfoSheet(file: FirmwareFileDetails, onDismiss: () -> U
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.firmware_crc_stored, file.storedCrc), fontFamily = FontFamily.Monospace)
         Text(stringResource(R.string.firmware_crc_calculated, file.calculatedCrc), fontFamily = FontFamily.Monospace)
+        if (!file.crcVerified) {
+            Text(
+                stringResource(R.string.firmware_crc_recalculation_hint),
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.firmware_version, file.version), style = MaterialTheme.typography.titleMedium)
         key(file) { FirmwareCapabilities(FirmwareInfoPacket(tag = file.tag, options = file.options)) }

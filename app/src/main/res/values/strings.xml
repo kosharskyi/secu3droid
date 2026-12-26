@@ -765,8 +765,9 @@
     <string name="firmware_usb_detected">USB adapter detected</string>
     <string name="firmware_file_details">%1$s · %2$d bytes</string>
     <string name="firmware_file_actions">File actions</string>
-    <string name="firmware_crc_stored">CRC16 in file: 0x%1$04X</string>
+    <string name="firmware_crc_stored">Stored CRC16: 0x%1$04X</string>
     <string name="firmware_crc_calculated">Calculated CRC16: 0x%1$04X</string>
+    <string name="firmware_crc_recalculation_hint">The checksum will be recalculated when you save the firmware or write it to the ECU.</string>
     <string name="firmware_preserve_mode">Keeping ECU calibrations</string>
     <string name="firmware_full_mode">Full write including calibrations</string>
     <string name="firmware_select_file">Select file</string>
