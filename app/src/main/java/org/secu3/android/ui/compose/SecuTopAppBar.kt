@@ -109,7 +109,7 @@ fun ConnectionStatusIndicator(
                 painter = painterResource(R.drawable.ic_car),
                 contentDescription = null,
                 tint = indicatorColor,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(28.dp),
             )
         }
     }
@@ -133,7 +133,7 @@ fun SecuTopAppBar(
             if (onNavigateUp != null) {
                 IconButton(onClick = onNavigateUp, modifier = navigationIconModifier) {
                     Icon(
-                        painterResource(R.drawable.ic_arrow_back),
+                        painterResource(R.drawable.ic_toolbar_arrow_back),
                         contentDescription = stringResource(R.string.back),
                     )
                 }

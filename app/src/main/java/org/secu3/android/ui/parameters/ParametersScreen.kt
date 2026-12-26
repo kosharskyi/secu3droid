@@ -391,7 +391,7 @@ private fun ParametersToolbar(
                         BadgedBox(badge = {
                             if (state.needsConfirmation) Badge(Modifier.testTag("parameter-eeprom-badge"))
                         }) {
-                            Icon(painterResource(R.drawable.ic_save), contentDescription = label)
+                            Icon(painterResource(R.drawable.ic_toolbar_save), contentDescription = label)
                         }
                     }
                 }

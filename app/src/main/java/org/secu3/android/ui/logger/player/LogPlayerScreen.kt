@@ -287,7 +287,7 @@ private fun PlaybackControls(
         val total = remaining >= totalWidth
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onNavigateUp) {
-                Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                Icon(painterResource(R.drawable.ic_toolbar_arrow_back), stringResource(R.string.back))
             }
             transport(steps)
             Column(Modifier.weight(1f)) { seekBar() }

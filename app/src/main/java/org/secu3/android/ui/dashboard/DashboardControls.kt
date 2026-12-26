@@ -151,7 +151,7 @@ internal fun BoxScope.DashboardEditorToolbar(
                 Modifier.padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                EditorAction(R.drawable.ic_arrow_back, R.string.dashboard_editor_exit, "exit", ready, onExit)
+                EditorAction(R.drawable.ic_toolbar_arrow_back, R.string.dashboard_editor_exit, "exit", ready, onExit)
                 Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     Text(
                         state.designName ?: stringResource(R.string.dashboard_default_design),
@@ -173,7 +173,7 @@ internal fun BoxScope.DashboardEditorToolbar(
                     EditorAction(R.drawable.ic_undo, R.string.dashboard_editor_undo, "undo", ready && state.canUndo, onUndo)
                     EditorAction(R.drawable.ic_redo, R.string.dashboard_editor_redo, "redo", ready && state.canRedo, onRedo)
                 }
-                if (!narrow) EditorAction(R.drawable.ic_add, R.string.dashboard_editor_add, "add", ready, onAdd)
+                if (!narrow) EditorAction(R.drawable.ic_toolbar_add, R.string.dashboard_editor_add, "add", ready, onAdd)
                 if (!compact) EditorAction(R.drawable.ic_layers, R.string.dashboard_editor_layers, "layers", ready, onLayers)
                 if (!narrow) EditorAction(R.drawable.ic_visibility, R.string.dashboard_editor_preview, "preview", ready, onPreview)
                 Box {
@@ -202,8 +202,8 @@ internal fun BoxScope.DashboardEditorToolbar(
                         moreMenu { showMore = false }
                     }
                 }
-                EditorAction(R.drawable.ic_save, R.string.save, "save", ready, onSave, primary = true)
-                EditorAction(R.drawable.ic_expand_less, R.string.dashboard_editor_collapse, "collapse", ready, onCollapse)
+                EditorAction(R.drawable.ic_toolbar_save, R.string.save, "save", ready, onSave, primary = true)
+                EditorAction(R.drawable.ic_toolbar_expand_less, R.string.dashboard_editor_collapse, "collapse", ready, onCollapse)
             }
         }
     }

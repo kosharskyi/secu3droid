@@ -1,6 +1,10 @@
 ## Toolbar connection state uses one fixed, accessible car slot
 
-Toolbars keep the ECU state in a 48 dp slot with a 40 dp car glyph; the full localized state is exposed as its content description and on long press, so translations and font scale cannot widen or truncate the toolbar. Keep status colors and labels shared across toolbar surfaces. Home may replace the label with its firmware action description, while retaining the same state color and slot.
+Toolbars keep the ECU state in a 48 dp slot with a 28 dp car glyph; the full localized state is exposed as its content description and on long press, so translations and font scale cannot widen or truncate the toolbar. Keep status colors and labels shared across toolbar surfaces. Home may replace the label with its firmware action description, while retaining the same state color and slot.
+
+## Match visible toolbar strokes within the existing button bounds
+
+Keep toolbar actions near 19–20 dp on their longest visible axis inside a 24 dp vector. Use toolbar-specific paths where the same symbol has tighter proportions elsewhere. Scaling the whole drawable also scales the stroke. The car uses a 1.55-unit stroke in its 24-unit viewport so it renders near 1.8 dp at 28 dp.
 
 ## Toolbar status precedes trailing actions by default
 

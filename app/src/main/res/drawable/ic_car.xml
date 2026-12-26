@@ -6,7 +6,7 @@
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FF19232D"
-        android:strokeWidth="1.8"
+        android:strokeWidth="1.55"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M5 17v2m14-2v2M5 10l1.8-4.3A1.2 1.2 0 0 1 8 5h8a1.2 1.2 0 0 1 1.2.7L19 10M5 10h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2Zm2 3.5h1m8 0h1" />

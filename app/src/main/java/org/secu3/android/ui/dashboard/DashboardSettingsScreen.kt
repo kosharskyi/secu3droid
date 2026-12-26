@@ -169,7 +169,7 @@ internal fun DashboardSettingsScreen(
                             val label = stringResource(R.string.dashboard_add_design)
                             if (windowWidth < 760.dp) {
                                 IconButton(onClick = add, enabled = !state.saving, modifier = Modifier.testTag("dashboard-add-design")) {
-                                    Icon(painterResource(R.drawable.ic_add), label)
+                                    Icon(painterResource(R.drawable.ic_toolbar_add), label)
                                 }
                             } else {
                                 FilledTonalButton(onClick = add, enabled = !state.saving, modifier = Modifier.testTag("dashboard-add-design")) {

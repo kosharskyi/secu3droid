@@ -124,7 +124,6 @@ fun StartScreenContent(
                                 Icon(
                                     painterResource(R.drawable.ic_settings),
                                     contentDescription = stringResource(R.string.title_activity_settings),
-                                    modifier = Modifier.size(32.dp),
                                 )
                             }
                         }
