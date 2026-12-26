@@ -44,3 +44,7 @@ Main Settings observes the saved factor independently of the ECU. Only the trip 
 ## Overlay permission is shared but opt-in is per trigger
 
 Keep the selected launch row across recreation while Android settings is open. Returning from the shared permission repair row must leave both choices untouched. Activity resume restores charger monitoring from the saved choice.
+
+## Disabled wake switches retain their checked state
+
+Show the stored choices even while a prerequisite is off. The effective values are for charger events only. The background work preference is independent.

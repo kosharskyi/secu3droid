@@ -70,6 +70,35 @@ class UserPrefsTest {
     }
 
     @Test
+    fun screenWakeRequiresPowerAndDashboardAccessAlsoRequiresDashboardMode() = runBlocking {
+        val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
+        try {
+            val prefs = fixture.prefs
+            prefs.setBootLaunchEnabled(true)
+            val initial = prefs.settings.first()
+            assertFalse(initial.wakeScreenOnPower)
+            assertFalse(initial.dashboardOverLockscreen)
+            for (bits in 0..15) {
+                prefs.setPowerLaunchEnabled(bits and 1 != 0)
+                prefs.setWakeScreenOnPower(bits and 2 != 0)
+                prefs.setDashboardModeEnabled(bits and 4 != 0)
+                prefs.setDashboardOverLockscreen(bits and 8 != 0)
+                val settings = prefs.settings.first()
+                assertEquals(bits and 3 == 3, settings.shouldWakeScreen)
+                assertEquals(bits == 15, settings.canShowLockedDashboard)
+                assertTrue(settings.isBootLaunchEnabled)
+                assertFalse(settings.isWakeLockEnabled)
+            }
+            prefs.setPowerLaunchEnabled(false)
+            assertFalse(prefs.settings.first().canShowLockedDashboard)
+            prefs.setPowerLaunchEnabled(true)
+            assertTrue(prefs.settings.first().canShowLockedDashboard)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
     fun launchChoicesInheritTheCombinedSettingUntilEditedIndependently() = runBlocking {
         val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
         try {

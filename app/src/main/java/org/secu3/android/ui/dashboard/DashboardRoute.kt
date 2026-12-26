@@ -75,6 +75,7 @@ internal fun DashboardRoute(
     onBannerBlocked: (Boolean) -> Unit,
     activity: MainActivity,
     darkTheme: Boolean?,
+    restricted: Boolean = false,
     onOpenSettings: () -> Unit,
 ) {
     val viewModel: DashboardViewModel = viewModel(
@@ -100,17 +101,18 @@ internal fun DashboardRoute(
             }
         }
     }
-    val result = summary.takeIf { showTripSummary && isCurrent }
+    val result = summary.takeIf { showTripSummary && isCurrent && !restricted }
     SideEffect { onBannerBlocked(result != null) }
     DashboardTheme(darkTheme = darkTheme) {
-        TripMessages(viewModel)
+        if (!restricted) TripMessages(viewModel)
         Surface(color = MaterialTheme.colorScheme.background) {
             if (result != null) {
                 DashboardTripSummary(result, viewModel::dismissSummary)
                 return@Surface
             }
             Box(
-                Modifier.fillMaxSize().tripResetKey(telemetry.trip.resetKey, viewModel::resetTrip),
+                if (restricted) Modifier.fillMaxSize()
+                else Modifier.fillMaxSize().tripResetKey(telemetry.trip.resetKey, viewModel::resetTrip),
                 contentAlignment = Alignment.Center,
             ) {
                 when {

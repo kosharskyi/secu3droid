@@ -53,3 +53,7 @@ A canceled request can return while a later request is waiting at the same step.
 ## USB detection and permission requests have different lifetimes
 
 Always reconcile and display adapters even with auto-connect off. Revisit the current attachment when the first enabled settings snapshot arrives after resume. Keep the automatic or manual origin with the permission token until admission, since a late grant must respect an opt-out without blocking explicit Connect.
+
+## A deferred USB permission prompt does not count as a denial
+
+While showing telemetry over Keyguard, already granted adapters remain eligible. Do not allocate a request token or mark a new adapter as prompted until unlock. Resynchronize on unlock even if the entry stays resumed.

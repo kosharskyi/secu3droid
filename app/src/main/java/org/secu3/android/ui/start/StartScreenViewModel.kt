@@ -145,7 +145,11 @@ internal open class StartScreenViewModel @Inject constructor(
         return requestUsbConnectionForAttached(attached, automatic = false)
     }
 
-    private fun requestUsbConnectionForAttached(attached: UsbDevice, automatic: Boolean): UsbPermissionRequest? {
+    private fun requestUsbConnectionForAttached(
+        attached: UsbDevice,
+        automatic: Boolean,
+        allowPrompt: Boolean = true,
+    ): UsbPermissionRequest? {
         if (!isStartRouteActive || !connectionManager.supportsUsbDevice(attached) || !connectionManager.canStartUsbConnection()) return null
         if (pendingUsbPermission != null) return null
         if (promptedUsbAttachment?.let { !sameUsbAttachment(it, attached) } == true) promptedUsbAttachment = null
@@ -153,14 +157,14 @@ internal open class StartScreenViewModel @Inject constructor(
             connectionManager.startUsbConnection(attached, automatic)
             return null
         }
-        if (promptedUsbAttachment?.let { sameUsbAttachment(it, attached) } == true) return null
+        if (!allowPrompt || promptedUsbAttachment?.let { sameUsbAttachment(it, attached) } == true) return null
         return UsbPermissionRequest(attached, UUID.randomUUID().toString(), automatic).also {
             promptedUsbAttachment = attached
             pendingUsbPermission = it
         }
     }
 
-    fun synchronizeUsbAttachments(): UsbPermissionRequest? {
+    fun synchronizeUsbAttachments(allowPrompt: Boolean = true): UsbPermissionRequest? {
         if (!isStartRouteActive) return null
         val devices = attachedUsbDevicesSnapshot().getOrNull() ?: return null
         reconcileUsbAttachments(devices)
@@ -173,7 +177,7 @@ internal open class StartScreenViewModel @Inject constructor(
         val selected = connectable ?: candidates.first()
         newUsbDeviceAttached(selected)
         if (!connectionManager.canAutoConnect) return null
-        return connectable?.let { requestUsbConnectionForAttached(it, automatic = true) }
+        return connectable?.let { requestUsbConnectionForAttached(it, automatic = true, allowPrompt = allowPrompt) }
     }
 
     fun completeUsbPermissionRequest(device: UsbDevice, token: String, permissionGranted: Boolean) {

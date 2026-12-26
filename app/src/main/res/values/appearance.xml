@@ -24,4 +24,8 @@
     <string name="pref_usage_analytics_summary">Sends app usage statistics, including screens viewed, to the developer. This helps the developer improve the app and make it easier to use. Sensor data and ECU settings are not sent. You can turn this off at any time.</string>
     <string name="pref_fuel_flow_pulses_per_litre_title">Pulses per litre of fuel</string>
     <string name="pref_fuel_flow_pulses_per_litre_summary">Fuel consumption calculation: %1$s pulses/L (1,000–32,000)</string>
+    <string name="pref_wake_screen_on_power_title">Wake screen</string>
+    <string name="pref_wake_screen_on_power_summary">Turn on the screen when power is connected and dismiss the lock screen if authentication is not required.</string>
+    <string name="pref_dashboard_over_lockscreen_title">Show dashboard on lock screen</string>
+    <string name="pref_dashboard_over_lockscreen_summary">In dashboard mode, anyone can see ECU readings without unlocking the device. Requires Wake screen.</string>
 </resources>

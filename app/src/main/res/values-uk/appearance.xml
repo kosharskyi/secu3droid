@@ -23,4 +23,8 @@
     <string name="pref_usage_analytics_summary">Застосунок надсилає розробнику статистику використання, зокрема відомості про переглянуті екрани. Це допомагає зробити застосунок зручнішим. Дані датчиків і налаштування ЕБУ не передаються. Надсилання статистики можна вимкнути будь-коли.</string>
     <string name="pref_fuel_flow_pulses_per_litre_title">Імпульсів на літр пального</string>
     <string name="pref_fuel_flow_pulses_per_litre_summary">Розрахунок витрати пального: %1$s імп./л (1 000–32 000)</string>
+    <string name="pref_wake_screen_on_power_title">Увімкнути екран</string>
+    <string name="pref_wake_screen_on_power_summary">Вмикати екран при підключенні живлення та знімати блокування, якщо автентифікація не потрібна.</string>
+    <string name="pref_dashboard_over_lockscreen_title">Показувати панель на екрані блокування</string>
+    <string name="pref_dashboard_over_lockscreen_summary">У режимі панелі показники ЕБУ будуть доступні всім без розблокування пристрою. Потрібна опція «Увімкнути екран».</string>
 </resources>

@@ -71,6 +71,8 @@ data class SettingsUiState(
     val usageAnalyticsEnabled: Boolean = false,
     val bootLaunchEnabled: Boolean = false,
     val powerLaunchEnabled: Boolean = false,
+    val wakeScreenOnPower: Boolean = false,
+    val dashboardOverLockscreen: Boolean = false,
     val autoConnect: Boolean = false,
     val dashboardMode: Boolean = false,
     val showTripSummary: Boolean = true,
@@ -197,6 +199,22 @@ internal fun SettingsContent(
                     checked = state.powerLaunchEnabled,
                     testTag = "settings-toggle-${R.string.pref_power_launch_key}",
                 ) { onToggle(R.string.pref_power_launch_key, it) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsToggleRow(
+                    title = stringResource(R.string.pref_wake_screen_on_power_title),
+                    summary = stringResource(R.string.pref_wake_screen_on_power_summary),
+                    checked = state.wakeScreenOnPower,
+                    enabled = state.powerLaunchEnabled,
+                    testTag = "settings-toggle-${R.string.pref_wake_screen_on_power_key}",
+                ) { onToggle(R.string.pref_wake_screen_on_power_key, it) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsToggleRow(
+                    title = stringResource(R.string.pref_dashboard_over_lockscreen_title),
+                    summary = stringResource(R.string.pref_dashboard_over_lockscreen_summary),
+                    checked = state.dashboardOverLockscreen,
+                    enabled = state.powerLaunchEnabled && state.wakeScreenOnPower && state.dashboardMode,
+                    testTag = "settings-toggle-${R.string.pref_dashboard_over_lockscreen_key}",
+                ) { onToggle(R.string.pref_dashboard_over_lockscreen_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsToggleRow(
                     title = stringResource(R.string.pref_auto_connect_title),

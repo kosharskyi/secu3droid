@@ -24,4 +24,8 @@
     <string name="pref_usage_analytics_summary">Sendet Nutzungsstatistiken einschließlich der aufgerufenen Ansichten an den Entwickler. So kann er die App verbessern und die Bedienung vereinfachen. Sensordaten und ECU-Einstellungen werden nicht gesendet. Du kannst dies jederzeit deaktivieren.</string>
     <string name="pref_fuel_flow_pulses_per_litre_title">Impulse pro Liter Kraftstoff</string>
     <string name="pref_fuel_flow_pulses_per_litre_summary">Verbrauchsberechnung: %1$s Impulse/l (1.000–32.000)</string>
+    <string name="pref_wake_screen_on_power_title">Bildschirm einschalten</string>
+    <string name="pref_wake_screen_on_power_summary">Bei Stromanschluss den Bildschirm einschalten und die Sperre aufheben, wenn keine Authentifizierung erforderlich ist.</string>
+    <string name="pref_dashboard_over_lockscreen_title">Instrumententafel auf dem Sperrbildschirm anzeigen</string>
+    <string name="pref_dashboard_over_lockscreen_summary">Im Instrumententafelmodus sind die ECU-Werte ohne Entsperren für alle sichtbar. „Bildschirm einschalten“ muss aktiviert sein.</string>
 </resources>

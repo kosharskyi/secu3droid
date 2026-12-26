@@ -24,4 +24,8 @@
     <string name="pref_usage_analytics_summary">Envía al desarrollador estadísticas de uso de la aplicación, incluidas las pantallas visitadas. Esto le ayuda a mejorar la aplicación y facilitar su uso. No se envían datos de sensores ni ajustes de la ECU. Puedes desactivar esta opción en cualquier momento.</string>
     <string name="pref_fuel_flow_pulses_per_litre_title">Impulsos por litro de combustible</string>
     <string name="pref_fuel_flow_pulses_per_litre_summary">Cálculo del consumo: %1$s impulsos/l (1000–32 000)</string>
+    <string name="pref_wake_screen_on_power_title">Encender la pantalla</string>
+    <string name="pref_wake_screen_on_power_summary">Encender la pantalla al conectar la alimentación y desbloquearla si no se requiere autenticación.</string>
+    <string name="pref_dashboard_over_lockscreen_title">Mostrar el panel en la pantalla de bloqueo</string>
+    <string name="pref_dashboard_over_lockscreen_summary">En el modo de panel, cualquiera podrá ver las lecturas de la ECU sin desbloquear el dispositivo. Requiere «Encender la pantalla».</string>
 </resources>

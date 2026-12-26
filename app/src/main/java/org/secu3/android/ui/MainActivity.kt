@@ -31,6 +31,8 @@ import android.content.Context
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.os.BatteryManager
+import android.os.PowerManager
+import android.view.View
 import android.os.Bundle
 import android.view.WindowManager
 import android.graphics.drawable.ColorDrawable
@@ -92,6 +94,9 @@ class MainActivity : ComponentActivity() {
     private var startRouteActivityHandler: (() -> Unit)? = null
     private var startRouteForegroundHandler: ((Boolean) -> Unit)? = null
     private var activeComposeRoute: String? = null
+    internal val lockedDashboard get() = viewModel.lockedDashboard
+    private var dismissalPending = false
+    private var wakingScreen = false
     private var dashboardMode = false
     private lateinit var usbReceiver: BroadcastReceiver
 
@@ -124,6 +129,10 @@ class MainActivity : ComponentActivity() {
                         uiMessageQueue.discardExpired()
                         continue
                     }
+                    if (lockedDashboard) {
+                        uiMessageQueue.acknowledge(message.id)
+                        continue
+                    }
                     val text = getString(message.textRes)
                     val toast = Toast.makeText(this@MainActivity, text, toastLength(message.duration))
                     try {
@@ -142,11 +151,94 @@ class MainActivity : ComponentActivity() {
         }
         pendingAutomaticToken = savedInstanceState?.getString(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
             ?: intent.takeUnless { it.action == Intent.ACTION_VIEW }?.getStringExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
-        if (savedInstanceState == null) viewModel.connectionManager.onAppLaunch()
+        if (savedInstanceState == null) {
+            viewModel.connectionManager.onAppLaunch()
+            handleScreenWake(intent)
+        }
         setContent { RootNavigation(this) }
         lifecycleScope.launch {
             viewModel.pendingNavigation.collect { processPendingNavigation() }
         }
+    }
+
+    private fun handleScreenWake(source: Intent): Boolean {
+        if (source.action != AutoLaunchController.ACTION_OPEN_APP) return false
+        val token = source.getStringExtra(AutoLaunchController.EXTRA_SCREEN_WAKE) ?: return false
+        lifecycleScope.launch {
+            val settings = try {
+                autoLaunch.consumeScreenWake(token)
+            } catch (_: IOException) {
+                uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
+                null
+            } ?: return@launch
+            if (isFinishing || isDestroyed || restoreFirmwareTools) return@launch
+            val route = rootNavController?.currentDestination?.route
+            if (route != null && route != START_ROUTE && route != HOME_ROUTE && route != DASHBOARD_ROUTE) return@launch
+
+            val keyguard = getSystemService(KeyguardManager::class.java) ?: return@launch
+            val sleeping = getSystemService(PowerManager::class.java)?.isInteractive == false
+            if (!lockedDashboard && (sleeping || keyguard.isKeyguardLocked)) {
+                setWakeOnResume(true)
+                if (settings.canShowLockedDashboard && keyguard.isDeviceLocked) {
+                    // Conceal the previous frame until Compose has committed the restricted dashboard.
+                    findViewById<View>(android.R.id.content).visibility = View.INVISIBLE
+                    viewModel.lockedDashboard = true
+                    showDashboardOverKeyguard(true)
+                } else {
+                    // A dozing display can need the dismissal request even without a visible keyguard.
+                    requestUnlock()
+                }
+            }
+            if (settings.isDashboardModeEnabled && (route == START_ROUTE || route == HOME_ROUTE)) {
+                rootNavController?.navigate(DASHBOARD_ROUTE) { launchSingleTop = true }
+            }
+        }
+        return true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setWakeOnResume(enabled: Boolean) {
+        wakingScreen = enabled
+        if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(enabled)
+        else if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun showDashboardOverKeyguard(show: Boolean) {
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(show)
+        else if (show) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+    }
+
+    internal fun revealDashboard() {
+        findViewById<View>(android.R.id.content).visibility = View.VISIBLE
+    }
+
+    internal fun requestUnlock(afterUnlock: () -> Unit = {}) {
+        if (dismissalPending) return
+        val keyguard = getSystemService(KeyguardManager::class.java) ?: return
+        dismissalPending = true
+        keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissCancelled() { dismissalPending = false }
+            override fun onDismissError() { dismissalPending = false }
+            override fun onDismissSucceeded() {
+                dismissalPending = false
+                if (isDestroyed || isFinishing || !isDeviceUnlocked()) return
+                updateKeyguard()
+                afterUnlock()
+            }
+        })
+    }
+
+    private fun updateKeyguard() {
+        if (lockedDashboard && isDeviceUnlocked()) leaveLockedDashboard()
+    }
+
+    private fun leaveLockedDashboard() {
+        showDashboardOverKeyguard(false)
+        viewModel.lockedDashboard = false
+        revealDashboard()
     }
 
     private suspend fun observeScreenPower() {
@@ -219,18 +311,7 @@ class MainActivity : ComponentActivity() {
 
     internal fun onRootDestinationChanged(destination: NavDestination?) {
         updateActiveComposeRoute(destination?.route)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked()) {
-            viewModel.connectionManager.onAppForegrounded()
-        } else if (!isDeviceUnlocked()) {
-            viewModel.connectionManager.onAppBackgrounded()
-        }
-        val foregroundAndUnlocked = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked()
-        startRouteActivityHandler?.invoke()
-        startRouteForegroundHandler?.invoke(foregroundAndUnlocked)
-        viewModel.setConnectionNavigationActive(foregroundAndUnlocked)
-        if (foregroundAndUnlocked) {
-            reconcileUsbAttachments()
-        }
+        syncVisibility()
         processPendingNavigation()
     }
 
@@ -239,7 +320,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun processPendingNavigation() {
-        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !isDeviceUnlocked()) return
+        if (lockedDashboard || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !isDeviceUnlocked()) return
         val controller = rootNavController ?: return
         val destination = controller.currentDestination ?: return
         val request = viewModel.pendingNavigation.value ?: return
@@ -287,18 +368,20 @@ class MainActivity : ComponentActivity() {
 
     internal fun setStartRouteForegroundHandler(handler: ((Boolean) -> Unit)?) {
         startRouteForegroundHandler = handler
-        handler?.invoke(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked())
+        handler?.invoke(connectionEntryVisible())
     }
 
     @Suppress("OVERRIDE_DEPRECATION")
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (handleScreenWake(intent)) return
+        if (lockedDashboard && !isDeviceUnlocked()) return
         if (intent.action == Intent.ACTION_VIEW) {
             intent.data?.let { dashboardTransfer.open(it, external = true) }
             return
         }
         if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked()) {
+            if (connectionEntryVisible()) {
                 usbAttachmentHandler?.invoke()
             }
         } else if (intent.action == Intent.ACTION_MAIN || intent.action == AutoLaunchController.ACTION_OPEN_APP) {
@@ -339,7 +422,7 @@ class MainActivity : ComponentActivity() {
                 if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
                     viewModel.connectionManager.onUsbDeviceDetached(device.deviceId)
                 }
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked()) {
+                if (connectionEntryVisible()) {
                     usbAttachmentHandler?.invoke()
                 }
             }
@@ -360,37 +443,42 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { autoLaunch.onAppResumed() }
-        if (!isDeviceUnlocked()) {
-            automaticStartJob?.cancel()
-            startRouteForegroundHandler?.invoke(false)
-            viewModel.onConnectionNavigationPaused()
-            viewModel.connectionManager.onAppBackgrounded()
-            return
-        }
-        viewModel.connectionManager.onAppForegrounded()
-        viewModel.setConnectionNavigationActive(true)
-        startRouteActivityHandler?.invoke()
-        startRouteForegroundHandler?.invoke(true)
-        reconcileUsbAttachments()
+        updateKeyguard()
+        syncVisibility(resumed = true)
         processPendingNavigation()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!isDeviceUnlocked()) {
-            automaticStartJob?.cancel()
-            startRouteForegroundHandler?.invoke(false)
-            viewModel.onConnectionNavigationPaused()
-            viewModel.connectionManager.onAppBackgrounded()
-        } else if (hasFocus && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            viewModel.connectionManager.onAppForegrounded()
-            viewModel.setConnectionNavigationActive(true)
-            startRouteActivityHandler?.invoke()
-            startRouteForegroundHandler?.invoke(true)
-            reconcileUsbAttachments()
+        updateKeyguard()
+        if (hasFocus && wakingScreen) setWakeOnResume(false)
+        if (!isDeviceUnlocked() || (hasFocus && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))) {
+            syncVisibility()
             processPendingNavigation()
             resumeAutomaticConnection()
         }
+    }
+
+    private val dashboardVisibleOverLock get() = lockedDashboard && activeComposeRoute == DASHBOARD_ROUTE
+
+    private fun connectionEntryVisible() = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+        (isDeviceUnlocked() || dashboardVisibleOverLock)
+
+    private fun syncVisibility(resumed: Boolean = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+        val unlocked = isDeviceUnlocked()
+        val visible = unlocked || dashboardVisibleOverLock
+        if (!visible) {
+            automaticStartJob?.cancel()
+            viewModel.connectionManager.onAppBackgrounded()
+        } else if (resumed) {
+            viewModel.connectionManager.onAppForegrounded()
+            reconcileUsbAttachments()
+        }
+        startRouteActivityHandler?.invoke()
+        startRouteForegroundHandler?.invoke(resumed && visible)
+        if (resumed && unlocked) viewModel.setConnectionNavigationActive(true)
+        else if (!unlocked) viewModel.onConnectionNavigationPaused()
+        else viewModel.setConnectionNavigationActive(false)
     }
 
     private fun isDeviceUnlocked(): Boolean =
@@ -408,6 +496,8 @@ class MainActivity : ComponentActivity() {
         if (!isChangingConfigurations) {
             viewModel.connectionManager.onAppBackgrounded()
         }
+        if (wakingScreen) setWakeOnResume(false)
+        if (lockedDashboard && !isChangingConfigurations) leaveLockedDashboard()
         super.onStop()
     }
 

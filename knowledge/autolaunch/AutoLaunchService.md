@@ -17,3 +17,7 @@ A foreground start can connect to the saved bonded MAC without overlay permissio
 ## Boot restores charger monitoring independently of opening the app
 
 Even with startup launch off, BOOT_COMPLETED must restore the power receiver when charger launch is on. Startup launch alone must never start the service or request notification permission. Only charger launch authorizes a pending charger connection token.
+
+## Only a live charger event can wake the display
+
+The exported activity's OPEN_APP action is also used at boot. The wake extra must match the latest process-local charger token. Consume it once and recheck the charger opt-in, wake choice and launch permission. A wake can be valid without a Bluetooth address. It does not authorize background connection on its own.

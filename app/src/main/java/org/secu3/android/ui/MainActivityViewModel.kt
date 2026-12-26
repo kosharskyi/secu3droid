@@ -24,6 +24,9 @@
  */
 package org.secu3.android.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,6 +48,9 @@ class MainActivityViewModel @Inject constructor(
     val prefs: UserPrefs,
     val connectionManager: Secu3ConnectionManager,
 ) : ViewModel() {
+    // Retain only across Activity recreation. A restored task has no authority to cover Keyguard.
+    internal var lockedDashboard by mutableStateOf(false)
+
     data class PendingNavigation(val route: String, val userInitiated: Boolean) {
         val automaticHomeOnlyFromStart: Boolean get() = !userInitiated && route == HOME_ROUTE
     }

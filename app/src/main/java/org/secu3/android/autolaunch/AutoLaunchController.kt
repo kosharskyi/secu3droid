@@ -59,6 +59,7 @@ class AutoLaunchController @Inject constructor(
 
     private data class PendingConnection(val token: String, val address: String)
     private var pending: PendingConnection? = null
+    private var wakeToken: String? = null
     private val autoConnection = Mutex()
 
     fun hasLaunchPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
@@ -118,24 +119,39 @@ class AutoLaunchController @Inject constructor(
     }
 
     private suspend fun launchForDevice(settings: UserPrefs.Settings) {
+        // Wake independently of adapter availability. A visible connection entry can use USB
+        // or Bluetooth, while a background Bluetooth start still requires its own opt-in.
+        wakeToken = if (settings.shouldWakeScreen) UUID.randomUUID().toString() else null
+        if (settings.shouldWakeScreen) {
+            pending = null
+            openApp(wake = wakeToken)
+            if (!settings.isWakeLockEnabled || !settings.isAutoConnectEnabled) return
+        }
         if (!settings.isAutoConnectEnabled) {
             openApp()
             return
         }
-        val unlocked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
+        val openNormally = !settings.shouldWakeScreen &&
+            context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
         val address = BluetoothDeviceAddress.normalize(settings.bluetoothDeviceAddress)
         if (address == null || connections.isConnectionRunning || !canConnect()) {
-            if (unlocked) openApp()
+            if (openNormally) openApp()
             return
         }
         if (settings.isWakeLockEnabled) {
-            if (unlocked) openApp()
+            if (openNormally) openApp()
             connections.startBtConnection(address)
-        } else if (unlocked) {
+        } else if (openNormally) {
             val request = PendingConnection(UUID.randomUUID().toString(), address)
             pending = request
             openApp(request.token)
         }
+    }
+
+    internal suspend fun consumeScreenWake(token: String): UserPrefs.Settings? = autoConnection.withLock {
+        if (wakeToken != token) return@withLock null
+        wakeToken = null
+        userPrefs.settings.first().takeIf { it.shouldWakeScreen && hasLaunchPermission() }
     }
 
     internal suspend fun onAutomaticLaunchResumed(token: String) = autoConnection.withLock {
@@ -167,12 +183,13 @@ class AutoLaunchController @Inject constructor(
         return false
     }
 
-    private fun openApp(token: String? = null) {
+    private fun openApp(token: String? = null, wake: String? = null) {
         try {
             val intent = Intent(context, MainActivity::class.java)
                 .setAction(ACTION_OPEN_APP)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (token != null) intent.putExtra(EXTRA_CONNECTION_REQUEST, token)
+            if (wake != null) intent.putExtra(EXTRA_SCREEN_WAKE, wake)
             context.startActivity(intent)
         } catch (failure: SecurityException) {
             Log.w(TAG, "Cannot open Secu3droid automatically", failure)
@@ -181,6 +198,7 @@ class AutoLaunchController @Inject constructor(
 
     internal companion object {
         const val ACTION_OPEN_APP = "org.secu3.android.OPEN_APP"
+        const val EXTRA_SCREEN_WAKE = "org.secu3.android.SCREEN_WAKE"
         const val EXTRA_CONNECTION_REQUEST = "org.secu3.android.AUTO_CONNECTION_REQUEST"
         const val TAG = "AutoLaunchController"
     }

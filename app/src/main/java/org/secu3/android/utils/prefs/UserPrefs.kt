@@ -70,6 +70,8 @@ class UserPrefs @Inject constructor(
     private val dashboardModeKey = booleanPreferencesKey(context.getString(R.string.pref_dashboard_mode_key))
     private val tripSummaryKey = booleanPreferencesKey(context.getString(R.string.pref_trip_summary_key))
     private val bootLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_boot_launch_key))
+    private val wakeScreenKey = booleanPreferencesKey(context.getString(R.string.pref_wake_screen_on_power_key))
+    private val lockedDashboardKey = booleanPreferencesKey(context.getString(R.string.pref_dashboard_over_lockscreen_key))
     private val powerLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_power_launch_key))
     private val usageAnalyticsEnabledKey = booleanPreferencesKey(USAGE_ANALYTICS_ENABLED_KEY)
     private val notificationPermissionRequestedKey = booleanPreferencesKey(context.getString(R.string.connection_notifications_permission_requested_key))
@@ -119,6 +121,8 @@ class UserPrefs @Inject constructor(
         isDashboardModeEnabled = preferences[dashboardModeKey] ?: false,
         showTripSummary = preferences[tripSummaryKey] ?: true,
         isBootLaunchEnabled = preferences[bootLaunchKey] ?: preferences[powerLaunchKey] ?: false,
+        wakeScreenOnPower = preferences[wakeScreenKey] ?: false,
+        dashboardOverLockscreen = preferences[lockedDashboardKey] ?: false,
         isPowerLaunchEnabled = preferences[powerLaunchKey] ?: false,
         isUsageAnalyticsEnabled = preferences[usageAnalyticsEnabledKey] ?: false,
         hasRequestedConnectionNotificationPermission = preferences[notificationPermissionRequestedKey] ?: false,
@@ -166,6 +170,8 @@ class UserPrefs @Inject constructor(
     suspend fun setDashboardModeEnabled(value: Boolean) = update { this[dashboardModeKey] = value }
     suspend fun setShowTripSummary(value: Boolean) = update { this[tripSummaryKey] = value }
     suspend fun setBootLaunchEnabled(value: Boolean) = update { this[bootLaunchKey] = value }
+    suspend fun setWakeScreenOnPower(value: Boolean) = update { this[wakeScreenKey] = value }
+    suspend fun setDashboardOverLockscreen(value: Boolean) = update { this[lockedDashboardKey] = value }
     suspend fun setPowerLaunchEnabled(value: Boolean) = update {
         // Before the split, auto_launch_enabled also controlled boot.
         if (!contains(bootLaunchKey)) this[bootLaunchKey] = this[powerLaunchKey] ?: false
@@ -254,6 +260,8 @@ class UserPrefs @Inject constructor(
         val showTripSummary: Boolean,
         val isBootLaunchEnabled: Boolean,
         val isPowerLaunchEnabled: Boolean,
+        val wakeScreenOnPower: Boolean,
+        val dashboardOverLockscreen: Boolean,
         val isUsageAnalyticsEnabled: Boolean,
         val hasRequestedConnectionNotificationPermission: Boolean,
         val appearanceMode: AppearanceMode,
@@ -271,6 +279,8 @@ class UserPrefs @Inject constructor(
         val dashboardGaugeStyle: DashboardGaugeStyle,
         val autoReadSavedErrors: Boolean,
     ) {
+        val shouldWakeScreen get() = isPowerLaunchEnabled && wakeScreenOnPower
+        val canShowLockedDashboard get() = shouldWakeScreen && isDashboardModeEnabled && dashboardOverLockscreen
         val isAutoConnectEnabled: Boolean get() = autoConnect || isDashboardModeEnabled
         val connectionRetries: Int get() = connectionRetriesText.toIntOrNull()?.takeIf { it > 0 } ?: 5
         val logExportDestination: LogExportDestination

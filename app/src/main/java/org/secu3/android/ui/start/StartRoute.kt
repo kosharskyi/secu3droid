@@ -321,7 +321,7 @@ internal fun ConnectionEntryEffect(
         }
     }
     val synchronizeUsb: () -> Unit = {
-        vm.synchronizeUsbAttachments()?.let(requestUsbPermission)
+        vm.synchronizeUsbAttachments(allowPrompt = !activity.lockedDashboard)?.let(requestUsbPermission)
     }
     DisposableEffect(entry, activity, vm) {
         val bluetoothReceiver = object : BroadcastReceiver() {
@@ -363,7 +363,7 @@ internal fun ConnectionEntryEffect(
             runCatching { context.unregisterReceiver(usbPermissionReceiver) }
         }
     }
-    LaunchedEffect(entry, activity, vm) {
+    LaunchedEffect(entry, activity, vm, activity.lockedDashboard) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             vm.autoConnectEnabled.collect { enabled ->
                 synchronizeUsb()

@@ -65,3 +65,7 @@ An absent `show_trip_summary` defaults to true even when dashboard mode is off. 
 ## The original launch key remains the charger choice
 
 Until `boot_launch_enabled` is present, boot inherits `auto_launch_enabled` so existing installs keep both triggers. Before changing the charger choice, capture the old boot value and any legacy auto-connect fallback in the same edit. Otherwise enabling charger launch on a fresh install would silently enable boot launch too.
+
+## Screen wake and background operation are independent
+
+Both lock-screen choices default off, even when boot or charger launch is inherited. Keep the saved choices when a parent switch is off. Only power launch can enable screen wake, and only dashboard mode can enable locked telemetry.

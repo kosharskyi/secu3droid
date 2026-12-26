@@ -73,6 +73,8 @@ class SettingsViewModel @Inject constructor(
     fun setBooleanPreference(keyResource: Int, value: Boolean) {
         persist(write = {
             when (keyResource) {
+                R.string.pref_wake_screen_on_power_key -> userPrefs.setWakeScreenOnPower(value)
+                R.string.pref_dashboard_over_lockscreen_key -> userPrefs.setDashboardOverLockscreen(value)
                 R.string.pref_auto_connect_key -> userPrefs.setAutoConnectEnabled(value)
                 R.string.pref_dashboard_mode_key -> userPrefs.setDashboardModeEnabled(value)
                 R.string.pref_trip_summary_key -> userPrefs.setShowTripSummary(value)
@@ -147,6 +149,8 @@ class SettingsViewModel @Inject constructor(
             injectionTimingMode = settings.injectionTimingMode,
             usageAnalyticsEnabled = settings.isUsageAnalyticsEnabled,
             bootLaunchEnabled = settings.isBootLaunchEnabled,
+            wakeScreenOnPower = settings.wakeScreenOnPower,
+            dashboardOverLockscreen = settings.dashboardOverLockscreen,
             powerLaunchEnabled = settings.isPowerLaunchEnabled,
             autoConnect = settings.isAutoConnectEnabled,
             dashboardMode = settings.isDashboardModeEnabled,

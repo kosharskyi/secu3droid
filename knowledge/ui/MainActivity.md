@@ -21,3 +21,11 @@ An offline disconnect can be delivered on return from the system picker. Apply t
 ## Opening a design must not replay the original launch
 
 The singleTask Activity receives a fresh ACTION_VIEW in onNewIntent even if a different design was opened on cold start. Consume the launch URI once and suppress replay during Activity recreation. Providers may use an opaque content URI and application/octet-stream, so check the display name when the path and MIME type do not identify a design. The archive still needs full validation and user confirmation.
+
+## A sleeping display can have no visible keyguard
+
+On the API 35 tablet emulator a stopped singleTask activity stayed in Dozing with setTurnScreenOn alone when screen locking was disabled. Request keyguard dismissal even in this case. Clear the wake flag on focus or stop so pressing the power button does not reawaken the device.
+
+## A visible locked dashboard authorizes telemetry only
+
+The active restricted dashboard counts as foreground for connection policy but never authorizes ordinary navigation. Hide the previous content before covering Keyguard and reveal it only after the restricted composition commits. Keep this authorization across configuration changes only, never in saved task state.

@@ -180,7 +180,8 @@ internal fun RootNavigation(activity: MainActivity) {
     val update by updates.uiState.collectAsStateWithLifecycle()
     val tag = update.release?.tagName
     val route = currentEntry?.destination?.route
-    val allowsBanner = route == START_ROUTE || route == HOME_ROUTE || route == DASHBOARD_ROUTE
+    val locked = activity.lockedDashboard
+    val allowsBanner = !locked && (route == START_ROUTE || route == HOME_ROUTE || route == DASHBOARD_ROUTE)
     val lifecycleState by activity.lifecycle.currentStateAsState()
     var bannerBlocked by remember(currentEntry) { mutableStateOf(false) }
     val openUpdate: (() -> Unit)? = tag?.let { releaseTag ->
@@ -199,7 +200,7 @@ internal fun RootNavigation(activity: MainActivity) {
     }
     var trackedEntryId by rememberSaveable { mutableStateOf<String?>(null) }
     SideEffect { activity.updateActiveComposeRoute(route) }
-    LaunchedEffect(currentEntry) {
+    LaunchedEffect(currentEntry, locked) {
         activity.onRootDestinationChanged(currentEntry?.destination)
         val entryId = currentEntry?.id
         val screen = when (route) {
@@ -246,7 +247,7 @@ internal fun RootNavigation(activity: MainActivity) {
         }
     }
     SecuComposeTheme(darkTheme = dark) {
-      DashboardTransferDialog(activity.dashboardTransfer, settings!!.injectionTimingMode)
+      if (!locked) DashboardTransferDialog(activity.dashboardTransfer, settings!!.injectionTimingMode)
       Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
@@ -397,8 +398,13 @@ internal fun RootNavigation(activity: MainActivity) {
             }
             composable(DASHBOARD_ROUTE) { entry ->
                 if (settings!!.isDashboardModeEnabled) ConnectionEntryEffect(entry, activity)
-                BackHandler(enabled = navController.previousBackStackEntry == null) {
-                    activity.leaveStartupDashboard()
+                BackHandler(enabled = locked || navController.previousBackStackEntry == null) {
+                    if (locked) activity.requestUnlock {
+                        if (navController.currentBackStackEntry === entry) {
+                            if (navController.previousBackStackEntry == null) activity.leaveStartupDashboard()
+                            else navController.popBackStack()
+                        }
+                    } else activity.leaveStartupDashboard()
                 }
                 val darkTheme by entry.savedStateHandle
                     .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)
@@ -407,11 +413,26 @@ internal fun RootNavigation(activity: MainActivity) {
                     entry = entry,
                     isCurrent = currentEntry === entry,
                     onBannerBlocked = { if (currentEntry === entry) bannerBlocked = it },
+                    restricted = locked,
                     showTripSummary = settings!!.isDashboardModeEnabled && settings!!.showTripSummary,
                     activity = activity,
                     darkTheme = darkTheme,
-                    onOpenSettings = { navController.navigate(DASHBOARD_SETTINGS_ROUTE) { launchSingleTop = true } },
+                    onOpenSettings = {
+                        val open = {
+                            if (navController.currentBackStackEntry === entry) {
+                                navController.navigate(DASHBOARD_SETTINGS_ROUTE) { launchSingleTop = true }
+                            }
+                        }
+                        if (activity.lockedDashboard) activity.requestUnlock(open) else open()
+                    },
                 )
+                if (locked && currentEntry === entry && settings!!.canShowLockedDashboard) {
+                    DisposableEffect(activity) {
+                        activity.showDashboardOverKeyguard(true)
+                        activity.revealDashboard()
+                        onDispose { activity.showDashboardOverKeyguard(false) }
+                    }
+                }
             }
             composable(DASHBOARD_SETTINGS_ROUTE) { entry ->
                 val dashboardEntry = remember(entry) { navController.getBackStackEntry(DASHBOARD_ROUTE) }

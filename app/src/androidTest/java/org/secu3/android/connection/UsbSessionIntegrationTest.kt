@@ -2181,6 +2181,22 @@ class UsbSessionIntegrationTest {
         }
     }
 
+    @Test fun lockedDashboardDefersUsbPromptWithoutConsumingTheAttachment() {
+        val fixture = Fixture()
+        val device = usbDevice("/dev/bus/usb/001/061", 0x0403, 0x6001)
+        try {
+            fixture.setAutoConnect(true)
+            val vm = fixture.startViewModel(Result.success(listOf(device)))
+            vm.onStartRouteActive(true)
+            vm.onStartActivityForegrounded(true)
+            assertNull(vm.synchronizeUsbAttachments(allowPrompt = false))
+            assertNull(fixture.pendingPermission(vm))
+            assertNotNull(vm.synchronizeUsbAttachments())
+        } finally {
+            fixture.close()
+        }
+    }
+
     @Test fun startOwnsOneUsbPermissionRequestAndDeniedPromptHistoryUntilDetach() {
         val fixture = Fixture()
         val device = usbDevice("/dev/bus/usb/001/061", 0x0403, 0x6001)

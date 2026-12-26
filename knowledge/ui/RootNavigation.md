@@ -97,3 +97,7 @@ Keep the parameter ViewModel on its own entry, which carries the source selector
 ## External design previews can arrive over any destination
 
 The gallery picker and ACTION_VIEW share an Activity-scoped transfer ViewModel. Opening a file must not replace the current back stack or require a retained Dashboard entry. Keep PNGs out of saved instance state. Process death discards an unconfirmed preview.
+
+## Only the live dashboard may be exposed over Keyguard
+
+The settings button and Back must go through system authentication. Keep transfer previews, update banners, trip summaries, reset keys and all other destinations inaccessible until unlock. An external intent cannot confer or extend the window permission.

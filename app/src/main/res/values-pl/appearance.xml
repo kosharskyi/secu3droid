@@ -24,4 +24,8 @@
     <string name="pref_usage_analytics_summary">Wysyła twórcy statystyki użytkowania aplikacji, w tym informacje o wyświetlanych ekranach. Pomaga to ulepszać aplikację i ułatwiać jej obsługę. Dane czujników i ustawienia ECU nie są wysyłane. Możesz to wyłączyć w dowolnym momencie.</string>
     <string name="pref_fuel_flow_pulses_per_litre_title">Impulsy na litr paliwa</string>
     <string name="pref_fuel_flow_pulses_per_litre_summary">Obliczanie zużycia paliwa: %1$s imp./l (1 000–32 000)</string>
+    <string name="pref_wake_screen_on_power_title">Włącz ekran</string>
+    <string name="pref_wake_screen_on_power_summary">Włącz ekran po podłączeniu zasilania i odblokuj go, jeśli uwierzytelnianie nie jest wymagane.</string>
+    <string name="pref_dashboard_over_lockscreen_title">Pokaż panel na ekranie blokady</string>
+    <string name="pref_dashboard_over_lockscreen_summary">W trybie panelu każdy może zobaczyć odczyty ECU bez odblokowania urządzenia. Wymaga opcji „Włącz ekran”.</string>
 </resources>
