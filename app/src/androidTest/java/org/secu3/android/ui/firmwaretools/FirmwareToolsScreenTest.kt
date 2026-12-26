@@ -91,7 +91,8 @@ class FirmwareToolsScreenTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val flash = FirmwareFileDetails("changes.bin", "BIN", 131072, "SECU-3", "5.0", 1, 2, 2)
         var state by mutableStateOf(FirmwareToolsState(
-            file = flash, modified = true, eepromName = "backup.bin", writeMemory = FirmwareMemory.Eeprom,
+            file = flash, modified = true, preserveCalibrations = true,
+            eepromName = "backup.bin", writeMemory = FirmwareMemory.Eeprom,
             writeConfirmation = "eeprom", busy = true,
         ))
         compose.setContent { SecuComposeTheme { FirmwareToolsScreen(state, {}, {}, {}) } }
@@ -100,10 +101,86 @@ class FirmwareToolsScreenTest {
         compose.onNodeWithText(eepromName).assertExists()
         compose.onNodeWithText(flashName).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.editor_write_changes)).assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(writeMemory = FirmwareMemory.Flash, writeConfirmation = "flash") }
+        compose.onNode(hasText(context.getString(R.string.firmware_preserve_skipped_changes)) and hasAnyAncestor(isDialog()))
+            .assertDoesNotExist()
+        compose.runOnIdle {
+            state = state.copy(writeMemory = FirmwareMemory.Flash, writeConfirmation = "flash", preserveCalibrations = false)
+        }
         compose.onNodeWithText(flashName).assertExists()
         compose.onNodeWithText(eepromName).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.editor_write_changes)).assertExists()
+    }
+
+    @Test fun flashCalibrationChoiceWithAndWithoutEdits() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        var state by mutableStateOf(FirmwareToolsState(
+            usbDeviceCount = 1, modified = true,
+            file = FirmwareFileDetails("secu3_1284.hex", "HEX", 131072, "SECU-3", "5.2", 1, 2, 2),
+        ))
+        compose.setContent {
+            SecuComposeTheme {
+                FirmwareToolsScreen(state, {}, {}, {},
+                    onPreserveCalibrations = { state = state.copy(preserveCalibrations = it) },
+                    onWrite = { state = state.copy(writeConfirmation = "flash", busy = true) },
+                    onWriteAnswer = { _, _ -> state = state.copy(writeConfirmation = null, busy = false) },
+                )
+            }
+        }
+        fun capture(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("captureFirmwareScreenshots") != "true") return
+            compose.waitForIdle()
+            instrumentation.uiAutomation.waitForIdle(350, 5000)
+            val bitmap = instrumentation.uiAutomation.takeScreenshot()
+            File(context.getExternalFilesDir(null), "calibration-$name.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+            bitmap.recycle()
+        }
+        val preserve = compose.onNodeWithText(context.getString(R.string.firmware_preserve_calibrations))
+        val hint = compose.onNodeWithText(context.getString(R.string.firmware_preserve_hint))
+        val warning = context.getString(R.string.firmware_preserve_skipped_changes)
+        val changes = compose.onNodeWithText(context.getString(R.string.editor_write_changes))
+        val write = compose.onNodeWithText(context.getString(R.string.firmware_write))
+        val cancel = compose.onNodeWithText(context.getString(android.R.string.cancel))
+        preserve.assertIsOff()
+        hint.assertDoesNotExist()
+        compose.onNodeWithText(warning).assertDoesNotExist()
+        write.performScrollTo().performClick()
+        changes.assertExists()
+        compose.onNodeWithText(warning).assertDoesNotExist()
+        capture("full")
+        cancel.performClick()
+        preserve.performScrollTo().performClick()
+        hint.performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(warning).performScrollTo().assertIsDisplayed()
+        write.performScrollTo().assertIsDisplayed().assertIsEnabled()
+        capture("card")
+        write.performClick()
+        changes.assertDoesNotExist()
+        compose.onNode(hasText(warning) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.firmware_preserve_write)).assertExists()
+        capture("confirm")
+        compose.onNodeWithText(context.getString(R.string.firmware_preserve_write)).performScrollTo().assertIsDisplayed()
+        cancel.performClick()
+        preserve.performScrollTo().performClick()
+        hint.assertDoesNotExist()
+        compose.onNodeWithText(warning).assertDoesNotExist()
+        preserve.performClick()
+        compose.onNodeWithText(warning).assertExists()
+        compose.runOnIdle { state = state.copy(modified = false) }
+        preserve.assertIsOn()
+        hint.performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(warning).assertDoesNotExist()
+        write.performScrollTo().assertIsDisplayed()
+        capture("saved")
+        write.performClick()
+        changes.assertDoesNotExist()
+        compose.onNodeWithText(warning).assertDoesNotExist()
+        cancel.performClick()
+        preserve.performScrollTo().performClick()
+        hint.assertDoesNotExist()
+        compose.onNodeWithText(warning).assertDoesNotExist()
     }
 
     @Test fun fileErrorDoesNotHideUnsavedDumpOrLaterTransferResults() {

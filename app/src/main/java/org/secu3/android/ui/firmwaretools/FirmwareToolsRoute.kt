@@ -326,13 +326,18 @@ internal fun FirmwareWriteConfirmation(state: FirmwareToolsState, onWriteAnswer:
             title = { Text(stringResource(if (file == null) R.string.firmware_eeprom_question else R.string.firmware_write_question)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (file != null && state.modified && state.preserveCalibrations) {
+                        SkippedCalibrationChangesWarning()
+                    }
                     Text(stringResource(R.string.firmware_name, name))
                     if (file == null) {
                         Text(stringResource(R.string.firmware_file_details, "BIN", FirmwareMemory.Eeprom.size))
                         Text(stringResource(R.string.firmware_eeprom_overwrite))
                     } else {
                         Text(stringResource(R.string.firmware_version, file.version))
-                        if (state.modified) Text(stringResource(R.string.editor_write_changes))
+                        if (state.modified && !state.preserveCalibrations) {
+                            Text(stringResource(R.string.editor_write_changes))
+                        }
                         Text(stringResource(if (state.preserveCalibrations) R.string.firmware_preserve_write else R.string.firmware_full_write))
                     }
                 }
@@ -404,6 +409,25 @@ internal fun FirmwarePreserveCalibration(state: FirmwareToolsState, onPreserveCa
     )
     if (state.preserveCalibrations) {
         Text(stringResource(R.string.firmware_preserve_hint), style = MaterialTheme.typography.bodySmall)
+        if (state.modified) SkippedCalibrationChangesWarning()
+    }
+}
+
+@Composable
+private fun SkippedCalibrationChangesWarning() {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = LocalSecuPalette.current.warningContainer,
+        contentColor = LocalSecuPalette.current.onWarningContainer,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_warning), contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.firmware_preserve_skipped_changes), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

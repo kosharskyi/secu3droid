@@ -26,6 +26,10 @@ The write action captures the document revision or EEPROM snapshot, boot mode an
 
 Freeze the checkbox from the confirmation dialog through USB permission and completion. It applies independently of manual boot entry. Reading calibrations is a stage of writing, so its progress and failures belong to the write operation and never involve choosing a save destination.
 
+## A saved FLASH image can still differ from the ECU
+
+`modified` compares the working image with the last opened or saved revision. Saving clears the warning about unsaved parameter edits, but the preservation hint must remain visible because the write still takes reserve parameters and maps from the ECU. The specific warning assumes that the editor changes only reserve parameters. Revisit it if other FLASH fields become editable.
+
 ## Activity absence is not a USB disconnect
 
 The route owns permission prompts and the short signature request. During a transfer the service also watches physical detach, so disposing this route must not cancel the transfer. Combine pending UI work with the current session's active state when enabling controls. A fresh ViewModel may have no pending UI request while the service is still writing.

@@ -743,10 +743,11 @@
     <string name="firmware_write">Write to ECU</string>
     <string name="firmware_write_question">Write firmware?</string>
     <string name="firmware_confirm_write">Write</string>
-    <string name="firmware_full_write">Full write replaces the firmware code and all calibrations in FLASH.</string>
+    <string name="firmware_full_write">A full write replaces the code, reserve parameters and maps in FLASH with those from the open firmware image.</string>
     <string name="firmware_preserve_calibrations">Keep ECU calibrations</string>
-    <string name="firmware_preserve_hint">Use only for updates within the same firmware release.</string>
-    <string name="firmware_preserve_write">The ECU keeps its own reserve parameters and maps. Edits to them in this image will be skipped. The new code will use the calibrations from the ECU. If the I/O layouts are incompatible, the pin assignments from the file will be used.</string>
+    <string name="firmware_preserve_hint">The ECU keeps the reserve parameters and maps from its current firmware. Use only for updates within the same release.</string>
+    <string name="firmware_preserve_skipped_changes">Changes to the reserve parameters will not be written to the ECU.</string>
+    <string name="firmware_preserve_write">The code will be updated. The ECU will keep its reserve parameters and maps.\n\nIf the I/O layouts are incompatible, the pin assignments from the open firmware image will be used.</string>
     <string name="firmware_reading_calibrations">Reading calibrations from the ECU…</string>
     <string name="firmware_preparing_calibrations">Preparing calibrations…</string>
     <string name="firmware_calibration_failed">Could not preserve the calibrations. FLASH writing did not start.</string>
