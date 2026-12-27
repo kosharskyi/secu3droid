@@ -35,7 +35,12 @@ internal class FirmwareIoRemapping(source: FirmwareInspection, firmware: Firmwar
         val isDefault get() = plugId == id
     }
 
-    val isSecu3T = FirmwareInfoPacket(options = checkNotNull(source.details.options)).isSecu3T
+    private val options = FirmwareInfoPacket(options = checkNotNull(source.details.options))
+    val isSecu3T = options.isSecu3T
+    val hasExtraIo = options.isTPIC8101
+    val hasSpiAdc = !isSecu3T && options.isATMEGA1284
+    val canRemapCkps = options.isHallSyncEnabled || options.isCkpsNplus1Enabled
+
     private val slotCount = if (isSecu3T) 21 else 41 // GPA5_I (41) is hidden on SECU-3i.
     private val plugCount = if (isSecu3T) 93 else FirmwareImage.PLUGS
     val version: Int
@@ -66,6 +71,16 @@ internal class FirmwareIoRemapping(source: FirmwareInspection, firmware: Firmwar
     fun slotPointers(id: Int, inverted: Boolean = false): Pointers {
         require(id in 0 until FirmwareImage.SLOTS)
         return addresses[if (inverted) id + FirmwareImage.SLOTS else id]
+    }
+
+    // _EnableInversionItems skips zero INIT but, unlike _UpdateView, includes stub matches.
+    fun hasNonzeroInitMatch(id: Int): Boolean {
+        val normal = slotPointers(id).init
+        val inverted = slotPointers(id, inverted = true).init
+        return (0 until plugCount).any { index ->
+            val init = plugs[index].init
+            init != 0 && (init == normal || init == inverted)
+        }
     }
 
     // An unknown INIT cannot be attributed to a physical slot. Keep its plug and both raw words.

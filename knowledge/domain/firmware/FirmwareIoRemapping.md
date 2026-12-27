@@ -13,3 +13,11 @@ Manager's _UpdateView uses the last matching INIT plug, whereas IORemUpdateInfo 
 ## The test samples contain the code data of two specific builds
 
 The .cddata fixtures are unmodified FLASH bytes [111632, 112522) from secu3app-m1284.7z in the official SECU-3 5.0 archives. The March 31, 2026 sample uses secu-3t_m1284_rev9.hex. The August 18, 2026 sample uses secu-3i_m1284_dwell_inj_tpic.hex. The latter has unsigned callback addresses above 0x7fff. Even builds with identical I/O versions can have different callback addresses.
+
+## Manager keeps choices in insertion order even when a pin is disabled
+
+The combo boxes have no CBS_SORT. The two io45.golden files capture the ordered AddItem calls from SECU-3 Manager 550cbe19 with CKPS remapping enabled. HALL_SYNC or CKPS_NPLUS1 adds CKPS to PS and REF_S only. TPIC8101 controls ADD_I4, while the SPI ADC condition for ADD_I5 through ADD_I8 is SECU-3i with ATmega1284. Disabling a row must preserve its choices and assignment. Only the subset in _EnableInversionItems requires a nonzero INIT match for inversion. Unlike _UpdateView, this check includes stub matches, which matters if a slot contains the stub address. MAP_S and MAP_I never allow inversion.
+
+## A display label cannot identify a plug across rows
+
+SECU-3T DE shows IGN_ADD_IO1 and IGN_ADD_IO2 for the usual ADD_O1 and ADD_O2 IDs. On SECU-3i, Manager uses the SECU-3T constant IOP_VTACHOM (86) specifically on INJ_O5. Other SECU-3i VTACHOM choices use 85. ID 86 is GRTEMP in SECU-3i and _IsIOPInput classifies it as an input. Filtering choices by direction would therefore silently change the list. Manager checks direction separately when attaching a document.

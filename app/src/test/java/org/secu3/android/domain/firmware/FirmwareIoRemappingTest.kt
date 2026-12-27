@@ -164,4 +164,125 @@ class FirmwareIoRemappingTest {
         assertFalse(incompatible.details.editable)
         assertThrows(IllegalStateException::class.java) { FirmwareIoRemapping(incompatible, firmware) }
     }
+
+    private fun catalog(bytes: ByteArray): FirmwareIoCatalog {
+        val source = checkNotNull(firmware.inspectForEditor(bytes))
+        val catalog = FirmwareIoCatalog(FirmwareIoRemapping(source, firmware))
+        assertArrayEquals(bytes, source.originalBytes())
+        return catalog
+    }
+
+    @Test fun allIo45ChoicesMatchManagerOrderLabelsAndPlugIds() {
+        for (secu3T in listOf(true, false)) {
+            val bytes = flash(secu3T)
+            bytes[112512] = 0x22 // ATmega1284 + TPIC8101
+            bytes[112515] = 1 // HALL_SYNC
+            val pins = catalog(bytes).pins
+            val platform = if (secu3T) "secu-3t" else "secu-3i"
+            val expected = checkNotNull(javaClass.getResourceAsStream("/firmware/$platform-io45.golden"))
+                .bufferedReader().use { it.readLines() }
+            assertEquals(expected.size, pins.size)
+            for ((id, pin) in pins.withIndex()) {
+                assertEquals(id, pin.slot.id)
+                assertTrue(pin.enabled)
+                assertEquals(id, pin.choices.last().plugId)
+                assertEquals(pin.choices.size, pin.choices.distinctBy { it.plugId }.size)
+                assertTrue(pin.choices.any { it.plugId == pin.slot.plugId })
+                val choices = pin.choices.joinToString(" ") { "${it.plugId}=${it.label ?: "NONE"}" }
+                assertEquals("$platform slot $id", expected[id], "${pin.name} $choices")
+            }
+        }
+    }
+
+    @Test fun ckpsRequiresEitherSyncOptionOnlyOnPsAndRefS() {
+        for (secu3T in listOf(true, false)) {
+            val bytes = flash(secu3T)
+            for (flags in listOf(0, 1, 128, 129)) {
+                bytes[112515] = flags.toByte()
+                val pins = catalog(bytes).pins
+                val ckps = pins.single { it.name == "CKPS" }
+                assertTrue(ckps.enabled)
+                assertEquals(1, ckps.choices.size)
+                val targets = pins.filter { pin -> pin.choices.any { it.label == "CKPS" } }
+                assertEquals(if (flags == 0) emptyList() else listOf("PS", "REF_S"), targets.map { it.name })
+            }
+        }
+    }
+
+    @Test fun tpicControlsAddI4WithoutRemovingChoicesOrChangingSpiAdc() {
+        for (secu3T in listOf(true, false)) {
+            val bytes = flash(secu3T)
+            bytes[112512] = 2
+            val pins = catalog(bytes).pins
+            val disabled = pins.single { !it.enabled }
+            assertEquals("ADD_I4", disabled.name)
+            assertFalse(disabled.inversionEnabled)
+            assertTrue(disabled.slot.isDefault)
+            if (!secu3T) assertTrue(pins.slice(34..37).all { it.enabled && it.inversionEnabled })
+            bytes[112512] = 0x22
+            val enabled = catalog(bytes).pins[disabled.slot.id]
+            assertTrue(enabled.enabled && enabled.inversionEnabled)
+            assertEquals(disabled.choices, enabled.choices)
+        }
+    }
+
+    @Test fun onlySpecificPinsRequireAConnectionForInversionAndMapNeverInverts() {
+        for (secu3T in listOf(true, false)) {
+            val bytes = flash(secu3T)
+            bytes[112512] = 0x22
+            val map = if (secu3T) 19 else 38
+            val connected = catalog(bytes).pins
+            assertEquals(map, connected.single { !it.inversionEnabled }.slot.id)
+            bytes.fill(0, 112024, 112240)
+            val free = catalog(bytes).pins
+            val disabled = if (secu3T) {
+                listOf(0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 13, 18, 19)
+            } else {
+                listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16, 20, 21, 23, 38)
+            }
+            assertEquals(disabled, free.filterNot { it.inversionEnabled }.map { it.slot.id })
+            assertEquals(connected.map { it.choices }, free.map { it.choices })
+            bytes.copyInto(bytes, 112024, 111730, 111732)
+            val inverted = catalog(bytes).pins.first()
+            assertTrue(inverted.slot.inverted && inverted.inversionEnabled)
+        }
+    }
+
+    @Test fun inversionUsesNonzeroInitMatchesEvenWhenTheViewIgnoresAStub() {
+        val bytes = flash(secu3T = true)
+        val words = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        words.putShort(111632, 0)
+        words.putShort(111730, 0)
+        assertFalse(catalog(bytes).pins.first().inversionEnabled)
+        words.putShort(111730, words.getShort(112505))
+        val pin = catalog(bytes).pins.first()
+        assertEquals(Slot(0, null, false), pin.slot)
+        assertTrue(pin.inversionEnabled)
+    }
+
+    @Test fun versionThresholdsAffectOnlyTheCorrespondingSecu3iChoices() {
+        val bytes = flash(secu3T = false)
+        val latest = catalog(bytes).pins
+        for ((version, lastPlug) in listOf(0x41 to 99, 0x42 to 100, 0x43 to 101, 0x44 to 106, 0x45 to 107)) {
+            bytes[112509] = version.toByte()
+            val pins = catalog(bytes).pins
+            for (pin in pins) {
+                val choices = latest[pin.slot.id].choices
+                assertEquals(choices.filter { it.plugId <= lastPlug }, pin.choices)
+            }
+        }
+    }
+
+    @Test fun directionsIncludeManagerInjO5ExceptionWithoutFilteringItOut() {
+        val t = catalog(flash(secu3T = true))
+        assertEquals(listOf(10, 11, 12, 16, 17, 18, 19, 20), t.pins.filter { it.isInput }.map { it.slot.id })
+        val i = catalog(flash(secu3T = false))
+        assertEquals((21..31) + (34..39), i.pins.filter { it.isInput }.map { it.slot.id })
+        val inj = i.pins[10]
+        assertFalse(inj.isInput)
+        assertEquals(86, inj.choices.single { it.label == "VTACHOM" }.plugId)
+        assertTrue(i.isInput(86)) // GRTEMP in the SECU-3i plug table
+        assertEquals(85, i.pins[11].choices.single { it.label == "VTACHOM" }.plugId)
+        assertFalse(i.isInput(85))
+    }
 }
