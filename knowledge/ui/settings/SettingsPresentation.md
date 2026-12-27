@@ -45,6 +45,10 @@ Main Settings observes the saved factor independently of the ECU. Only the trip 
 
 Keep the selected launch row across recreation while Android settings is open. Returning from the shared permission repair row must leave both choices untouched. Activity resume restores charger monitoring from the saved choice.
 
+## Charger monitoring must not request notification permission
+
+Android allows a foreground service to run without `POST_NOTIFICATIONS`. Keep the mandatory foreground notification in `AutoLaunchService`. Enabling charger launch must leave the connection notification permission prompt and its request history untouched.
+
 ## Disabled wake switches retain their checked state
 
 Show the stored choices even while a prerequisite is off. The effective values are for charger events only. The background work preference is independent.

@@ -30,13 +30,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.receiveAsFlow
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.TripComputer
 import org.secu3.android.autolaunch.AutoLaunchController
@@ -59,8 +57,6 @@ class SettingsViewModel @Inject constructor(
     val state: StateFlow<SettingsUiState?> = _state.asStateFlow()
     private val _dialog = MutableStateFlow<SettingsDialog?>(null)
     val dialog: StateFlow<SettingsDialog?> = _dialog.asStateFlow()
-    private val autoLaunchNotificationRequest = Channel<Unit>(Channel.CONFLATED)
-    internal val autoLaunchNotificationRequests = autoLaunchNotificationRequest.receiveAsFlow()
 
     init {
         viewModelScope.launch {
@@ -93,11 +89,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setPowerLaunchEnabled(enabled: Boolean) {
         persist(write = {
-            if (autoLaunch.setPowerLaunchEnabled(enabled)) {
-                if (enabled) autoLaunchNotificationRequest.trySend(Unit)
-            } else {
-                showAutoLaunchUnavailable()
-            }
+            if (!autoLaunch.setPowerLaunchEnabled(enabled)) showAutoLaunchUnavailable()
         })
     }
 

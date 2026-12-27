@@ -27,6 +27,7 @@ package org.secu3.android.ui.settings
 import android.app.Instrumentation
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.compose.ui.test.assertIsOn
@@ -53,6 +54,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
@@ -77,6 +79,34 @@ import java.util.UUID
 
 class SettingsPreferencePersistenceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun powerLaunchDoesNotRequestNotificationPermission() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        assumeTrue("Requires overlay access to enable charger monitoring", compose.activity.autoLaunch.hasLaunchPermission())
+        val prefs = compose.activity.userPrefs
+        val original = runBlocking { prefs.settings.first() }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val monitor = instrumentation.addMonitor(
+            android.content.IntentFilter("android.content.pm.action.REQUEST_PERMISSIONS"),
+            Instrumentation.ActivityResult(0, null),
+            true,
+        )
+        try {
+            runBlocking { prefs.setPowerLaunchEnabled(false) }
+            compose.onNodeWithTag("start-settings").performClick()
+            val toggle = compose.onNodeWithTag("settings-toggle-${R.string.pref_power_launch_key}")
+            toggle.performScrollTo().assertIsOff().performClick()
+            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isPowerLaunchEnabled } }
+            compose.waitForIdle()
+            toggle.assertIsOn()
+            assertEquals(0, monitor.hits)
+            assertEquals(original.hasRequestedConnectionNotificationPermission,
+                runBlocking { prefs.settings.first().hasRequestedConnectionNotificationPermission })
+        } finally {
+            instrumentation.removeMonitor(monitor)
+            runBlocking { prefs.setPowerLaunchEnabled(original.isPowerLaunchEnabled) }
+        }
+    }
 
     @Test fun launchSwitchesPersistIndependentlyAcrossActivityRecreation() {
         val prefs = compose.activity.userPrefs

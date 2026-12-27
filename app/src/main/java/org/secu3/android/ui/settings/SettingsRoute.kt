@@ -156,13 +156,6 @@ internal fun SettingsRoute(
             launch { viewModel.dialog.collect { dialog = it } }
         }
     }
-    LaunchedEffect(lifecycle, viewModel) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            viewModel.autoLaunchNotificationRequests.collect {
-                if (!hasRuntimeNotificationPermission()) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
     androidx.compose.runtime.DisposableEffect(lifecycle, activity) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
