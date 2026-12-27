@@ -24,7 +24,6 @@
  */
 package org.secu3.android.autolaunch
 
-import android.app.KeyguardManager
 import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
@@ -57,9 +56,8 @@ class AutoLaunchController @Inject constructor(
 ) {
     private val preferenceUpdate = Mutex()
 
-    private data class PendingConnection(val token: String, val address: String)
-    private var pending: PendingConnection? = null
-    private var wakeToken: String? = null
+    private data class ScreenWake(val token: String, val fromBoot: Boolean)
+    private var pendingWake: ScreenWake? = null
     private val autoConnection = Mutex()
 
     fun hasLaunchPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
@@ -108,66 +106,30 @@ class AutoLaunchController @Inject constructor(
         else onBluetoothUnavailable()
     }
 
-    internal suspend fun onBootCompleted() {
+    internal suspend fun onBootCompleted() = autoConnection.withLock {
         val settings = userPrefs.settings.first()
-        if (!hasLaunchPermission()) return
+        if (!hasLaunchPermission()) return@withLock
         if (settings.isPowerLaunchEnabled) startMonitoring()
-        if (settings.isBootLaunchEnabled) openApp()
+        if (settings.isBootLaunchEnabled) openApp(fromBoot = true)
     }
 
     internal suspend fun onPowerConnected() = autoConnection.withLock {
         val settings = userPrefs.settings.first()
-        if (settings.isPowerLaunchEnabled && hasLaunchPermission()) {
-            launchForDevice(settings)
-        }
-    }
+        if (!settings.isPowerLaunchEnabled || !hasLaunchPermission()) return@withLock
+        openApp(fromBoot = false)
 
-    private suspend fun launchForDevice(settings: UserPrefs.Settings) {
-        // Wake independently of adapter availability. A visible connection entry can use USB
-        // or Bluetooth, while a background Bluetooth start still requires its own opt-in.
-        wakeToken = if (settings.shouldWakeScreen) UUID.randomUUID().toString() else null
-        if (settings.shouldWakeScreen) {
-            pending = null
-            openApp(wake = wakeToken)
-            if (!settings.isBackgroundWorkEnabled || !settings.isAutoConnectEnabled) return
-        }
-        if (!settings.isAutoConnectEnabled) {
-            openApp()
-            return
-        }
-        val openNormally = !settings.shouldWakeScreen &&
-            context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
-        val address = BluetoothDeviceAddress.normalize(settings.bluetoothDeviceAddress)
-        if (address == null || connections.isConnectionRunning || !canConnect()) {
-            if (openNormally) openApp()
-            return
-        }
-        if (settings.isBackgroundWorkEnabled) {
-            if (openNormally) openApp()
-            connections.startBtConnection(address)
-        } else if (openNormally) {
-            val request = PendingConnection(UUID.randomUUID().toString(), address)
-            pending = request
-            openApp(request.token)
-        }
+        // A foreground connection entry handles USB and Bluetooth after launch.
+        if (!settings.isBackgroundWorkEnabled || !settings.isAutoConnectEnabled || connections.isConnectionRunning) return@withLock
+        val address = BluetoothDeviceAddress.normalize(settings.bluetoothDeviceAddress) ?: return@withLock
+        if (canConnect()) connections.startBtConnection(address)
     }
 
     internal suspend fun consumeScreenWake(token: String): UserPrefs.Settings? = autoConnection.withLock {
-        if (wakeToken != token) return@withLock null
-        wakeToken = null
-        userPrefs.settings.first().takeIf { it.shouldWakeScreen && hasLaunchPermission() }
-    }
-
-    internal suspend fun onAutomaticLaunchResumed(token: String) = autoConnection.withLock {
-        val request = pending?.takeIf { it.token == token } ?: return@withLock
+        val wake = pendingWake?.takeIf { it.token == token } ?: return@withLock null
+        pendingWake = null
         val settings = userPrefs.settings.first()
-        val launchEnabled = settings.isPowerLaunchEnabled && hasLaunchPermission()
-        if (settings.isAutoConnectEnabled && launchEnabled &&
-            BluetoothDeviceAddress.matches(request.address, settings.bluetoothDeviceAddress) && canConnect()
-        ) {
-            connections.startBtConnection(request.address)
-        }
-        pending = null
+        val enabled = if (wake.fromBoot) settings.isBootLaunchEnabled else settings.isPowerLaunchEnabled
+        settings.takeIf { enabled && hasLaunchPermission() }
     }
 
     private suspend fun canConnect(): Boolean =
@@ -187,15 +149,17 @@ class AutoLaunchController @Inject constructor(
         return false
     }
 
-    private fun openApp(token: String? = null, wake: String? = null) {
+    private fun openApp(fromBoot: Boolean) {
+        val wake = ScreenWake(UUID.randomUUID().toString(), fromBoot)
+        pendingWake = wake
         try {
             val intent = Intent(context, MainActivity::class.java)
                 .setAction(ACTION_OPEN_APP)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (token != null) intent.putExtra(EXTRA_CONNECTION_REQUEST, token)
-            if (wake != null) intent.putExtra(EXTRA_SCREEN_WAKE, wake)
+                .putExtra(EXTRA_SCREEN_WAKE, wake.token)
             context.startActivity(intent)
         } catch (failure: SecurityException) {
+            pendingWake = null
             Log.w(TAG, "Cannot open Secu3droid automatically", failure)
         }
     }
@@ -203,7 +167,6 @@ class AutoLaunchController @Inject constructor(
     internal companion object {
         const val ACTION_OPEN_APP = "org.secu3.android.OPEN_APP"
         const val EXTRA_SCREEN_WAKE = "org.secu3.android.SCREEN_WAKE"
-        const val EXTRA_CONNECTION_REQUEST = "org.secu3.android.AUTO_CONNECTION_REQUEST"
         const val TAG = "AutoLaunchController"
     }
 }

@@ -34,7 +34,7 @@ Activity reports destination and foreground changes separately. Leaving Start ca
 
 ## Drain Activity navigation queues on the Lifecycle ON_RESUME event
 
-Android calls `onPostResume()` before `ActivityPostResumed` moves AndroidX Lifecycle to `RESUMED` on API 29+. Queued navigation and automatic launch requests are gated on that state, so drain them from a lifecycle `ON_RESUME` observer; draining in `onResume()` or `onPostResume()` can leave permission-result work pending until another navigation callback occurs.
+Android calls `onPostResume()` before `ActivityPostResumed` moves AndroidX Lifecycle to `RESUMED` on API 29+. Queued navigation requests are gated on that state, so drain them from a lifecycle `ON_RESUME` observer; draining in `onResume()` or `onPostResume()` can leave permission-result work pending until another navigation callback occurs.
 
 ## Activity UI messages use destination-scoped queue entries
 
@@ -105,3 +105,7 @@ The settings button and Back must go through system authentication. Keep transfe
 ## Resolve gallery and editor parents only for the current entry
 
 Navigation Compose can first compose a departing entry after a connection timeout has already popped the entire live flow. At that point the previous entry may be absent or belong to another destination. Check the controller's current entry before resolving the theme owner.
+
+## Consume a dashboard wake once per live entry
+
+Use the entry's saved state across rotation and trips to the gallery. A verified launch that pushes a dashboard already handled its wake. A cold automatic launch must wait for token validation even if the dashboard composes first. External document previews cannot authorize a wake.

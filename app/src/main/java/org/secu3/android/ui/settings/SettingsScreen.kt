@@ -72,7 +72,6 @@ data class SettingsUiState(
     val usageAnalyticsEnabled: Boolean = false,
     val bootLaunchEnabled: Boolean = false,
     val powerLaunchEnabled: Boolean = false,
-    val wakeScreenOnPower: Boolean = false,
     val dashboardOverLockscreen: Boolean = false,
     val autoConnect: Boolean = false,
     val dashboardMode: Boolean = false,
@@ -205,18 +204,6 @@ internal fun SettingsContent(
                 ) { onToggle(R.string.pref_power_launch_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsToggleRow(
-                    modifier = Modifier.padding(start = 16.dp),
-                    title = stringResource(R.string.pref_wake_screen_on_power_title),
-                    summary = stringResource(
-                        if (state.powerLaunchEnabled) R.string.pref_wake_screen_on_power_summary
-                        else R.string.pref_requires_power,
-                    ),
-                    checked = state.wakeScreenOnPower,
-                    enabled = state.powerLaunchEnabled,
-                    testTag = "settings-toggle-${R.string.pref_wake_screen_on_power_key}",
-                ) { onToggle(R.string.pref_wake_screen_on_power_key, it) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsToggleRow(
                     title = stringResource(R.string.pref_auto_connect_title),
                     summary = stringResource(
                         if (!state.dashboardMode) R.string.pref_auto_connect_summary
@@ -234,28 +221,17 @@ internal fun SettingsContent(
                     testTag = "settings-toggle-${R.string.pref_dashboard_mode_key}",
                 ) { onToggle(R.string.pref_dashboard_mode_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                val missing = when {
-                    !state.powerLaunchEnabled && !state.wakeScreenOnPower && !state.dashboardMode ->
-                        R.string.pref_requires_power_wake_dashboard
-                    !state.powerLaunchEnabled && !state.wakeScreenOnPower -> R.string.pref_requires_power_wake
-                    !state.powerLaunchEnabled && !state.dashboardMode -> R.string.pref_requires_power_dashboard
-                    !state.wakeScreenOnPower && !state.dashboardMode -> R.string.pref_requires_wake_dashboard
-                    !state.powerLaunchEnabled -> R.string.pref_requires_power
-                    !state.wakeScreenOnPower -> R.string.pref_requires_wake
-                    !state.dashboardMode -> R.string.pref_requires_dashboard
-                    else -> null
-                }
                 val warning = stringResource(R.string.pref_dashboard_over_lockscreen_summary)
                 SettingsToggleRow(
                     modifier = Modifier.padding(start = 16.dp),
                     title = stringResource(R.string.pref_dashboard_over_lockscreen_title),
                     summary = when {
-                        missing == null -> warning
-                        state.dashboardOverLockscreen -> stringResource(missing) + "\n" + warning
-                        else -> stringResource(missing)
+                        state.dashboardMode -> warning
+                        state.dashboardOverLockscreen -> stringResource(R.string.pref_requires_dashboard) + "\n" + warning
+                        else -> stringResource(R.string.pref_requires_dashboard)
                     },
                     checked = state.dashboardOverLockscreen,
-                    enabled = missing == null,
+                    enabled = state.dashboardMode,
                     testTag = "settings-toggle-${R.string.pref_dashboard_over_lockscreen_key}",
                 ) { onToggle(R.string.pref_dashboard_over_lockscreen_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

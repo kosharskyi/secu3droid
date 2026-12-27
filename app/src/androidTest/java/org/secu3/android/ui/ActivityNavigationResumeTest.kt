@@ -28,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -172,19 +173,31 @@ class ActivityNavigationResumeTest {
         val original = runBlocking { prefs.settings.first().isDashboardModeEnabled }
         try {
             runBlocking { prefs.setDashboardModeEnabled(true) }
-            idle()
+            lateinit var controller: androidx.navigation.NavHostController
+            scenario.onActivity { controller = requireNotNull(it.rootNavigationController) }
+            runBlocking(Dispatchers.Main) {
+                withTimeout(5_000) {
+                    controller.currentBackStackEntryFlow.first { it.destination.route == SETTINGS_ROUTE }
+                        .lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
+                }
+            }
             scenario.onActivity {
                 assertRoute(it, SETTINGS_ROUTE)
                 it.onBackPressedDispatcher.onBackPressed()
             }
-            idle()
+            runBlocking { withTimeout(5_000) { controller.currentBackStackEntryFlow.first { it.destination.route == START_ROUTE } } }
             scenario.onActivity { publish(it, Connecting) }
             idle()
             scenario.onActivity {
                 assertRoute(it, START_ROUTE)
                 publish(it, Connected)
             }
-            idle()
+            runBlocking(Dispatchers.Main) {
+                withTimeout(5_000) {
+                    controller.currentBackStackEntryFlow.first { it.destination.route == DASHBOARD_ROUTE }
+                        .savedStateHandle.getStateFlow(DASHBOARD_WAKE_HANDLED, false).first { it }
+                }
+            }
             scenario.onActivity {
                 assertRoute(it, DASHBOARD_ROUTE)
                 assertEquals(null, it.rootNavigationController?.previousBackStackEntry)

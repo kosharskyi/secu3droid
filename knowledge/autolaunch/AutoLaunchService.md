@@ -12,15 +12,11 @@ Revoking overlay access stops the service. When the activity resumes, the contro
 
 ## Launch events and automatic connection are independent
 
-A foreground start can connect to the saved bonded MAC without overlay permission. Boot and charger launch still require the launch opt-in and permission. A charger event can start Bluetooth in the background only under the existing background work policy. With background work disabled, an in-memory launch token allows the resumed, unlocked activity to continue the originating request. A token grants no permission to bypass current settings or device identity checks. The resumed activity must recheck charger launch permission and effective auto-connect before using the token.
+A foreground start can connect to the saved bonded MAC without overlay permission. Boot and charger launch still require the launch opt-in and permission. Only a charger event with background work and auto-connect enabled can start Bluetooth in the background. Otherwise the visible connection entry handles transport admission. Missing adapters never suppress the launch.
 
-## Boot restores charger monitoring independently of opening the app
+## Boot and charger wakes share a single-use token
 
-Even with startup launch off, BOOT_COMPLETED must restore the power receiver when charger launch is on. Startup launch alone must never start the service or request notification permission. Only charger launch authorizes a pending charger connection token.
-
-## Only a live charger event can wake the display
-
-The exported activity's OPEN_APP action is also used at boot. The wake extra must match the latest process-local charger token. Consume it once and recheck the charger opt-in, wake choice and launch permission. A wake can be valid without a Bluetooth address. It does not authorize background connection on its own.
+The exported Activity cannot trust the OPEN_APP action or a caller-supplied trigger. Only the controller knows which opt-in issued the latest process-local token. Consume the token before rechecking that opt-in and overlay access so restoring a permission cannot replay an old wake. Boot can restore charger monitoring without issuing a wake.
 
 ## Issuing a wake token does not clear a canceled connection
 

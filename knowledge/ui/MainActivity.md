@@ -32,7 +32,7 @@ The active restricted dashboard counts as foreground for connection policy but n
 
 ## A wake intent counts as a fresh launch only after validation
 
-For both cold and singleTask delivery, wait for the one-use charger token and current consent before clearing connection cancellation. The resumed connection entry may have checked admission already. Refresh it when visible, or let the newly opened dashboard perform its own check. Ordinary resume and recreation must preserve cancellation.
+For both cold and singleTask delivery, wait for the one-use boot or charger token and current consent before clearing connection cancellation. The resumed connection entry may have checked admission already. Refresh it when visible, or let the newly opened dashboard perform its own check. Ordinary resume and recreation must preserve cancellation. A wake request must never change the independent keep-screen-on policy.
 
 ## The gallery below the editor determines connection navigation
 

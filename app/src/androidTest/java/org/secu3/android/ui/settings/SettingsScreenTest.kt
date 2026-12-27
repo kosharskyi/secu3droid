@@ -191,25 +191,16 @@ class SettingsScreenTest {
         val title = context.getString(R.string.pref_dashboard_over_lockscreen_title)
         val warning = context.getString(R.string.pref_dashboard_over_lockscreen_summary)
         val panel = compose.onNodeWithTag("settings-toggle-${R.string.pref_dashboard_over_lockscreen_key}")
-        // Bits represent power launch, screen wake and dashboard mode, respectively.
-        val reasons = listOf(
-            R.string.pref_requires_power_wake_dashboard,
-            R.string.pref_requires_wake_dashboard,
-            R.string.pref_requires_power_dashboard,
-            R.string.pref_requires_dashboard,
-            R.string.pref_requires_power_wake,
-            R.string.pref_requires_wake,
-            R.string.pref_requires_power,
-            null,
-        )
-        reasons.forEachIndexed { bits, reason ->
+        for (bits in 0..7) {
+            val dashboard = bits and 4 != 0
             compose.runOnIdle {
                 state.value = initial.copy(
                     powerLaunchEnabled = bits and 1 != 0,
-                    wakeScreenOnPower = bits and 2 != 0,
-                    dashboardMode = bits and 4 != 0,
+                    bootLaunchEnabled = bits and 2 != 0,
+                    dashboardMode = dashboard,
                 )
             }
+            val reason = if (dashboard) null else R.string.pref_requires_dashboard
             val summary = reason?.let { context.getString(it) } ?: warning
             val row = compose.onNode(hasText(title) and hasText(summary))
             row.performScrollTo().assertIsDisplayed()

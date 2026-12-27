@@ -52,9 +52,9 @@ The integer `dashboard_error_hold_ms` belongs to the user store. Missing or unsu
 
 An absent `show_trip_summary` defaults to true even when dashboard mode is off. Preserve an explicit opt-out across mode changes and design resets. The automatic trip baseline never belongs in the user store with the manual reset counters.
 
-## Screen wake and background operation are independent
+## Locked telemetry consent is independent of launch triggers
 
-Both lock-screen choices default off, even when boot or charger launch is enabled. Keep the saved choices when a parent switch is off. Only power launch can enable screen wake, and only dashboard mode can enable locked telemetry.
+Only dashboard mode activates the saved lock-screen choice. Disabling dashboard mode preserves the choice. A section reset clears it. Ignore any retired wake preference, including an explicit false.
 
 ## A section reset removes only the keys owned by that section
 

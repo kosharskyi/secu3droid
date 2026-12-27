@@ -49,11 +49,9 @@ Keep the selected launch row across recreation while Android settings is open. R
 
 Android allows a foreground service to run without `POST_NOTIFICATIONS`. Keep the mandatory foreground notification in `AutoLaunchService`. Enabling charger launch must leave the connection notification permission prompt and its request history untouched.
 
-## Disabled wake switches retain their checked state
+## Keep the privacy warning for dormant lock-screen consent
 
-Show the stored choices even while a prerequisite is off. The effective values are for charger events only. The background work preference is independent.
-
-Keep the privacy warning alongside missing prerequisites when locked telemetry is checked but inactive. Restoring a prerequisite can expose readings without another confirmation.
+When dashboard mode is off, keep the saved checkmark and show the warning alongside the prerequisite. Enabling dashboard mode can expose readings without another confirmation, independently of either automatic launch setting.
 
 ## Reset confirmation belongs to the navigation entry
 

@@ -62,7 +62,6 @@ import kotlinx.coroutines.flow.first
 import androidx.navigation.NavDestination
 import androidx.navigation.NavHostController
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.Job
 import org.secu3.android.autolaunch.AutoLaunchController
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.ConnectionState
@@ -88,8 +87,6 @@ class MainActivity : ComponentActivity() {
             !viewModel.connectionManager.isConnectionRunning && !viewModel.connectionManager.isConnected)
     private var rootNavController: NavHostController? = null
     internal val rootNavigationController: NavHostController? get() = rootNavController
-    private var pendingAutomaticToken: String? = null
-    private var automaticStartJob: Job? = null
     private var connectionRefreshHandler: (() -> Unit)? = null
     private var startRouteActivityHandler: (() -> Unit)? = null
     private var startRouteForegroundHandler: ((Boolean) -> Unit)? = null
@@ -110,7 +107,6 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 processPendingNavigation()
-                resumeAutomaticConnection()
             }
         })
         lifecycleScope.launch {
@@ -149,8 +145,6 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.action == Intent.ACTION_VIEW) {
             intent.data?.let { dashboardTransfer.open(it, external = true) }
         }
-        pendingAutomaticToken = savedInstanceState?.getString(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
-            ?: intent.takeUnless { it.action == Intent.ACTION_VIEW }?.getStringExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
         if (savedInstanceState == null && !handleScreenWake(intent)) {
             viewModel.connectionManager.onAppLaunch()
         }
@@ -162,7 +156,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleScreenWake(source: Intent): Boolean {
         if (source.action != AutoLaunchController.ACTION_OPEN_APP) return false
-        val token = source.getStringExtra(AutoLaunchController.EXTRA_SCREEN_WAKE) ?: return false
+        val token = source.getStringExtra(AutoLaunchController.EXTRA_SCREEN_WAKE) ?: return true
         lifecycleScope.launch {
             val settings = try {
                 autoLaunch.consumeScreenWake(token)
@@ -170,33 +164,42 @@ class MainActivity : ComponentActivity() {
                 uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
                 null
             } ?: return@launch
-            if (isFinishing || isDestroyed || restoreFirmwareTools) return@launch
+            if (isFinishing || isDestroyed) return@launch
             val route = rootNavController?.currentDestination?.route
-            if (route != null && route != START_ROUTE && route != HOME_ROUTE && route != DASHBOARD_ROUTE) return@launch
+            if (restoreFirmwareTools || (route != null && route != START_ROUTE && route != HOME_ROUTE && route != DASHBOARD_ROUTE)) {
+                // Keep the current editor or tool behind Keyguard, without replacing its navigation stack.
+                wakeScreen(allowLockedDashboard = false)
+                return@launch
+            }
 
             viewModel.connectionManager.onAppLaunch()
-            val keyguard = getSystemService(KeyguardManager::class.java) ?: return@launch
-            val sleeping = getSystemService(PowerManager::class.java)?.isInteractive == false
-            if (!lockedDashboard && (sleeping || keyguard.isKeyguardLocked)) {
-                setWakeOnResume(true)
-                if (settings.canShowLockedDashboard && keyguard.isDeviceLocked) {
-                    // Conceal the previous frame until Compose has committed the restricted dashboard.
-                    findViewById<View>(android.R.id.content).visibility = View.INVISIBLE
-                    viewModel.lockedDashboard = true
-                    showDashboardOverKeyguard(true)
-                } else {
-                    // A dozing display can need the dismissal request even without a visible keyguard.
-                    requestUnlock()
-                }
-            }
+            wakeScreen(settings.canShowLockedDashboard)
             if (settings.isDashboardModeEnabled && (route == START_ROUTE || route == HOME_ROUTE)) {
                 rootNavController?.navigate(DASHBOARD_ROUTE) { launchSingleTop = true }
+                rootNavController?.currentBackStackEntry?.savedStateHandle?.set(DASHBOARD_WAKE_HANDLED, true)
             } else if (connectionEntryVisible() && !viewModel.connectionManager.isConnectionRunning) {
                 // Resume may have checked admission before the wake token was validated.
                 connectionRefreshHandler?.invoke()
             }
         }
         return true
+    }
+
+    internal fun wakeScreen(allowLockedDashboard: Boolean) {
+        val keyguard = getSystemService(KeyguardManager::class.java) ?: return
+        val sleeping = getSystemService(PowerManager::class.java)?.isInteractive == false
+        if (!lockedDashboard && (sleeping || keyguard.isKeyguardLocked)) {
+            setWakeOnResume(true)
+            if (allowLockedDashboard && keyguard.isDeviceLocked) {
+                // Conceal the previous frame until Compose has committed the restricted dashboard.
+                findViewById<View>(android.R.id.content).visibility = View.INVISIBLE
+                viewModel.lockedDashboard = true
+                showDashboardOverKeyguard(true)
+            } else {
+                // A dozing display can need the dismissal request even without a visible keyguard.
+                requestUnlock()
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -390,33 +393,10 @@ class MainActivity : ComponentActivity() {
             if (connectionEntryVisible()) {
                 connectionRefreshHandler?.invoke()
             }
-        } else if (intent.action == Intent.ACTION_MAIN || intent.action == AutoLaunchController.ACTION_OPEN_APP) {
+        } else if (intent.action == Intent.ACTION_MAIN) {
             viewModel.connectionManager.onAppLaunch()
             if (dashboardMode && rootNavController?.currentDestination?.route in listOf(START_ROUTE, HOME_ROUTE)) {
                 openDashboard()
-            }
-        }
-        intent.getStringExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST)?.let { pendingAutomaticToken = it }
-        resumeAutomaticConnection()
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        pendingAutomaticToken?.let { outState.putString(AutoLaunchController.EXTRA_CONNECTION_REQUEST, it) }
-        super.onSaveInstanceState(outState)
-    }
-
-    private fun resumeAutomaticConnection() {
-        if (pendingAutomaticToken == null || !isDeviceUnlocked() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-        if (automaticStartJob?.isActive == true) return
-        automaticStartJob = lifecycleScope.launch {
-            try {
-                while (true) {
-                    val token = pendingAutomaticToken ?: break
-                    autoLaunch.onAutomaticLaunchResumed(token)
-                    if (pendingAutomaticToken == token) pendingAutomaticToken = null
-                }
-            } catch (_: IOException) {
-                uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
             }
         }
     }
@@ -461,7 +441,6 @@ class MainActivity : ComponentActivity() {
         if (!isDeviceUnlocked() || (hasFocus && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))) {
             syncVisibility()
             processPendingNavigation()
-            resumeAutomaticConnection()
         }
     }
 
@@ -474,7 +453,6 @@ class MainActivity : ComponentActivity() {
         val unlocked = isDeviceUnlocked()
         val visible = unlocked || dashboardVisibleOverLock
         if (!visible) {
-            automaticStartJob?.cancel()
             viewModel.connectionManager.onAppBackgrounded()
         } else if (resumed) {
             viewModel.connectionManager.onAppForegrounded()
@@ -491,7 +469,6 @@ class MainActivity : ComponentActivity() {
         getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
 
     override fun onPause() {
-        automaticStartJob?.cancel()
         viewModel.onConnectionNavigationPaused()
         super.onPause()
     }

@@ -66,7 +66,6 @@ class UserPrefs @Inject constructor(
     private val dashboardModeKey = booleanPreferencesKey(context.getString(R.string.pref_dashboard_mode_key))
     private val tripSummaryKey = booleanPreferencesKey(context.getString(R.string.pref_trip_summary_key))
     private val bootLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_boot_launch_key))
-    private val wakeScreenKey = booleanPreferencesKey(context.getString(R.string.pref_wake_screen_on_power_key))
     private val lockedDashboardKey = booleanPreferencesKey(context.getString(R.string.pref_dashboard_over_lockscreen_key))
     private val powerLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_power_launch_key))
     private val usageAnalyticsEnabledKey = booleanPreferencesKey(USAGE_ANALYTICS_ENABLED_KEY)
@@ -112,7 +111,6 @@ class UserPrefs @Inject constructor(
         isDashboardModeEnabled = preferences[dashboardModeKey] ?: false,
         showTripSummary = preferences[tripSummaryKey] ?: true,
         isBootLaunchEnabled = preferences[bootLaunchKey] ?: false,
-        wakeScreenOnPower = preferences[wakeScreenKey] ?: false,
         dashboardOverLockscreen = preferences[lockedDashboardKey] ?: false,
         isPowerLaunchEnabled = preferences[powerLaunchKey] ?: false,
         isUsageAnalyticsEnabled = preferences[usageAnalyticsEnabledKey] ?: false,
@@ -144,7 +142,6 @@ class UserPrefs @Inject constructor(
     suspend fun setDashboardModeEnabled(value: Boolean) = update { this[dashboardModeKey] = value }
     suspend fun setShowTripSummary(value: Boolean) = update { this[tripSummaryKey] = value }
     suspend fun setBootLaunchEnabled(value: Boolean) = update { this[bootLaunchKey] = value }
-    suspend fun setWakeScreenOnPower(value: Boolean) = update { this[wakeScreenKey] = value }
     suspend fun setDashboardOverLockscreen(value: Boolean) = update { this[lockedDashboardKey] = value }
     suspend fun setPowerLaunchEnabled(value: Boolean) = update { this[powerLaunchKey] = value }
     suspend fun setUsageAnalyticsEnabled(value: Boolean) = update { this[usageAnalyticsEnabledKey] = value }
@@ -217,7 +214,6 @@ class UserPrefs @Inject constructor(
     internal suspend fun resetAutoLaunchSettings() = update {
         remove(bootLaunchKey)
         remove(powerLaunchKey)
-        remove(wakeScreenKey)
         remove(autoConnectKey)
         remove(dashboardModeKey)
         remove(lockedDashboardKey)
@@ -253,7 +249,6 @@ class UserPrefs @Inject constructor(
         val showTripSummary: Boolean,
         val isBootLaunchEnabled: Boolean,
         val isPowerLaunchEnabled: Boolean,
-        val wakeScreenOnPower: Boolean,
         val dashboardOverLockscreen: Boolean,
         val isUsageAnalyticsEnabled: Boolean,
         val hasRequestedConnectionNotificationPermission: Boolean,
@@ -268,8 +263,7 @@ class UserPrefs @Inject constructor(
         val dashboardErrorHoldMillis: Int,
         val autoReadSavedErrors: Boolean,
     ) {
-        val shouldWakeScreen get() = isPowerLaunchEnabled && wakeScreenOnPower
-        val canShowLockedDashboard get() = shouldWakeScreen && isDashboardModeEnabled && dashboardOverLockscreen
+        val canShowLockedDashboard get() = isDashboardModeEnabled && dashboardOverLockscreen
         val isAutoConnectEnabled: Boolean get() = autoConnect || isDashboardModeEnabled
         val logExportDestination: LogExportDestination
             get() = logExportDirectoryUri?.let(LogExportDestination::CustomTree) ?: LogExportDestination.DefaultDownloads

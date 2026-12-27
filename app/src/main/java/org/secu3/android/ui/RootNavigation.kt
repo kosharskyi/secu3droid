@@ -130,6 +130,7 @@ internal const val OFFLINE_DASHBOARDS_ROUTE = "offline-dashboards"
 internal const val DASHBOARD_SETTINGS_ROUTE = "dashboard-settings"
 internal const val DASHBOARD_EDITOR_PATH = "dashboard-editor"
 internal const val DASHBOARD_EDITOR_ROUTE = "$DASHBOARD_EDITOR_PATH/{$DASHBOARD_DESIGN_ID_ARGUMENT}"
+internal const val DASHBOARD_WAKE_HANDLED = "dashboard-wake-handled"
 private const val DASHBOARD_DARK_THEME_KEY = "dashboard-dark-theme"
 internal const val SENSORS_ROUTE = "sensors"
 internal const val SENSOR_SETTINGS_ROUTE = "sensor-settings"
@@ -404,6 +405,16 @@ internal fun RootNavigation(activity: MainActivity) {
                 FirmwareRoute(entry, activity, onDismiss = { navController.popBackStack() })
             }
             composable(DASHBOARD_ROUTE) { entry ->
+                LaunchedEffect(entry) {
+                    if (navController.currentBackStackEntry !== entry) return@LaunchedEffect
+                    if (entry.savedStateHandle.get<Boolean>(DASHBOARD_WAKE_HANDLED) == true) return@LaunchedEffect
+                    entry.savedStateHandle[DASHBOARD_WAKE_HANDLED] = true
+                    // Automatic cold starts need a verified token. External files must never wake the screen.
+                    val startup = startDestination == DASHBOARD_ROUTE && navController.previousBackStackEntry == null
+                    if (!startup || activity.intent.action == Intent.ACTION_MAIN) {
+                        activity.wakeScreen(allowLockedDashboard = false)
+                    }
+                }
                 if (settings!!.isDashboardModeEnabled) ConnectionEntryEffect(entry, activity)
                 BackHandler(enabled = locked || navController.previousBackStackEntry == null) {
                     if (locked) activity.requestUnlock {

@@ -38,6 +38,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -126,7 +127,6 @@ class SettingsPreferencePersistenceTest {
             runBlocking {
                 prefs.setPowerLaunchEnabled(false)
                 prefs.setBootLaunchEnabled(true)
-                prefs.setWakeScreenOnPower(true)
                 prefs.setDashboardOverLockscreen(true)
                 prefs.setShowTripSummary(false)
                 prefs.setAutoConnectEnabled(true)
@@ -138,7 +138,6 @@ class SettingsPreferencePersistenceTest {
             compose.onNodeWithText(compose.activity.getString(R.string.settings_reset_confirm)).performClick()
             compose.waitUntil(5000) { runBlocking { !prefs.settings.first().isBootLaunchEnabled } }
             val saved = runBlocking { prefs.settings.first() }
-            assertEquals(false, saved.wakeScreenOnPower)
             assertEquals(false, saved.dashboardOverLockscreen)
             assertEquals(false, saved.isAutoConnectEnabled)
             assertEquals(true, saved.showTripSummary)
@@ -147,7 +146,6 @@ class SettingsPreferencePersistenceTest {
             runBlocking {
                 prefs.setPowerLaunchEnabled(original.isPowerLaunchEnabled)
                 prefs.setBootLaunchEnabled(original.isBootLaunchEnabled)
-                prefs.setWakeScreenOnPower(original.wakeScreenOnPower)
                 prefs.setDashboardOverLockscreen(original.dashboardOverLockscreen)
                 prefs.setShowTripSummary(original.showTripSummary)
                 prefs.setAutoConnectEnabled(original.isAutoConnectEnabled)
@@ -212,7 +210,7 @@ class SettingsPreferencePersistenceTest {
         }
     }
 
-    @Test fun screenWakeRequiresANewInternalChargerRequestAndCurrentConsent() {
+    @Test fun screenWakeChecksItsOwnLaunchSourceAndConsumesEachTokenOnce() {
         val launch = compose.activity.autoLaunch
         val prefs = compose.activity.userPrefs
         val original = runBlocking { prefs.settings.first() }
@@ -228,29 +226,42 @@ class SettingsPreferencePersistenceTest {
         instrumentation.addMonitor(monitor)
         try {
             runBlocking {
-                prefs.setPowerLaunchEnabled(true)
-                prefs.setWakeScreenOnPower(true)
+                prefs.setBootLaunchEnabled(false)
+                prefs.setPowerLaunchEnabled(false)
+                launch.onBootCompleted()
+                launch.onPowerConnected()
+                assertEquals(0, requests.size)
                 assertEquals(null, launch.consumeScreenWake(UUID.randomUUID().toString()))
-                launch.onPowerConnected()
-                if (!launch.hasLaunchPermission()) {
-                    assertEquals(0, requests.size)
-                    return@runBlocking
+                for (boot in listOf(true, false)) {
+                    prefs.setBootLaunchEnabled(boot)
+                    prefs.setPowerLaunchEnabled(!boot)
+                    suspend fun trigger() {
+                        if (boot) launch.onBootCompleted() else launch.onPowerConnected()
+                    }
+                    requests.clear()
+                    trigger()
+                    if (!launch.hasLaunchPermission()) {
+                        assertEquals(0, requests.size)
+                        continue
+                    }
+                    val first = requireNotNull(requests.single().getStringExtra(AutoLaunchController.EXTRA_SCREEN_WAKE))
+                    assertEquals(null, launch.consumeScreenWake("wrong"))
+                    assertEquals(boot, requireNotNull(launch.consumeScreenWake(first)).isBootLaunchEnabled)
+                    assertEquals(null, launch.consumeScreenWake(first))
+                    trigger()
+                    val second = requireNotNull(requests.last().getStringExtra(AutoLaunchController.EXTRA_SCREEN_WAKE))
+                    prefs.setBootLaunchEnabled(!boot)
+                    prefs.setPowerLaunchEnabled(boot)
+                    assertEquals(null, launch.consumeScreenWake(second))
+                    prefs.setBootLaunchEnabled(boot)
+                    prefs.setPowerLaunchEnabled(!boot)
+                    assertEquals(null, launch.consumeScreenWake(second))
                 }
-                val first = requireNotNull(requests.single().getStringExtra(AutoLaunchController.EXTRA_SCREEN_WAKE))
-                assertEquals(null, launch.consumeScreenWake("wrong"))
-                assertEquals(true, launch.consumeScreenWake(first)?.shouldWakeScreen)
-                assertEquals(null, launch.consumeScreenWake(first))
-                launch.onPowerConnected()
-                val second = requireNotNull(requests.last().getStringExtra(AutoLaunchController.EXTRA_SCREEN_WAKE))
-                prefs.setWakeScreenOnPower(false)
-                assertEquals(null, launch.consumeScreenWake(second))
-                prefs.setWakeScreenOnPower(true)
-                assertEquals(null, launch.consumeScreenWake(second))
             }
         } finally {
             instrumentation.removeMonitor(monitor)
             runBlocking {
-                prefs.setWakeScreenOnPower(original.wakeScreenOnPower)
+                prefs.setBootLaunchEnabled(original.isBootLaunchEnabled)
                 prefs.setPowerLaunchEnabled(original.isPowerLaunchEnabled)
             }
         }
@@ -276,13 +287,14 @@ class SettingsPreferencePersistenceTest {
         try {
             runBlocking {
                 prefs.setPowerLaunchEnabled(true)
-                prefs.setWakeScreenOnPower(true)
                 launch.onPowerConnected()
             }
             var refreshes = 0
             compose.runOnIdle {
                 manager.cancelConnection()
                 activity.setConnectionRefreshHandler { refreshes++ }
+                instrumentation.callActivityOnNewIntent(activity, Intent(AutoLaunchController.ACTION_OPEN_APP))
+                assertEquals(true, manager.automaticConnectionCancelled)
                 instrumentation.callActivityOnNewIntent(activity, Intent(wake).putExtra(AutoLaunchController.EXTRA_SCREEN_WAKE, "invalid"))
                 assertEquals(true, manager.automaticConnectionCancelled)
                 instrumentation.callActivityOnNewIntent(activity, wake)
@@ -301,29 +313,24 @@ class SettingsPreferencePersistenceTest {
             instrumentation.removeMonitor(monitor)
             manager.onAppLaunch()
             runBlocking {
-                prefs.setWakeScreenOnPower(original.wakeScreenOnPower)
                 prefs.setPowerLaunchEnabled(original.isPowerLaunchEnabled)
             }
         }
     }
 
-    @Test fun powerScreenOptionsSurviveRecreationAndKeepDisabledChoices() {
+    @Test fun lockedPanelSurvivesRecreationWithPowerLaunchOff() {
         val prefs = compose.activity.userPrefs
         val original = runBlocking { prefs.settings.first() }
-        val wake = compose.onNodeWithTag("settings-toggle-${R.string.pref_wake_screen_on_power_key}")
         val panel = compose.onNodeWithTag("settings-toggle-${R.string.pref_dashboard_over_lockscreen_key}")
         val dashboard = compose.onNodeWithTag("settings-toggle-${R.string.pref_dashboard_mode_key}")
         try {
             compose.waitUntil(5_000) { compose.activity.rootNavigationController != null }
             compose.runOnIdle { compose.activity.openSettings() }
             runBlocking {
-                prefs.setPowerLaunchEnabled(true)
-                prefs.setWakeScreenOnPower(false)
+                prefs.setPowerLaunchEnabled(false)
                 prefs.setDashboardOverLockscreen(false)
                 prefs.setDashboardModeEnabled(false)
             }
-            wake.performScrollTo().assertIsOff().performClick()
-            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().wakeScreenOnPower } }
             panel.performScrollTo().assertIsNotEnabled()
             dashboard.performScrollTo().performClick()
             compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isDashboardModeEnabled } }
@@ -331,20 +338,15 @@ class SettingsPreferencePersistenceTest {
             compose.waitUntil(5_000) { runBlocking { prefs.settings.first().canShowLockedDashboard } }
             compose.activityRule.scenario.recreate()
             panel.performScrollTo().assertIsOn()
-            wake.performScrollTo().assertIsOn().performClick()
-            compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().wakeScreenOnPower } }
+            dashboard.performScrollTo().performClick()
+            compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().canShowLockedDashboard } }
             panel.performScrollTo().assertIsOn().assertIsNotEnabled()
-            runBlocking { prefs.setPowerLaunchEnabled(false) }
-            wake.performScrollTo().assertIsNotEnabled()
-            panel.performScrollTo().assertIsOn().assertIsNotEnabled()
-            runBlocking { prefs.setPowerLaunchEnabled(true) }
-            wake.performScrollTo().performClick()
+            dashboard.performScrollTo().performClick()
             compose.waitUntil(5_000) { runBlocking { prefs.settings.first().canShowLockedDashboard } }
             panel.performScrollTo().assertIsOn()
         } finally {
             runBlocking {
                 prefs.setDashboardModeEnabled(original.isDashboardModeEnabled)
-                prefs.setWakeScreenOnPower(original.wakeScreenOnPower)
                 prefs.setDashboardOverLockscreen(original.dashboardOverLockscreen)
                 prefs.setPowerLaunchEnabled(original.isPowerLaunchEnabled)
             }
@@ -365,8 +367,10 @@ class SettingsPreferencePersistenceTest {
             compose.onNodeWithTag("start-settings").performClick()
             autoConnect.performScrollTo().assertIsOff()
             summary.performScrollTo().assertIsNotEnabled()
-            compose.onNodeWithText(compose.activity.getString(R.string.pref_requires_dashboard))
-                .performScrollTo().assertIsDisplayed()
+            compose.onNode(
+                hasText(compose.activity.getString(R.string.pref_trip_summary_title)) and
+                    hasText(compose.activity.getString(R.string.pref_requires_dashboard))
+            ).performScrollTo().assertIsDisplayed()
             dashboard.performScrollTo().assertIsOff().performClick()
             compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isDashboardModeEnabled } }
             compose.activityRule.scenario.recreate()
