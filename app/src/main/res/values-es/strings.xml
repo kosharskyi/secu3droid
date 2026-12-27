@@ -580,11 +580,11 @@
     <string name="firmware_write">Escribir en la ECU</string>
     <string name="firmware_write_question">¿Escribir el firmware?</string>
     <string name="firmware_confirm_write">Escribir</string>
-    <string name="firmware_full_write">El código, los parámetros de reserva y los mapas de la memoria FLASH se sustituirán por los de la imagen de firmware abierta.</string>
+    <string name="firmware_full_write">Se escribirán en la memoria FLASH el código, los parámetros de reserva, los mapas y las asignaciones de entradas y salidas del firmware abierto.</string>
     <string name="firmware_preserve_calibrations">Conservar las calibraciones de la ECU</string>
-    <string name="firmware_preserve_hint">La ECU conservará los parámetros de reserva y los mapas de su firmware actual. Úsalo solo para actualizar dentro de la misma versión.</string>
-    <string name="firmware_preserve_skipped_changes">Los parámetros de reserva modificados no se escribirán en la ECU.</string>
-    <string name="firmware_preserve_write">Se actualizará el código. La ECU conservará sus parámetros de reserva y sus mapas.\n\nSi las estructuras de entrada y salida son incompatibles, se usarán las asignaciones de pines de la imagen de firmware abierta.</string>
+    <string name="firmware_preserve_hint">La ECU conservará sus parámetros de reserva, mapas y asignaciones compatibles de entradas y salidas. Estos datos pueden sustituir los cambios del firmware abierto. Úsalo solo para actualizar dentro de la misma versión.</string>
+    <string name="firmware_preserve_skipped_changes">Conservar las calibraciones de la ECU puede sobrescribir tus cambios en los parámetros de reserva y las asignaciones de entradas y salidas.</string>
+    <string name="firmware_preserve_write">Se actualizará el código. La ECU conservará sus parámetros de reserva, mapas y asignaciones compatibles de entradas y salidas.\n\nSi las estructuras de entrada y salida son incompatibles, se usarán las asignaciones del firmware abierto.</string>
     <string name="firmware_reading_calibrations">Leyendo calibraciones de la ECU…</string>
     <string name="firmware_preparing_calibrations">Preparando calibraciones…</string>
     <string name="firmware_calibration_failed">No se pudieron conservar las calibraciones. No se inició la escritura de FLASH.</string>

@@ -254,6 +254,76 @@ class FirmwareTransferSessionTest {
         assertFalse(editor.state.value!!.modified)
     }
 
+    @Test fun writesEditedIoOrTranslatesEcuPlugsWithoutReplacingPreparedIoInfo() = runBlocking {
+        val editor = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
+        val image = editorImage()
+        checkNotNull(javaClass.getResourceAsStream("/firmware/secu-3i-inj-tpic-20260818.cddata")).use {
+            it.readBytes().copyInto(image, 111632)
+        }
+        editor.openDump(image)
+        val initial = checkNotNull(editor.state.value)
+        assertEquals(FirmwareEditorSession.Result.Success, editor.selectIo(initial, 24, 72)) // ADD_I1 → LAMBDA
+        assertEquals(FirmwareEditorSession.Result.Success, editor.setIoInverted(editor.state.value!!, 24, true))
+        val dirty = checkNotNull(editor.state.value)
+        val original = dirty.image.originalBytes()
+
+        fun ByteArray.word(offset: Int, value: Int) {
+            this[offset] = value.toByte()
+            this[offset + 1] = (value ushr 8).toByte()
+        }
+        fun ByteArray.plug(id: Int, init: Int, data: Int) {
+            word(112024 + id * 2, init)
+            word(112240 + id * 2, data)
+        }
+
+        // Old code uses different callback addresses and LAMBDA on inverted ADD_I2.
+        val old = editorImage().apply {
+            word(112505, 0x4000)
+            word(112507, 0x4001)
+            word(111632 + 24 * 2, 0x4010)
+            word(111632 + (49 + 25) * 2, 0x4020)
+            plug(24, 0x4010, 0x4011)
+            plug(72, 0x4020, 0x4021)
+            plug(25, 0x4000, 0x4001) // input stub
+            plug(0, 0x4000, 0x4000) // output stub
+            plug(1, 0x7777, 0x7778) // unknown and absent plugs retain both file words
+            plug(2, 0, 0x4001)
+            this[112522] = 93
+            this[129019] = 17
+        }
+        for ((preserve, compatible) in listOf(false to true, true to true, true to false)) {
+            val ecu = old.copyOf()
+            if (!compatible) ecu.word(112520, 888)
+            val expected = original.copyOf().apply {
+                // Manager prepares the editor's io_info once, even when the ECU mappings replace its plugs.
+                this[112456 + 24] = (72 or 0x80).toByte()
+                if (preserve) ecu.copyInto(this, 112522, 112522, 129022)
+                if (preserve && compatible) {
+                    plug(24, 0x8589, 0x8591)
+                    plug(72, 0x85c6, 0x85d9)
+                    plug(25, 0x8207, 0x8204)
+                    plug(0, 0x8207, 0x8207)
+                }
+                firmware.updateCrc(this)
+            }
+            val request = checkNotNull(editor.usbWrite(dirty))
+            assertTrue(request.reserve())
+            val prepared = request.prepareWrite()
+            val commands = mutableListOf<String>()
+            UsbFirmwareConnection.completeOperation(calibrationLoader(ecu, commands), BootLoaderStartMode.Software) {
+                FirmwareTransferSession.writeMemory(it, prepared, firmware, preserve) {}
+            }
+            request.release()
+            assertEquals(if (preserve) 69 else 0, commands.indexOf("!P000"))
+            assertEquals(504, commands.count { it.startsWith("!P") })
+            assertEquals("!T", commands.last())
+            assertArrayEquals("preserve=$preserve, compatible=$compatible", expected, ecu)
+            assertSame(dirty, editor.state.value)
+            assertTrue(dirty.modified)
+            assertArrayEquals(original, dirty.image.originalBytes())
+        }
+    }
+
     @Test fun preservesCalibrationsInOneManualSessionWithoutChangingSelection() = runBlocking {
         val file = preparedFile()
         val original = file.preparedBytes()

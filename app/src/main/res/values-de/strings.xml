@@ -580,11 +580,11 @@
     <string name="firmware_write">In ECU schreiben</string>
     <string name="firmware_write_question">Firmware schreiben?</string>
     <string name="firmware_confirm_write">Schreiben</string>
-    <string name="firmware_full_write">Beim vollständigen Schreiben werden Programmcode, Reserveparameter und Kennfelder im FLASH durch die der geöffneten Firmware ersetzt.</string>
+    <string name="firmware_full_write">Programmcode, Reserveparameter, Kennfelder und die Belegung der Ein- und Ausgänge werden aus der geöffneten Firmware in den FLASH geschrieben.</string>
     <string name="firmware_preserve_calibrations">Kalibrierungen des Steuergeräts behalten</string>
-    <string name="firmware_preserve_hint">Das Steuergerät behält die Reserveparameter und Kennfelder seiner aktuellen Firmware. Nur für Updates innerhalb derselben Version verwenden.</string>
-    <string name="firmware_preserve_skipped_changes">Die geänderten Reserveparameter werden nicht ins Steuergerät geschrieben.</string>
-    <string name="firmware_preserve_write">Der Programmcode wird aktualisiert. Das Steuergerät behält seine Reserveparameter und Kennfelder.\n\nBei inkompatiblen Ein- und Ausgangsstrukturen wird die Pinbelegung der geöffneten Firmware verwendet.</string>
+    <string name="firmware_preserve_hint">Das Steuergerät behält seine Reserveparameter, Kennfelder und kompatiblen Pinbelegungen. Diese können Änderungen in der geöffneten Firmware überschreiben. Nur für Updates innerhalb derselben Version verwenden.</string>
+    <string name="firmware_preserve_skipped_changes">Wenn Sie die Kalibrierungen des Steuergeräts beibehalten, können Ihre Änderungen an Reserveparametern und Pinbelegungen überschrieben werden.</string>
+    <string name="firmware_preserve_write">Der Programmcode wird aktualisiert. Das Steuergerät behält seine Reserveparameter, Kennfelder und kompatiblen Pinbelegungen.\n\nBei inkompatiblen Ein- und Ausgangsstrukturen wird die Pinbelegung der geöffneten Firmware verwendet.</string>
     <string name="firmware_reading_calibrations">Kalibrierungen werden aus der ECU gelesen…</string>
     <string name="firmware_preparing_calibrations">Kalibrierungen werden vorbereitet…</string>
     <string name="firmware_calibration_failed">Kalibrierungen konnten nicht erhalten werden. FLASH-Schreibvorgang nicht gestartet.</string>

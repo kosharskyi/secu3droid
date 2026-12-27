@@ -32,7 +32,7 @@ Freeze the checkbox from the confirmation dialog through USB permission and comp
 
 ## A saved FLASH image can still differ from the ECU
 
-`modified` compares the working image with the last opened or saved revision. Saving clears the warning about unsaved parameter edits, but the preservation hint must remain visible because the write still takes reserve parameters and maps from the ECU. The specific warning assumes that the editor changes only reserve parameters. Revisit it if other FLASH fields become editable.
+`modified` compares the working image with the last opened or saved revision. Saving clears the warning about unsaved edits. Keep the general hint visible and the confirmation explicit even after saving. The ECU supplies its reserve parameters, maps and compatible I/O assignments during preservation. An incompatible code-data size leaves the file’s assignments in place. The warning describes the bytes written to FLASH, never a mutation of the open document.
 
 ## Activity absence is not a USB disconnect
 

@@ -601,11 +601,11 @@
     <string name="firmware_write">Записать в ЭБУ</string>
     <string name="firmware_write_question">Записать прошивку?</string>
     <string name="firmware_confirm_write">Записать</string>
-    <string name="firmware_full_write">Программный код, резервные параметры и таблицы во FLASH будут заменены данными из открытой прошивки.</string>
+    <string name="firmware_full_write">Во FLASH будут записаны программный код, резервные параметры, таблицы и назначения входов и выходов из открытой прошивки.</string>
     <string name="firmware_preserve_calibrations">Сохранить калибровки ЭБУ</string>
-    <string name="firmware_preserve_hint">Резервные параметры и таблицы останутся из текущей прошивки ЭБУ. Используйте только для обновлений в пределах одного релиза.</string>
-    <string name="firmware_preserve_skipped_changes">Изменённые резервные параметры не будут записаны в ЭБУ.</string>
-    <string name="firmware_preserve_write">Программный код будет обновлён. ЭБУ сохранит свои резервные параметры и таблицы.\n\nЕсли структуры входов и выходов несовместимы, будут использованы назначения из открытой прошивки.</string>
+    <string name="firmware_preserve_hint">Из ЭБУ будут перенесены резервные параметры, таблицы и совместимые назначения входов и выходов. Они могут заменить изменения в открытой прошивке. Используйте только для обновлений в пределах одного релиза.</string>
+    <string name="firmware_preserve_skipped_changes">Сохранение калибровок ЭБУ может заменить внесённые вами изменения резервных параметров и назначений входов и выходов.</string>
+    <string name="firmware_preserve_write">Программный код будет обновлён. Из ЭБУ будут перенесены резервные параметры, таблицы и совместимые назначения входов и выходов.\n\nЕсли структуры входов и выходов несовместимы, будут использованы назначения из открытой прошивки.</string>
     <string name="firmware_reading_calibrations">Чтение калибровок из блока…</string>
     <string name="firmware_preparing_calibrations">Подготовка калибровок…</string>
     <string name="firmware_calibration_failed">Не удалось сохранить калибровки. Запись FLASH не начата.</string>

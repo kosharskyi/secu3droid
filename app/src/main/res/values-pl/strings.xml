@@ -580,11 +580,11 @@
     <string name="firmware_write">Zapisz w ECU</string>
     <string name="firmware_write_question">Zapisać firmware?</string>
     <string name="firmware_confirm_write">Zapisz</string>
-    <string name="firmware_full_write">Kod programu, parametry rezerwowe i mapy w pamięci FLASH zostaną zastąpione danymi z otwartego obrazu firmware.</string>
+    <string name="firmware_full_write">Do pamięci FLASH zostaną zapisane kod programu, parametry rezerwowe, mapy i przypisania wejść i wyjść z otwartego obrazu firmware.</string>
     <string name="firmware_preserve_calibrations">Zachowaj kalibracje ECU</string>
-    <string name="firmware_preserve_hint">Sterownik zachowa parametry rezerwowe i mapy z obecnego firmware. Używaj tylko do aktualizacji w obrębie tego samego wydania.</string>
-    <string name="firmware_preserve_skipped_changes">Zmienione parametry rezerwowe nie zostaną zapisane w sterowniku.</string>
-    <string name="firmware_preserve_write">Kod programu zostanie zaktualizowany. Sterownik zachowa swoje parametry rezerwowe i mapy.\n\nJeśli układy wejść i wyjść są niezgodne, zostaną użyte przypisania pinów z otwartego obrazu firmware.</string>
+    <string name="firmware_preserve_hint">Sterownik zachowa parametry rezerwowe, mapy i zgodne przypisania wejść i wyjść. Mogą one zastąpić zmiany w otwartym obrazie firmware. Używaj tylko do aktualizacji w obrębie tego samego wydania.</string>
+    <string name="firmware_preserve_skipped_changes">Zachowanie kalibracji sterownika może nadpisać zmiany parametrów rezerwowych i przypisań wejść i wyjść.</string>
+    <string name="firmware_preserve_write">Kod programu zostanie zaktualizowany. Sterownik zachowa parametry rezerwowe, mapy i zgodne przypisania wejść i wyjść.\n\nJeśli układy wejść i wyjść są niezgodne, zostaną użyte przypisania z otwartego obrazu firmware.</string>
     <string name="firmware_reading_calibrations">Odczyt kalibracji z ECU…</string>
     <string name="firmware_preparing_calibrations">Przygotowanie kalibracji…</string>
     <string name="firmware_calibration_failed">Nie udało się zachować kalibracji. Nie rozpoczęto zapisu FLASH.</string>

@@ -787,11 +787,11 @@
     <string name="firmware_write">Write to ECU</string>
     <string name="firmware_write_question">Write firmware?</string>
     <string name="firmware_confirm_write">Write</string>
-    <string name="firmware_full_write">A full write replaces the code, reserve parameters and maps in FLASH with those from the open firmware image.</string>
+    <string name="firmware_full_write">FLASH will use the code, reserve parameters, maps and I/O assignments from the open firmware image.</string>
     <string name="firmware_preserve_calibrations">Keep ECU calibrations</string>
-    <string name="firmware_preserve_hint">The ECU keeps the reserve parameters and maps from its current firmware. Use only for updates within the same release.</string>
-    <string name="firmware_preserve_skipped_changes">Changes to the reserve parameters will not be written to the ECU.</string>
-    <string name="firmware_preserve_write">The code will be updated. The ECU will keep its reserve parameters and maps.\n\nIf the I/O layouts are incompatible, the pin assignments from the open firmware image will be used.</string>
+    <string name="firmware_preserve_hint">The ECU will keep its reserve parameters, maps and compatible I/O assignments. These can replace changes in the open image. Use only for updates within the same release.</string>
+    <string name="firmware_preserve_skipped_changes">Keeping ECU calibrations may override your changes to reserve parameters and I/O assignments.</string>
+    <string name="firmware_preserve_write">The code will be updated. The ECU will keep its reserve parameters, maps and compatible I/O assignments.\n\nIf the I/O layouts are incompatible, the assignments from the open firmware image will be used.</string>
     <string name="firmware_reading_calibrations">Reading calibrations from the ECU…</string>
     <string name="firmware_preparing_calibrations">Preparing calibrations…</string>
     <string name="firmware_calibration_failed">Could not preserve the calibrations. FLASH writing did not start.</string>
