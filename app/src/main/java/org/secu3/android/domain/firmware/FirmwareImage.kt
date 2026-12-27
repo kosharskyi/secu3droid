@@ -58,6 +58,12 @@ internal class FirmwareInspection(val details: FirmwareFileDetails, private val 
         return image.copyOfRange(start, start + FirmwareParameters.FIELD_BYTES)
     }
 
+    fun copyIoRemapping(): ByteArray {
+        check(details.editable)
+        val start = FirmwareImage.IO_START
+        return image.copyOfRange(start, start + FirmwareImage.IOREM_SIZE)
+    }
+
     fun asFile(name: String, format: FirmwareExportFormat) =
         FirmwareInspection(details.copy(name = name, format = format.extension.uppercase()), image)
 }
@@ -129,7 +135,7 @@ internal class FirmwareImage @Inject constructor() {
         if (!inspection.details.editable) return inspection
         val image = inspection.originalBytes()
         // Manager's IORemUpdateInfo uses the first matching init plug, including inverted matches.
-        val io = DATA_START - CODE_DATA_SIZE
+        val io = IO_START
         for (slot in 0 until SLOTS) {
             val normal = readU16(image, io + slot * 2)
             val inverted = readU16(image, io + (slot + SLOTS) * 2)
@@ -248,7 +254,7 @@ internal class FirmwareImage @Inject constructor() {
                     else -> continue
                 }
                 assign(init, index)
-                assign(value, index + SLOTS * 4)
+                assign(value, index + VALUE_SLOTS)
                 break
             }
         }
@@ -355,25 +361,28 @@ internal class FirmwareImage @Inject constructor() {
         private const val TAG_SIZE = 52
         private const val FW_DATA_SIZE = 16502
         private const val CODE_DATA_SIZE = 890
-        private const val IOREM_SIZE = 880
+        const val IOREM_SIZE = 880
         private const val CODE_OVERLAP = 1024
-        private const val SLOTS = 49
-        private const val PLUGS = 108
-        private const val INIT_PLUGS = 4 * SLOTS * 2
-        private const val VALUE_PLUGS = INIT_PLUGS + PLUGS * 2
+        const val SLOTS = 49
+        const val PLUGS = 108
+        const val VALUE_SLOTS = SLOTS * 2 * 2 // normal and inverted INIT words
+        const val INIT_PLUGS = VALUE_SLOTS * 2
+        const val VALUE_PLUGS = INIT_PLUGS + PLUGS * 2
         private const val IO_INFO = VALUE_PLUGS + PLUGS * 2
-        private const val OUTPUT_STUB = IO_INFO + SLOTS
-        private const val INPUT_STUB = OUTPUT_STUB + 2
+        const val OUTPUT_STUB = IO_INFO + SLOTS
+        const val INPUT_STUB = OUTPUT_STUB + 2
+        const val IO_VERSION = INPUT_STUB + 2
         private const val IOREM_MAJOR_VERSION = 4
         private val FLASH_SIZE = FirmwareMemory.Flash.size
         private const val FW_SIZE_OFFSET = 129020
         private const val CODE_SIZE_OFFSET = 112520
         private const val IOREM_SIZE_OFFSET = 112510
-        private const val IOREM_VERSION_OFFSET = 112509
         private const val CONFIG_OFFSET = 112512
         private const val ATMEGA1284_BIT = 1
         private const val CRC_OFFSET = 129022
         const val DATA_START = CRC_OFFSET + 2 - FW_DATA_SIZE
+        const val IO_START = DATA_START - CODE_DATA_SIZE
+        private const val IOREM_VERSION_OFFSET = IO_START + IO_VERSION
         const val MAX_HEX_FILE_SIZE = 524288
         private const val HEX_RECORD_BYTES = 16
         private const val HEX_DIGITS = "0123456789ABCDEF"

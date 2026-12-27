@@ -10,6 +10,8 @@ Use the original decoded FLASH bytes for both inspection and subsequent edits. M
 
 Manager's IORemUpdateInfo sets unmapped slots to 127. A zero normal init pointer disables even the inverted slot. Scan nonzero init plugs in ascending order. The first match wins, including an inverted match (bit 7) before a later normal match. Value pointers and stubs play no role. A calibration transfer retains the prepared io_info bytes.
 
+Factory SECU-3T images from both 2026 releases fill reserved io_info entries 21–48 with zero. Reading must leave those bytes intact. The first save can change all 28 entries and the CRC even without a user edit.
+
 ## A parameter draft belongs to the exact inspection it was read from
 
 The draft contains the original bytes of unrelated fields too. Applying it to another inspection could silently restore stale values. Keep its source immutable and verify the active document revision before accepting a replacement.
