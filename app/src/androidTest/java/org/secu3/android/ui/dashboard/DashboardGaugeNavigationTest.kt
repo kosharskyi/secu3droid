@@ -590,6 +590,25 @@ class DashboardGaugeNavigationTest {
     }
 
     @Test
+    fun digitalFontAndGhostSegmentsFollowUndo() {
+        openDialProperties()
+        fun field(id: Int) = composeRule.onNodeWithText(composeRule.activity.getString(id))
+        fun appearance() = composeRule.onNodeWithTag("dashboard-properties-tab-1").performClick()
+        appearance()
+        field(R.string.dashboard_number_font).performScrollTo().performClick()
+        composeRule.onNodeWithText("Digital 7").performClick()
+        field(R.string.dashboard_number_padding).performScrollTo().performClick()
+        field(R.string.dashboard_number_ghost).performClick()
+        field(R.string.dashboard_number_opacity).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+        action("undo").performClick()
+        composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+        appearance()
+        composeRule.onNodeWithText("Digital 7").assertExists()
+        field(R.string.dashboard_number_opacity).assertDoesNotExist()
+    }
+
+    @Test
     fun peakHoldModeDurationAndColorsFollowUndo() {
         openDialProperties()
         fun field(id: Int) = composeRule.onNodeWithText(composeRule.activity.getString(id))

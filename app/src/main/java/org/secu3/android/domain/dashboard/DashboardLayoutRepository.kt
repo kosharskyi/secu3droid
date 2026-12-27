@@ -263,6 +263,12 @@ class DashboardLayoutRepository @Inject constructor(
                     element.barShowMarker == null && element.barShowValue == null && element.barFromZero == null &&
                     element.barColorZones == null)
             }
+            element.numberStyle?.let { style ->
+                require(element.numeric)
+                style.minimumDigits?.let { require(it in 1..8) }
+                style.letterSpacing?.let { require(it in -10..30) }
+                style.ghostOpacity?.let { require(it in 0..40) }
+            }
             element.sparkline?.let { spark ->
                 require(element.kind == DashboardKind.Value && element.gauge != null)
                 require(spark.style in SparklineStyle.entries && spark.placement in SparklinePlacement.entries)

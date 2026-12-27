@@ -406,7 +406,9 @@ class DashboardLayoutRepositoryTest {
             val spark = DashboardSparkline(style = SparklineStyle.Histogram, placement = SparklinePlacement.Bottom,
                 historySeconds = 60, scale = SparklineScale.Custom, range = DashboardScaleRange(-25f, 25f),
                 color = 0L, opacity = 60, showZeroLine = true)
-            val number = DashboardElement("spark", DashboardKind.Value, bar.bounds, gauge = GaugeType.EGO_CORR, sparkline = spark)
+            val number = DashboardElement("spark", DashboardKind.Value, bar.bounds, gauge = GaugeType.EGO_CORR, sparkline = spark,
+                numberStyle = DashboardNumberStyle(DashboardNumberFont.Digital14, true, 5,
+                    DashboardNumberPadding.Segments, -5, 0))
             val layout = original.copy(elements = original.elements.map {
                 when (it.id) {
                     "check-engine" -> it.copy(customIcon = shared, iconRotation = 90)
@@ -416,6 +418,10 @@ class DashboardLayoutRepositoryTest {
             } + bar + number)
             val icon = layout.elements.first { it.customIcon != null }
             for (invalid in listOf(icon.copy(iconRotation = 45), icon.copy(barVertical = true),
+                icon.copy(numberStyle = number.numberStyle),
+                number.copy(numberStyle = DashboardNumberStyle(minimumDigits = 9)),
+                number.copy(numberStyle = DashboardNumberStyle(letterSpacing = -11)),
+                number.copy(numberStyle = DashboardNumberStyle(ghostOpacity = 41)),
                 icon.copy(sparkline = spark), number.copy(sparkline = spark.copy(range = null)),
                 number.copy(sparkline = spark.copy(historySeconds = 12)), number.copy(sparkline = spark.copy(opacity = 0)),
                 number.copy(sparkline = spark.copy(lineWidth = 5f)), number.copy(sparkline = spark.copy(color = -1L)),

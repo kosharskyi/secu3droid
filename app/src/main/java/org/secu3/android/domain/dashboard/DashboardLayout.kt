@@ -104,6 +104,32 @@ data class DashboardSparkline(
     }
 }
 
+@Keep
+enum class DashboardNumberFont {
+    Digital7, Digital14, Monospace, Condensed, Racing;
+
+    val segmented get() = this == Digital7 || this == Digital14
+    val fixedWidth get() = segmented || this == Monospace
+}
+
+@Keep enum class DashboardNumberPadding { Zeros, DimZeros, Segments }
+
+@Keep
+data class DashboardNumberStyle(
+    val font: DashboardNumberFont? = null,
+    val tabularDigits: Boolean? = null,
+    val minimumDigits: Int? = null,
+    val padding: DashboardNumberPadding? = null,
+    val letterSpacing: Int? = null,
+    val ghostOpacity: Int? = null,
+) {
+    fun leadingPositions(formatted: String): Int {
+        if (minimumDigits == null || formatted == "—") return 0
+        val end = formatted.indexOf('.').takeIf { it >= 0 } ?: formatted.length
+        return (minimumDigits - end + if (formatted.startsWith('-')) 1 else 0).coerceAtLeast(0)
+    }
+}
+
 @Keep enum class DashboardPeakMode { Maximum, Minimum, Both }
 
 @Keep
@@ -204,6 +230,7 @@ data class DashboardElement(
     val iconRotation: Int? = null,
     val peakHold: DashboardPeakHold? = null,
     val sparkline: DashboardSparkline? = null,
+    val numberStyle: DashboardNumberStyle? = null,
 ) {
     internal val traceWindow: DashboardWindow?
         get() = window ?: if (sparkline != null) source?.let { DashboardWindow(it, 0) } else null

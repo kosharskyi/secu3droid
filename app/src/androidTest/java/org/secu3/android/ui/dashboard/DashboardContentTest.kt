@@ -125,6 +125,9 @@ import org.secu3.android.domain.dashboard.DashboardAppearance
 import org.secu3.android.domain.dashboard.DashboardBounds
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
+import org.secu3.android.domain.dashboard.DashboardNumberStyle
+import org.secu3.android.domain.dashboard.DashboardNumberFont
+import org.secu3.android.domain.dashboard.DashboardNumberPadding
 import org.secu3.android.domain.dashboard.DashboardInstrumentColors
 import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardLayout
@@ -450,6 +453,52 @@ class DashboardContentTest {
             assertTrue(0xff26c6da.toInt() in pixels)
             assertEquals(item in instruments, 0xffffd54f.toInt() in pixels)
         }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun digitalReadoutsReservePositionsAndHideInactiveSegmentsWithoutData() {
+        val style = DashboardNumberStyle(DashboardNumberFont.Digital7, minimumDigits = 4,
+            padding = DashboardNumberPadding.Segments, ghostOpacity = 25)
+        val value = DashboardElement("digits", DashboardKind.Value, DashboardBounds(0f, 0f, 1f, 1f),
+            gauge = GaugeType.RPM, fontSize = 60f, foreground = 0xffffffff, background = 0xff000000)
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        var rpm by mutableStateOf<Int?>(7)
+        var current by mutableStateOf(style)
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                SecuComposeTheme {
+                    DashboardCanvas(DashboardLayout(listOf(value.copy(numberStyle = current))),
+                        SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
+                        telemetry = DashboardTelemetry(rpm?.let { SensorsPacket(rpm = it) }, Connected))
+                }
+            }
+        }
+        val node = compose.onNodeWithTag("dashboard-element-digits")
+        fun width() = node.fetchSemanticsNode().children.single().boundsInRoot.width
+        fun pixels(): Bitmap = node.captureToImage().asAndroidBitmap()
+        for (size in listOf(window, DpSize(800.dp, 360.dp), DpSize(800.dp, 1280.dp),
+            DpSize(1280.dp, 800.dp), DpSize(320.dp, 400.dp))) {
+            compose.runOnIdle { window = size; rpm = 7 }
+            val reserved = width()
+            assertTrue(reserved > 0f)
+            for (reading in listOf(1111, 8888)) {
+                compose.runOnIdle { rpm = reading }
+                assertEquals(reserved, width(), 1f)
+            }
+        }
+        compose.runOnIdle { rpm = 7 }
+        val withGhost = pixels()
+        compose.runOnIdle { current = style.copy(ghostOpacity = 0) }
+        assertFalse(withGhost.sameAs(pixels()))
+        compose.runOnIdle { rpm = null }
+        val unavailable = pixels()
+        compose.runOnIdle { current = style }
+        assertTrue(unavailable.sameAs(pixels()))
+        compose.runOnIdle { current = DashboardNumberStyle(DashboardNumberFont.Racing, true); rpm = 1111 }
+        val narrow = width()
+        compose.runOnIdle { rpm = 8888 }
+        assertEquals(narrow, width(), 1f)
     }
 
     @OptIn(ExperimentalTestApi::class)

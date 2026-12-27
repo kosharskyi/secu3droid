@@ -838,13 +838,18 @@ private fun DashboardLayer(
                                     }
                                 }
                             }
-                            if (element.showReading) Text(
-                                "$formatted $unit".trim(),
-                                modifier = Modifier.semantics { contentDescription = description },
-                                color = override ?: highlight ?: element.readingColor?.let(::Color)
-                                    ?: inherited ?: MaterialTheme.colorScheme.onSurface,
-                                fontSize = fontSize, lineHeight = fontSize,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (element.showReading) {
+                                val readingColor = override ?: highlight ?: element.readingColor?.let(::Color)
+                                    ?: inherited ?: MaterialTheme.colorScheme.onSurface
+                                if (element.numberStyle != null) {
+                                    DashboardNumberText(formatted, element.numberStyle, fontSize, readingColor,
+                                        unit = unit, description = description)
+                                } else Text(
+                                    "$formatted $unit".trim(),
+                                    modifier = Modifier.semantics { contentDescription = description },
+                                    color = readingColor, fontSize = fontSize, lineHeight = fontSize,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                     DashboardKind.Icon -> DashboardIconImage(element, color, itemAlignment)
@@ -891,7 +896,10 @@ private fun DashboardLayer(
                         }
                         val reading = if (bottom == 0f) Modifier else Modifier.align(Alignment.TopCenter)
                             .fillMaxWidth().fillMaxHeight(1f - bottom).wrapContentSize(itemAlignment)
-                        Text(
+                        if (kind == DashboardKind.Value && element.numberStyle != null) {
+                            DashboardNumberText(formatted, element.numberStyle, fontSize, override ?: highlight ?: color,
+                                reading, description = "$label $formatted $unit".trim())
+                        } else Text(
                             text,
                             autoSize = if (bottom > 0f) TextAutoSize.StepBased(
                                 minFontSize = minOf(5f, fontSize.value).sp, maxFontSize = fontSize,
@@ -1103,7 +1111,9 @@ private fun DashboardDialText(element: DashboardElement, formatted: String, unit
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val valueSize = (element.fontSize * fontScale).coerceAtLeast(1f).sp
         val unitSize = (element.unitFontSize * fontScale).coerceAtLeast(1f).sp
-        Text(formatted, color = color, fontSize = valueSize,
+        if (element.numberStyle != null) {
+            DashboardNumberText(formatted, element.numberStyle, valueSize, color, Modifier.weight(1f, fill = false))
+        } else Text(formatted, color = color, fontSize = valueSize,
             modifier = Modifier.weight(1f, fill = false),
             autoSize = TextAutoSize.StepBased(minFontSize = minOf(10f, valueSize.value).sp, maxFontSize = valueSize),
             style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), lineHeight = 1.em,

@@ -57,3 +57,7 @@ A saved zero origin applies only to a range that strictly crosses zero. The rang
 ## A Sparkline range belongs to the Value layer's source
 
 The optional Sparkline owns its range separately from scaleRange, which is invalid on Value. A custom range equal to the current sensor defaults is still a pinned range. Switching source, including the trip flag, returns a custom plot to sensor bounds and retains the chosen appearance.
+
+## Only the integer part uses the minimum digit count
+
+Count positions in the formatted reading after rounding so a carry can remove a leading position. The sign, fraction and missing-value dash never consume a reserved digit. A null number style selects the original text layout, including the saved size of a digital dial while its analog style is selected.

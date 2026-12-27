@@ -35,12 +35,22 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardLayoutTest {
     @Test
+    fun leadingPositionsExcludeTheSignFractionAndMissingReadings() {
+        val style = DashboardNumberStyle(minimumDigits = 4)
+        for ((value, expected) in mapOf("—" to 0, "0" to 3, "-5.20" to 3, "85.60" to 2,
+            "850" to 1, "3850" to 0, "12345" to 0)) {
+            assertEquals(value, expected, style.leadingPositions(value))
+            assertEquals(0, DashboardNumberStyle().leadingPositions(value))
+        }
+    }
+
+    @Test
     fun orientationStaysWithTheLayerWhenDuplicatingAndRebinding() {
         val bounds = DashboardBounds(.1f, .1f, .2f, .3f)
         val bar = DashboardElement("bar", DashboardKind.Bar, bounds, gauge = GaugeType.RPM,
             barVertical = true, barReversed = true, barStyle = DashboardBarStyle.Led, barSegments = 37,
             barThickness = 85, barShowTicks = false, barShowMarker = false, barShowValue = false,
-            barFromZero = true, barColorZones = true)
+            barFromZero = true, barColorZones = true, numberStyle = DashboardNumberStyle(DashboardNumberFont.Racing))
         val icon = DashboardElement("icon", DashboardKind.Icon, bounds, iconRotation = 270)
         val changed = DashboardLayout(listOf(bar, icon)).change(bar.copy(gauge = GaugeType.FUEL_LEVEL))
         assertEquals(bar.copy(gauge = GaugeType.FUEL_LEVEL), changed.elements.first())

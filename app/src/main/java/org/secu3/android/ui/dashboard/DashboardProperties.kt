@@ -92,6 +92,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.round
 import kotlin.math.roundToInt
 import org.secu3.android.R
@@ -101,6 +102,9 @@ import org.secu3.android.domain.dashboard.DashboardBounds
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardIcon
+import org.secu3.android.domain.dashboard.DashboardNumberFont
+import org.secu3.android.domain.dashboard.DashboardNumberPadding
+import org.secu3.android.domain.dashboard.DashboardNumberStyle
 import org.secu3.android.domain.dashboard.DashboardInstrumentColors
 import org.secu3.android.domain.dashboard.DashboardBarStyle
 import org.secu3.android.domain.dashboard.DashboardSparkline
@@ -696,8 +700,12 @@ private fun AppearanceProperties(
     HorizontalDivider()
     val analog = element.kind == DashboardKind.Dial && element.gaugeStyle.hasFooter
     if (element.kind != DashboardKind.Icon && element.kind != DashboardKind.Group && !analog && element.showReading) {
-        NumberField(R.string.dashboard_editor_font_size, "font", element.fontSize, 8f..96f, onSliding) {
-            onChange(element.copy(fontSize = it))
+        if (element.numeric) {
+            NumberProperties(element, onChange, onSliding)
+        } else {
+            NumberField(R.string.dashboard_editor_font_size, "font", element.fontSize, 8f..96f, onSliding) {
+                onChange(element.copy(fontSize = it))
+            }
         }
     }
     if (element.kind == DashboardKind.Dial && element.showDialTitle != false) {
@@ -715,6 +723,87 @@ private fun AppearanceProperties(
     }
     NumberField(R.string.dashboard_editor_padding, "padding", element.padding, 0f..32f, onSliding) {
         onChange(element.copy(padding = it))
+    }
+}
+
+@Composable
+private fun NumberProperties(
+    element: DashboardElement,
+    onChange: (DashboardElement) -> Unit,
+    onSliding: (Boolean) -> Unit,
+) {
+    val style = element.numberStyle ?: DashboardNumberStyle()
+    fun update(next: DashboardNumberStyle) {
+        onChange(element.copy(numberStyle = next.takeUnless { it == DashboardNumberStyle() }))
+    }
+    Text(stringResource(R.string.dashboard_number_style), style = MaterialTheme.typography.titleSmall)
+    Choice(
+        stringResource(R.string.dashboard_number_font), listOf(null) + DashboardNumberFont.entries, style.font,
+        { option ->
+            when (option) {
+                null -> stringResource(R.string.dashboard_number_standard)
+                DashboardNumberFont.Digital7 -> "Digital 7"
+                DashboardNumberFont.Digital14 -> "Digital 14"
+                else -> option.name
+            }
+        },
+        optionIcon = { option ->
+            DashboardNumberText("-128.6", DashboardNumberStyle(font = option), 18.sp,
+                MaterialTheme.colorScheme.onSurface, Modifier.width(88.dp))
+        },
+        emptyLabel = stringResource(R.string.dashboard_number_standard),
+    ) { update(style.copy(font = it)) }
+    NumberField(R.string.dashboard_editor_font_size, "font", element.fontSize, 8f..96f, onSliding) {
+        onChange(element.copy(fontSize = it))
+    }
+    val tabular = stringResource(R.string.dashboard_number_tabular)
+    if (style.font?.fixedWidth == true) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = true, enabled = false, onCheckedChange = null)
+            Text(tabular, style = MaterialTheme.typography.bodyMedium)
+        }
+    } else {
+        BooleanField(tabular, style.tabularDigits == true) {
+            update(style.copy(tabularDigits = it.takeIf { it }))
+        }
+    }
+    val auto = stringResource(R.string.dashboard_editor_auto)
+    Choice(stringResource(R.string.dashboard_number_digits), listOf(null) + (1..8), style.minimumDigits,
+        { it?.toString() ?: auto }, emptyLabel = auto) { update(style.copy(minimumDigits = it)) }
+    val segmented = style.font?.segmented == true
+    val padding = style.padding.takeUnless { it == DashboardNumberPadding.Segments && !segmented }
+    if (style.minimumDigits != null || segmented) {
+        val spaces = stringResource(R.string.dashboard_number_spaces)
+        Choice(
+            stringResource(R.string.dashboard_number_padding),
+            listOf(null) + DashboardNumberPadding.entries.filter { segmented || it != DashboardNumberPadding.Segments },
+            padding,
+            {
+                when (it) {
+                    null -> spaces
+                    DashboardNumberPadding.Zeros -> stringResource(R.string.dashboard_number_zeros)
+                    DashboardNumberPadding.DimZeros -> stringResource(R.string.dashboard_number_dim)
+                    DashboardNumberPadding.Segments -> stringResource(R.string.dashboard_number_ghost)
+                }
+            }, emptyLabel = spaces,
+        ) { update(style.copy(padding = it)) }
+    }
+    if (padding == DashboardNumberPadding.Segments) {
+        NumberField(R.string.dashboard_number_opacity, "ghost", (style.ghostOpacity ?: 10).toFloat(),
+            0f..40f, onSliding, integer = true) {
+            update(style.copy(ghostOpacity = it.toInt().takeUnless { it == 10 }))
+        }
+    }
+    NumberField(R.string.dashboard_number_spacing, "spacing", (style.letterSpacing ?: 0).toFloat(),
+        -10f..30f, onSliding, integer = true) {
+        update(style.copy(letterSpacing = it.toInt().takeUnless { it == 0 }))
+    }
+    Text(stringResource(R.string.dashboard_editor_preview), style = MaterialTheme.typography.labelLarge)
+    DashboardNumberText("85.6", style, 36.sp, MaterialTheme.colorScheme.onSurface, Modifier.fillMaxWidth())
+    if (element.numberStyle != null) {
+        TextButton(onClick = { onChange(element.copy(numberStyle = null)) }) {
+            Text(stringResource(R.string.parameter_settings_restore_defaults))
+        }
     }
 }
 

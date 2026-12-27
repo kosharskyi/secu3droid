@@ -138,3 +138,7 @@ Compare deadlines with monotonic nanoTime converted to milliseconds. Compose fra
 ## Project Sparkline samples in display units before grouping by pixel
 
 Auto bounds use the displayed samples before numeric rounding, including the injection timing convention. Group each finite run independently so a missing point cannot be bridged. Derive histogram columns from elapsed time directly. Truncating floating-point positions after horizontal projection can merge adjacent 100 ms samples and leave holes in a wide plot.
+
+## DSEG dots and inactive segments share the digit origin
+
+Both bundled DSEG faces place the zero-advance decimal point on the preceding digit’s right edge. Keep tracking out of that gap. The complete segment mask is `8` in Digital 7 and `~` in Digital 14, where `8` omits the diagonal strokes. Never send the missing-value dash or unit suffix through this font. Accessibility descriptions use the original formatted reading without decorative padding.
