@@ -37,3 +37,15 @@ Retain the imported values for undo until the next import, save or replacement. 
 ## Save As can precede the calculation for a new cylinder count
 
 The CKPS byte can change while the coefficients still correspond to the previous cylinder count. Carry that count across parameter visits and remember it alongside the saved reference. Otherwise undo can silently restore coefficients for a different engine after Save As. There is no marker in the image, so a newly opened image or imported parameter set establishes its own reference.
+
+## Opening FLASH can produce an already modified document
+
+Manager attaches the I/O controller on load. Keep the inspected file or USB bytes as the comparison baseline and publish the repaired working image in a single revision. A repair can change the calculated CRC while the stored CRC still belongs to the original. Copy-only confirmation bypasses repair. Saving establishes the prepared bytes as the baseline without another attachment.
+
+## An I/O action belongs to the revision that supplied its choices
+
+Pass the displayed State back to the session. The same numeric IDs may refer to different functions after replacement. A stale action or an active USB reservation returns Busy. An unchanged assignment preserves the exact revision, parameter drafts and pending transfer authorizations. After a change, use the new revision's remapping even when undo restored identical bytes.
+
+## EEPROM import can change only the I/O connections
+
+Manager reattaches the I/O controller after an accepted parameter import, including a confirmed CRC mismatch. Identical imported parameters can therefore still produce a new document revision. Only changed parameter bytes replace the undo reference and reset the cylinder calculation history. Opening a parameter draft or applying an ordinary parameter edit does not trigger attachment.

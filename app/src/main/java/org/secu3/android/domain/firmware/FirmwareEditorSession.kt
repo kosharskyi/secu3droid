@@ -47,8 +47,10 @@ internal class FirmwareEditorSession @Inject constructor(
 ) {
     // A null URI identifies an ECU dump. A discard decision applies to this exact revision.
     class State(
-        val image: FirmwareInspection, val uri: Uri?, val modified: Boolean,
+        val image: FirmwareInspection, val uri: Uri?, baseline: FirmwareInspection, firmware: FirmwareImage,
     ) {
+        val modified = !image.sameContent(baseline)
+        val ioRemapping by lazy { if (image.details.editable) FirmwareIoRemapping(image, firmware) else null }
         val needsSave get() = modified || uri == null
     }
 
@@ -128,8 +130,11 @@ internal class FirmwareEditorSession @Inject constructor(
             inspectReplacement(image, uri)
         }
 
-    private suspend fun inspectReplacement(image: FirmwareInspection, uri: Uri?): Result =
-        if (image.details.editable) accept(image, uri) else Result.Incompatible(current.value, image, uri)
+    private suspend fun inspectReplacement(image: FirmwareInspection, uri: Uri?): Result {
+        if (!image.details.editable) return Result.Incompatible(current.value, image, uri)
+        val repaired = withContext(Dispatchers.Default) { FirmwareIoRemapping(image, firmware).repairConnections() }
+        return accept(repaired, uri, original = image)
+    }
 
     suspend fun confirmCopy(prompt: Result.Incompatible): Result = exclusive {
         if (current.value !== prompt.revision) return@exclusive Result.UnsavedChanges
@@ -147,6 +152,21 @@ internal class FirmwareEditorSession @Inject constructor(
     private fun requiresConfirmation(discard: State?): Boolean {
         val active = current.value ?: return false
         return active.needsSave && active !== discard
+    }
+
+    suspend fun selectIo(revision: State, slotId: Int, plugId: Int): Result =
+        editIo(revision) { select(slotId, plugId) }
+
+    suspend fun setIoInverted(revision: State, slotId: Int, inverted: Boolean): Result =
+        editIo(revision) { setInverted(slotId, inverted) }
+
+    private suspend fun editIo(revision: State, edit: FirmwareIoRemapping.() -> FirmwareInspection?): Result = exclusive {
+        if (current.value !== revision) return@exclusive Result.Busy
+        val edited = withContext(Dispatchers.Default) { revision.ioRemapping?.edit() }
+            ?: return@exclusive Result.Invalid
+        if (edited === revision.image) return@exclusive Result.Unchanged
+        update(edited, revision)
+        Result.Success
     }
 
     fun beginParameters(): ParameterEdit? {
@@ -198,13 +218,17 @@ internal class FirmwareEditorSession @Inject constructor(
     }
 
     private suspend fun applyImport(revision: State, bytes: ByteArray): Result {
-        val edited = withContext(Dispatchers.Default) { firmware.importParameters(revision.image, bytes) }
+        val imported = withContext(Dispatchers.Default) { firmware.importParameters(revision.image, bytes) }
             ?: return Result.Invalid
+        // Manager reattaches the remapping controller after an accepted EEPROM import.
+        val edited = withContext(Dispatchers.Default) { FirmwareIoRemapping(imported, firmware).repairConnections() }
         if (edited.sameContent(revision.image)) return Result.Unchanged
-        // Reverting a derived value must recover the imported bytes. Save still compares to the original document.
-        importedParameters = edited
-        calculationCylinders = null
-        savedCalculationCylinders = null
+        if (!imported.sameContent(revision.image)) {
+            // An I/O-only repair must not replace the reference for undoing parameter edits.
+            importedParameters = imported
+            calculationCylinders = null
+            savedCalculationCylinders = null
+        }
         update(edited, revision)
         return Result.Success
     }
@@ -219,7 +243,7 @@ internal class FirmwareEditorSession @Inject constructor(
     }
 
     private fun update(edited: FirmwareInspection, active: State) {
-        current.value = State(edited, active.uri, !edited.sameContent(checkNotNull(baseline)))
+        current.value = State(edited, active.uri, checkNotNull(baseline), firmware)
     }
 
     suspend fun save(resolver: ContentResolver, uri: Uri, format: FirmwareExportFormat): Result = exclusive {
@@ -232,13 +256,15 @@ internal class FirmwareEditorSession @Inject constructor(
         accept(prepared.asFile(name, outputFormat), uri, calculationCylinders)
     }
 
-    private suspend fun accept(image: FirmwareInspection, uri: Uri?, cylinders: Long? = null): Result {
+    private suspend fun accept(
+        image: FirmwareInspection, uri: Uri?, cylinders: Long? = null, original: FirmwareInspection = image,
+    ): Result {
         currentCoroutineContext().ensureActive()
-        baseline = image
+        baseline = original
         importedParameters = null
         calculationCylinders = cylinders
         savedCalculationCylinders = cylinders
-        current.value = State(image, uri, modified = false)
+        current.value = State(image, uri, original, firmware)
         return Result.Success
     }
 

@@ -59,6 +59,99 @@ class FirmwareEditorSessionTest {
     private val session = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
     private val missing = Uri.parse("content://missing.firmware.test/editor")
 
+    // SECU-3i INJ_O5, with distinct normal and inverted INIT and DATA addresses.
+    private fun ioSource() = source().apply {
+        this[112509] = 0x45
+        this[111632 + 20] = 11
+        this[111730 + 20] = 12
+        this[111828 + 20] = 13
+        this[111926 + 20] = 14
+        this[112024 + 20] = 11
+        this[112240 + 20] = 13
+        this[112456 + 10] = 10
+        this[112505] = 1
+        this[112507] = 2
+        this[112522 + 151] = 2
+    }
+
+    @Test fun ioFileRepairAndSaveAsUseSeparateBaselinesAndReopenInvertedAssignments() = runBlocking {
+        val input = File.createTempFile("io-original-", ".bin", context.cacheDir)
+        val output = File.createTempFile("io-saved-", ".hex", context.cacheDir)
+        try {
+            val bytes = ioSource().apply {
+                this[112024 + 98] = 11 // duplicate plug 49
+                this[112240 + 98] = 13
+            }
+            input.writeBytes(bytes)
+            val uri = Uri.fromFile(output)
+            assertEquals(Result.Success, session.openFile(resolver, Uri.fromFile(input)))
+            val repaired = checkNotNull(session.state.value)
+            assertTrue(repaired.modified)
+            assertEquals(1, repaired.ioRemapping!!.plugs[49].init)
+            assertEquals(Result.UnsavedChanges, session.close())
+            assertEquals(Result.Success, session.selectIo(repaired, 10, 49))
+            val selected = checkNotNull(session.state.value)
+            assertEquals(repaired.uri, selected.uri)
+            assertEquals(Result.Success, session.setIoInverted(selected, 10, true))
+            val edited = checkNotNull(session.state.value)
+            assertEquals(Result.SaveFailed, session.save(resolver, missing, FirmwareExportFormat.Bin))
+            assertSame(edited, session.state.value)
+            assertEquals(Result.Success, session.save(resolver, uri, FirmwareExportFormat.Bin))
+            val saved = checkNotNull(session.state.value)
+            assertEquals(uri, saved.uri)
+            assertFalse(saved.needsSave)
+            assertTrue(saved.image.details.crcVerified)
+            assertEquals(49 or 128, saved.image.originalBytes()[112466].toInt() and 255)
+            assertEquals(Result.Busy, session.setIoInverted(edited, 10, false))
+            assertEquals(Result.Success, session.setIoInverted(saved, 10, false))
+            assertTrue(session.state.value!!.modified)
+            assertEquals(Result.Success, session.setIoInverted(session.state.value!!, 10, true))
+            assertFalse(session.state.value!!.modified)
+            assertEquals(Result.Success, session.openFile(resolver, uri))
+            val reopened = checkNotNull(session.state.value)
+            assertFalse(reopened.modified)
+            assertEquals(FirmwareIoRemapping.Slot(10, 49, true), reopened.ioRemapping!!.slots[10])
+            assertArrayEquals(saved.image.originalBytes(), reopened.image.originalBytes())
+            assertArrayEquals(bytes, input.readBytes())
+        } finally {
+            input.delete()
+            output.delete()
+        }
+    }
+
+    @Test fun confirmedImportRechecksIoWithoutLosingTheParameterReferenceOnIoOnlyRepair() = runBlocking {
+        val dump = File.createTempFile("io-import-", ".bin", context.cacheDir)
+        try {
+            assertEquals(Result.Success, session.openDump(ioSource()))
+            val field = FirmwareParameters.Field.CKPS_ENGINE_CYL
+            val draft = checkNotNull(session.beginParameters())
+            draft.fields.write(field, 6)
+            assertEquals(Result.Success, draft.apply())
+            assertEquals(Result.Success, session.selectIo(session.state.value!!, 10, 86))
+            val selected = checkNotNull(session.state.value)
+            val bytes = ByteArray(4096)
+            selected.image.originalBytes().copyInto(bytes, 1, 112522, 112522 + 566)
+            dump.writeBytes(bytes)
+            val uri = Uri.fromFile(dump)
+            val stale = session.importParameters(selected, resolver, uri) as Result.ParameterCrcMismatch
+            assertSame(selected, session.state.value)
+            assertEquals(Result.Success, session.setIoInverted(selected, 10, true))
+            assertEquals(Result.Busy, session.confirmImport(stale))
+            val current = checkNotNull(session.state.value)
+            assertEquals(86, current.ioRemapping!!.slots[10].plugId)
+            val prompt = session.importParameters(current, resolver, uri) as Result.ParameterCrcMismatch
+            assertEquals(Result.Success, session.confirmImport(prompt))
+            val repaired = checkNotNull(session.state.value)
+            assertEquals(FirmwareIoRemapping.Slot(10, 10, false), repaired.ioRemapping!!.slots[10])
+            val reopened = checkNotNull(session.beginParameters())
+            assertEquals(6L, reopened.fields.read(field))
+            assertEquals(0L, reopened.savedValue(field))
+            assertTrue(reopened.cylindersChanged)
+        } finally {
+            dump.delete()
+        }
+    }
+
     @Test fun fileReplacementAndSaveCommitOnlyOnSuccess() = runBlocking {
         val input = File.createTempFile("editor-", ".A90", context.cacheDir)
         val output = File.createTempFile("saved-", ".BiN", context.cacheDir)

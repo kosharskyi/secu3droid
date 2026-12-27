@@ -26,12 +26,15 @@ package org.secu3.android.domain.firmware
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.secu3.android.domain.firmware.FirmwareEditorSession.Result
 import org.secu3.android.domain.firmware.FirmwareIoRemapping.Pointers
 import org.secu3.android.domain.firmware.FirmwareIoRemapping.Slot
 
@@ -446,5 +449,108 @@ class FirmwareIoRemappingTest {
         assertEquals(io.slotPointers(11), decode(io.repairConnections()).plugs[11])
         assertEquals(io.slotPointers(11), decode(checkNotNull(io.select(0, 49))).plugs[11])
         assertArrayEquals(bytes, source.originalBytes())
+    }
+
+    private val editor = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
+    private val revision get() = checkNotNull(editor.state.value)
+
+    @Test fun ioEditsRespectRevisionsUndoAndParameterDrafts() = runBlocking {
+        val bytes = flash(true)
+        assertEquals(Result.Success, editor.openDump(bytes))
+        val initial = revision
+        val draft = checkNotNull(editor.beginParameters())
+        val pending = checkNotNull(editor.usbWrite(initial))
+        assertEquals(Result.Unchanged, editor.selectIo(initial, 0, 0))
+        assertEquals(Result.Unchanged, editor.setIoInverted(initial, 0, false))
+        assertEquals(Result.Invalid, editor.selectIo(initial, 0, 53))
+        assertEquals(Result.Invalid, editor.setIoInverted(initial, 19, true))
+        assertSame(initial, revision)
+        assertTrue(draft.isCurrent && pending.isCurrent)
+        assertEquals(Result.Success, editor.selectIo(initial, 0, 49))
+        val changed = revision
+        assertTrue(changed.modified)
+        assertFalse(pending.reserve())
+        assertEquals(Result.Invalid, draft.apply())
+        assertEquals(Result.Busy, editor.setIoInverted(initial, 0, true))
+        assertEquals(Result.UnsavedChanges, editor.close(initial))
+        assertSame(changed, revision)
+        assertEquals(Slot(0, 49, false), changed.ioRemapping!!.catalog.pins[0].slot)
+        assertEquals(Result.Success, editor.selectIo(changed, 0, 0))
+        assertFalse(revision.modified)
+        assertTrue(revision.needsSave)
+        assertArrayEquals(bytes, revision.image.originalBytes())
+        assertEquals(Result.Busy, editor.selectIo(initial, 0, 49))
+        assertEquals(Result.Success, editor.close(revision))
+        assertEquals(Result.Busy, editor.selectIo(changed, 0, 50))
+    }
+
+    @Test fun usbReadRepairsOnceAndWritePreparesTheExactLockedRevision() = runBlocking {
+        val bytes = flash(false)
+        val clean = bytes.copyOf()
+        putPlug(bytes, 49, decode(inspect(bytes)).slotPointers(0))
+        val read = checkNotNull(editor.usbRead(null))
+        assertTrue(read.reserve())
+        try {
+            assertEquals(Result.Success, read.acceptRead(bytes))
+            assertEquals(Result.Busy, editor.selectIo(revision, 10, 86))
+        } finally {
+            read.release()
+        }
+        assertTrue(revision.modified)
+        assertEquals(null, revision.uri)
+        assertArrayEquals(clean, revision.image.originalBytes())
+        assertEquals(Result.Success, editor.selectIo(revision, 10, 86))
+        assertEquals(Result.Success, editor.setIoInverted(revision, 10, true))
+        val edited = revision
+        val write = checkNotNull(editor.usbWrite(edited))
+        assertTrue(write.reserve())
+        try {
+            assertEquals(Result.Busy, editor.setIoInverted(edited, 10, false))
+            assertEquals(Result.Busy, editor.selectIo(edited, 10, 10))
+            val prepared = write.prepareWrite()
+            assertTrue(prepared.details.crcVerified)
+            val output = prepared.preparedBytes()
+            assertEquals(86 or 128, output[112466].toInt() and 255)
+            assertEquals(Slot(10, 86, true), decode(inspect(output)).slots[10])
+            assertEquals(10, edited.image.originalBytes()[112466].toInt())
+        } finally {
+            write.release()
+        }
+        assertSame(edited, revision)
+        assertEquals(Result.Success, editor.selectIo(edited, 10, 10))
+        assertEquals(Result.Success, editor.setIoInverted(revision, 10, false))
+        assertArrayEquals(clean, revision.image.originalBytes())
+        assertTrue(revision.modified) // The baseline is the dump before repair.
+    }
+
+    @Test fun parameterEditsKeepAssignmentsAndInvalidateOldIoActions() = runBlocking {
+        assertEquals(Result.Success, editor.openDump(flash(false)))
+        assertEquals(Result.Success, editor.selectIo(revision, 24, 72))
+        val selected = revision
+        val field = FirmwareParameters.Field.CKPS_ENGINE_CYL
+        val draft = checkNotNull(editor.beginParameters())
+        draft.fields.write(field, 6)
+        assertEquals(Result.Success, draft.apply())
+        assertEquals(Result.Busy, editor.selectIo(selected, 24, 24))
+        assertEquals(Slot(24, 72, false), revision.ioRemapping!!.slots[24])
+        assertEquals(Result.Success, editor.setIoInverted(revision, 24, true))
+        val reopened = checkNotNull(editor.beginParameters())
+        assertEquals(6L, reopened.fields.read(field))
+        assertTrue(reopened.cylindersChanged)
+        assertEquals(0L, reopened.savedValue(field))
+        assertEquals(Slot(24, 72, true), revision.ioRemapping!!.slots[24])
+    }
+
+    @Test fun copyOnlyReplacementCannotExposeRepairOrEditIo() = runBlocking {
+        val bytes = flash(true).apply { this[112519] = 0x49 }
+        val warning = editor.openDump(bytes) as Result.Incompatible
+        assertEquals(Result.Success, editor.confirmCopy(warning))
+        val copy = revision
+        assertEquals(null, copy.ioRemapping)
+        assertEquals(Result.Invalid, editor.selectIo(copy, 0, 49))
+        assertEquals(Result.Invalid, editor.setIoInverted(copy, 0, true))
+        assertSame(copy, revision)
+        assertFalse(copy.modified)
+        assertArrayEquals(bytes, copy.image.originalBytes())
     }
 }
