@@ -167,7 +167,7 @@ class FirmwareIoRemappingTest {
 
     private fun catalog(bytes: ByteArray): FirmwareIoCatalog {
         val source = checkNotNull(firmware.inspectForEditor(bytes))
-        val catalog = FirmwareIoCatalog(FirmwareIoRemapping(source, firmware))
+        val catalog = decode(source).catalog
         assertArrayEquals(bytes, source.originalBytes())
         return catalog
     }
@@ -284,5 +284,167 @@ class FirmwareIoRemappingTest {
         assertTrue(i.isInput(86)) // GRTEMP in the SECU-3i plug table
         assertEquals(85, i.pins[11].choices.single { it.label == "VTACHOM" }.plugId)
         assertFalse(i.isInput(85))
+    }
+
+    private fun inspect(bytes: ByteArray) = checkNotNull(firmware.inspectForEditor(bytes, "io.bin"))
+
+    private fun decode(source: FirmwareInspection) = FirmwareIoRemapping(source, firmware)
+
+    private fun putPlug(bytes: ByteArray, id: Int, pair: Pointers) {
+        val words = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        words.putShort(112024 + id * 2, pair.init.toShort())
+        words.putShort(112240 + id * 2, pair.value.toShort())
+    }
+
+    @Test fun factoryTablesNeedNoRepairAndUnavailableActionsAreRejected() {
+        for (t in listOf(true, false)) {
+            val bytes = flash(t)
+            bytes[112512] = 2
+            bytes[112515] = 0
+            val source = inspect(bytes)
+            val io = decode(source)
+            assertTrue(source === io.repairConnections())
+            assertTrue(source === io.select(0, 0))
+            assertTrue(source === io.setInverted(0, false))
+            assertEquals(null, io.select(-1, 0))
+            assertEquals(null, io.select(io.slots.size, 0))
+            assertEquals(null, io.select(0, 108))
+            assertEquals(null, io.select(0, if (t) 53 else 69))
+            assertEquals(null, io.select(if (t) 10 else 21, if (t) 18 else 23))
+            assertEquals(null, io.select(if (t) 20 else 31, if (t) 53 else 69))
+            assertEquals(null, io.setInverted(if (t) 19 else 38, true))
+            assertEquals(null, io.setInverted(if (t) 20 else 31, true))
+            assertEquals(null, io.setInverted(41, true))
+            assertArrayEquals(bytes, source.originalBytes())
+        }
+    }
+
+    @Test fun movingAndReleasingIgnitionLeavesItsHomeFreeUntilThePlugIsDetached() {
+        for (t in listOf(true, false)) {
+            val source = inspect(flash(t))
+            val io = decode(source)
+            val moved = decode(checkNotNull(io.select(1, 0)))
+            assertEquals(Slot(0, null, false), moved.slots[0])
+            assertEquals(Slot(1, 0, false), moved.slots[1])
+            assertEquals(Pointers(io.outputStub, io.outputStub), moved.plugs[1])
+            assertEquals(null, moved.setInverted(0, true))
+            assertTrue(source.sameContent(checkNotNull(moved.select(1, 1))))
+            assertTrue(source.sameContent(checkNotNull(moved.select(0, 0))))
+        }
+    }
+
+    @Test fun movingAnExtraFunctionPreservesInversionOnBothPhysicalPins() {
+        val io = decode(inspect(flash(true)))
+        val assigned = decode(checkNotNull(io.select(0, 49)))
+        val inverted = decode(checkNotNull(assigned.setInverted(0, true)))
+        val moved = decode(checkNotNull(inverted.select(1, 49)))
+        assertEquals(Slot(0, 0, true), moved.slots[0])
+        assertEquals(Slot(1, 49, false), moved.slots[1])
+        assertEquals(io.slotPointers(0, true), moved.plugs[0])
+        assertEquals(io.slotPointers(1), moved.plugs[49])
+        val replaced = decode(checkNotNull(moved.select(0, 50)))
+        assertEquals(io.slotPointers(0, true), replaced.plugs[50])
+        assertEquals(Slot(0, 50, true), replaced.slots[0])
+    }
+
+    @Test fun noneOnBlReplacesFactoryStepperAndPreservesHiddenAndUnknownPointers() {
+        val bytes = flash(false)
+        putPlug(bytes, 107, Pointers(0xfabc, 0xfedc))
+        val source = inspect(bytes)
+        val io = decode(source)
+        val edit = checkNotNull(io.select(11, 11))
+        val expected = bytes.copyOf()
+        putPlug(expected, 11, io.slotPointers(11))
+        putPlug(expected, 52, Pointers(io.outputStub, io.outputStub))
+        assertArrayEquals(expected, edit.originalBytes())
+        assertEquals(listOf(107), decode(edit).unknownPlugIds)
+        assertTrue(edit.sameContent(decode(edit).repairConnections()))
+        assertTrue(source.sameContent(checkNotNull(decode(edit).select(11, 52))))
+        assertArrayEquals(bytes, source.originalBytes())
+    }
+
+    @Test fun inputEditsWriteOnlyPlugWordsUntilSaveThenRebuildIoInfoAndCrc() {
+        for (t in listOf(true, false)) {
+            val bytes = flash(t)
+            val source = inspect(bytes)
+            val io = decode(source)
+            val slot = if (t) 11 else 24
+            val plug = if (t) 62 else 72
+            val assigned = checkNotNull(io.select(slot, plug))
+            val edit = checkNotNull(decode(assigned).setInverted(slot, true))
+            val expected = bytes.copyOf()
+            putPlug(expected, slot, Pointers(io.outputStub, io.inputStub))
+            putPlug(expected, plug, io.slotPointers(slot, true))
+            assertArrayEquals(expected, edit.originalBytes())
+            assertEquals(source.details.copy(calculatedCrc = firmware.crc16(expected, 0, 129022)), edit.details)
+            assertTrue(assigned.sameContent(checkNotNull(decode(edit).setInverted(slot, false))))
+            val saved = firmware.prepareEditorSave(edit)
+            assertEquals(plug or 128, saved.originalBytes()[112456 + slot].toInt() and 255)
+            val reopened = inspect(saved.originalBytes())
+            assertTrue(reopened.details.crcVerified)
+            assertEquals(Slot(slot, plug, true), decode(reopened).slots[slot])
+            assertTrue(saved.sameContent(firmware.prepareEditorSave(reopened)))
+            assertArrayEquals(bytes, source.originalBytes())
+        }
+    }
+
+    @Test fun duplicateInitIsRemovedBeforeDirectionCheckAndOnlyFirstMatchSurvives() {
+        val bytes = flash(true)
+        val io = decode(inspect(bytes))
+        putPlug(bytes, 49, io.slotPointers(0))
+        putPlug(bytes, 50, io.slotPointers(0, true)) // other polarity is a different INIT
+        putPlug(bytes, 51, io.slotPointers(11)) // duplicate of an input
+        putPlug(bytes, 53, io.slotPointers(1)) // duplicate with input DATA stub on removal
+        putPlug(bytes, 100, io.slotPointers(0)) // inactive on SECU-3T
+        val repaired = decode(inspect(bytes)).repairConnections()
+        val expected = bytes.copyOf()
+        for (id in listOf(49, 51)) putPlug(expected, id, Pointers(io.outputStub, io.outputStub))
+        putPlug(expected, 53, Pointers(io.outputStub, io.inputStub))
+        assertArrayEquals(expected, repaired.originalBytes())
+        val cleared = decode(checkNotNull(decode(repaired).select(0, 52)))
+        for (id in listOf(0, 50)) assertEquals(Pointers(io.outputStub, io.outputStub), cleared.plugs[id])
+        assertEquals(io.slotPointers(0, true), cleared.plugs[52])
+    }
+
+    @Test fun directionRepairChecksBothWordsAndRestoresFreeDefaultsWithoutInversion() {
+        val bytes = flash(false)
+        val io = decode(inspect(bytes))
+        val unused = Pointers(io.outputStub, io.outputStub)
+        putPlug(bytes, 0, unused)
+        putPlug(bytes, 1, unused)
+        putPlug(bytes, 69, io.slotPointers(0, true)) // input on output
+        putPlug(bytes, 49, io.slotPointers(1).copy(value = io.slotPointers(24, true).value))
+        putPlug(bytes, 50, io.slotPointers(1)) // discarded before 49 fails its DATA check
+        val source = inspect(bytes)
+        val repaired = decode(source).repairConnections()
+        val expected = bytes.copyOf()
+        putPlug(expected, 0, io.slotPointers(0))
+        putPlug(expected, 1, io.slotPointers(1))
+        putPlug(expected, 69, Pointers(io.outputStub, io.inputStub))
+        for (id in listOf(49, 50)) putPlug(expected, id, unused)
+        assertArrayEquals(expected, repaired.originalBytes())
+        assertArrayEquals(bytes, source.originalBytes())
+        assertTrue(repaired === decode(repaired).repairConnections())
+    }
+
+    @Test fun injO5VtachomDirectionIsRepairedOnlyOnAttachment() {
+        val source = inspect(flash(false))
+        val io = decode(source)
+        val selected = decode(checkNotNull(io.select(10, 86)))
+        assertEquals(io.slotPointers(10), selected.plugs[86])
+        assertTrue(source.sameContent(selected.repairConnections()))
+    }
+
+    @Test fun restoringFreeAddI1ReclaimsItsUnknownDefaultButInversionDoesNot() {
+        val bytes = flash(true)
+        val unknown = Pointers(0xfabc, 0xfedc)
+        putPlug(bytes, 11, unknown)
+        val source = inspect(bytes)
+        val io = decode(source)
+        assertEquals(listOf(11), io.unknownPlugIds)
+        assertEquals(unknown, decode(checkNotNull(io.setInverted(0, true))).plugs[11])
+        assertEquals(io.slotPointers(11), decode(io.repairConnections()).plugs[11])
+        assertEquals(io.slotPointers(11), decode(checkNotNull(io.select(0, 49))).plugs[11])
+        assertArrayEquals(bytes, source.originalBytes())
     }
 }

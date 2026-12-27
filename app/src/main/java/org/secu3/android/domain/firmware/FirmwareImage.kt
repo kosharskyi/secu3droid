@@ -379,7 +379,7 @@ internal class FirmwareImage @Inject constructor() {
         private const val IOREM_SIZE_OFFSET = 112510
         private const val CONFIG_OFFSET = 112512
         private const val ATMEGA1284_BIT = 1
-        private const val CRC_OFFSET = 129022
+        const val CRC_OFFSET = 129022
         const val DATA_START = CRC_OFFSET + 2 - FW_DATA_SIZE
         const val IO_START = DATA_START - CODE_DATA_SIZE
         private const val IOREM_VERSION_OFFSET = IO_START + IO_VERSION

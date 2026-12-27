@@ -53,6 +53,13 @@ internal class FirmwareIoCatalog(private val io: FirmwareIoRemapping) {
         }
     }
 
+    // Manager uses the same set for inversion checks and protecting relocated default plugs.
+    fun canMoveDefault(id: Int): Boolean = if (io.isSecu3T) {
+        id in 0..6 || id in 8..10 || id == 13 || id == 18
+    } else {
+        id in 0..10 || id == 16 || id == 20 || id == 21 || id == 23
+    }
+
     private fun pin(id: Int, names: List<String>, extra: List<String>, ids: List<Int>): Pin {
         val slot = io.slots[id]
         val addI4 = if (io.isSecu3T) 20 else 31
@@ -61,13 +68,8 @@ internal class FirmwareIoCatalog(private val io: FirmwareIoRemapping) {
             id in 34..37 -> io.hasSpiAdc
             else -> true
         }
-        val needsConnection = if (io.isSecu3T) {
-            id in 0..6 || id in 8..10 || id == 13 || id == 18
-        } else {
-            id in 0..10 || id == 16 || id == 20 || id == 21 || id == 23
-        }
         val mapSensor = if (io.isSecu3T) 19 else 38
-        val canInvert = enabled && id != mapSensor && (!needsConnection || io.hasNonzeroInitMatch(id))
+        val canInvert = enabled && id != mapSensor && (!canMoveDefault(id) || io.hasNonzeroInitMatch(id))
         val choices = buildList {
             for (plug in ids) {
                 if (plug == id || !available(plug)) continue

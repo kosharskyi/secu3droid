@@ -43,3 +43,7 @@ The four 16-byte IBM866 fields are 2833 bytes apart. Retain spaces in the shared
 ## Check the EEPROM parameter CRC before setting the Bluetooth flag
 
 The little-endian word at 567 covers EEPROM bytes 1–566 inclusive. Manager imports this entire range, including the 63 reserved bytes, then forces bit 1 of `bt_flags` because the ECU may have cleared it in EEPROM. Leave the two checksum bytes in `def_param` intact. The application CRC is finalized separately on save or write. Only the LTFT editor also requires a platform marker and valid table checksum.
+
+## I/O edits are bound to one inspection and precede save preparation
+
+The plug words are in code data before DATA_START. Keep editData restricted to the parameter region. A remapping operation returns the original inspection for unchanged bytes and a new inspection with only the calculated CRC updated for changed plug pairs. Build the next remapping view from that returned inspection. Reusing an older view would discard intervening edits.

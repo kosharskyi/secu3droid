@@ -21,3 +21,11 @@ The combo boxes have no CBS_SORT. The two io45.golden files capture the ordered 
 ## A display label cannot identify a plug across rows
 
 SECU-3T DE shows IGN_ADD_IO1 and IGN_ADD_IO2 for the usual ADD_O1 and ADD_O2 IDs. On SECU-3i, Manager uses the SECU-3T constant IOP_VTACHOM (86) specifically on INJ_O5. Other SECU-3i VTACHOM choices use 85. ID 86 is GRTEMP in SECU-3i and _IsIOPInput classifies it as an input. Filtering choices by direction would therefore silently change the list. Manager checks direction separately when attaching a document.
+
+## Connection repair runs on attachment and has different rules from selection
+
+Manager first removes repeated nonzero INIT addresses except stubs, keeping the lowest plug ID even if direction checks later disconnect it. Normal and inverted addresses are distinct. INIT and DATA are checked independently against visible slots. Default restoration then uses normal polarity because the view has not loaded inversion flags yet. Repeating this check after each user edit would immediately undo INJ_O5 → VTACHOM.
+
+## Inversion stays with the physical pin when moving a function
+
+Selection disconnects both polarities of the target, then assigns the selected plug with the target's previous polarity. Manager collects all free slots before restoring their own plugs with each slot's previous polarity. The subset with connection-dependent inversion can leave its own plug on another slot. Other free slots reclaim their default even if it holds an unknown address, for example SECU-3T ADD_I1 at plug 11. Reading and inversion alone never run this restoration.
