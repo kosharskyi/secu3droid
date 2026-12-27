@@ -254,7 +254,7 @@ class FirmwareTransferSessionTest {
         assertFalse(editor.state.value!!.modified)
     }
 
-    @Test fun writesEditedIoOrTranslatesEcuPlugsWithoutReplacingPreparedIoInfo() = runBlocking {
+    @Test fun writesIoInfoForFinalPlugsOnlyWhenCompatibleAssignmentsAreTransferred() = runBlocking {
         val editor = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
         val image = editorImage()
         checkNotNull(javaClass.getResourceAsStream("/firmware/secu-3i-inj-tpic-20260818.cddata")).use {
@@ -295,10 +295,12 @@ class FirmwareTransferSessionTest {
             val ecu = old.copyOf()
             if (!compatible) ecu.word(112520, 888)
             val expected = original.copyOf().apply {
-                // Manager prepares the editor's io_info once, even when the ECU mappings replace its plugs.
                 this[112456 + 24] = (72 or 0x80).toByte()
                 if (preserve) ecu.copyInto(this, 112522, 112522, 129022)
                 if (preserve && compatible) {
+                    this[112456] = 127 // output stub leaves slot 0 free
+                    this[112456 + 24] = 24 // ADD_I1 returns to normal
+                    this[112456 + 25] = (72 or 0x80).toByte() // LAMBDA moves to inverted ADD_I2
                     plug(24, 0x8589, 0x8591)
                     plug(72, 0x85c6, 0x85d9)
                     plug(25, 0x8207, 0x8204)

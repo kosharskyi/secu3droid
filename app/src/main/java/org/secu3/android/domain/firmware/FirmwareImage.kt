@@ -134,8 +134,14 @@ internal class FirmwareImage @Inject constructor() {
     internal fun prepareEditorSave(inspection: FirmwareInspection): FirmwareInspection {
         if (!inspection.details.editable) return inspection
         val image = inspection.originalBytes()
+        rebuildIoInfo(image, IO_START)
+        val crc = crc16(image, 0, CRC_OFFSET)
+        writeCrc(image, crc)
+        return FirmwareInspection(inspection.details.copy(storedCrc = crc, calculatedCrc = crc), image)
+    }
+
+    private fun rebuildIoInfo(image: ByteArray, io: Int) {
         // Manager's IORemUpdateInfo uses the first matching init plug, including inverted matches.
-        val io = IO_START
         for (slot in 0 until SLOTS) {
             val normal = readU16(image, io + slot * 2)
             val inverted = readU16(image, io + (slot + SLOTS) * 2)
@@ -151,9 +157,6 @@ internal class FirmwareImage @Inject constructor() {
                 break
             }
         }
-        val crc = crc16(image, 0, CRC_OFFSET)
-        writeCrc(image, crc)
-        return FirmwareInspection(inspection.details.copy(storedCrc = crc, calculatedCrc = crc), image)
     }
 
     // Manager's CheckFirmwareIntegrity searches the entire FLASH for either exact ASCII banner.
@@ -221,7 +224,9 @@ internal class FirmwareImage @Inject constructor() {
         // Ignore any prefix introduced by rounding the read down to a whole page.
         require(oldSize >= 4 && oldSize + CODE_DATA_SIZE <= dataSize + CODE_OVERLAP)
         if (readU16(ecu, source - 2) == readU16(bytes, target - 2)) {
-            transferIoAssignments(ecu, source - CODE_DATA_SIZE, bytes, target - CODE_DATA_SIZE)
+            val targetIo = target - CODE_DATA_SIZE
+            transferIoAssignments(ecu, source - CODE_DATA_SIZE, bytes, targetIo)
+            rebuildIoInfo(bytes, targetIo)
         }
         ecu.copyInto(bytes, target, ecu.size - dataSize)
         updateCrc(bytes)

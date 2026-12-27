@@ -467,11 +467,37 @@ class FirmwareImageTest {
             putWord(expected, init + plug * 2, pair.first)
             putWord(expected, value + plug * 2, pair.second)
         }
+        expected.fill(127, io + 824, io + 873)
+        expected[io + 824] = 0x81.toByte()
+        expected[io + 824 + 48] = 0 // plug 0 wins over inverted plug 107
         old.copyInto(expected, 112522, 112522, 129024)
         firmware.updateCrc(expected)
         assertEquals(111498, firmware.calibrationReadStart(target))
         firmware.mergeCalibrations(target, old.copyOfRange(435 * 256, 129024))
         assertArrayEquals(expected, target)
+    }
+
+    @Test fun transferredInput1UsesFinalAddI1PolarityDespiteStaleEcuInfo() {
+        val image = managerImage()
+        checkNotNull(javaClass.getResourceAsStream("/firmware/secu-3i-inj-tpic-20260818.cddata")).use {
+            it.readBytes().copyInto(image, 111632)
+        }
+        fun input1(inverted: Boolean) = image.copyOf().apply {
+            putWord(this, 112024 + 24 * 2, 0x8207) // ADD_I1 input stub
+            putWord(this, 112240 + 24 * 2, 0x8204)
+            putWord(this, 112024 + 93 * 2, if (inverted) 0x8590 else 0x8589)
+            putWord(this, 112240 + 93 * 2, if (inverted) 0x85a3 else 0x8591)
+            this[112456 + 24] = (if (inverted) 0xdd else 0x5d).toByte()
+        }
+        for (inverted in listOf(false, true)) {
+            val target = input1(!inverted)
+            val old = input1(inverted)
+            old[112456 + 24] = 24
+            val expected = input1(inverted)
+            firmware.updateCrc(expected)
+            firmware.mergeCalibrations(target, old.copyOfRange(435 * 256, 129024))
+            assertArrayEquals(expected, target)
+        }
     }
 
     @Test fun differingCodeDataSizesKeepFileAssignmentsAndStillTransferCalibrations() {
@@ -518,6 +544,7 @@ class FirmwareImageTest {
         old[targetData] = 0x77
         val expected = target.copyOf()
         putWord(expected, targetIo + 392, 0x2345)
+        expected.fill(127, targetIo + 825, targetIo + 873) // only slot 0 has a plug
         old.copyInto(expected, targetData, targetData, 129024)
         firmware.updateCrc(expected)
         assertEquals(oldIo, firmware.calibrationReadStart(target))

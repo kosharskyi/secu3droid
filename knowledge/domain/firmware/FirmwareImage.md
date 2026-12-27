@@ -8,7 +8,7 @@ Use the original decoded FLASH bytes for both inspection and subsequent edits. M
 
 ## Editor save rebuilds io_info before the application CRC
 
-Manager's IORemUpdateInfo sets unmapped slots to 127. A zero normal init pointer disables even the inverted slot. Scan nonzero init plugs in ascending order. The first match wins, including an inverted match (bit 7) before a later normal match. Value pointers and stubs play no role. A calibration transfer retains the prepared io_info bytes.
+Manager's IORemUpdateInfo sets unmapped slots to 127. A zero normal init pointer disables even the inverted slot. Scan nonzero init plugs in ascending order. The first match wins, including an inverted match (bit 7) before a later normal match. Value pointers and stubs play no role.
 
 Factory SECU-3T images from both 2026 releases fill reserved io_info entries 21–48 with zero. Reading must leave those bytes intact. The first save can change all 28 entries and the CRC even without a user edit.
 
@@ -30,7 +30,7 @@ Manager reads Intel HEX record types 00 through 03, interprets 02 as a segment a
 
 ## Manager preserves the data tail and translates I/O function pointers separately
 
-The selected image's little-endian size at 129020 controls the copy from the end of the ECU application. The tail includes the ECU tag and structure version. Recalculate the CRC after copying. The firmware version, build options and slot tables belong to the new code. Locate each image's code data relative to its own data boundary. When the two code-data size words match, translate the 108 plugs by their old logical slot, inversion or stub into the new function addresses. Keep the file's assignments for unmatched or absent plugs, or for all plugs when the size words differ. Leave the file's `io_info` unchanged.
+The selected image's little-endian size at 129020 controls the copy from the end of the ECU application. The tail includes the ECU tag and structure version. Recalculate the CRC after copying. The firmware version, build options and slot tables belong to the new code. Locate each image's code data relative to its own data boundary. When the two code-data size words match, translate the 108 plugs by their old logical slot, inversion or stub into the new function addresses. Keep the file's assignments for unmatched or absent plugs, or for all plugs when the size words differ. Only matching sizes trigger a rebuild of `io_info` at the destination code-data offset before CRC calculation. Manager leaves the prepared table unchanged, but firmware IOCFG_GETAS uses 127 and bit 7 to read physical ADD_I values for telemetry and UniOut. Derive the table from the final INIT plugs because either input image can have stale information.
 
 ## The calculated file CRC precedes any calibration transfer
 
