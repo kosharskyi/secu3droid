@@ -122,3 +122,11 @@ An empty preview map means images are still decoding. Only a null map allows rea
 ## Rotate only the bar plot and fit icons after rotation
 
 The bar's positive axis points right before rotation. Rotate it counterclockwise for bottom-up fill and right-side ticks, reflecting only its length for reverse fill. The reading stays in the original frame. For a quarter-turn icon, fit and align its swapped dimensions in the padded frame before drawing. Rotating the whole layer clips rectangular PNGs and moves the alignment to the wrong edge.
+
+## The default solid bar anchors the thickness slider
+
+With both ticks and a marker, 32% must reproduce the old shorter-side cap and offset. Interpolate around that anchor rather than switching formulas only at 32%. The diamond style instead insets the entire axis by the diamond radius. Its ticks and colored intervals must use that same axis.
+
+## Match the leading segment against the unfiltered reading
+
+Use the processed interval for segment intersections and skip empty intervals, including a zero crossing in the middle of a segment. Earlier segments use their midpoint's band. Only the segment at the moving end uses the current raw alert. Apply explicit scale opacity once to threshold colors, including the leading segment. When hiding the reading move its accessibility description to the plot container.

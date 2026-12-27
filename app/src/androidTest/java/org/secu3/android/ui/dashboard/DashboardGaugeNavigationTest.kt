@@ -32,6 +32,7 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotFocused
@@ -614,6 +615,18 @@ class DashboardGaugeNavigationTest {
         reverse.assertIsOff()
         history("redo")
         reverse.assertIsOn()
+        val led = composeRule.onNodeWithTag("dashboard-bar-Led")
+        led.performScrollTo().performClick().assertIsSelected()
+        composeRule.onNodeWithTag("dashboard-plus-segments").performScrollTo().performClick()
+        val segments = composeRule.onNodeWithTag("dashboard-field-segments")
+        segments.assertTextEquals("21")
+        composeRule.onNodeWithTag("dashboard-bar-Marker").performScrollTo().performClick()
+        segments.assertDoesNotExist()
+        history("undo")
+        led.assertIsSelected()
+        segments.assertTextEquals("21")
+        history("redo")
+        composeRule.onNodeWithTag("dashboard-bar-Marker").assertIsSelected()
         composeRule.onNodeWithTag("dashboard-properties-close").performClick()
         action("add").performClick()
         composeRule.onNodeWithTag("dashboard-add-Icon").performScrollTo().performClick()

@@ -82,6 +82,7 @@ internal fun DashboardSettingsRoute(
         timingMode = timingMode,
         presentationCatalog = viewModel.presentationCatalog,
         gaugeDialRenderer = viewModel.gaugeDialRenderer,
+        barRenderer = viewModel.barRenderer,
         onDarkThemeChange = onDarkThemeChange,
         onShowDialog = viewModel::showDialog,
         isValidDesignName = viewModel::isValidDesignName,

@@ -48,6 +48,7 @@ internal class DashboardTransferViewModel @Inject constructor(
     private val messages: UiMessageQueue,
     val catalog: SensorPresentationCatalog,
     val renderer: GaugeDialRenderer,
+    val barRenderer: DashboardBarRenderer,
 ) : ViewModel() {
     private val pending = MutableStateFlow<DashboardDesignArchive.Design?>(null)
     val preview = pending.asStateFlow()

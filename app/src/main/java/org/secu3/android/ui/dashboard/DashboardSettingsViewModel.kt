@@ -68,6 +68,7 @@ internal class DashboardSettingsViewModel @Inject constructor(
     private val repository: DashboardLayoutRepository,
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
+    val barRenderer: DashboardBarRenderer,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(DashboardSettingsState())
     val state = mutableState.asStateFlow()

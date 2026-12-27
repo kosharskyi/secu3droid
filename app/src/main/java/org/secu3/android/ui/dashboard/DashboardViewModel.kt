@@ -67,6 +67,7 @@ class DashboardViewModel @Inject constructor(
     internal val tripComputer: TripComputer,
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
+    val barRenderer: DashboardBarRenderer,
 ) : ViewModel() {
     val layout = repository.activeLayout.map<DashboardLayout, Result<DashboardLayout>> { Result.success(it) }
         .retryWhen { failure, _ ->

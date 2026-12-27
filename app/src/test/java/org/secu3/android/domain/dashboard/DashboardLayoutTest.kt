@@ -38,14 +38,15 @@ class DashboardLayoutTest {
     fun orientationStaysWithTheLayerWhenDuplicatingAndRebinding() {
         val bounds = DashboardBounds(.1f, .1f, .2f, .3f)
         val bar = DashboardElement("bar", DashboardKind.Bar, bounds, gauge = GaugeType.RPM,
-            barVertical = true, barReversed = true)
+            barVertical = true, barReversed = true, barStyle = DashboardBarStyle.Led, barSegments = 37,
+            barThickness = 85, barShowTicks = false, barShowMarker = false, barShowValue = false,
+            barFromZero = true, barColorZones = true)
         val icon = DashboardElement("icon", DashboardKind.Icon, bounds, iconRotation = 270)
         val changed = DashboardLayout(listOf(bar, icon)).change(bar.copy(gauge = GaugeType.FUEL_LEVEL))
         assertEquals(bar.copy(gauge = GaugeType.FUEL_LEVEL), changed.elements.first())
         val (layout, ids) = changed.duplicate(setOf(bar.id, icon.id))
         val copies = layout.elements.filter { it.id in ids }
-        assertEquals(true, copies.first().barVertical)
-        assertEquals(true, copies.first().barReversed)
+        assertEquals(changed.elements.first(), copies.first().copy(id = bar.id, bounds = bounds))
         assertEquals(270, copies.last().iconRotation)
     }
 

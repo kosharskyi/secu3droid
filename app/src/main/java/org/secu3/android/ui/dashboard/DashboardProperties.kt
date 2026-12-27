@@ -25,6 +25,7 @@
 package org.secu3.android.ui.dashboard
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -99,6 +101,7 @@ import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardIcon
 import org.secu3.android.domain.dashboard.DashboardInstrumentColors
+import org.secu3.android.domain.dashboard.DashboardBarStyle
 import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardScaleRange
 import org.secu3.android.domain.dashboard.DashboardSignal
@@ -122,6 +125,7 @@ internal fun BoxScope.DashboardProperties(
     onTab: (Int) -> Unit,
     catalog: SensorPresentationCatalog,
     renderer: GaugeDialRenderer,
+    barRenderer: DashboardBarRenderer,
     timingMode: InjectionTimingMode,
     importing: Boolean,
     onChange: (DashboardElement) -> Unit,
@@ -189,7 +193,7 @@ internal fun BoxScope.DashboardProperties(
                         ) {
                             when (tab) {
                                 0 -> DataProperties(element, catalog, timingMode, cardIcon, importing, onChange, onImportIcon, onSliding)
-                                1 -> AppearanceProperties(element, catalog, renderer, timingMode, onChange, onSliding)
+                                1 -> AppearanceProperties(element, catalog, renderer, barRenderer, timingMode, onChange, onSliding)
                                 2 -> PositionProperties(element, packed, onArrange, onChange, onSliding)
                             }
                         }
@@ -510,6 +514,7 @@ private fun AppearanceProperties(
     element: DashboardElement,
     catalog: SensorPresentationCatalog,
     renderer: GaugeDialRenderer,
+    barRenderer: DashboardBarRenderer,
     timingMode: InjectionTimingMode,
     onChange: (DashboardElement) -> Unit,
     onSliding: (Boolean) -> Unit,
@@ -524,17 +529,7 @@ private fun AppearanceProperties(
         DashboardKind.Caption -> BooleanField(stringResource(R.string.dashboard_editor_short_caption), element.shortCaption == true) {
             onChange(element.copy(shortCaption = it))
         }
-        DashboardKind.Bar -> {
-            Choice(
-                stringResource(R.string.dashboard_editor_orientation), listOf(false, true), element.barVertical == true,
-                { stringResource(if (it) R.string.dashboard_editor_vertical else R.string.dashboard_editor_horizontal) },
-            ) { vertical ->
-                if (vertical != (element.barVertical == true)) onChange(element.copy(barVertical = vertical.takeIf { it }))
-            }
-            BooleanField(stringResource(R.string.dashboard_editor_reverse_fill), element.barReversed == true) { reversed ->
-                onChange(element.copy(barReversed = reversed.takeIf { it }))
-            }
-        }
+        DashboardKind.Bar -> BarProperties(element, catalog, barRenderer, timingMode, onChange, onSliding)
         DashboardKind.Icon -> {
             Choice(
                 stringResource(R.string.dashboard_editor_rotation), DashboardElement.ICON_ROTATIONS, element.iconRotation ?: 0,
@@ -556,8 +551,10 @@ private fun AppearanceProperties(
         ) {
             onChange(element.copy(foreground = null, instrumentColors = colors.copy(scale = it)))
         }
-        ColorField(stringResource(R.string.dashboard_editor_value_color), colors.value, "value", onSliding) {
-            onChange(element.copy(instrumentColors = colors.copy(value = it)))
+        if (element.showReading) {
+            ColorField(stringResource(R.string.dashboard_editor_value_color), colors.value, "value", onSliding) {
+                onChange(element.copy(instrumentColors = colors.copy(value = it)))
+            }
         }
     } else if (element.kind != DashboardKind.Icon || element.tintIcon) {
         ColorField(stringResource(R.string.dashboard_editor_foreground), element.foreground, "foreground", onSliding) {
@@ -575,7 +572,7 @@ private fun AppearanceProperties(
     }
     HorizontalDivider()
     val analog = element.kind == DashboardKind.Dial && element.gaugeStyle.hasFooter
-    if (element.kind != DashboardKind.Icon && element.kind != DashboardKind.Group && !analog) {
+    if (element.kind != DashboardKind.Icon && element.kind != DashboardKind.Group && !analog && element.showReading) {
         NumberField(R.string.dashboard_editor_font_size, "font", element.fontSize, 8f..96f, onSliding) {
             onChange(element.copy(fontSize = it))
         }
@@ -595,6 +592,105 @@ private fun AppearanceProperties(
     }
     NumberField(R.string.dashboard_editor_padding, "padding", element.padding, 0f..32f, onSliding) {
         onChange(element.copy(padding = it))
+    }
+}
+
+@Composable
+private fun BarProperties(
+    element: DashboardElement,
+    catalog: SensorPresentationCatalog,
+    renderer: DashboardBarRenderer,
+    timingMode: InjectionTimingMode,
+    onChange: (DashboardElement) -> Unit,
+    onSliding: (Boolean) -> Unit,
+) {
+    val style = element.effectiveBarStyle
+    val colors = MaterialTheme.colorScheme
+    val focus = LocalFocusManager.current
+    Text(stringResource(R.string.dashboard_bar_style), style = MaterialTheme.typography.titleSmall)
+    val scroll = rememberScrollState()
+    val step = with(LocalDensity.current) { 116.dp.roundToPx() }
+    LaunchedEffect(style, step, scroll.viewportSize) {
+        val start = style.ordinal * step
+        if (start < scroll.value || start + step > scroll.value + scroll.viewportSize) {
+            scroll.scrollTo((start - (scroll.viewportSize - step) / 2).coerceAtLeast(0))
+        }
+    }
+    Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (option in DashboardBarStyle.entries) {
+            val chosen = style == option
+            val sample = remember(option) {
+                element.copy(barStyle = option, barSegments = 10, barVertical = null, barReversed = null,
+                    barShowTicks = false, barThickness = 55, barShowMarker = null)
+            }
+            val label = when (option) {
+                DashboardBarStyle.Solid -> R.string.dashboard_bar_solid
+                DashboardBarStyle.Segmented -> R.string.dashboard_bar_segmented
+                DashboardBarStyle.Led -> R.string.dashboard_bar_led
+                DashboardBarStyle.Marker -> R.string.dashboard_bar_marker
+            }
+            Surface(
+                onClick = {
+                    focus.clearFocus()
+                    if (!chosen) onChange(element.copy(barStyle = option.takeUnless { it == DashboardBarStyle.Solid }))
+                },
+                modifier = Modifier.width(108.dp).testTag("dashboard-bar-$option").semantics { selected = chosen },
+                shape = MaterialTheme.shapes.medium,
+                color = if (chosen) colors.primaryContainer else colors.surfaceContainerHigh,
+                border = if (chosen) BorderStroke(2.dp, colors.primary) else null,
+            ) {
+                Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Canvas(Modifier.size(96.dp, 32.dp)) {
+                        with(renderer) {
+                            drawBar(sample, .6f, null, colors.primary, colors.onSurface.copy(alpha = .22f), colors.onSurface)
+                        }
+                    }
+                    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+    Choice(
+        stringResource(R.string.dashboard_editor_orientation), listOf(false, true), element.barVertical == true,
+        { stringResource(if (it) R.string.dashboard_editor_vertical else R.string.dashboard_editor_horizontal) },
+    ) { vertical ->
+        if (vertical != (element.barVertical == true)) onChange(element.copy(barVertical = vertical.takeIf { it }))
+    }
+    BooleanField(stringResource(R.string.dashboard_editor_reverse_fill), element.barReversed == true) { reversed ->
+        onChange(element.copy(barReversed = reversed.takeIf { it }))
+    }
+    val source = element.source
+    if (source != null && style != DashboardBarStyle.Marker) {
+        val scale = remember(source, timingMode, element.scaleRange) {
+            GaugeScale(source.gauge, catalog.gauge(source), timingMode, element.scaleRange)
+        }
+        if (scale.minValue < 0f && scale.maxValue > 0f) {
+            BooleanField(stringResource(R.string.dashboard_bar_from_zero), element.barFromZero == true) { enabled ->
+                onChange(element.copy(barFromZero = enabled.takeIf { it }))
+            }
+        }
+    }
+    if (style == DashboardBarStyle.Segmented || style == DashboardBarStyle.Led) {
+        NumberField(R.string.dashboard_bar_segments, "segments", (element.barSegments ?: 20).toFloat(), 3f..100f, onSliding, integer = true) {
+            onChange(element.copy(barSegments = it.roundToInt().takeUnless { count -> count == 20 }))
+        }
+    }
+    NumberField(R.string.dashboard_bar_thickness, "thickness", (element.barThickness ?: 32).toFloat(), 10f..100f, onSliding, integer = true) {
+        onChange(element.copy(barThickness = it.roundToInt().takeUnless { percent -> percent == 32 }))
+    }
+    BooleanField(stringResource(R.string.dashboard_bar_ticks), element.barShowTicks != false) { show ->
+        onChange(element.copy(barShowTicks = show.takeUnless { it }))
+    }
+    if (style == DashboardBarStyle.Solid || style == DashboardBarStyle.Segmented) {
+        BooleanField(stringResource(R.string.dashboard_bar_show_marker), element.barShowMarker != false) { show ->
+            onChange(element.copy(barShowMarker = show.takeUnless { it }))
+        }
+    }
+    BooleanField(stringResource(R.string.dashboard_bar_value), element.barShowValue != false) { show ->
+        onChange(element.copy(barShowValue = show.takeUnless { it }))
+    }
+    BooleanField(stringResource(R.string.dashboard_bar_zones), element.barColorZones == true) { enabled ->
+        onChange(element.copy(barColorZones = enabled.takeIf { it }))
     }
 }
 

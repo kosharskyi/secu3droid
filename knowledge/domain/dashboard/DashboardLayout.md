@@ -49,3 +49,7 @@ Older designs omit `DashboardAppearance.background`. Keep null for automatic fal
 ## Orientation belongs to the layer across source changes
 
 Keep bar direction and icon rotation independent of the sensor and PNG identity. Two layers may share an archive PNG and point in different directions. Use null for horizontal, forward and unrotated defaults so returning to the original appearance restores equality with older documents in editor history.
+
+## Preserve dormant bar settings when the scale changes
+
+A saved zero origin applies only to a range that strictly crosses zero. The range can change with injection phase preferences even without a document edit. Keep the choice in the layer when the current range or style cannot use it. Likewise, hiding segment controls or replacing limits must not erase the saved count or color-zone choice. Absent bar fields in version 1 designs select the original solid style.

@@ -24,6 +24,8 @@
  */
 package org.secu3.android.ui.dashboard
 
+import org.secu3.android.domain.dashboard.DashboardAverage
+import org.secu3.android.domain.dashboard.DashboardBarStyle
 import org.secu3.android.domain.dashboard.DashboardBand
 import org.secu3.android.domain.dashboard.DashboardLimit
 import org.secu3.android.domain.dashboard.DashboardLimits
@@ -127,6 +129,7 @@ import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 class DashboardContentTest {
     @get:Rule
     val compose = createComposeRule()
+    private val barRenderer = DashboardBarRenderer()
 
     @OptIn(ExperimentalTestApi::class)
     @Test
@@ -289,7 +292,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme(false) {
                 DashboardCanvas(
-                    DashboardLayout(listOf(parent, lamp)), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    DashboardLayout(listOf(parent, lamp)), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
                     Modifier.fillMaxSize(), telemetry = DashboardTelemetry(packet, Connected),
                 )
             }
@@ -334,7 +337,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme(dark) {
                 DashboardCanvas(
-                    DashboardLayout(listOf(group, lamp)), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    DashboardLayout(listOf(group, lamp)), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
                     Modifier.fillMaxSize(), telemetry = DashboardTelemetry(packet, Connected), preview = preview,
                 )
             }
@@ -376,7 +379,7 @@ class DashboardContentTest {
             SecuComposeTheme(true) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                     DashboardProperties(
-                        item, null, null, false, 1, {}, catalog, renderer,
+                        item, null, null, false, 1, {}, catalog, renderer, barRenderer,
                         org.secu3.android.models.InjectionTimingMode.Default, false, { item = it },
                         {}, {}, {}, {}, {}, {}, {}, {},
                     )
@@ -425,7 +428,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme(true) {
                 DashboardCanvas(
-                    DashboardLayout(instruments + hidden), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    DashboardLayout(instruments + hidden), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), preview = DashboardCondition.Active,
                 )
             }
@@ -454,7 +457,7 @@ class DashboardContentTest {
         compose.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
                 SecuComposeTheme {
-                    DashboardCanvas(DashboardLayout(bars), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    DashboardCanvas(DashboardLayout(bars), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
                         Modifier.fillMaxSize(), telemetry = DashboardTelemetry(percent?.let { SensorsPacket(ftls = it.toFloat()) }, Connected))
                 }
             }
@@ -487,6 +490,157 @@ class DashboardContentTest {
     }
 
     @Test
+    fun barStylesFollowBothAxesAndHideOnlyTheReading() {
+        val bars = DashboardBarStyle.entries.flatMapIndexed { row, style ->
+            List(4) { column ->
+                DashboardElement("$style$column", DashboardKind.Bar,
+                    DashboardBounds(.25f * column, .25f * row, .25f, .25f), gauge = GaugeType.FUEL_LEVEL,
+                    scaleRange = DashboardScaleRange(0f, 100f), barStyle = style, barVertical = column >= 2,
+                    barReversed = column % 2 == 1, barShowValue = false, barShowTicks = false,
+                    barShowMarker = false, barThickness = 60, barSegments = 20, foreground = 0xffff0000)
+            }
+        }
+        var value by mutableStateOf<Int?>(null)
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(DashboardLayout(bars), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
+                    Modifier.fillMaxSize(), telemetry = DashboardTelemetry(value?.let { SensorsPacket(ftls = it.toFloat()) }, Connected))
+            }
+        }
+        for (sample in listOf(null, -10, 0, 25, 50, 75, 100, 110)) {
+            compose.runOnIdle { value = sample }
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            for (bar in bars) {
+                val layer = compose.onNodeWithTag("dashboard-element-${bar.id}").fetchSemanticsNode()
+                val reading = layer.children.single().config
+                assertTrue(reading[SemanticsProperties.ContentDescription].single().isNotBlank())
+                assertTrue(SemanticsProperties.Text !in reading)
+                val box = layer.boundsInRoot
+                val vertical = bar.barVertical == true
+                val length = (if (vertical) box.height else box.width).toInt()
+                val hits = (0 until length).filter { i ->
+                    val offset = if (vertical != bar.barReversed) length - 1 - i else i
+                    val x = if (vertical) box.center.x.toInt() else box.left.toInt() + offset
+                    val y = if (vertical) box.top.toInt() + offset else box.center.y.toInt()
+                    image.getPixel(x, y) == android.graphics.Color.RED
+                }
+                val fraction = (sample ?: 0).coerceIn(0, 100) / 100f
+                val marker = bar.barStyle == DashboardBarStyle.Marker
+                if (sample == null || (!marker && fraction == 0f)) {
+                    assertTrue("${bar.id} at $sample", hits.isEmpty())
+                } else {
+                    assertTrue("${bar.id} at $sample", hits.isNotEmpty())
+                    if (marker) {
+                        assertEquals(.1f + .8f * fraction, (hits.first() + hits.last()) / (2f * length), .04f)
+                    } else {
+                        assertTrue(hits.first() < length * .04f)
+                        assertEquals(fraction, hits.last().toFloat() / length, .04f)
+                    }
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun segmentedBarsKeepTheirCountAndLowZonesAcrossWindows() {
+        val layers = listOf(3, 20, 100).mapIndexed { index, count ->
+            DashboardElement("count$count", DashboardKind.Bar, DashboardBounds(.03f, .33f * index, .94f, .31f),
+                gauge = GaugeType.FUEL_LEVEL, scaleRange = DashboardScaleRange(0f, 100f),
+                barStyle = if (count == 20) DashboardBarStyle.Led else DashboardBarStyle.Segmented,
+                barSegments = count, barThickness = 100, barShowMarker = false, barShowValue = false,
+                barShowTicks = false, barColorZones = true, foreground = 0xff00ff00,
+                limits = DashboardLimits(listOf(DashboardLimit(DashboardBand.Low, 40f, 0xffff0000))))
+        }
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                SecuComposeTheme {
+                    DashboardCanvas(DashboardLayout(layers), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
+                        Modifier.fillMaxSize(), telemetry = DashboardTelemetry(SensorsPacket(ftls = 100f), Connected))
+                }
+            }
+        }
+        for (size in listOf(window, DpSize(800.dp, 360.dp), DpSize(800.dp, 1280.dp),
+            DpSize(500.dp, 400.dp), DpSize(1280.dp, 800.dp))) {
+            compose.runOnIdle { window = size }
+            for (bar in layers) {
+                val image = compose.onNodeWithTag("dashboard-element-${bar.id}").captureToImage().asAndroidBitmap()
+                val count = requireNotNull(bar.barSegments)
+                val y = image.height / 2
+                for (i in 0 until count) {
+                    val fraction = (i + .5f) / count
+                    val expected = if (fraction < .4f) android.graphics.Color.RED else android.graphics.Color.GREEN
+                    assertEquals("$size segment $i of $count", expected, image.getPixel((image.width * fraction).toInt(), y))
+                }
+                if (bar.barStyle == DashboardBarStyle.Led) {
+                    val diameter = (0 until image.height).count { image.getPixel(image.width / (2 * count), it) == android.graphics.Color.RED }
+                    assertTrue(diameter <= image.width / count && diameter > image.width / count * .65f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun solidThicknessIsMonotonicThroughTheLegacyDefault() {
+        val layers = listOf(31, null, 33).mapIndexed { index, thickness ->
+            DashboardElement("solid$index", DashboardKind.Bar, DashboardBounds(.05f, .33f * index, .9f, .3f),
+                gauge = GaugeType.FUEL_LEVEL, foreground = 0xffff0000, barShowValue = false, barThickness = thickness)
+        }
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(DashboardLayout(layers), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
+                    Modifier.fillMaxSize(), telemetry = DashboardTelemetry(SensorsPacket(ftls = 100f), Connected))
+            }
+        }
+        val heights = layers.map { layer ->
+            val image = compose.onNodeWithTag("dashboard-element-${layer.id}").captureToImage().asAndroidBitmap()
+            (0 until image.height).count { image.getPixel(image.width / 2, it) == android.graphics.Color.RED }
+        }
+        assertTrue(heights.toString(), heights.first() > 0 && heights.zipWithNext().all { (a, b) -> b >= a && b <= a * 1.1f + 1 })
+    }
+
+    @Test
+    fun zeroOriginUsesEditedRangeAndLeadingLedUsesRawThreshold() {
+        val bar = DashboardElement("zero", DashboardKind.Bar, DashboardBounds(.05f, .2f, .9f, .4f),
+            gauge = GaugeType.EGO_CORR, scaleRange = DashboardScaleRange(-20f, 80f), barFromZero = true,
+            foreground = 0xff00ff00, barShowTicks = false, barShowMarker = false, barShowValue = false)
+        var item by mutableStateOf(bar)
+        var telemetry by mutableStateOf(DashboardTelemetry(SensorsPacket(lambdaCorr = -15f), Connected))
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(DashboardLayout(listOf(item)), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
+                    Modifier.fillMaxSize(), telemetry = telemetry)
+            }
+        }
+        fun image() = compose.onNodeWithTag("dashboard-element-zero").captureToImage().asAndroidBitmap()
+        fun pixel(bitmap: Bitmap, percent: Float) = bitmap.getPixel((bitmap.width * percent / 100).toInt(), bitmap.height / 2)
+        val green = android.graphics.Color.GREEN
+        image().let {
+            assertEquals(green, pixel(it, 12f))
+            assertTrue(pixel(it, 30f) != green)
+        }
+        compose.runOnIdle { telemetry = DashboardTelemetry(SensorsPacket(lambdaCorr = 0f), Connected) }
+        image().let { assertTrue(pixel(it, 12f) != green && pixel(it, 30f) != green) }
+        compose.runOnIdle {
+            item = bar.copy(barStyle = DashboardBarStyle.Led, barColorZones = true, averageMillis = 1000,
+                limits = DashboardLimits(listOf(DashboardLimit(DashboardBand.High, 40f, 0xffff0000))))
+            telemetry = DashboardTelemetry(SensorsPacket(lambdaCorr = 40f), Connected,
+                averages = mapOf(requireNotNull(item.window) to DashboardAverage(25f, emptyList())))
+        }
+        image().let {
+            assertEquals(green, pixel(it, 22.5f))
+            assertEquals(android.graphics.Color.RED, pixel(it, 42.5f))
+            assertTrue(pixel(it, 52.5f) != green)
+        }
+        compose.runOnIdle { item = item.copy(instrumentColors = DashboardInstrumentColors(scale = 0L)) }
+        image().let {
+            assertEquals(pixel(it, 22.5f), pixel(it, 42.5f))
+            assertEquals(pixel(it, 52.5f), pixel(it, 42.5f))
+        }
+    }
+
+    @Test
     fun rectangularIconFitsAtEveryClockwiseRotation() {
         val red = android.graphics.Color.RED
         val blue = android.graphics.Color.BLUE
@@ -502,7 +656,7 @@ class DashboardContentTest {
         compose.setContent {
             CompositionLocalProvider(LocalDashboardPreviewIcons provides icons) {
                 SecuComposeTheme {
-                    DashboardCanvas(DashboardLayout(layers), SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize())
+                    DashboardCanvas(DashboardLayout(layers), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize())
                 }
             }
         }
@@ -528,7 +682,7 @@ class DashboardContentTest {
         }
         compose.setContent {
             SecuComposeTheme {
-                DashboardCanvas(DashboardLayout(layers), SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize())
+                DashboardCanvas(DashboardLayout(layers), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize())
             }
         }
         for (layer in layers) {
@@ -559,7 +713,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme {
                 DashboardCanvas(
-                    DashboardLayout(listOf(bar, tank)), catalog, GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    DashboardLayout(listOf(bar, tank)), catalog, GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                     telemetry = DashboardTelemetry(SensorsPacket(ftls = 45f), Connected),
                 )
             }
@@ -586,7 +740,7 @@ class DashboardContentTest {
             SecuComposeTheme {
                 Box(Modifier.fillMaxSize()) {
                     DashboardProperties(
-                        item, null, null, false, 0, {}, catalog, renderer,
+                        item, null, null, false, 0, {}, catalog, renderer, barRenderer,
                         org.secu3.android.models.InjectionTimingMode.Default, false, { item = it },
                         {}, {}, {}, {}, {}, {}, {}, {},
                     )
@@ -614,7 +768,7 @@ class DashboardContentTest {
             averages = mapOf(requireNotNull(processed.window) to org.secu3.android.domain.dashboard.DashboardAverage(823f, emptyList())))
         compose.setContent {
             SecuComposeTheme {
-                DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(), telemetry = telemetry)
+                DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(), telemetry = telemetry)
             }
         }
         compose.onNodeWithText("941").assertIsDisplayed()
@@ -634,7 +788,7 @@ class DashboardContentTest {
             val editor = DashboardEditorViewModel(
                 DashboardLayoutRepository(fixture.dataStore, context),
                 SavedStateHandle(mapOf(DASHBOARD_DESIGN_ID_ARGUMENT to DashboardLayoutRepository.DEFAULT_DESIGN_ID)),
-                SensorPresentationCatalog(), GaugeDialRenderer(),
+                SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
             )
             val original = withTimeout(5000) { editor.state.first { it.layout != null }.layout!! }
             val dial = original.elements.first { it.kind == DashboardKind.Dial }
@@ -695,7 +849,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme {
                 DashboardCanvas(
-                    DashboardLayout(listOf(bar, graph, caption)), catalog, GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    DashboardLayout(listOf(bar, graph, caption)), catalog, GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                     telemetry = DashboardTelemetry(SensorsPacket(rpm = 0), Connected), preview = preview,
                 )
             }
@@ -725,7 +879,7 @@ class DashboardContentTest {
         val renderer = GaugeDialRenderer()
         compose.setContent {
             SecuComposeTheme(dark) {
-                DashboardCanvas(DashboardLayout(dials + bar), catalog, renderer,
+                DashboardCanvas(DashboardLayout(dials + bar), catalog, renderer, barRenderer,
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), preview = preview)
             }
         }
@@ -760,7 +914,7 @@ class DashboardContentTest {
         val layout = DashboardLayout(listOf(icon, value))
         compose.setContent {
             SecuComposeTheme {
-                DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(), preview = preview)
+                DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(), preview = preview)
             }
         }
         val before = compose.onNodeWithTag("dashboard-element-number").fetchSemanticsNode().boundsInRoot
@@ -782,7 +936,7 @@ class DashboardContentTest {
             SecuComposeTheme {
                 Box(Modifier.fillMaxSize()) {
                     DashboardCanvas(
-                        layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                        layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                         preview = DashboardCondition.Active, selection = selected,
                         onSelect = { selected = setOfNotNull(it) },
                         onEditElement = { editCount++ },
@@ -835,7 +989,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme {
                 DashboardCanvas(
-                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                     selection = selection, onSelect = { selection = setOfNotNull(it) }, snap = snap,
                     onEditElement = {},
                     onTransform = { _, bounds -> layout = layout.change(dial.copy(bounds = bounds)) },
@@ -883,7 +1037,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme {
                 DashboardCanvas(
-                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                     preview = DashboardCondition.Inactive, onSelect = {}, snap = true, guides = guides,
                     onTransform = { _, bounds -> layout = layout.change(moving.copy(bounds = bounds)) },
                 )
@@ -932,7 +1086,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme {
                 DashboardCanvas(
-                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                     selection = setOf(moving.id), onSelect = {}, guides = true, snap = true,
                     onTransform = { _, bounds -> layout = layout.change(moving.copy(bounds = bounds)) },
                 )
@@ -990,7 +1144,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme {
                 DashboardCanvas(
-                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                     selection = setOf(moving.id), onSelect = {}, guides = true,
                     onTransform = { id, bounds ->
                         val element = layout.elements.single { it.id == id }
@@ -1020,7 +1174,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme {
                 DashboardCanvas(
-                    DashboardLayout(listOf(element)), SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    DashboardLayout(listOf(element)), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                     onSelect = { selected = setOfNotNull(it) }, selection = selected, onEditElement = { edited += it },
                 )
             }
@@ -1041,7 +1195,7 @@ class DashboardContentTest {
             SecuComposeTheme {
                 Box(Modifier.fillMaxSize()) {
                     DashboardCanvas(
-                        layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                        layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                         onSelect = {}, protectedControl = dashboardControlPosition(),
                         onTransform = { _, bounds -> layout = layout.change(element.copy(bounds = bounds)) },
                     )
@@ -1099,7 +1253,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme(false) {
                 DashboardCanvas(
-                    DashboardLayout(listOf(dial)), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    DashboardLayout(listOf(dial)), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
                     Modifier.fillMaxSize(), telemetry = DashboardTelemetry(packet, Connected),
                 )
             }
@@ -1153,7 +1307,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme {
                 DashboardCanvas(
-                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                     selection = selection, onSelect = { selection = setOfNotNull(it) },
                     onTransform = { id, _ -> moved = id },
                 )
@@ -1177,7 +1331,7 @@ class DashboardContentTest {
         var telemetry by mutableStateOf(DashboardTelemetry(packet, Connected))
         compose.setContent {
             SecuComposeTheme {
-                DashboardCanvas(DashboardLayout.factory(), SensorPresentationCatalog(), GaugeDialRenderer(),
+                DashboardCanvas(DashboardLayout.factory(), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
                     Modifier.fillMaxSize(), telemetry = telemetry)
             }
         }
@@ -1195,7 +1349,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme {
                 DashboardCanvas(
-                    DashboardLayout.factory(), SensorPresentationCatalog(), GaugeDialRenderer(),
+                    DashboardLayout.factory(), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
                     Modifier.fillMaxSize(), telemetry = telemetry,
                 )
             }
@@ -1229,7 +1383,7 @@ class DashboardContentTest {
         compose.setContent {
             SecuComposeTheme {
                 DashboardCanvas(
-                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                     telemetry = telemetry, selection = selection, onSelect = { selection = setOfNotNull(it) },
                     onEditElement = { edited += it },
                     onTransform = { id, bounds ->
@@ -1300,7 +1454,7 @@ class DashboardContentTest {
         })
         compose.setContent {
             SecuComposeTheme {
-                DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(), telemetry = telemetry)
+                DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(), telemetry = telemetry)
             }
         }
         for (text in listOf("1050.0", "94.000", "5.00", "50.0", "4.000", "8.00")) {
@@ -1316,7 +1470,7 @@ class DashboardContentTest {
         ))
         compose.setContent {
             SecuComposeTheme {
-                DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(), telemetry = telemetry)
+                DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(), telemetry = telemetry)
             }
         }
         compose.onNodeWithText("—").assertExists()
@@ -1360,7 +1514,7 @@ class DashboardContentTest {
         compose.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
                 SecuComposeTheme {
-                    DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize(),
+                    DashboardCanvas(layout, SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer, Modifier.fillMaxSize(),
                         telemetry = DashboardTelemetry(SensorsPacket(), Connected, DashboardWarnings(mask)), preview = preview)
                 }
             }

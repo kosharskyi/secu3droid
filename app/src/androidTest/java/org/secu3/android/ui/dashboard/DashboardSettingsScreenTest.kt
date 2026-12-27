@@ -87,7 +87,7 @@ class DashboardSettingsScreenTest {
         compose.setContent {
             DashboardSettingsScreen(
                 state = state.value, darkTheme = dark, timingMode = InjectionTimingMode.Default,
-                presentationCatalog = catalog, gaugeDialRenderer = renderer,
+                presentationCatalog = catalog, gaugeDialRenderer = renderer, barRenderer = DashboardBarRenderer(),
                 preview = state.value.gallery?.find { it.design.id == previewId.value }?.layout,
                 onPreview = { previewId.value = it },
                 onDarkThemeChange = {},
@@ -137,7 +137,7 @@ class DashboardSettingsScreenTest {
         }
         val prefs = UserPrefs(context, store)
         val model = DashboardSettingsViewModel(
-            prefs, DashboardLayoutRepository(store, context), SensorPresentationCatalog(), GaugeDialRenderer(),
+            prefs, DashboardLayoutRepository(store, context), SensorPresentationCatalog(), GaugeDialRenderer(), DashboardBarRenderer(),
         )
         try {
             compose.waitUntil(5_000) { model.state.value.errorHoldMillis == 3_000 }

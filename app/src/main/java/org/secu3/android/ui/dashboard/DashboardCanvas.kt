@@ -135,6 +135,7 @@ internal fun DashboardCanvas(
     layout: DashboardLayout,
     presentationCatalog: SensorPresentationCatalog,
     gaugeDialRenderer: GaugeDialRenderer,
+    barRenderer: DashboardBarRenderer,
     modifier: Modifier = Modifier,
     preview: DashboardCondition? = null,
     selection: Set<String> = emptySet(),
@@ -291,7 +292,7 @@ internal fun DashboardCanvas(
                 key(element.id) {
                     DashboardLayer(
                         element, layers.children[element.id].orEmpty(), width, height, fontScale,
-                        presentationCatalog, gaugeDialRenderer, telemetry, timingMode, preview, null,
+                        presentationCatalog, gaugeDialRenderer, barRenderer, telemetry, timingMode, preview, null,
                     )
                 }
             }
@@ -637,6 +638,7 @@ private fun DashboardLayer(
     fontScale: Float,
     catalog: SensorPresentationCatalog,
     renderer: GaugeDialRenderer,
+    barRenderer: DashboardBarRenderer,
     telemetry: DashboardTelemetry,
     timingMode: InjectionTimingMode,
     preview: DashboardCondition?,
@@ -699,7 +701,7 @@ private fun DashboardLayer(
                 for (child in children) key(child.id) {
                     DashboardLayer(
                         child, emptyList(), parentWidth * content.width, parentHeight * content.height, fontScale, catalog,
-                        renderer, telemetry, timingMode, preview, foreground,
+                        renderer, barRenderer, telemetry, timingMode, preview, foreground,
                         iconAlert = tintIcon?.takeIf { child.canHighlightIcon },
                         cardBackground = child == card && child.background == null && child.themeSurface != true,
                         hasIcon = hasCardIcon && child == card,
@@ -725,13 +727,19 @@ private fun DashboardLayer(
                     )
                     DashboardKind.Bar, DashboardKind.Graph -> {
                         val trace = telemetry.trace(element)
-                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = align) {
+                        val description = "$label $formatted $unit".trim()
+                        val modifier = if (element.showReading) Modifier else Modifier.semantics { contentDescription = description }
+                        Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = align) {
                             if (scale != null) {
                                 val scaleColor = element.instrumentColors?.scale?.takeIf { override == null }?.let(::Color)
                                 val accent = scaleColor ?: foreground ?: MaterialTheme.colorScheme.primary
                                 val opacity = scaleColor?.alpha ?: 1f
                                 val track = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = opacity)
                                 val tickColor = (scaleColor ?: color).copy(alpha = .65f * opacity)
+                                val zeroColor = MaterialTheme.colorScheme.onSurface.copy(alpha = opacity)
+                                val zones = limits?.takeIf { kind == DashboardKind.Bar && element.barColorZones == true && override == null }
+                                val ranges = if (zones != null) rememberLimitRanges(scale, zones, accent, opacity) else emptyList()
+                                val active = if (zones != null && alert != null) alert.copy(alpha = alert.alpha * opacity) else accent
                                 Canvas(Modifier.weight(1f).fillMaxWidth()) {
                                     if (kind == DashboardKind.Graph) {
                                         val right = trace.lastOrNull()?.elapsedMillis ?: 0L
@@ -763,44 +771,16 @@ private fun DashboardLayer(
                                         }
                                         drawPath(path, accent, style = Stroke(width = 2.dp.toPx()))
                                     } else {
-                                        val vertical = element.barVertical == true
-                                        val length = if (vertical) size.height else size.width
-                                        val breadth = if (vertical) size.width else size.height
-                                        withTransform({
-                                            if (vertical) {
-                                                translate(0f, length)
-                                                rotate(-90f, Offset.Zero)
-                                            }
-                                            if (element.barReversed == true) {
-                                                scale(-1f, 1f, Offset(length / 2f, 0f))
-                                            }
-                                        }) {
-                                            val height = minOf(breadth * .32f, length * .08f)
-                                            val top = breadth / 2f - height * .7f
-                                            val origin = Offset(0f, top)
-                                            val corner = androidx.compose.ui.geometry.CornerRadius(height * .24f)
-                                            drawRoundRect(track, origin, Size(length, height), corner)
-                                            scale.normalized(value)?.let {
-                                                val x = length * it
-                                                drawRoundRect(accent, origin, Size(x, height), corner)
-                                                val stroke = minOf(2.dp.toPx(), length * .02f)
-                                                val marker = x.coerceIn(stroke / 2f, length - stroke / 2f)
-                                                drawLine(accent, Offset(marker, top - height * .25f),
-                                                    Offset(marker, top + height * 1.25f), stroke)
-                                            }
-                                            val y = top + height * 1.42f
-                                            repeat(11) { i ->
-                                                val x = length * i / 10f
-                                                val tick = height * (if (i % 5 == 0) .54f else .28f)
-                                                drawLine(tickColor, Offset(x, y), Offset(x, y + tick), 1.dp.toPx())
-                                            }
+                                        with(barRenderer) {
+                                            drawBar(element, scale.normalized(value), scale.normalized(0f),
+                                                accent, track, tickColor, ranges, active, zeroColor)
                                         }
                                     }
                                 }
                             }
-                            Text(
+                            if (element.showReading) Text(
                                 "$formatted $unit".trim(),
-                                modifier = Modifier.semantics { contentDescription = "$label $formatted $unit".trim() },
+                                modifier = Modifier.semantics { contentDescription = description },
                                 color = override ?: highlight ?: element.readingColor?.let(::Color)
                                     ?: inherited ?: MaterialTheme.colorScheme.onSurface,
                                 fontSize = fontSize, lineHeight = fontSize,
@@ -922,10 +902,10 @@ private fun shortDashboardCaption(source: DashboardSource?, full: String): Strin
 }
 
 @Composable
-private fun rememberLimitRanges(scale: GaugeScale, limits: DashboardLimits, normal: Color): List<GaugeRange> {
+private fun rememberLimitRanges(scale: GaugeScale, limits: DashboardLimits, normal: Color, opacity: Float = 1f): List<GaugeRange> {
     val warning = LocalSecuPalette.current.warning
     val critical = MaterialTheme.colorScheme.error
-    return remember(scale, limits, normal, warning, critical) {
+    return remember(scale, limits, normal, warning, critical, opacity) {
         val boundaries = buildList {
             add(scale.minValue)
             for (rule in limits.rules) {
@@ -941,7 +921,8 @@ private fun rememberLimitRanges(scale: GaugeScale, limits: DashboardLimits, norm
                 rule.band.critical -> critical
                 else -> warning
             }
-            GaugeRange(requireNotNull(scale.normalized(start)), requireNotNull(scale.normalized(end)), color)
+            GaugeRange(requireNotNull(scale.normalized(start)), requireNotNull(scale.normalized(end)),
+                if (rule == null) color else color.copy(alpha = color.alpha * opacity))
         }
     }
 }

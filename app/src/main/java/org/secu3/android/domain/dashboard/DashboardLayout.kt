@@ -64,6 +64,7 @@ data class DashboardBounds(val x: Float, val y: Float, val width: Float, val hei
     }
 }
 
+@Keep enum class DashboardBarStyle { Solid, Segmented, Led, Marker }
 @Keep enum class DashboardKind { Dial, Bar, Graph, Value, Text, Caption, Unit, Indicator, Icon, Group }
 
 data class DashboardSource(val gauge: GaugeType, val trip: Boolean = false)
@@ -133,6 +134,14 @@ data class DashboardElement(
     val roundingStep: Float? = null,
     val scaleRange: DashboardScaleRange? = null,
     val instrumentColors: DashboardInstrumentColors? = null,
+    val barStyle: DashboardBarStyle? = null,
+    val barSegments: Int? = null,
+    val barThickness: Int? = null,
+    val barShowTicks: Boolean? = null,
+    val barShowMarker: Boolean? = null,
+    val barShowValue: Boolean? = null,
+    val barFromZero: Boolean? = null,
+    val barColorZones: Boolean? = null,
     val barVertical: Boolean? = null,
     val barReversed: Boolean? = null,
     val iconRotation: Int? = null,
@@ -148,6 +157,9 @@ data class DashboardElement(
         val step = roundingStep?.toBigDecimal() ?: return value
         return value.toBigDecimal().divide(step, 0, RoundingMode.HALF_UP).multiply(step).toFloat()
     }
+
+    val effectiveBarStyle: DashboardBarStyle get() = barStyle ?: DashboardBarStyle.Solid
+    val showReading: Boolean get() = kind != DashboardKind.Bar || barShowValue != false
 
     val readingColor: Long? get() = if (instrumentColors == null) foreground else instrumentColors.value
 

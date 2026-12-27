@@ -74,6 +74,7 @@ class DashboardEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
+    val barRenderer: DashboardBarRenderer,
 ) : ViewModel() {
     private val designId = requireNotNull(savedStateHandle.get<String>(DASHBOARD_DESIGN_ID_ARGUMENT))
     private val mutableState = MutableStateFlow(DashboardEditorState())

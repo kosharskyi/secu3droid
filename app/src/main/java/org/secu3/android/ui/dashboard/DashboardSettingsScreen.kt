@@ -155,6 +155,7 @@ internal fun DashboardSettingsScreen(
     timingMode: InjectionTimingMode,
     presentationCatalog: SensorPresentationCatalog,
     gaugeDialRenderer: GaugeDialRenderer,
+    barRenderer: DashboardBarRenderer,
     onDarkThemeChange: (Boolean) -> Unit,
     onShowDialog: (DashboardSettingsDialog?) -> Unit,
     isValidDesignName: (String) -> Boolean,
@@ -176,7 +177,7 @@ internal fun DashboardSettingsScreen(
         SecuComposeTheme(darkTheme) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Box(contentAlignment = Alignment.Center) {
-                    DesignThumbnail(preview, presentationCatalog, gaugeDialRenderer, timingMode)
+                    DesignThumbnail(preview, presentationCatalog, gaugeDialRenderer, barRenderer, timingMode)
                     FilledTonalIconButton(
                         onClick = { onPreview(null) },
                         modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing)
@@ -292,7 +293,7 @@ internal fun DashboardSettingsScreen(
                                 onEdit = { onOpenEditor(item.design.id) },
                                 onShowDialog = onShowDialog,
                             ) {
-                                DesignThumbnail(item.layout, presentationCatalog, gaugeDialRenderer, timingMode, previewHeight)
+                                DesignThumbnail(item.layout, presentationCatalog, gaugeDialRenderer, barRenderer, timingMode, previewHeight)
                             }
                         }
                     }
@@ -308,7 +309,7 @@ internal fun DashboardSettingsScreen(
             }
             is DashboardSettingsDialog.AddDesign, is DashboardSettingsDialog.RenameDesign -> DesignNameDialog(
                 state, isValidDesignName, onSaveName, onShowDialog,
-            ) { layout -> DesignThumbnail(layout, presentationCatalog, gaugeDialRenderer, timingMode) }
+            ) { layout -> DesignThumbnail(layout, presentationCatalog, gaugeDialRenderer, barRenderer, timingMode) }
             is DashboardSettingsDialog.DeleteDesign -> DeleteDesignDialog(
                 design = dialog.design,
                 saving = state.saving,
@@ -423,6 +424,7 @@ private fun DesignThumbnail(
     layout: DashboardLayout?,
     presentationCatalog: SensorPresentationCatalog,
     gaugeDialRenderer: GaugeDialRenderer,
+    barRenderer: DashboardBarRenderer,
     timingMode: InjectionTimingMode,
     galleryHeight: Dp? = null,
 ) {
@@ -451,7 +453,7 @@ private fun DesignThumbnail(
                     contentAlignment = Alignment.Center,
                 ) {
                     DashboardCanvas(
-                        layout, presentationCatalog, gaugeDialRenderer,
+                        layout, presentationCatalog, gaugeDialRenderer, barRenderer,
                         Modifier.widthIn(max = maxWidth).fillMaxSize().clearAndSetSemantics { },
                         preview = DashboardCondition.Inactive, timingMode = timingMode,
                     )
@@ -885,7 +887,7 @@ internal fun DashboardTransferDialog(model: DashboardTransferViewModel, timingMo
                     }
                 }
                 CompositionLocalProvider(LocalDashboardPreviewIcons provides icons) {
-                    DesignThumbnail(layout, model.catalog, model.renderer, timingMode)
+                    DesignThumbnail(layout, model.catalog, model.renderer, model.barRenderer, timingMode)
                 }
             }
         }

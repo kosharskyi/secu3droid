@@ -117,7 +117,7 @@ internal fun DashboardRoute(
             ) {
                 when {
                     layout != null -> DashboardCanvas(
-                        layout, viewModel.presentationCatalog, viewModel.gaugeDialRenderer,
+                        layout, viewModel.presentationCatalog, viewModel.gaugeDialRenderer, viewModel.barRenderer,
                         Modifier.fillMaxSize(),
                         telemetry = telemetry, timingMode = timingMode,
                     )

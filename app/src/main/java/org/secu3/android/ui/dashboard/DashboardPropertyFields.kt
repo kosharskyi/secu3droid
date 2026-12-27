@@ -116,13 +116,16 @@ internal fun NumberField(
     range: ClosedFloatingPointRange<Float>,
     onSliding: (Boolean) -> Unit,
     step: Float = 1f,
+    integer: Boolean = false,
     onChange: (Float) -> Unit,
 ) {
     val label = stringResource(title)
     val focus = LocalFocusManager.current
-    val formatted = "%.1f".format(LocalLocale.current.platformLocale, value)
+    val formatted = if (integer) value.roundToInt().toString() else "%.1f".format(LocalLocale.current.platformLocale, value)
     var draft by remember { mutableStateOf<String?>(null) }
-    val parsed = draft?.replace(',', '.')?.toFloatOrNull()?.takeIf { it in range }
+    val parsed = draft?.let { input ->
+        if (integer) input.toIntOrNull()?.toFloat() else input.replace(',', '.').toFloatOrNull()
+    }?.takeIf { it in range }
     val error = draft != null && parsed == null
     fun commit() {
         if (parsed != null) onChange(parsed)
@@ -145,7 +148,9 @@ internal fun NumberField(
                 modifier = Modifier.weight(1f).scrollFieldAboveKeyboard().testTag("dashboard-field-$tag")
                     .onFocusChanged { if (!it.isFocused) draft = null }
                     .semantics { contentDescription = label },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (integer) KeyboardType.Number else KeyboardType.Decimal, imeAction = ImeAction.Done,
+                ),
                 keyboardActions = KeyboardActions(onDone = { commit() }),
             )
             if (draft != null) {

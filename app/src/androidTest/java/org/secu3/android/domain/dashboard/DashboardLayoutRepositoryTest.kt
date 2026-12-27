@@ -399,7 +399,9 @@ class DashboardLayoutRepositoryTest {
             val shared = repo.importIcon(Uri.fromFile(png))
             val original = DashboardLayout.factory()
             val bar = DashboardElement("bar", DashboardKind.Bar, DashboardBounds(.1f, .2f, .3f, .4f),
-                gauge = GaugeType.RPM, barVertical = true, barReversed = true)
+                gauge = GaugeType.RPM, barVertical = true, barReversed = true, barStyle = DashboardBarStyle.Segmented,
+                barThickness = 100, barSegments = 3, barColorZones = true, barFromZero = true,
+                barShowValue = false, barShowTicks = false, barShowMarker = false)
             val layout = original.copy(elements = original.elements.map {
                 when (it.id) {
                     "check-engine" -> it.copy(customIcon = shared, iconRotation = 90)
@@ -409,7 +411,8 @@ class DashboardLayoutRepositoryTest {
             } + bar)
             val icon = layout.elements.first { it.customIcon != null }
             for (invalid in listOf(icon.copy(iconRotation = 45), icon.copy(barVertical = true),
-                icon.copy(barReversed = true), bar.copy(iconRotation = 90))) {
+                icon.copy(barReversed = true), bar.copy(iconRotation = 90), icon.copy(barStyle = DashboardBarStyle.Led),
+                bar.copy(barSegments = 2), bar.copy(barSegments = 101), bar.copy(barThickness = 9), bar.copy(barThickness = 101))) {
                 val json = repo.encodeLayout(layout.change(invalid)).toString()
                 assertTrue(runCatching { repo.decode(json) }.exceptionOrNull() is DashboardLayoutRepository.InvalidDashboardLayout)
             }

@@ -86,6 +86,7 @@ internal fun DashboardEditorRoute(
             timingMode = timingMode,
             presentationCatalog = viewModel.presentationCatalog,
             gaugeDialRenderer = viewModel.gaugeDialRenderer,
+            barRenderer = viewModel.barRenderer,
             onNavigateUp = onNavigateUp,
             onSave = viewModel::save,
             onReload = viewModel::load,
