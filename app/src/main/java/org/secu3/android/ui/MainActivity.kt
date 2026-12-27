@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
     internal val rootNavigationController: NavHostController? get() = rootNavController
     private var pendingAutomaticToken: String? = null
     private var automaticStartJob: Job? = null
-    private var usbAttachmentHandler: (() -> Unit)? = null
+    private var connectionRefreshHandler: (() -> Unit)? = null
     private var startRouteActivityHandler: (() -> Unit)? = null
     private var startRouteForegroundHandler: ((Boolean) -> Unit)? = null
     private var activeComposeRoute: String? = null
@@ -151,9 +151,8 @@ class MainActivity : ComponentActivity() {
         }
         pendingAutomaticToken = savedInstanceState?.getString(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
             ?: intent.takeUnless { it.action == Intent.ACTION_VIEW }?.getStringExtra(AutoLaunchController.EXTRA_CONNECTION_REQUEST)
-        if (savedInstanceState == null) {
+        if (savedInstanceState == null && !handleScreenWake(intent)) {
             viewModel.connectionManager.onAppLaunch()
-            handleScreenWake(intent)
         }
         setContent { RootNavigation(this) }
         lifecycleScope.launch {
@@ -175,6 +174,7 @@ class MainActivity : ComponentActivity() {
             val route = rootNavController?.currentDestination?.route
             if (route != null && route != START_ROUTE && route != HOME_ROUTE && route != DASHBOARD_ROUTE) return@launch
 
+            viewModel.connectionManager.onAppLaunch()
             val keyguard = getSystemService(KeyguardManager::class.java) ?: return@launch
             val sleeping = getSystemService(PowerManager::class.java)?.isInteractive == false
             if (!lockedDashboard && (sleeping || keyguard.isKeyguardLocked)) {
@@ -191,6 +191,9 @@ class MainActivity : ComponentActivity() {
             }
             if (settings.isDashboardModeEnabled && (route == START_ROUTE || route == HOME_ROUTE)) {
                 rootNavController?.navigate(DASHBOARD_ROUTE) { launchSingleTop = true }
+            } else if (connectionEntryVisible() && !viewModel.connectionManager.isConnectionRunning) {
+                // Resume may have checked admission before the wake token was validated.
+                connectionRefreshHandler?.invoke()
             }
         }
         return true
@@ -357,8 +360,8 @@ class MainActivity : ComponentActivity() {
         startRouteForegroundHandler?.invoke(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && isDeviceUnlocked())
     }
 
-    internal fun setUsbAttachmentHandler(handler: (() -> Unit)?) {
-        usbAttachmentHandler = handler
+    internal fun setConnectionRefreshHandler(handler: (() -> Unit)?) {
+        connectionRefreshHandler = handler
     }
 
     internal fun setStartRouteActivityHandler(handler: (() -> Unit)?) {
@@ -382,7 +385,7 @@ class MainActivity : ComponentActivity() {
         }
         if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             if (connectionEntryVisible()) {
-                usbAttachmentHandler?.invoke()
+                connectionRefreshHandler?.invoke()
             }
         } else if (intent.action == Intent.ACTION_MAIN || intent.action == AutoLaunchController.ACTION_OPEN_APP) {
             viewModel.connectionManager.onAppLaunch()
@@ -423,7 +426,7 @@ class MainActivity : ComponentActivity() {
                     viewModel.connectionManager.onUsbDeviceDetached(device.deviceId)
                 }
                 if (connectionEntryVisible()) {
-                    usbAttachmentHandler?.invoke()
+                    connectionRefreshHandler?.invoke()
                 }
             }
         }

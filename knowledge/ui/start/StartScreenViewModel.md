@@ -24,7 +24,7 @@ Start and the dashboard in dashboard mode each use their own entry-scoped ViewMo
 
 ## USB prompt history belongs to the current physical attachment
 
-Start keeps one pending request and one prompted attachment. Denial or cancellation retains prompt history, but a current platform grant bypasses suppression. A successful snapshot clears missing or replaced identities and reconciles transport detach before considering admission, including when a new attach arrives without the old detach broadcast. A failed snapshot preserves state. The callback must match the request token and physical device, then recheck attachment and the actual platform grant; the broadcast's granted flag alone cannot authorize a start.
+Start keeps one pending request and one prompted attachment. Denial or cancellation suppresses further automatic prompts for that attachment. Explicit Connect can request again with a fresh token once the pending request ends. A current platform grant bypasses prompt suppression. A successful snapshot clears missing or replaced identities and reconciles transport detach before considering admission, including when a new attach arrives without the old detach broadcast. A failed snapshot preserves state. The callback must match the request token and physical device, then recheck attachment and the actual platform grant; the broadcast's granted flag alone cannot authorize a start.
 
 ## USB permission tokens must be unique across Start entries
 

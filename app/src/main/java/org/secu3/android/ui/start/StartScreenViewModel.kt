@@ -175,7 +175,8 @@ internal open class StartScreenViewModel @Inject constructor(
             connectionManager.startUsbConnection(attached, automatic)
             return null
         }
-        if (!allowPrompt || promptedUsbAttachment?.let { sameUsbAttachment(it, attached) } == true) return null
+        if (!allowPrompt) return null
+        if (automatic && promptedUsbAttachment?.let { sameUsbAttachment(it, attached) } == true) return null
         return UsbPermissionRequest(attached, UUID.randomUUID().toString(), automatic).also {
             promptedUsbAttachment = attached
             pendingUsbPermission = it

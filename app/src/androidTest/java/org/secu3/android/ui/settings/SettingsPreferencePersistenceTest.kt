@@ -50,6 +50,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -60,6 +61,7 @@ import org.secu3.android.domain.dashboard.TripComputer
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.ABOUT_ROUTE
 import org.secu3.android.ui.MainActivity
+import org.secu3.android.ui.MainActivityViewModel
 import org.secu3.android.ui.SETTINGS_ROUTE
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -142,6 +144,57 @@ class SettingsPreferencePersistenceTest {
             }
         } finally {
             instrumentation.removeMonitor(monitor)
+            runBlocking {
+                prefs.setWakeScreenOnPower(original.wakeScreenOnPower)
+                prefs.setPowerLaunchEnabled(original.isPowerLaunchEnabled)
+            }
+        }
+    }
+
+    @Test fun onlyVerifiedWakeReopensCancelledAdmissionOnResumedActivity() {
+        val activity = compose.activity
+        val launch = activity.autoLaunch
+        org.junit.Assume.assumeTrue(launch.hasLaunchPermission())
+        val prefs = activity.userPrefs
+        val original = runBlocking { prefs.settings.first() }
+        val manager = compose.runOnIdle { ViewModelProvider(activity)[MainActivityViewModel::class.java].connectionManager }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        lateinit var wake: Intent
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action != AutoLaunchController.ACTION_OPEN_APP) return null
+                wake = intent
+                return Instrumentation.ActivityResult(0, null)
+            }
+        }
+        instrumentation.addMonitor(monitor)
+        try {
+            runBlocking {
+                prefs.setPowerLaunchEnabled(true)
+                prefs.setWakeScreenOnPower(true)
+                launch.onPowerConnected()
+            }
+            var refreshes = 0
+            compose.runOnIdle {
+                manager.cancelConnection()
+                activity.setConnectionRefreshHandler { refreshes++ }
+                instrumentation.callActivityOnNewIntent(activity, Intent(wake).putExtra(AutoLaunchController.EXTRA_SCREEN_WAKE, "invalid"))
+                assertEquals(true, manager.automaticConnectionCancelled)
+                instrumentation.callActivityOnNewIntent(activity, wake)
+            }
+            compose.waitUntil(5_000) { !manager.automaticConnectionCancelled }
+            compose.runOnIdle {
+                assertEquals(1, refreshes)
+                manager.cancelConnection()
+                instrumentation.callActivityOnNewIntent(activity, wake)
+            }
+            compose.runOnIdle {
+                assertEquals(true, manager.automaticConnectionCancelled)
+                assertEquals(1, refreshes)
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+            manager.onAppLaunch()
             runBlocking {
                 prefs.setWakeScreenOnPower(original.wakeScreenOnPower)
                 prefs.setPowerLaunchEnabled(original.isPowerLaunchEnabled)

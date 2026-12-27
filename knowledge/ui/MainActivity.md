@@ -29,3 +29,7 @@ On the API 35 tablet emulator a stopped singleTask activity stayed in Dozing wit
 ## A visible locked dashboard authorizes telemetry only
 
 The active restricted dashboard counts as foreground for connection policy but never authorizes ordinary navigation. Hide the previous content before covering Keyguard and reveal it only after the restricted composition commits. Keep this authorization across configuration changes only, never in saved task state.
+
+## A wake intent counts as a fresh launch only after validation
+
+For both cold and singleTask delivery, wait for the one-use charger token and current consent before clearing connection cancellation. The resumed connection entry may have checked admission already. Refresh it when visible, or let the newly opened dashboard perform its own check. Ordinary resume and recreation must preserve cancellation.

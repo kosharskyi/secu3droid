@@ -351,7 +351,7 @@ internal fun ConnectionEntryEffect(
         activity.setStartRouteForegroundHandler(vm::onStartActivityForegrounded)
         ContextCompat.registerReceiver(context, bluetoothReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
         ContextCompat.registerReceiver(context, usbPermissionReceiver, IntentFilter("org.secu3.android.USB_PERMISSION"), ContextCompat.RECEIVER_NOT_EXPORTED)
-        activity.setUsbAttachmentHandler {
+        activity.setConnectionRefreshHandler {
             synchronizeUsb()
             scope.launch { connectAutomatically() }
         }
@@ -359,7 +359,7 @@ internal fun ConnectionEntryEffect(
             if (!activity.isChangingConfigurations) vm.onStartRouteActive(false)
             activity.setStartRouteForegroundHandler(null)
             activity.setStartRouteActivityHandler(null)
-            activity.setUsbAttachmentHandler(null)
+            activity.setConnectionRefreshHandler(null)
             runCatching { context.unregisterReceiver(bluetoothReceiver) }
             runCatching { context.unregisterReceiver(usbPermissionReceiver) }
         }

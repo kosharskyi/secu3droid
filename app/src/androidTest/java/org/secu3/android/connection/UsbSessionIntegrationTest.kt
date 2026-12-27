@@ -2369,7 +2369,7 @@ class UsbSessionIntegrationTest {
         }
     }
 
-    @Test fun startOwnsOneUsbPermissionRequestAndDeniedPromptHistoryUntilDetach() {
+    @Test fun deniedUsbPromptBlocksOnlyAutomaticRetriesUntilDetach() {
         val fixture = Fixture()
         val device = usbDevice("/dev/bus/usb/001/061", 0x0403, 0x6001)
         val replacement = usbDevice("/dev/bus/usb/001/061", 0x1a86, 0x7523)
@@ -2384,11 +2384,46 @@ class UsbSessionIntegrationTest {
             assertNull(vm.requestUsbConnection(device))
             vm.completeUsbPermissionRequest(device, first!!.token, permissionGranted = false)
             assertNull(fixture.pendingPermission(vm))
+            assertNull(vm.synchronizeUsbAttachments())
+            val retry = requireNotNull(vm.requestUsbConnection(device))
+            assertFalse(retry.automatic)
+            assertFalse(first.token == retry.token)
             assertNull(vm.requestUsbConnection(device))
+            vm.completeUsbPermissionRequest(device, first.token, permissionGranted = true)
+            assertSame(retry, fixture.pendingPermission(vm))
+            vm.completeUsbPermissionRequest(device, retry.token, permissionGranted = false)
+            vm.onStartActivityForegrounded(false)
+            vm.onStartActivityForegrounded(true)
+            assertNull(vm.synchronizeUsbAttachments())
 
             vm.snapshot = Result.success(listOf(replacement))
             val replacementRequest = vm.synchronizeUsbAttachments()
             assertNotNull("physical replacement with reused device ID permits a new prompt", replacementRequest)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test fun manualUsbRetryAfterAutomaticDenialWorksWithAutoConnectOff() {
+        val fixture = Fixture()
+        val device = usbDevice("/dev/bus/usb/001/061", 0x0403, 0x6001)
+        try {
+            fixture.setAutoConnect(true)
+            val vm = fixture.startViewModel(Result.success(listOf(device)))
+            vm.onStartRouteActive(true)
+            vm.onStartActivityForegrounded(true)
+            val initial = requireNotNull(vm.synchronizeUsbAttachments())
+            assertTrue(initial.automatic)
+            vm.completeUsbPermissionRequest(device, initial.token, permissionGranted = false)
+            fixture.setAutoConnect(false)
+            val retry = requireNotNull(vm.requestUsbConnection(device))
+            vm.completeUsbPermissionRequest(device, retry.token, permissionGranted = false)
+            val last = requireNotNull(vm.requestUsbConnection(device))
+            fixture.usb.testDevice = device
+            fixture.allowUsbPortOpen()
+            vm.permissionGranted = true
+            vm.completeUsbPermissionRequest(device, last.token, permissionGranted = true)
+            assertEquals("USB", fixture.currentTransport())
         } finally {
             fixture.close()
         }
