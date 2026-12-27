@@ -523,6 +523,32 @@ class FirmwareEditorRouteTest {
         assertSame(original, session.state.value)
     }
 
+    @Test fun largeFontKeepsTheSelectedPinAndInversionAccessibleAfterResize() {
+        runBlocking { session.openDump(ioSource(secu3T = true)) }
+        var size by mutableStateOf(DpSize(320.dp, 640.dp))
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.5f)) {
+                    SecuComposeTheme { FirmwareIoRoute(vm) {} }
+                }
+            }
+        }
+        compose.onNodeWithTag("io-pins").performScrollToKey(1)
+        val pin = compose.onNodeWithTag("io-pin-1")
+        pin.assertIsDisplayed().assertTextContains("IGN_OUT2").performClick()
+        compose.runOnIdle { size = DpSize(640.dp, 320.dp) }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNode(hasText("INJ_OUT6") and hasAnyAncestor(isDialog())).performScrollTo().performClick()
+        compose.waitUntil(5000) { session.state.value?.ioRemapping?.slots?.get(1)?.plugId == 79 }
+        pin.assertIsDisplayed().assertTextContains("INJ_OUT6")
+        compose.onNodeWithTag("io-invert-1").assertIsDisplayed().assertIsOff().performClick()
+        compose.waitUntil(5000) { session.state.value!!.ioRemapping!!.slots[1].inverted }
+        compose.runOnIdle { size = DpSize(320.dp, 640.dp) }
+        pin.assertIsDisplayed().assertTextContains("INJ_OUT6")
+        compose.onNodeWithTag("io-invert-1").assertIsOn()
+    }
+
     @Test fun ioRouteReturnsWithoutAnEditableDocument() {
         compose.setContent { SecuComposeTheme { FirmwareIoRoute(vm) { exits++ } } }
         compose.waitUntil(5000) { exits == 1 }

@@ -111,11 +111,13 @@ internal class FirmwareIoRemapping(private val source: FirmwareInspection, priva
         val next = plugs.toMutableList()
         val seen = mutableSetOf<Int>()
         for (id in 0 until plugCount) {
+            if (id in unknownPlugIds) continue
             val init = next[id].init
             if (init == 0 || init == outputStub || init == inputStub) continue
             if (!seen.add(init)) next[id] = stub(id)
         }
         for (id in 0 until plugCount) {
+            if (id in unknownPlugIds) continue
             val pair = next[id]
             if (pair.init == 0 || pair.init == outputStub) continue
             val input = catalog.isInput(id)
@@ -167,7 +169,8 @@ internal class FirmwareIoRemapping(private val source: FirmwareInspection, priva
         // Collect first. Restoring one plug must not change which other slots count as free.
         val free = slots.filter { slot ->
             val id = slot.id
-            !hasNonzeroInitMatch(id, next) && (!catalog.canMoveDefault(id) || next[id].init == outputStub)
+            id !in unknownPlugIds && !hasNonzeroInitMatch(id, next) &&
+                (!catalog.canMoveDefault(id) || next[id].init == outputStub)
         }
         for (slot in free) {
             next[slot.id] = slotPointers(slot.id, keepInversion && slot.inverted)

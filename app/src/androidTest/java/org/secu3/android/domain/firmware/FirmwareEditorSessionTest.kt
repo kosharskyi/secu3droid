@@ -119,6 +119,43 @@ class FirmwareEditorSessionTest {
         }
     }
 
+    @Test fun remappedFlashDumpCanBeSavedAsBinAfterPreparingAUsbWrite() = runBlocking {
+        val read = checkNotNull(session.usbRead(null))
+        assertTrue(read.reserve())
+        try {
+            assertEquals(Result.Success, read.acceptRead(ioSource()))
+        } finally {
+            read.release()
+        }
+        val dump = checkNotNull(session.state.value)
+        assertNull(dump.uri)
+        assertEquals(Result.Success, session.selectIo(dump, 10, 49))
+        assertEquals(Result.Success, session.setIoInverted(session.state.value!!, 10, true))
+        val edited = checkNotNull(session.state.value)
+        val write = checkNotNull(session.usbWrite(edited))
+        assertTrue(write.reserve())
+        val prepared = try {
+            write.prepareWrite().preparedBytes()
+        } finally {
+            write.release()
+        }
+        assertSame(edited, session.state.value)
+        assertTrue(edited.needsSave)
+        val file = File.createTempFile("io-dump-", ".bin", context.cacheDir)
+        try {
+            val uri = Uri.fromFile(file)
+            assertEquals(Result.Success, session.save(resolver, uri, FirmwareExportFormat.Bin))
+            assertArrayEquals(prepared, file.readBytes())
+            assertEquals(Result.Success, session.openFile(resolver, uri))
+            val reopened = checkNotNull(session.state.value)
+            assertFalse(reopened.needsSave)
+            assertTrue(reopened.image.details.crcVerified)
+            assertEquals(FirmwareIoRemapping.Slot(10, 49, true), reopened.ioRemapping!!.slots[10])
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun confirmedImportRechecksIoWithoutLosingTheParameterReferenceOnIoOnlyRepair() = runBlocking {
         val dump = File.createTempFile("io-import-", ".bin", context.cacheDir)
         try {

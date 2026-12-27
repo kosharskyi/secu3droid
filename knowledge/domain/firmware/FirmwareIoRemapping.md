@@ -28,4 +28,8 @@ Manager first removes repeated nonzero INIT addresses except stubs, keeping the 
 
 ## Inversion stays with the physical pin when moving a function
 
-Selection disconnects both polarities of the target, then assigns the selected plug with the target's previous polarity. Manager collects all free slots before restoring their own plugs with each slot's previous polarity. The subset with connection-dependent inversion can leave its own plug on another slot. Other free slots reclaim their default even if it holds an unknown address, for example SECU-3T ADD_I1 at plug 11. Reading and inversion alone never run this restoration.
+Selection disconnects both polarities of the target, then assigns the selected plug with the target's previous polarity. Manager collects all free slots before restoring their own plugs with each slot's previous polarity. The subset with connection-dependent inversion can leave its own plug on another slot. Other free slots normally reclaim their default.
+
+## Automatic repairs must leave unknown INIT pairs intact
+
+Unlike Manager, do not deduplicate unknown INIT addresses, reject their DATA direction or reclaim them as defaults for free slots. A free ADD_I1 can still have an unrecognized pair in its own plug. Preserve both words on attachment, EEPROM import and unrelated edits. Explicitly choosing that plug (including NONE on ADD_I1) can replace it.

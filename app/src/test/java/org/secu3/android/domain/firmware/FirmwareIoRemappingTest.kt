@@ -30,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -438,17 +439,79 @@ class FirmwareIoRemappingTest {
         assertTrue(source.sameContent(selected.repairConnections()))
     }
 
-    @Test fun restoringFreeAddI1ReclaimsItsUnknownDefaultButInversionDoesNot() {
-        val bytes = flash(true)
-        val unknown = Pointers(0xfabc, 0xfedc)
-        putPlug(bytes, 11, unknown)
+    @Test fun automaticRepairAndUnrelatedEditsPreserveUnknownPairsUntilExplicitSelection() {
+        for (t in listOf(true, false)) {
+            val bytes = flash(t)
+            val input = if (t) 11 else 24
+            val factory = decode(inspect(bytes))
+            val unknown = Pointers(0xfabc, 0xfedc)
+            putPlug(bytes, input, unknown)
+            putPlug(bytes, 49, unknown) // Duplicate unknown INIT is not a known connection.
+            putPlug(bytes, 50, Pointers(0xfabb, factory.slotPointers(input).value)) // opposite DATA direction
+            val source = inspect(bytes)
+            val io = decode(source)
+            assertEquals(listOf(input, 49, 50), io.unknownPlugIds)
+            assertSame(source, io.repairConnections())
+            val inverted = decode(checkNotNull(io.setInverted(0, true)))
+            val edited = checkNotNull(inverted.select(1, 0))
+            val reopened = inspect(firmware.prepareEditorSave(edited).originalBytes())
+            assertTrue(reopened.details.crcVerified)
+            val saved = decode(reopened)
+            assertSame(reopened, saved.repairConnections())
+            for (id in io.unknownPlugIds) assertEquals(io.plugs[id], saved.plugs[id])
+            val restored = decode(checkNotNull(saved.select(input, input)))
+            assertEquals(io.slotPointers(input), restored.plugs[input])
+            assertEquals(listOf(49, 50), restored.unknownPlugIds)
+            assertArrayEquals(bytes, source.originalBytes())
+        }
+    }
+
+    @Test fun anAssignmentOutsideTheCurrentChoicesCannotBeInvertedByGuessingAPlug() {
+        val bytes = flash(false).apply { this[112509] = 0x44 }
+        val io = decode(inspect(bytes))
+        putPlug(bytes, 24, Pointers(io.outputStub, io.inputStub))
+        putPlug(bytes, 107, io.slotPointers(24)) // OTS_I requires 4.5
         val source = inspect(bytes)
-        val io = decode(source)
-        assertEquals(listOf(11), io.unknownPlugIds)
-        assertEquals(unknown, decode(checkNotNull(io.setInverted(0, true))).plugs[11])
-        assertEquals(io.slotPointers(11), decode(io.repairConnections()).plugs[11])
-        assertEquals(io.slotPointers(11), decode(checkNotNull(io.select(0, 49))).plugs[11])
-        assertArrayEquals(bytes, source.originalBytes())
+        val older = decode(source)
+        assertEquals(Slot(24, 107, false), older.slots[24])
+        assertNull(older.setInverted(24, true))
+        assertArrayEquals(bytes, older.repairConnections().originalBytes())
+    }
+
+    @Test fun routingCkpsThroughPsAndMovingPsToRefCanBeUndoneOnBothPlatforms() {
+        for (t in listOf(true, false)) {
+            val source = inspect(flash(t).apply { this[112515] = 0x80.toByte() })
+            val ps = if (t) 10 else 21
+            val ref = if (t) 17 else 22
+            val ckps = if (t) 18 else 23
+            val moved = decode(checkNotNull(decode(source).select(ps, ckps)))
+            assertEquals(Slot(ckps, null, false), moved.slots[ckps])
+            val both = decode(checkNotNull(moved.select(ref, ps)))
+            assertEquals(both.slotPointers(ps), both.plugs[ckps])
+            assertEquals(both.slotPointers(ref), both.plugs[ps])
+            val released = decode(checkNotNull(both.select(ref, ref)))
+            assertTrue(source.sameContent(checkNotNull(released.select(ps, ps))))
+        }
+    }
+
+    @Test fun movingFanAndAssigningUniversalOutputOnlyChangesTheExpectedPlugs() {
+        for (t in listOf(true, false)) {
+            val bytes = flash(t).apply { fill(0x5a, 112522, 128967) }
+            val io = decode(inspect(bytes))
+            val fan = if (t) 6 else 5
+            val relay = if (t) 7 else 20
+            val universal = if (t) 64 else 61
+            val moved = decode(checkNotNull(io.select(relay, fan)))
+            assertEquals(Slot(fan, null, false), moved.slots[fan])
+            val edited = checkNotNull(moved.select(fan, universal))
+            val expected = bytes.copyOf()
+            putPlug(expected, relay, Pointers(io.outputStub, io.outputStub))
+            putPlug(expected, fan, io.slotPointers(relay))
+            putPlug(expected, universal, io.slotPointers(fan))
+            assertArrayEquals(expected, edited.originalBytes())
+            val released = decode(checkNotNull(decode(edited).select(fan, fan)))
+            assertTrue(inspect(bytes).sameContent(checkNotNull(released.select(relay, relay))))
+        }
     }
 
     private val editor = FirmwareEditorSession(firmware, FirmwareFileStore(firmware))
