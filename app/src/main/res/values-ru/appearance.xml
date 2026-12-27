@@ -35,4 +35,13 @@
     <string name="pref_requires_power_dashboard">Включите автозапуск при подключении питания и режим приборной панели.</string>
     <string name="pref_requires_wake_dashboard">Включите пробуждение экрана и режим приборной панели.</string>
     <string name="pref_requires_power_wake_dashboard">Включите автозапуск при подключении питания, пробуждение экрана и режим приборной панели.</string>
+    <string name="settings_reset_action">Сбросить настройки раздела «%1$s»</string>
+    <string name="settings_reset_title">Сбросить настройки?</string>
+    <string name="settings_reset_confirm">Сбросить</string>
+    <string name="settings_reset_done">Настройки раздела сброшены</string>
+    <string name="settings_reset_connection">Восстановить стандартные настройки соединения? Фоновая работа отключится. Текущее соединение сохранится до перехода приложения в фон.</string>
+    <string name="settings_reset_instrument">Восстановить стандартные настройки приборов, включая калибровку расхода топлива? Счётчики поездки сохранятся.</string>
+    <string name="settings_reset_autolaunch">Восстановить стандартные настройки автозапуска и подключения? Автозапуск, автоподключение и режим приборной панели отключатся.</string>
+    <string name="settings_reset_sensor">Восстановить стандартный вид датчиков и стиль шкал? Индивидуальные настройки датчиков сохранятся.</string>
+    <string name="settings_reset_log">Восстановить стандартные настройки логирования? Автоматическая запись остановится. Ручная запись продолжится, логи и папка экспорта сохранятся.</string>
 </resources>

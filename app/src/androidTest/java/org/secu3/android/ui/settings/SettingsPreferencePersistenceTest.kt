@@ -80,6 +80,81 @@ import java.util.UUID
 class SettingsPreferencePersistenceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    @Test fun sectionResetSurvivesRotationAndOnlyConfirmationWrites() {
+        val prefs = compose.activity.userPrefs
+        val initial = runBlocking { prefs.settings.first() }
+        try {
+            runBlocking { prefs.setConnectionRetries(12) }
+            compose.onNodeWithTag("start-settings").performClick()
+            fun reset(section: Int) {
+                val label = compose.activity.getString(R.string.settings_reset_action, compose.activity.getString(section))
+                compose.onNodeWithContentDescription(label).performScrollTo().performClick()
+            }
+            for ((section, message) in listOf(
+                R.string.settings_group_auto_launch to R.string.settings_reset_autolaunch,
+                R.string.settings_group_instruments to R.string.settings_reset_instrument,
+                R.string.settings_group_connection to R.string.settings_reset_connection,
+            )) {
+                reset(section)
+                compose.onNodeWithText(compose.activity.getString(message)).assertExists()
+                compose.onNodeWithText(compose.activity.getString(android.R.string.cancel)).performClick()
+            }
+            assertEquals(12, runBlocking { prefs.settings.first().connectionRetries })
+            reset(R.string.settings_group_connection)
+            compose.activityRule.scenario.recreate()
+            val confirm = compose.onNodeWithText(compose.activity.getString(R.string.settings_reset_confirm))
+            confirm.performClick()
+            compose.waitUntil(5000) { runBlocking { prefs.settings.first().connectionRetries == 5 } }
+            compose.waitForIdle()
+            confirm.assertDoesNotExist()
+            compose.onNodeWithText(compose.activity.getString(R.string.pref_connection_retries_summary, "5"))
+                .performScrollTo().assertIsDisplayed()
+        } finally {
+            runBlocking {
+                prefs.setConnectionRetries(initial.connectionRetries)
+                prefs.setBackgroundWorkEnabled(initial.isBackgroundWorkEnabled)
+            }
+        }
+    }
+
+    @Test fun autoLaunchResetClearsInactiveChoicesAndKeepsSettingsOpen() {
+        val prefs = compose.activity.userPrefs
+        val original = runBlocking { prefs.settings.first() }
+        assumeTrue(!original.isDashboardModeEnabled)
+        try {
+            compose.onNodeWithTag("start-settings").performClick()
+            runBlocking {
+                prefs.setPowerLaunchEnabled(false)
+                prefs.setBootLaunchEnabled(true)
+                prefs.setWakeScreenOnPower(true)
+                prefs.setDashboardOverLockscreen(true)
+                prefs.setShowTripSummary(false)
+                prefs.setAutoConnectEnabled(true)
+            }
+            val label = compose.activity.getString(
+                R.string.settings_reset_action, compose.activity.getString(R.string.settings_group_auto_launch),
+            )
+            compose.onNodeWithContentDescription(label).performScrollTo().performClick()
+            compose.onNodeWithText(compose.activity.getString(R.string.settings_reset_confirm)).performClick()
+            compose.waitUntil(5000) { runBlocking { !prefs.settings.first().isBootLaunchEnabled } }
+            val saved = runBlocking { prefs.settings.first() }
+            assertEquals(false, saved.wakeScreenOnPower)
+            assertEquals(false, saved.dashboardOverLockscreen)
+            assertEquals(false, saved.isAutoConnectEnabled)
+            assertEquals(true, saved.showTripSummary)
+            compose.onNodeWithContentDescription(label).performScrollTo().assertIsDisplayed()
+        } finally {
+            runBlocking {
+                prefs.setPowerLaunchEnabled(original.isPowerLaunchEnabled)
+                prefs.setBootLaunchEnabled(original.isBootLaunchEnabled)
+                prefs.setWakeScreenOnPower(original.wakeScreenOnPower)
+                prefs.setDashboardOverLockscreen(original.dashboardOverLockscreen)
+                prefs.setShowTripSummary(original.showTripSummary)
+                prefs.setAutoConnectEnabled(original.isAutoConnectEnabled)
+            }
+        }
+    }
+
     @Test fun powerLaunchDoesNotRequestNotificationPermission() {
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
         assumeTrue("Requires overlay access to enable charger monitoring", compose.activity.autoLaunch.hasLaunchPermission())
@@ -565,7 +640,10 @@ class SettingsPreferencePersistenceTest {
             withContext(Dispatchers.Main) {
                 val prefs = UserPrefs(base, failingStore)
                 val analytics = org.secu3.android.utils.analytics.UsageAnalytics(base, prefs)
-                viewModel = SettingsViewModel(prefs, messages, analytics, compose.activity.autoLaunch, TripComputer(failingStore))
+                viewModel = SettingsViewModel(
+                    prefs, messages, analytics, compose.activity.autoLaunch, TripComputer(failingStore),
+                    ViewModelProvider(compose.activity)[MainActivityViewModel::class.java].connectionManager,
+                )
                 store.put("fuel-flow-failure", viewModel)
                 viewModel.showDialog(SettingsDialog.FuelFlowPulsesPerLitre)
             }

@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import org.secu3.android.ui.compose.SettingsResetDialog
 import org.secu3.android.ui.MainActivity
 
 @Composable
@@ -58,7 +59,9 @@ internal fun LogSettingsRoute(
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshFolder() }
+    SettingsResetDialog(viewModel.reset)
     LogSettingsScreen(
+        onReset = viewModel::requestLogReset,
         state = state,
         showDelimiter = showDelimiter,
         onNavigateUp = onNavigateUp,

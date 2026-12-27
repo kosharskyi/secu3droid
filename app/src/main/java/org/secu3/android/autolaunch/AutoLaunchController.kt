@@ -65,6 +65,10 @@ class AutoLaunchController @Inject constructor(
     fun hasLaunchPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
         Settings.canDrawOverlays(context)
 
+    internal suspend fun resetAutoLaunchSettings() = preferenceUpdate.withLock {
+        userPrefs.resetAutoLaunchSettings()
+    }
+
     suspend fun setBootLaunchEnabled(enabled: Boolean): Boolean = preferenceUpdate.withLock {
         if (enabled && !hasLaunchPermission()) return@withLock false
         userPrefs.setBootLaunchEnabled(enabled)

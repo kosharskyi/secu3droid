@@ -21,3 +21,11 @@ Only the format flag changes. Keep showing the saved header and delimiter while 
 ## Stop sending Back as soon as Settings resumes
 
 DocumentsUI can retain the previous folder, so dismissing the picker can require several Back events. Its accessibility window can outlive the Activity transition. Check the resumed lifecycle before sending another Back to avoid leaving Settings, then scroll the export row into view before asserting its visibility.
+
+## The toolbar reset leaves the export grant alone
+
+Only the folder action may release the persisted permission. A recording reset also clears inactive CSV choices and lets the connection manager apply automatic recording policy without issuing a manual stop.
+
+## Test the title with the reset action present
+
+At 380 dp the Ukrainian title fits without the trailing button but truncates with it. A text semantics assertion alone still sees the full string, so check the rendered text layout for ellipsis.

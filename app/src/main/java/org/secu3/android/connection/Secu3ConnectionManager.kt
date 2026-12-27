@@ -208,9 +208,15 @@ class Secu3ConnectionManager @Inject constructor(
     }
 
     /** Preference changes update service use immediately without ending a live connection. */
-    suspend fun onBackgroundWorkPreferenceChanged(enabled: Boolean) {
+    suspend fun onBackgroundWorkPreferenceChanged(enabled: Boolean) =
+        updateBackgroundPolicy { mPrefs.setBackgroundWorkEnabled(enabled) }
+
+    internal suspend fun resetConnectionSettings() =
+        updateBackgroundPolicy { mPrefs.resetConnectionSettings() }
+
+    private suspend fun updateBackgroundPolicy(write: suspend () -> Unit) {
         backgroundPreferenceMutex.withLock {
-            mPrefs.setBackgroundWorkEnabled(enabled)
+            write()
             val persistedValue = mPrefs.settings.first().isBackgroundWorkEnabled
             backgroundWorkEnabled.first { it == persistedValue }
         }

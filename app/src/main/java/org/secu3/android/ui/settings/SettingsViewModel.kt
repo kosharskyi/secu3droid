@@ -24,6 +24,8 @@
  */
 package org.secu3.android.ui.settings
 
+import org.secu3.android.ui.compose.SettingsResetState
+import org.secu3.android.connection.Secu3ConnectionManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,7 +54,19 @@ class SettingsViewModel @Inject constructor(
     private val usageAnalytics: UsageAnalytics,
     private val autoLaunch: AutoLaunchController,
     internal val tripComputer: TripComputer,
+    private val connections: Secu3ConnectionManager,
 ) : ViewModel() {
+    internal val reset = SettingsResetState(viewModelScope, uiMessageQueue)
+
+    fun requestConnectionReset() =
+        reset.request(R.string.settings_reset_connection, connections::resetConnectionSettings)
+
+    fun requestInstrumentReset() =
+        reset.request(R.string.settings_reset_instrument, userPrefs::resetInstrumentSettings)
+
+    fun requestAutoLaunchReset() =
+        reset.request(R.string.settings_reset_autolaunch, autoLaunch::resetAutoLaunchSettings)
+
     private val _state = MutableStateFlow<SettingsUiState?>(null)
     val state: StateFlow<SettingsUiState?> = _state.asStateFlow()
     private val _dialog = MutableStateFlow<SettingsDialog?>(null)

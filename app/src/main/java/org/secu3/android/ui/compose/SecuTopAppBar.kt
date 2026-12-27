@@ -126,9 +126,10 @@ fun SecuTopAppBar(
     actions: @Composable () -> Unit = {},
     navigationIconModifier: Modifier = Modifier,
     statusBeforeActions: Boolean = true,
+    titleMaxLines: Int = 1,
 ) {
     TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(title, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
             if (onNavigateUp != null) {
                 IconButton(onClick = onNavigateUp, modifier = navigationIconModifier) {

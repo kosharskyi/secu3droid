@@ -69,3 +69,7 @@ USB and Bluetooth use the effective dashboard-aware preference. Automatic admiss
 ## Manual exhaustion suppresses automatic admission until the next launch
 
 Returning to Start after a timeout can immediately rediscover the attached adapter. Apply the same in-memory suppression as explicit cancellation before publishing the terminal disconnect. Drain pending outcomes before checking automatic admission so a queued timeout cannot be bypassed. Manual commands remain available.
+
+## Resetting retries and background work must share the policy lock
+
+A section reset can race a background toggle. Keep the single preferences edit and the wait for observed policy under the same mutex as a direct toggle. Service reconciliation must not disconnect a visible session.

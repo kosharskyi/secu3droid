@@ -102,6 +102,9 @@ internal fun SettingsContent(
     autoLaunchPermissionGranted: Boolean = true,
     onAutoLaunchPermission: () -> Unit = {},
     onEditCalibration: () -> Unit = {},
+    onResetConnection: () -> Unit = {},
+    onResetInstruments: () -> Unit = {},
+    onResetAutoLaunch: () -> Unit = {},
 ) {
     val appearanceLabel: (AppearanceMode) -> Int = { mode ->
         when (mode) {
@@ -129,7 +132,7 @@ internal fun SettingsContent(
                     onClick = { onSelectDialog(SettingsDialog.Appearance) },
                 )
             }
-            SettingsSection(title = stringResource(R.string.settings_group_connection)) {
+            SettingsSection(title = stringResource(R.string.settings_group_connection), onReset = onResetConnection) {
                 SettingsActionRow(
                     title = stringResource(R.string.pref_connection_retries_title),
                     summary = stringResource(R.string.pref_connection_retries_summary, state.connectionRetries),
@@ -161,7 +164,7 @@ internal fun SettingsContent(
                     testTag = "settings-toggle-${R.string.pref_usage_analytics_key}",
                 ) { onToggle(R.string.pref_usage_analytics_key, it) }
             }
-            SettingsSection(title = stringResource(R.string.settings_group_instruments)) {
+            SettingsSection(title = stringResource(R.string.settings_group_instruments), onReset = onResetInstruments) {
                 SettingsActionRow(
                     title = stringResource(R.string.pref_fuel_flow_pulses_per_litre_title),
                     summary = stringResource(
@@ -187,7 +190,7 @@ internal fun SettingsContent(
                     testTag = "injection-timing-mode",
                 )
             }
-            SettingsSection(title = stringResource(R.string.settings_group_auto_launch)) {
+            SettingsSection(title = stringResource(R.string.settings_group_auto_launch), onReset = onResetAutoLaunch) {
                 SettingsToggleRow(
                     title = stringResource(R.string.pref_boot_launch_title),
                     checked = state.bootLaunchEnabled,

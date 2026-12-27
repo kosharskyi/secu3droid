@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -38,10 +39,13 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -63,6 +67,42 @@ class LogSettingsScreenTest {
         writeBinaryLog = false,
         exportFolder = "EngineLogs",
     )
+
+    @Test fun narrowToolbarShowsEntireLogTitleBetweenBothActions() {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                SecuComposeTheme {
+                    Box(Modifier.width(320.dp)) {
+                        LogSettingsScreen(initial, false, {}, { _, _ -> }, {}, {}, {}, {}, {}, {})
+                    }
+                }
+            }
+        }
+        val title = context.getString(R.string.log_settings_title)
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(title).assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertTrue(!layout.hasVisualOverflow && !layout.isLineEllipsized(layout.lineCount - 1))
+        compose.onNodeWithContentDescription(context.getString(R.string.back)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.settings_reset_action, title)).assertIsDisplayed()
+    }
+
+    @Test fun toolbarResetDoesNotResetExportFolder() {
+        var requested = false
+        compose.setContent {
+            LogSettingsScreen(
+                initial, false, {}, { _, _ -> }, {}, {}, {}, {},
+                onResetFolder = { error("Unexpected folder reset") },
+                onReset = { requested = true },
+            )
+        }
+        compose.onNodeWithContentDescription(
+            context.getString(R.string.settings_reset_action, context.getString(R.string.log_settings_title)),
+        ).assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(requested) }
+    }
 
     @Test fun togglesShowPersistedValuesAndReportChanges() {
         val toggled = mutableListOf<Pair<Int, Boolean>>()

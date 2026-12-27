@@ -28,6 +28,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
+import org.secu3.android.ui.compose.SettingsResetState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -63,6 +64,11 @@ internal class LogSettingsViewModel @Inject constructor(
     private val fileHelper: FileHelper,
     private val uiMessageQueue: UiMessageQueue,
 ) : ViewModel() {
+    internal val reset = SettingsResetState(viewModelScope, uiMessageQueue)
+
+    fun requestLogReset() =
+        reset.request(R.string.settings_reset_log, userPrefs::resetLogSettings)
+
     private val _state = MutableStateFlow<LogSettingsUiState?>(null)
     val state = _state.asStateFlow()
     private val _showDelimiter = MutableStateFlow(false)

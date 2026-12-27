@@ -36,4 +36,13 @@
     <string name="pref_requires_power_dashboard">Aktivieren Sie den Autostart bei Stromanschluss und den Cockpit-Modus.</string>
     <string name="pref_requires_wake_dashboard">Aktivieren Sie das Einschalten des Bildschirms und den Cockpit-Modus.</string>
     <string name="pref_requires_power_wake_dashboard">Aktivieren Sie den Autostart bei Stromanschluss, das Einschalten des Bildschirms und den Cockpit-Modus.</string>
+    <string name="settings_reset_action">Einstellungen für „%1$s“ zurücksetzen</string>
+    <string name="settings_reset_title">Einstellungen zurücksetzen?</string>
+    <string name="settings_reset_confirm">Zurücksetzen</string>
+    <string name="settings_reset_done">Einstellungen des Bereichs zurückgesetzt</string>
+    <string name="settings_reset_connection">Verbindungseinstellungen zurücksetzen? Der Hintergrundbetrieb wird deaktiviert. Die aktive Verbindung bleibt bestehen, bis die App in den Hintergrund wechselt.</string>
+    <string name="settings_reset_instrument">Instrumenteneinstellungen einschließlich der Verbrauchskalibrierung zurücksetzen? Die Fahrtzähler bleiben erhalten.</string>
+    <string name="settings_reset_autolaunch">Start- und Verbindungseinstellungen zurücksetzen? Autostart, automatische Verbindung und Armaturenbrettmodus werden deaktiviert.</string>
+    <string name="settings_reset_sensor">Sensoransicht und Skalenstil zurücksetzen? Die individuellen Einstellungen der Anzeigen bleiben erhalten.</string>
+    <string name="settings_reset_log">Protokolleinstellungen zurücksetzen? Die automatische Aufzeichnung endet. Manuelle Aufzeichnungen laufen weiter. Protokolle und Exportordner bleiben erhalten.</string>
 </resources>

@@ -50,6 +50,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import org.secu3.android.ui.compose.SettingsResetDialog
+import org.secu3.android.ui.compose.SettingsResetState
+import org.secu3.android.ui.messages.UiMessageQueue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,6 +70,43 @@ class SettingsScreenTest {
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val initial = SettingsUiState(connectionRetries = "3", backgroundWork = false)
+
+    @Test fun pendingResetBlocksDismissalAndDuplicateWritesAndCanRetryAfterFailure() {
+        val scope = MainScope()
+        val messages = UiMessageQueue()
+        val state = SettingsResetState(scope, messages)
+        val finish = CompletableDeferred<Unit>()
+        var attempts = 0
+        try {
+            state.request(R.string.settings_reset_sensor) {
+                attempts++
+                finish.await()
+                if (attempts == 1) throw IOException("failed")
+            }
+            compose.setContent { SecuComposeTheme { SettingsResetDialog(state) } }
+            val confirm = compose.onNodeWithText(context.getString(R.string.settings_reset_confirm))
+            val cancel = compose.onNodeWithText(context.getString(android.R.string.cancel))
+            confirm.performClick()
+            confirm.assertIsNotEnabled()
+            cancel.assertIsNotEnabled()
+            compose.runOnIdle {
+                state.confirm()
+                state.dismiss()
+                assertEquals(1, attempts)
+                finish.complete(Unit)
+            }
+            compose.waitUntil(5000) { !state.saving }
+            assertEquals(R.string.preferences_storage_error, messages.pending.value.single().textRes)
+            cancel.assertIsEnabled()
+            confirm.performClick()
+            compose.waitUntil(5000) { state.message == null }
+            confirm.assertDoesNotExist()
+            assertEquals(2, attempts)
+            assertEquals(R.string.settings_reset_done, messages.pending.value.last().textRes)
+        } finally {
+            scope.cancel()
+        }
+    }
 
     @Test fun appearanceChoiceReportsSelectionAndLeavesDismissalToPreferenceOwner() {
         val current = mutableStateOf(initial)

@@ -36,4 +36,13 @@
     <string name="pref_requires_power_dashboard">Activa el inicio automático al conectar la alimentación y el modo de panel.</string>
     <string name="pref_requires_wake_dashboard">Activa el encendido de la pantalla y el modo de panel.</string>
     <string name="pref_requires_power_wake_dashboard">Activa el inicio automático al conectar la alimentación, el encendido de la pantalla y el modo de panel.</string>
+    <string name="settings_reset_action">Restablecer los ajustes de %1$s</string>
+    <string name="settings_reset_title">¿Restablecer ajustes?</string>
+    <string name="settings_reset_confirm">Restablecer</string>
+    <string name="settings_reset_done">Ajustes de la sección restablecidos</string>
+    <string name="settings_reset_connection">¿Restablecer los ajustes de conexión? Se desactivará el funcionamiento en segundo plano. La conexión se mantendrá hasta que la aplicación pase a segundo plano.</string>
+    <string name="settings_reset_instrument">¿Restablecer los ajustes de los instrumentos y la calibración del consumo? Se conservarán los contadores del viaje.</string>
+    <string name="settings_reset_autolaunch">¿Restablecer los ajustes de inicio y conexión? Se desactivarán el inicio automático, la conexión automática y el modo de tablero.</string>
+    <string name="settings_reset_sensor">¿Restablecer la vista de sensores y el estilo de las escalas? Se conservarán los ajustes individuales de cada indicador.</string>
+    <string name="settings_reset_log">¿Restablecer los ajustes de registro? La grabación automática se detendrá. La manual continuará y se conservarán los registros y la carpeta de exportación.</string>
 </resources>

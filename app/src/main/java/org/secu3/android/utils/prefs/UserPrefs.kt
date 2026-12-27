@@ -30,6 +30,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -202,6 +203,40 @@ class UserPrefs @Inject constructor(
         return true
     }
 
+    internal suspend fun resetConnectionSettings() = update {
+        remove(connectionRetriesKey)
+        remove(backgroundWorkKey)
+    }
+
+    internal suspend fun resetInstrumentSettings() = update {
+        remove(fuelFlowPulsesPerLitreKey)
+        remove(injectionTimingModeKey)
+        remove(tripCorrectionKey)
+    }
+
+    internal suspend fun resetAutoLaunchSettings() = update {
+        remove(bootLaunchKey)
+        remove(powerLaunchKey)
+        remove(wakeScreenKey)
+        remove(autoConnectKey)
+        remove(dashboardModeKey)
+        remove(lockedDashboardKey)
+        remove(tripSummaryKey)
+    }
+
+    internal suspend fun resetSensorSettings() = update {
+        remove(oldSensorsViewKey)
+        remove(sensorGaugeStyleKey)
+    }
+
+    internal suspend fun resetLogSettings() = update {
+        remove(showLogControlsKey)
+        remove(autoLoggingKey)
+        remove(writeBinaryKey)
+        remove(csvTitleKey)
+        remove(csvDelimiterKey)
+    }
+
     private suspend fun update(transform: MutablePreferences.() -> Unit) {
         dataStore.edit { it.transform() }
     }
@@ -241,6 +276,7 @@ class UserPrefs @Inject constructor(
     }
 
     companion object {
+        internal val tripCorrectionKey = floatPreferencesKey("fuel_consumption_correction")
         internal val legacyBluetoothAutoLaunchKey = booleanPreferencesKey("bluetooth_auto_launch")
         const val MIN_CONNECTION_RETRIES = 1
         const val MAX_CONNECTION_RETRIES = 30

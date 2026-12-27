@@ -17,3 +17,7 @@ Firmware injector.c encodes accumulated litres at 1024 ticks/L, matching Sensors
 ## Refuelling compares against the already corrected trip
 
 Freeze the factor and the unformatted trip litres together. A second calibration multiplies the saved factor by the ratio of filled to displayed litres. Reading a new factor with the old volume would compound a concurrent edit, so check the expected factor inside the DataStore transaction. Saving calibration and assigning a reset key are independent operations.
+
+## Instrument defaults must not move the trip baseline
+
+The correction key belongs to the same atomic edit as pulse calibration and timing mode. Removing that key rescales the current trip from raw counters, so the reset must never call the trip reset operation.

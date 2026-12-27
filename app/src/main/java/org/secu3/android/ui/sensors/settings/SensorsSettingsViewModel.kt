@@ -24,6 +24,7 @@
  */
 package org.secu3.android.ui.sensors.settings
 
+import org.secu3.android.ui.compose.SettingsResetState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,6 +51,11 @@ class SensorsSettingsViewModel @Inject constructor(
     private val userPrefs: UserPrefs,
     private val uiMessageQueue: UiMessageQueue,
 ) : ViewModel() {
+    internal val reset = SettingsResetState(viewModelScope, uiMessageQueue)
+
+    fun requestSensorReset() =
+        reset.request(R.string.settings_reset_sensor, userPrefs::resetSensorSettings)
+
     private val _state = MutableStateFlow<SensorsSettingsUiState?>(null)
     val state: StateFlow<SensorsSettingsUiState?> = _state.asStateFlow()
 

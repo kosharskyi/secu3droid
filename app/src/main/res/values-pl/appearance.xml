@@ -36,4 +36,13 @@
     <string name="pref_requires_power_dashboard">Włącz automatyczne uruchamianie po podłączeniu zasilania i tryb pulpitu.</string>
     <string name="pref_requires_wake_dashboard">Włącz wybudzanie ekranu i tryb pulpitu.</string>
     <string name="pref_requires_power_wake_dashboard">Włącz automatyczne uruchamianie po podłączeniu zasilania, wybudzanie ekranu i tryb pulpitu.</string>
+    <string name="settings_reset_action">Przywróć ustawienia domyślne sekcji „%1$s”</string>
+    <string name="settings_reset_title">Przywrócić ustawienia domyślne?</string>
+    <string name="settings_reset_confirm">Przywróć</string>
+    <string name="settings_reset_done">Przywrócono ustawienia domyślne sekcji</string>
+    <string name="settings_reset_connection">Przywrócić ustawienia domyślne połączenia? Praca w tle zostanie wyłączona. Bieżące połączenie pozostanie aktywne do przejścia aplikacji w tło.</string>
+    <string name="settings_reset_instrument">Przywrócić ustawienia domyślne przyrządów, w tym kalibrację zużycia paliwa? Liczniki podróży zostaną zachowane.</string>
+    <string name="settings_reset_autolaunch">Przywrócić domyślne ustawienia uruchamiania i połączenia? Automatyczne uruchamianie, automatyczne łączenie i tryb deski rozdzielczej zostaną wyłączone.</string>
+    <string name="settings_reset_sensor">Przywrócić domyślny widok czujników i styl skal? Indywidualne ustawienia wskaźników zostaną zachowane.</string>
+    <string name="settings_reset_log">Przywrócić domyślne ustawienia rejestrowania? Zapis automatyczny zostanie zatrzymany. Zapis ręczny będzie kontynuowany, a logi i folder eksportu zostaną zachowane.</string>
 </resources>

@@ -101,7 +101,7 @@ class TripComputer @Inject constructor(
     private val fuelKey = floatPreferencesKey("trip_start_litres")
     private val buttonKey = intPreferencesKey("trip_reset_button")
 
-    private val correctionKey = floatPreferencesKey("fuel_consumption_correction")
+    private val correctionKey = UserPrefs.tripCorrectionKey
     private val decimal = Regex("""(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)""")
 
     private fun storedCorrection(prefs: Preferences) =

@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
 import org.secu3.android.ui.compose.ChoiceDialog
+import org.secu3.android.ui.compose.SettingsResetButton
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.ui.compose.SettingsActionRow
 import org.secu3.android.ui.compose.SettingsSection
@@ -74,12 +75,17 @@ internal fun LogSettingsScreen(
     onDismissDelimiter: () -> Unit,
     onChooseFolder: () -> Unit,
     onResetFolder: () -> Unit,
+    onReset: () -> Unit = {},
 ) {
     Scaffold(topBar = {
         SecuTopAppBar(
             title = stringResource(R.string.log_settings_title),
+            titleMaxLines = Int.MAX_VALUE,
             onNavigateUp = onNavigateUp,
             showStatus = false,
+            actions = {
+                if (state != null) SettingsResetButton(stringResource(R.string.log_settings_title), onReset)
+            },
         )
     }) { contentPadding ->
         if (state == null) {

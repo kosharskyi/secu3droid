@@ -55,3 +55,7 @@ An absent `show_trip_summary` defaults to true even when dashboard mode is off. 
 ## Screen wake and background operation are independent
 
 Both lock-screen choices default off, even when boot or charger launch is enabled. Keep the saved choices when a parent switch is off. Only power launch can enable screen wake, and only dashboard mode can enable locked telemetry.
+
+## A section reset removes only the keys owned by that section
+
+The user store also contains trip baselines, the reset button and dashboard designs. Never clear the entire store. The Instruments edit includes the correction key shared with TripComputer so observers cannot read a partially reset calibration from disk. The log destination is excluded because changing it also transfers persisted Android URI grants.

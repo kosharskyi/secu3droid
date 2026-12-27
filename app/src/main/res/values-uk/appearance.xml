@@ -35,4 +35,13 @@
     <string name="pref_requires_power_dashboard">Увімкніть автозапуск при підключенні живлення та режим приладової панелі.</string>
     <string name="pref_requires_wake_dashboard">Увімкніть пробудження екрана та режим приладової панелі.</string>
     <string name="pref_requires_power_wake_dashboard">Увімкніть автозапуск при підключенні живлення, пробудження екрана та режим приладової панелі.</string>
+    <string name="settings_reset_action">Скинути налаштування розділу «%1$s»</string>
+    <string name="settings_reset_title">Скинути налаштування?</string>
+    <string name="settings_reset_confirm">Скинути</string>
+    <string name="settings_reset_done">Налаштування розділу скинуто</string>
+    <string name="settings_reset_connection">Відновити стандартні налаштування з’єднання? Фонову роботу буде вимкнено. Поточне з’єднання збережеться до переходу застосунку у фон.</string>
+    <string name="settings_reset_instrument">Відновити стандартні налаштування приладів, включно з калібруванням витрати пального? Лічильники поїздки збережуться.</string>
+    <string name="settings_reset_autolaunch">Відновити стандартні налаштування автозапуску й підключення? Автозапуск, автопідключення та режим приладової панелі буде вимкнено.</string>
+    <string name="settings_reset_sensor">Відновити стандартний вигляд датчиків і стиль шкал? Індивідуальні налаштування датчиків збережуться.</string>
+    <string name="settings_reset_log">Відновити стандартні налаштування логування? Автоматичний запис зупиниться. Ручний запис продовжиться, а логи й папка експорту збережуться.</string>
 </resources>

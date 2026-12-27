@@ -55,9 +55,10 @@ internal fun ConfirmationDialog(
     onDismiss: () -> Unit = onCancel,
     modifier: Modifier = Modifier,
     @StringRes confirmLabel: Int = android.R.string.ok,
+    actionsEnabled: Boolean = true,
 ) {
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (actionsEnabled) onDismiss() },
         modifier = modifier.widthIn(max = 420.dp).border(
             BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             RoundedCornerShape(24.dp),
@@ -86,6 +87,7 @@ internal fun ConfirmationDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
+                enabled = actionsEnabled,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -93,7 +95,7 @@ internal fun ConfirmationDialog(
             ) { Text(stringResource(confirmLabel)) }
         },
         dismissButton = {
-            TextButton(onClick = onCancel) { Text(stringResource(android.R.string.cancel)) }
+            TextButton(onClick = onCancel, enabled = actionsEnabled) { Text(stringResource(android.R.string.cancel)) }
         },
     )
 }

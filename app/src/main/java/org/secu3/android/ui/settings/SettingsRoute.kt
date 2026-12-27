@@ -67,6 +67,7 @@ import java.io.IOException
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.connection.ConnectionNotificationPublisher
 import org.secu3.android.R
+import org.secu3.android.ui.compose.SettingsResetDialog
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.compose.SecuComposeTheme
 
@@ -182,7 +183,11 @@ internal fun SettingsRoute(
         if (calibrating) FuelCalibrationDialog(viewModel.tripComputer, loadedState.tripCorrection) {
             calibrating = false
         }
+        SettingsResetDialog(viewModel.reset)
         SettingsContent(
+            onResetConnection = viewModel::requestConnectionReset,
+            onResetInstruments = viewModel::requestInstrumentReset,
+            onResetAutoLaunch = viewModel::requestAutoLaunchReset,
             state = loadedState,
             onEditCalibration = { if (loadedState.tripCorrection != null) calibrating = true },
             dialog = dialog,

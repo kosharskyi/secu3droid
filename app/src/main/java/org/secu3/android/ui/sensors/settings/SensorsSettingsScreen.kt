@@ -54,6 +54,7 @@ import org.secu3.android.ui.compose.SettingsActionRow
 import org.secu3.android.ui.compose.ChoiceDialog
 import org.secu3.android.ui.compose.SettingsSection
 import org.secu3.android.ui.compose.SettingsToggleRow
+import org.secu3.android.ui.compose.SettingsResetButton
 import org.secu3.android.ui.compose.SecuTopAppBar
 
 @Composable
@@ -63,10 +64,16 @@ internal fun SensorsSettingsScreen(
     onNavigateUp: () -> Unit,
     gaugeStyle: SensorGaugeStyle = SensorGaugeStyle.Default,
     onGaugeStyleChange: (SensorGaugeStyle) -> Unit = {},
+    onReset: () -> Unit = {},
 ) {
     var gaugeStyleDialog by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        SecuTopAppBar(title = stringResource(R.string.title_activity_settings), onNavigateUp = onNavigateUp, showStatus = false)
+        SecuTopAppBar(
+            title = stringResource(R.string.title_activity_settings),
+            onNavigateUp = onNavigateUp,
+            showStatus = false,
+            actions = { SettingsResetButton(stringResource(R.string.sensors_tab_title), onReset) },
+        )
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

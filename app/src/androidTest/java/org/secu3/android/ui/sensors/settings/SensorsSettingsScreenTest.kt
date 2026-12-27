@@ -49,6 +49,17 @@ class SensorsSettingsScreenTest {
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Test fun toolbarRequestsSensorReset() {
+        var requested = false
+        compose.setContent {
+            SensorsSettingsScreen(true, {}, {}, onReset = { requested = true })
+        }
+        compose.onNodeWithContentDescription(
+            context.getString(R.string.settings_reset_action, context.getString(R.string.sensors_tab_title)),
+        ).assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(requested) }
+    }
+
     @Test fun oldViewSettingRendersAndUpdatesWithoutObsoleteColumnPreference() {
         val oldView = mutableStateOf(true)
         var back = false

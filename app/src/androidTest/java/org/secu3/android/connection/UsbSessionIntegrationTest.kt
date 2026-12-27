@@ -1694,6 +1694,34 @@ class UsbSessionIntegrationTest {
         }
     }
 
+    @Test fun sectionResetsKeepSessionAndManualFileButStopAutomaticFile() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.foregroundOnStart()
+            fixture.manager.onBackgroundWorkPreferenceChanged(true)
+            fixture.selectBluetoothSessionForTest()
+            fixture.await { fixture.serviceIsStarted() }
+            fixture.manager.resetConnectionSettings()
+            fixture.await { !fixture.serviceIsStarted() }
+            assertTrue(fixture.manager.isConnectionRunning)
+
+            for (manual in listOf(false, true)) {
+                if (manual) fixture.logger.startLogging(RecordingOrigin.MANUAL)
+                fixture.prefs.setAutoLoggingEnabled(true)
+                fixture.await { fixture.automaticLoggingPolicy() == true }
+                fixture.logger.awaitCommandsForTests()
+                assertTrue(fixture.logger.isLoggerStarted)
+                fixture.prefs.resetLogSettings()
+                fixture.await { fixture.automaticLoggingPolicy() == false }
+                fixture.logger.awaitCommandsForTests()
+                assertEquals(manual, fixture.logger.isLoggerStarted)
+                assertTrue(fixture.manager.isConnectionRunning)
+            }
+        } finally {
+            fixture.close()
+        }
+    }
+
     @Test fun togglingAutomaticLoggingPreservesManualRecordingUntilSessionEnds() = runBlocking {
         val fixture = Fixture()
         try {

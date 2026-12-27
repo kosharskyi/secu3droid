@@ -41,6 +41,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import kotlinx.coroutines.flow.collect
+import org.secu3.android.ui.compose.SettingsResetDialog
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.compose.SecuComposeTheme
 
@@ -70,7 +71,9 @@ internal fun SensorsSettingsRoute(
         return
     }
     SecuComposeTheme {
+        SettingsResetDialog(viewModel.reset)
         SensorsSettingsScreen(
+            onReset = viewModel::requestSensorReset,
             oldView = loadedState.oldView,
             gaugeStyle = loadedState.gaugeStyle,
             onOldViewChange = viewModel::setOldView,

@@ -36,4 +36,13 @@
     <string name="pref_requires_power_dashboard">Enable launch on power connection and dashboard mode.</string>
     <string name="pref_requires_wake_dashboard">Enable screen wake and dashboard mode.</string>
     <string name="pref_requires_power_wake_dashboard">Enable launch on power connection, screen wake and dashboard mode.</string>
+    <string name="settings_reset_action">Reset %1$s</string>
+    <string name="settings_reset_title">Reset settings?</string>
+    <string name="settings_reset_confirm">Reset</string>
+    <string name="settings_reset_done">Section settings reset</string>
+    <string name="settings_reset_connection">Restore connection defaults? Background work will turn off. An active connection will stay open until the app goes into the background.</string>
+    <string name="settings_reset_instrument">Restore instrument defaults, including fuel calibration? Trip counters will be kept.</string>
+    <string name="settings_reset_autolaunch">Restore launch and connection defaults? Automatic launch, automatic connection and dashboard mode will turn off.</string>
+    <string name="settings_reset_sensor">Restore the default sensor view and dial style? Individual gauge settings will be kept.</string>
+    <string name="settings_reset_log">Restore logging defaults? Automatic recording will stop. Manual recording, saved logs and the export folder will be kept.</string>
 </resources>

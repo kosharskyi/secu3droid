@@ -54,3 +54,7 @@ Android allows a foreground service to run without `POST_NOTIFICATIONS`. Keep th
 Show the stored choices even while a prerequisite is off. The effective values are for charger events only. The background work preference is independent.
 
 Keep the privacy warning alongside missing prerequisites when locked telemetry is checked but inactive. Restoring a prerequisite can expose readings without another confirmation.
+
+## Reset confirmation belongs to the navigation entry
+
+Keep the pending action in the entry ViewModel and bind it only to long-lived owners. A recreated Activity can confirm the same choice without retaining the old Activity or repeating an in-flight edit. Failure keeps that choice available for retry. An explicit section reset also clears dormant choices that normal parent toggles preserve.

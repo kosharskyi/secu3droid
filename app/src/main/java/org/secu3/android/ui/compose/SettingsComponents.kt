@@ -45,6 +45,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,7 +66,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.secu3.android.R
+import org.secu3.android.ui.messages.UiMessageDuration
+import org.secu3.android.ui.messages.UiMessageQueue
 
 @Composable
 internal fun Modifier.clearFocusOnBackgroundTap(): Modifier {
@@ -98,9 +105,70 @@ internal fun clearFocusOnDone(): KeyboardActions {
     return KeyboardActions(onDone = { focus.clearFocus() })
 }
 
+internal class SettingsResetState(
+    private val scope: CoroutineScope,
+    private val messages: UiMessageQueue,
+) {
+    var message by mutableStateOf<Int?>(null)
+        private set
+    var saving by mutableStateOf(false)
+        private set
+    private var write: (suspend () -> Unit)? = null
+
+    fun request(message: Int, write: suspend () -> Unit) {
+        if (saving) return
+        this.message = message
+        this.write = write
+    }
+
+    fun dismiss() {
+        if (saving) return
+        message = null
+        write = null
+    }
+
+    fun confirm() {
+        if (saving) return
+        val reset = write ?: return
+        saving = true
+        scope.launch {
+            try {
+                reset()
+                message = null
+                write = null
+                messages.publish(R.string.settings_reset_done, UiMessageDuration.SHORT)
+            } catch (_: IOException) {
+                messages.publish(R.string.preferences_storage_error, UiMessageDuration.LONG)
+            } finally {
+                saving = false
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsResetDialog(state: SettingsResetState) {
+    ConfirmationDialog(
+        title = R.string.settings_reset_title,
+        message = state.message ?: return,
+        confirmLabel = R.string.settings_reset_confirm,
+        onConfirm = state::confirm,
+        onCancel = state::dismiss,
+        actionsEnabled = !state.saving,
+    )
+}
+
+@Composable
+internal fun SettingsResetButton(title: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(painterResource(R.drawable.ic_restore_settings), stringResource(R.string.settings_reset_action, title))
+    }
+}
+
 @Composable
 internal fun SettingsSection(
     title: String? = null,
+    onReset: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
@@ -112,12 +180,15 @@ internal fun SettingsSection(
     ) {
         Column(Modifier.padding(4.dp)) {
             if (title != null) {
-                Text(
-                    text = title,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        modifier = Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (onReset != null) SettingsResetButton(title, onReset)
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             content()

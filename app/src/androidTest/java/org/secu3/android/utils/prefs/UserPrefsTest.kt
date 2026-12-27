@@ -115,6 +115,77 @@ class UserPrefsTest {
         }
     }
 
+    @Test fun sectionResetsOnlyRemoveTheirOwnKeysAndSurviveReopening() = runBlocking {
+        val name = UUID.randomUUID().toString()
+        val fixture = IsolatedUserPrefs(context, name)
+        val baseline = try {
+            val prefs = fixture.prefs
+            prefs.setBluetoothDeviceAddress("00:11:22:33:44:55")
+            prefs.setConnectionNotificationPermissionRequested(true)
+            prefs.setLogExportDirectoryUri("content://example/tree/logs")
+            prefs.setUsageAnalyticsEnabled(true)
+            prefs.setDashboardErrorHoldMillis(5000)
+            prefs.setAutoReadSavedErrors(false)
+            fixture.dataStore.edit {
+                it[intPreferencesKey("trip_reset_button")] = 24
+                it[androidx.datastore.preferences.core.floatPreferencesKey("trip_start_litres")] = 12f
+                it[androidx.datastore.preferences.core.stringPreferencesKey("dashboard_layout_v1")] = "design"
+            }
+            val original = fixture.dataStore.data.first()
+            val defaults = prefs.settings.first()
+            prefs.setConnectionRetries(12)
+            prefs.setBackgroundWorkEnabled(true)
+            prefs.setBootLaunchEnabled(true)
+            prefs.setPowerLaunchEnabled(true)
+            prefs.setWakeScreenOnPower(true)
+            prefs.setDashboardOverLockscreen(true)
+            prefs.setAutoConnectEnabled(true)
+            prefs.setDashboardModeEnabled(true)
+            prefs.setShowTripSummary(false)
+            prefs.setFuelFlowPulsesPerLitre(8000)
+            prefs.setInjectionTimingMode(InjectionTimingMode.Atdc360)
+            val trip = org.secu3.android.domain.dashboard.TripComputer(fixture.dataStore)
+            assertTrue(trip.saveCorrection(1f, 1.2f))
+            prefs.setOldSensorViewEnabled(true)
+            prefs.setSensorGaugeStyle(SensorGaugeStyle.Sport)
+            prefs.setShowLogControls(true)
+            prefs.setAutoLoggingEnabled(true)
+            prefs.setBinaryLogFormatEnabled(true)
+            prefs.setCsvTitleEnabled(true)
+            prefs.setCsvDelimiter("|")
+
+            var expected = prefs.settings.first()
+            prefs.resetSensorSettings()
+            expected = expected.copy(oldSensorViewEnabled = false, sensorGaugeStyle = SensorGaugeStyle.Default)
+            assertEquals(expected, prefs.settings.first())
+            prefs.resetConnectionSettings()
+            expected = expected.copy(connectionRetries = 5, isBackgroundWorkEnabled = false)
+            assertEquals(expected, prefs.settings.first())
+            prefs.resetLogSettings()
+            expected = expected.copy(showLogControls = false, isAutoLoggingEnabled = false,
+                isBinaryLogFormatEnabled = false, isCsvTitleEnabled = false, csvDelimiter = ";")
+            assertEquals(expected, prefs.settings.first())
+            assertEquals(1.2f, trip.correction.first())
+            prefs.resetInstrumentSettings()
+            assertEquals(1f, trip.correction.first())
+            assertEquals(expected.copy(fuelFlowPulsesPerLitre = 16000, injectionTimingMode = InjectionTimingMode.Default),
+                prefs.settings.first())
+            prefs.resetAutoLaunchSettings()
+            prefs.resetAutoLaunchSettings()
+            assertEquals(defaults, prefs.settings.first())
+            assertEquals(original, fixture.dataStore.data.first())
+            original
+        } finally {
+            fixture.close()
+        }
+        val reopened = IsolatedUserPrefs(context, name)
+        try {
+            assertEquals(baseline, reopened.dataStore.data.first())
+        } finally {
+            reopened.close()
+        }
+    }
+
     @Test
     fun defaultsAndExplicitValuesAreReadFromOneSettingsSnapshot() = runBlocking {
         val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
