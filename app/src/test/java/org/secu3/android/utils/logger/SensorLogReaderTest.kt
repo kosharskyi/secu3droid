@@ -36,7 +36,7 @@ import org.junit.rules.TemporaryFolder
 import org.secu3.android.models.packets.input.SensorsPacket
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.models.sensors.IndicatorType
-import org.threeten.bp.LocalTime
+import java.time.LocalTime
 
 class SensorLogReaderTest {
     @get:Rule val folder = TemporaryFolder()

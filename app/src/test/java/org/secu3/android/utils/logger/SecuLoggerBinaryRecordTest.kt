@@ -29,7 +29,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.secu3.android.models.packets.input.SensorsPacket
-import org.threeten.bp.LocalTime
+import java.time.LocalTime
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale

@@ -25,7 +25,6 @@
 package org.secu3.android
 
 import android.app.Application
-import com.jakewharton.threetenabp.AndroidThreeTen
 import dagger.hilt.EntryPoints
 import dagger.hilt.android.HiltAndroidApp
 import org.secu3.android.di.AggregatorEntryPoint
@@ -40,7 +39,6 @@ class Secu3Application : Application(){
     override fun onCreate() {
         super.onCreate()
 
-        AndroidThreeTen.init(this)
         component.usageAnalytics().start()
     }
 }

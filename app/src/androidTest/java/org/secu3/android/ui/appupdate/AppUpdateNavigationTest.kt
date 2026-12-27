@@ -66,7 +66,7 @@ import org.secu3.android.ui.start.StartScreenViewModel
 import org.secu3.android.connection.Disconnected
 import org.secu3.android.utils.prefs.AppPrefs
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
-import org.threeten.bp.LocalDate
+import java.time.LocalDate
 import retrofit2.Response
 
 class AppUpdateNavigationTest {

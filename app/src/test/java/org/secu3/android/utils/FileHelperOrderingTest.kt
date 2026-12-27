@@ -26,7 +26,7 @@ package org.secu3.android.utils
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.threeten.bp.format.DateTimeFormatter
+import java.time.format.DateTimeFormatter
 import java.io.File
 import java.nio.file.Files
 

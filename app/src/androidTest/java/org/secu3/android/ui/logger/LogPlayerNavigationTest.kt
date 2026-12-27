@@ -64,7 +64,7 @@ import org.secu3.android.utils.logger.LogEvent
 import org.secu3.android.utils.logger.LogPlaybackSpeed
 import org.secu3.android.utils.logger.LogPlaybackState
 import org.secu3.android.utils.logger.SensorLogEncoder
-import org.threeten.bp.LocalTime
+import java.time.LocalTime
 
 class LogPlayerNavigationTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()

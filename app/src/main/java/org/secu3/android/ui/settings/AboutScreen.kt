@@ -55,7 +55,7 @@ import org.secu3.android.R
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.ui.compose.SettingsActionRow
 import org.secu3.android.ui.compose.SettingsSection
-import org.threeten.bp.LocalDateTime
+import java.time.LocalDateTime
 
 @Composable
 internal fun AboutScreen(

@@ -200,7 +200,7 @@ class PreferencesFailureTest {
         }
         val repository = ReleaseRepository(
             api, context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager, prefs,
-            false, "0.19.2", { org.threeten.bp.LocalDate.now() },
+            false, "0.19.2", { java.time.LocalDate.now() },
         )
         try {
             val initialDate = prefs.lastAppVersionCheck.first()

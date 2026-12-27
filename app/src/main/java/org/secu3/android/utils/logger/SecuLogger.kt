@@ -43,7 +43,7 @@ import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.utils.analytics.UsageAnalytics
-import org.threeten.bp.LocalTime
+import java.time.LocalTime
 import java.io.File
 import java.io.FileOutputStream
 import java.io.FileWriter

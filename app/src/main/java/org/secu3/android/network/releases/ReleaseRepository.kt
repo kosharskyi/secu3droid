@@ -39,7 +39,7 @@ import org.secu3.android.network.models.Asset
 import org.secu3.android.network.models.GitHubRelease
 import org.secu3.android.utils.prefs.AppPrefs
 import org.secu3.android.utils.toResult
-import org.threeten.bp.LocalDate
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex

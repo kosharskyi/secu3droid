@@ -33,7 +33,7 @@ import javax.inject.Named
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import org.threeten.bp.LocalDate
+import java.time.LocalDate
 
 @Singleton
 class AppPrefs @Inject constructor(

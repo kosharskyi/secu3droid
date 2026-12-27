@@ -27,8 +27,8 @@ package org.secu3.android.utils.logger
 import org.secu3.android.utils.setBitValue
 
 import org.secu3.android.models.packets.input.SensorsPacket
-import org.threeten.bp.LocalTime
-import org.threeten.bp.format.DateTimeFormatter
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
