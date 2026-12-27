@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -83,7 +84,7 @@ class FirmwareEditorRouteTest {
         restoration.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
                 SecuComposeTheme {
-                    if (editing) FirmwareEditorRoute(vm, {}) { exits++ }
+                    if (editing) FirmwareEditorRoute(vm, {}, {}) { exits++ }
                     else FirmwareToolsRoute(usb, vm, { exits++ }, {})
                 }
             }
@@ -387,12 +388,12 @@ class FirmwareEditorRouteTest {
         var window by mutableStateOf(DpSize(360.dp, 800.dp))
         compose.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
-                SecuComposeTheme { FirmwareEditorRoute(vm, {}) { exits++ } }
+                SecuComposeTheme { FirmwareEditorRoute(vm, {}, {}) { exits++ } }
             }
         }
         for (size in listOf(DpSize(360.dp, 800.dp), DpSize(800.dp, 360.dp), DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
             compose.runOnIdle { window = size }
-            for (id in listOf(R.string.editor_reserve, R.string.editor_import_parameters, R.string.dashboard_editor_unsaved_title)) {
+            for (id in listOf(R.string.editor_reserve, R.string.editor_import_parameters, R.string.editor_io_remapping, R.string.dashboard_editor_unsaved_title)) {
                 compose.onNodeWithText(context.getString(id)).performScrollTo().assertIsDisplayed()
             }
             for (id in listOf(R.string.editor_open, R.string.editor_save_as, R.string.editor_read, R.string.firmware_write)) {
@@ -405,6 +406,105 @@ class FirmwareEditorRouteTest {
         up()
         compose.runOnIdle { assertEquals(1, exits) }
         assertSame(revision, session.state.value)
+    }
+
+    private fun ioSource(secu3T: Boolean) = source().apply {
+        this[112509] = 0x45
+        if (secu3T) this[112514] = 2
+        this[112505] = 1
+        this[112507] = 2
+        for (slot in 0..1) {
+            val offset = slot * 2
+            this[111632 + offset] = (10 + slot).toByte()
+            this[111730 + offset] = (20 + slot).toByte()
+            this[111828 + offset] = (30 + slot).toByte()
+            this[111926 + offset] = (40 + slot).toByte()
+            this[112024 + offset] = (10 + slot).toByte()
+            this[112240 + offset] = (30 + slot).toByte()
+        }
+    }
+
+    @Test fun ioChoiceSurvivesRecreationAndUpdatesBothPinsAndInversion() {
+        runBlocking { session.openDump(ioSource(secu3T = true)) }
+        val initial = session.state.value
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { SecuComposeTheme { FirmwareIoRoute(vm) { exits++ } } }
+        val first = compose.onNodeWithTag("io-pin-0")
+        val second = compose.onNodeWithTag("io-pin-1")
+        val invert = compose.onNodeWithTag("io-invert-0")
+        fun choose(text: String) {
+            compose.onNode(hasText(text) and hasAnyAncestor(isDialog())).performScrollTo().performClick()
+            compose.waitUntil(5000) { vm.step.value === EditorStep.Ready }
+            compose.waitForIdle()
+        }
+        first.assertTextContains("IGN_OUT1").performClick()
+        answer(android.R.string.cancel)
+        assertSame(initial, session.state.value)
+        first.performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        choose("IGN_OUT2")
+        first.assertTextContains("IGN_OUT2")
+        second.assertTextContains(context.getString(R.string.editor_io_free))
+        compose.onNodeWithTag("io-invert-1").assertIsNotEnabled()
+        invert.assertIsOff().performClick()
+        compose.waitUntil(5000) { session.state.value!!.ioRemapping!!.slots[0].inverted }
+        invert.assertIsOn()
+        restoration.emulateSavedInstanceStateRestore()
+        invert.assertIsOn()
+        first.assertTextContains("IGN_OUT2").performClick()
+        choose(context.getString(R.string.editor_io_default))
+        second.assertTextContains(context.getString(R.string.editor_io_default))
+        invert.assertIsOn().performClick()
+        compose.waitUntil(5000) { session.state.value?.modified == false }
+        assertArrayEquals(initial!!.image.originalBytes(), session.state.value!!.image.originalBytes())
+        up()
+        compose.runOnIdle { assertEquals(1, exits) }
+    }
+
+    @Test fun ioGridKeepsBothGroupsAndRestrictedControlsAccessibleAcrossWindowSizes() {
+        val bytes = ioSource(secu3T = false).apply {
+            this[112024 + 214] = 99
+            this[112240 + 214] = 98
+        }
+        runBlocking { session.openDump(bytes) }
+        val original = session.state.value
+        assertEquals(listOf(107), original!!.ioRemapping!!.unknownPlugIds)
+        var size by mutableStateOf(DpSize(280.dp, 480.dp))
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList("uk-UA"))) {
+                    SecuComposeTheme(darkTheme = true) { FirmwareIoRoute(vm) { exits++ } }
+                }
+            }
+        }
+        val grid = compose.onNodeWithTag("io-pins")
+        compose.onNodeWithText("107", substring = true).assertIsDisplayed()
+        for (window in listOf(
+            DpSize(280.dp, 480.dp), DpSize(360.dp, 800.dp), DpSize(800.dp, 360.dp),
+            DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp),
+        )) {
+            compose.runOnIdle { size = window }
+            grid.performScrollToKey(0)
+            compose.onNodeWithTag("io-pin-0").assertIsDisplayed().assertTextContains("IGN_O1").performClick()
+            compose.onNode(hasText("SM_DIR") and hasAnyAncestor(isDialog())).performScrollTo().assertIsDisplayed()
+            answer(android.R.string.cancel)
+            grid.performScrollToKey(31)
+            compose.onNodeWithTag("io-pin-31").assertIsDisplayed().assertIsNotEnabled()
+            compose.onNodeWithTag("io-invert-31").assertIsNotEnabled()
+            grid.performScrollToKey(38)
+            compose.onNodeWithTag("io-pin-38").assertIsDisplayed().assertIsEnabled()
+            compose.onNodeWithTag("io-invert-38").assertIsNotEnabled()
+            grid.performScrollToKey(39)
+            compose.onNodeWithTag("io-pin-39").assertIsDisplayed().assertTextContains("GPA4_I")
+            compose.onNodeWithTag("io-pin-41").assertDoesNotExist()
+        }
+        assertSame(original, session.state.value)
+    }
+
+    @Test fun ioRouteReturnsWithoutAnEditableDocument() {
+        compose.setContent { SecuComposeTheme { FirmwareIoRoute(vm) { exits++ } } }
+        compose.waitUntil(5000) { exits == 1 }
+        compose.onNodeWithTag("io-pins").assertDoesNotExist()
     }
 
     private fun source() = ByteArray(131072).apply {

@@ -29,4 +29,12 @@
     <string name="firmware_read_open">Open in editor</string>
     <string name="firmware_continue">Continue</string>
     <string name="firmware_open_copy">Open</string>
+    <string name="editor_io_remapping">I/O remapping</string>
+    <string name="editor_io_outputs">Outputs</string>
+    <string name="editor_io_inputs">Inputs</string>
+    <string name="editor_io_invert">Invert</string>
+    <string name="editor_io_default">No remapping</string>
+    <string name="editor_io_free">Unassigned</string>
+    <string name="editor_io_function">Function #%1$d</string>
+    <string name="editor_io_unknown">Unrecognized functions: %1$s</string>
 </resources>

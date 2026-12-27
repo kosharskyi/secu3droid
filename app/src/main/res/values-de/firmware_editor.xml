@@ -29,4 +29,12 @@
     <string name="firmware_read_open">Im Editor öffnen</string>
     <string name="firmware_continue">Weiter</string>
     <string name="firmware_open_copy">Öffnen</string>
+    <string name="editor_io_remapping">Ein- und Ausgänge neu zuweisen</string>
+    <string name="editor_io_outputs">Ausgänge</string>
+    <string name="editor_io_inputs">Eingänge</string>
+    <string name="editor_io_invert">Invertieren</string>
+    <string name="editor_io_default">Keine Neuzuweisung</string>
+    <string name="editor_io_free">Nicht zugewiesen</string>
+    <string name="editor_io_function">Funktion Nr. %1$d</string>
+    <string name="editor_io_unknown">Unbekannte Funktionen: %1$s</string>
 </resources>

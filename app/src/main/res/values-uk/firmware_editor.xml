@@ -29,4 +29,12 @@
     <string name="firmware_read_open">Відкрити в редакторі</string>
     <string name="firmware_continue">Продовжити</string>
     <string name="firmware_open_copy">Відкрити</string>
+    <string name="editor_io_remapping">Перепризначення входів і виходів</string>
+    <string name="editor_io_outputs">Виходи</string>
+    <string name="editor_io_inputs">Входи</string>
+    <string name="editor_io_invert">Інверсія</string>
+    <string name="editor_io_default">Без перепризначення</string>
+    <string name="editor_io_free">Не призначено</string>
+    <string name="editor_io_function">Функція №%1$d</string>
+    <string name="editor_io_unknown">Нерозпізнані функції: %1$s</string>
 </resources>

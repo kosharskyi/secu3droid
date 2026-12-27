@@ -42,6 +42,7 @@ import org.secu3.android.domain.firmware.FirmwareEditorSession.State
 import org.secu3.android.domain.firmware.FirmwareExportFormat
 import org.secu3.android.domain.firmware.FirmwareTransferSession
 import org.secu3.android.ui.FIRMWARE_EDITOR_ROUTE
+import org.secu3.android.ui.FIRMWARE_IO_ROUTE
 import org.secu3.android.ui.FIRMWARE_TOOLS_ROUTE
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.messages.UiMessageQueue
@@ -119,6 +120,23 @@ internal class FirmwareEditorViewModel @Inject constructor(
 
     fun importParameters(revision: State) {
         if (canOpenParameters(revision)) current.value = EditorStep.Import(revision)
+    }
+
+    fun selectIo(revision: State, slot: Int, plug: Int) = editIo { session.selectIo(revision, slot, plug) }
+
+    fun setIoInverted(revision: State, slot: Int, inverted: Boolean) =
+        editIo { session.setIoInverted(revision, slot, inverted) }
+
+    private fun editIo(action: suspend () -> Result) {
+        if (!current.compareAndSet(EditorStep.Ready, EditorStep.Working)) return
+        viewModelScope.launch {
+            when (action()) {
+                Result.Success -> transfers.clearEditorResult(session)
+                Result.Unchanged -> Unit
+                else -> messages.publish(R.string.editor_conflict, UiMessageDuration.LONG, FIRMWARE_IO_ROUTE)
+            }
+            current.value = EditorStep.Ready
+        }
     }
 
     fun showReadWarning(prompt: Result.Incompatible) {

@@ -331,7 +331,7 @@ class MainActivity : ComponentActivity() {
         val destination = controller.currentDestination ?: return
         val request = viewModel.pendingNavigation.value ?: return
         val offlineFirmware = destination.route == FIRMWARE_TOOLS_ROUTE || destination.route == FIRMWARE_EDITOR_ROUTE ||
-            destination.route == FIRMWARE_PARAMETERS_ROUTE ||
+            destination.route == FIRMWARE_IO_ROUTE || destination.route == FIRMWARE_PARAMETERS_ROUTE ||
             (destination.route == PARAMETER_SETTINGS_ROUTE &&
                 controller.previousBackStackEntry?.destination?.route == FIRMWARE_PARAMETERS_ROUTE)
         if (firmwareSession.restoreTools && offlineFirmware) {

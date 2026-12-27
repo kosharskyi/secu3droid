@@ -88,7 +88,8 @@ import org.secu3.android.ui.logger.settings.LogSettingsRoute
 import org.secu3.android.ui.ltft.LtftMapsRoute
 import org.secu3.android.ui.parameters.ParametersRoute
 import org.secu3.android.domain.parameters.ParameterSourceModule
-import org.secu3.android.ui.firmwareeditor.FirmwareEditorViewModel
+import org.secu3.android.ui.firmwareeditor.firmwareEditorViewModel
+import org.secu3.android.ui.firmwareeditor.FirmwareIoRoute
 import org.secu3.android.ui.parameters.settings.ParameterSettingsRoute
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.settings.AboutScreen
@@ -109,6 +110,7 @@ import org.secu3.android.ui.diagnostics.DiagnosticAdditionalDialogContent
 
 internal const val FIRMWARE_TOOLS_ROUTE = "firmware-tools"
 internal const val FIRMWARE_EDITOR_ROUTE = "firmware-editor"
+internal const val FIRMWARE_IO_ROUTE = "firmware-io"
 internal const val FIRMWARE_PARAMETERS_ROUTE = "firmware-parameters"
 internal const val START_ROUTE = "start"
 internal const val APP_UPDATE_ROUTE = "app_update"
@@ -208,6 +210,7 @@ internal fun RootNavigation(activity: MainActivity) {
         val screen = when (route) {
             FIRMWARE_TOOLS_ROUTE -> "firmware_tools"
             FIRMWARE_EDITOR_ROUTE -> "firmware_editor"
+            FIRMWARE_IO_ROUTE -> "firmware_io"
             FIRMWARE_PARAMETERS_ROUTE -> "firmware_parameters"
             START_ROUTE -> "start"
             APP_UPDATE_ROUTE -> "app_update"
@@ -281,13 +284,23 @@ internal fun RootNavigation(activity: MainActivity) {
                 )
             }
             composable(FIRMWARE_EDITOR_ROUTE) { entry ->
+                val parent = remember(entry) { navController.getBackStackEntry(FIRMWARE_TOOLS_ROUTE) }
                 org.secu3.android.ui.firmwareeditor.FirmwareEditorRoute(
-                    remember(entry) { navController.getBackStackEntry(FIRMWARE_TOOLS_ROUTE) }, activity,
+                    firmwareEditorViewModel(parent, activity),
                     onParameters = {
                         if (navController.currentBackStackEntry === entry) navController.navigate(FIRMWARE_PARAMETERS_ROUTE)
                     },
+                    onIoRemapping = {
+                        if (navController.currentBackStackEntry === entry) navController.navigate(FIRMWARE_IO_ROUTE)
+                    },
                     onBack = { if (navController.currentBackStackEntry === entry) navController.popBackStack() },
                 )
+            }
+            composable(FIRMWARE_IO_ROUTE) { entry ->
+                val parent = remember(entry) { navController.getBackStackEntry(FIRMWARE_TOOLS_ROUTE) }
+                FirmwareIoRoute(firmwareEditorViewModel(parent, activity)) {
+                    if (navController.currentBackStackEntry === entry) navController.popBackStack()
+                }
             }
             composable(HOME_ROUTE) { entry ->
                 HomeRoute(
@@ -326,11 +339,7 @@ internal fun RootNavigation(activity: MainActivity) {
                 }),
             ) { entry ->
                 val parent = remember(entry) { navController.getBackStackEntry(FIRMWARE_TOOLS_ROUTE) }
-                val editor: FirmwareEditorViewModel = viewModel(
-                    viewModelStoreOwner = parent,
-                    factory = activity.defaultViewModelProviderFactory,
-                    extras = parent.defaultViewModelCreationExtras,
-                )
+                val editor = firmwareEditorViewModel(parent, activity)
                 ParametersRoute(
                     entry, activity, editor = editor,
                     injectionTimingMode = settings!!.injectionTimingMode,

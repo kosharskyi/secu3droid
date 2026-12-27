@@ -51,17 +51,17 @@ import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.ui.firmwaretools.FirmwareFormatDialog
 
 @Composable
-internal fun FirmwareEditorRoute(entry: NavBackStackEntry, activity: MainActivity, onParameters: () -> Unit, onBack: () -> Unit) {
-    val vm: FirmwareEditorViewModel = viewModel(
+internal fun firmwareEditorViewModel(entry: NavBackStackEntry, activity: MainActivity): FirmwareEditorViewModel =
+    viewModel(
         viewModelStoreOwner = entry,
         factory = activity.defaultViewModelProviderFactory,
         extras = entry.defaultViewModelCreationExtras,
     )
-    FirmwareEditorRoute(vm, onParameters, onBack)
-}
 
 @Composable
-internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, onParameters: () -> Unit, onBack: () -> Unit) {
+internal fun FirmwareEditorRoute(
+    vm: FirmwareEditorViewModel, onParameters: () -> Unit, onIoRemapping: () -> Unit, onBack: () -> Unit,
+) {
     val revision by vm.document.collectAsStateWithLifecycle()
     val step by vm.step.collectAsStateWithLifecycle()
     val document = revision
@@ -107,6 +107,13 @@ internal fun FirmwareEditorRoute(vm: FirmwareEditorViewModel, onParameters: () -
                             Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.editor_import_parameters))
+                        }
+                        OutlinedButton(
+                            onClick = onIoRemapping, enabled = ready, modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_swap_horiz), null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.editor_io_remapping))
                         }
                     }
                 }

@@ -88,7 +88,7 @@ Outgoing destinations can still be composed. Ignore their modal callbacks and re
 
 ## Restore FLASH transfers on the tools entry
 
-Tools owns the document ViewModel even when the editor and its parameter pages are on top. Resolve both children against FIRMWARE_TOOLS_ROUTE. A retained service document tells a new task which image to adopt. Only an explicit edit action pushes the editor. A notification cannot reconstruct a document after process death.
+Tools owns the document ViewModel even when the editor, I/O remapping or firmware parameters are on top. Resolve all three against FIRMWARE_TOOLS_ROUTE. A retained service document tells a new task which image to adopt. Only an explicit edit action pushes the editor. A notification cannot reconstruct a document after process death.
 
 ## Parameter settings must retain the parameter entry
 
