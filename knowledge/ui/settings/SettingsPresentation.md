@@ -52,3 +52,5 @@ Android allows a foreground service to run without `POST_NOTIFICATIONS`. Keep th
 ## Disabled wake switches retain their checked state
 
 Show the stored choices even while a prerequisite is off. The effective values are for charger events only. The background work preference is independent.
+
+Keep the privacy warning alongside missing prerequisites when locked telemetry is checked but inactive. Restoring a prerequisite can expose readings without another confirmation.

@@ -176,10 +176,11 @@ internal fun SettingsToggleRow(
     checked: Boolean,
     testTag: String,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
             .heightIn(min = 64.dp)
             .clickable(enabled = enabled, role = Role.Checkbox) { onCheckedChange(!checked) }
             .padding(horizontal = 14.dp, vertical = 10.dp),

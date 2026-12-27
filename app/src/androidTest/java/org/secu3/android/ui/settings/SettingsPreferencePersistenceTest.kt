@@ -261,6 +261,11 @@ class SettingsPreferencePersistenceTest {
             panel.performScrollTo().assertIsOn().assertIsNotEnabled()
             runBlocking { prefs.setPowerLaunchEnabled(false) }
             wake.performScrollTo().assertIsNotEnabled()
+            panel.performScrollTo().assertIsOn().assertIsNotEnabled()
+            runBlocking { prefs.setPowerLaunchEnabled(true) }
+            wake.performScrollTo().performClick()
+            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().canShowLockedDashboard } }
+            panel.performScrollTo().assertIsOn()
         } finally {
             runBlocking {
                 prefs.setDashboardModeEnabled(original.isDashboardModeEnabled)
@@ -285,6 +290,8 @@ class SettingsPreferencePersistenceTest {
             compose.onNodeWithTag("start-settings").performClick()
             autoConnect.performScrollTo().assertIsOff()
             summary.performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText(compose.activity.getString(R.string.pref_requires_dashboard))
+                .performScrollTo().assertIsDisplayed()
             dashboard.performScrollTo().assertIsOff().performClick()
             compose.waitUntil(5_000) { runBlocking { prefs.settings.first().isDashboardModeEnabled } }
             compose.activityRule.scenario.recreate()
@@ -293,6 +300,8 @@ class SettingsPreferencePersistenceTest {
             compose.activityRule.scenario.recreate()
             summary.performScrollTo().assertIsOff()
             autoConnect.performScrollTo().assertIsOn().assertIsNotEnabled()
+            compose.onNodeWithText(compose.activity.getString(R.string.pref_auto_connect_forced))
+                .performScrollTo().assertIsDisplayed()
             dashboard.performScrollTo().assertIsOn().performClick()
             compose.waitUntil(5_000) { runBlocking { !prefs.settings.first().isAutoConnectEnabled } }
             autoConnect.performScrollTo().assertIsOff().performClick()

@@ -29,6 +29,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
@@ -122,6 +124,61 @@ class SettingsScreenTest {
         compose.onNodeWithText("Choice 1: ${"long label ".repeat(10)}").assertIsDisplayed()
         compose.onNodeWithText(lastChoiceLabel).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(context.getString(android.R.string.ok)).assertIsDisplayed()
+    }
+
+    @Test fun lockScreenPanelExplainsOnlyMissingChoicesAndKeepsPrivacyWarning() {
+        val state = mutableStateOf(initial)
+        compose.setContent {
+            SecuComposeTheme {
+                SettingsContent(
+                    state = state.value,
+                    dialog = null,
+                    onNavigateUp = {},
+                    onToggle = { _, _ -> error("Disabled option changed") },
+                    onEditRetries = {},
+                    onValidateRetries = { true },
+                    onSaveRetries = {},
+                    onSelectDialog = {},
+                    onDismissDialog = {},
+                    onShowAbout = {},
+                )
+            }
+        }
+        val title = context.getString(R.string.pref_dashboard_over_lockscreen_title)
+        val warning = context.getString(R.string.pref_dashboard_over_lockscreen_summary)
+        val panel = compose.onNodeWithTag("settings-toggle-${R.string.pref_dashboard_over_lockscreen_key}")
+        // Bits represent power launch, screen wake and dashboard mode, respectively.
+        val reasons = listOf(
+            R.string.pref_requires_power_wake_dashboard,
+            R.string.pref_requires_wake_dashboard,
+            R.string.pref_requires_power_dashboard,
+            R.string.pref_requires_dashboard,
+            R.string.pref_requires_power_wake,
+            R.string.pref_requires_wake,
+            R.string.pref_requires_power,
+            null,
+        )
+        reasons.forEachIndexed { bits, reason ->
+            compose.runOnIdle {
+                state.value = initial.copy(
+                    powerLaunchEnabled = bits and 1 != 0,
+                    wakeScreenOnPower = bits and 2 != 0,
+                    dashboardMode = bits and 4 != 0,
+                )
+            }
+            val summary = reason?.let { context.getString(it) } ?: warning
+            val row = compose.onNode(hasText(title) and hasText(summary))
+            row.performScrollTo().assertIsDisplayed()
+            if (reason == null) {
+                panel.assertIsEnabled()
+            } else {
+                row.assertIsNotEnabled()
+                panel.assertIsNotEnabled().assertIsOff()
+                compose.runOnIdle { state.value = state.value.copy(dashboardOverLockscreen = true) }
+                panel.assertIsOn().assertIsNotEnabled()
+                compose.onNodeWithText("$summary\n$warning").assertExists()
+            }
+        }
     }
 
     @Test fun mainSettingsShowsPersistedSummariesAndInvokesCallbacks() {

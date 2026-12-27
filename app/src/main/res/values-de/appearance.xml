@@ -27,5 +27,13 @@
     <string name="pref_wake_screen_on_power_title">Bildschirm einschalten</string>
     <string name="pref_wake_screen_on_power_summary">Bei Stromanschluss den Bildschirm einschalten und die Sperre aufheben, wenn keine Authentifizierung erforderlich ist.</string>
     <string name="pref_dashboard_over_lockscreen_title">Instrumententafel auf dem Sperrbildschirm anzeigen</string>
-    <string name="pref_dashboard_over_lockscreen_summary">Im Instrumententafelmodus sind die ECU-Werte ohne Entsperren für alle sichtbar. „Bildschirm einschalten“ muss aktiviert sein.</string>
+    <string name="pref_dashboard_over_lockscreen_summary">Alle können die ECU-Werte sehen, ohne das Gerät zu entsperren.</string>
+    <string name="pref_auto_connect_forced">Der Cockpit-Modus aktiviert die automatische Verbindung.</string>
+    <string name="pref_requires_power">Aktivieren Sie den Autostart bei Stromanschluss.</string>
+    <string name="pref_requires_wake">Aktivieren Sie das Einschalten des Bildschirms.</string>
+    <string name="pref_requires_dashboard">Aktivieren Sie den Cockpit-Modus.</string>
+    <string name="pref_requires_power_wake">Aktivieren Sie den Autostart bei Stromanschluss und das Einschalten des Bildschirms.</string>
+    <string name="pref_requires_power_dashboard">Aktivieren Sie den Autostart bei Stromanschluss und den Cockpit-Modus.</string>
+    <string name="pref_requires_wake_dashboard">Aktivieren Sie das Einschalten des Bildschirms und den Cockpit-Modus.</string>
+    <string name="pref_requires_power_wake_dashboard">Aktivieren Sie den Autostart bei Stromanschluss, das Einschalten des Bildschirms und den Cockpit-Modus.</string>
 </resources>

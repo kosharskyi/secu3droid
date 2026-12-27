@@ -26,5 +26,13 @@
     <string name="pref_wake_screen_on_power_title">Увімкнути екран</string>
     <string name="pref_wake_screen_on_power_summary">Вмикати екран при підключенні живлення та знімати блокування, якщо автентифікація не потрібна.</string>
     <string name="pref_dashboard_over_lockscreen_title">Показувати панель на екрані блокування</string>
-    <string name="pref_dashboard_over_lockscreen_summary">У режимі панелі показники ЕБУ будуть доступні всім без розблокування пристрою. Потрібна опція «Увімкнути екран».</string>
+    <string name="pref_dashboard_over_lockscreen_summary">Показники ЕБУ будуть доступні всім без розблокування пристрою.</string>
+    <string name="pref_auto_connect_forced">Автопідключення ввімкнено режимом приладової панелі.</string>
+    <string name="pref_requires_power">Увімкніть автозапуск при підключенні живлення.</string>
+    <string name="pref_requires_wake">Увімкніть пробудження екрана.</string>
+    <string name="pref_requires_dashboard">Увімкніть режим приладової панелі.</string>
+    <string name="pref_requires_power_wake">Увімкніть автозапуск при підключенні живлення та пробудження екрана.</string>
+    <string name="pref_requires_power_dashboard">Увімкніть автозапуск при підключенні живлення та режим приладової панелі.</string>
+    <string name="pref_requires_wake_dashboard">Увімкніть пробудження екрана та режим приладової панелі.</string>
+    <string name="pref_requires_power_wake_dashboard">Увімкніть автозапуск при підключенні живлення, пробудження екрана та режим приладової панелі.</string>
 </resources>

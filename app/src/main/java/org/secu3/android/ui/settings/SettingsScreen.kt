@@ -202,24 +202,23 @@ internal fun SettingsContent(
                 ) { onToggle(R.string.pref_power_launch_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsToggleRow(
+                    modifier = Modifier.padding(start = 16.dp),
                     title = stringResource(R.string.pref_wake_screen_on_power_title),
-                    summary = stringResource(R.string.pref_wake_screen_on_power_summary),
+                    summary = stringResource(
+                        if (state.powerLaunchEnabled) R.string.pref_wake_screen_on_power_summary
+                        else R.string.pref_requires_power,
+                    ),
                     checked = state.wakeScreenOnPower,
                     enabled = state.powerLaunchEnabled,
                     testTag = "settings-toggle-${R.string.pref_wake_screen_on_power_key}",
                 ) { onToggle(R.string.pref_wake_screen_on_power_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsToggleRow(
-                    title = stringResource(R.string.pref_dashboard_over_lockscreen_title),
-                    summary = stringResource(R.string.pref_dashboard_over_lockscreen_summary),
-                    checked = state.dashboardOverLockscreen,
-                    enabled = state.powerLaunchEnabled && state.wakeScreenOnPower && state.dashboardMode,
-                    testTag = "settings-toggle-${R.string.pref_dashboard_over_lockscreen_key}",
-                ) { onToggle(R.string.pref_dashboard_over_lockscreen_key, it) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsToggleRow(
                     title = stringResource(R.string.pref_auto_connect_title),
-                    summary = stringResource(R.string.pref_auto_connect_summary),
+                    summary = stringResource(
+                        if (!state.dashboardMode) R.string.pref_auto_connect_summary
+                        else R.string.pref_auto_connect_forced,
+                    ),
                     checked = state.autoConnect,
                     enabled = !state.dashboardMode,
                     testTag = "settings-toggle-${R.string.pref_auto_connect_key}",
@@ -232,9 +231,38 @@ internal fun SettingsContent(
                     testTag = "settings-toggle-${R.string.pref_dashboard_mode_key}",
                 ) { onToggle(R.string.pref_dashboard_mode_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                val missing = when {
+                    !state.powerLaunchEnabled && !state.wakeScreenOnPower && !state.dashboardMode ->
+                        R.string.pref_requires_power_wake_dashboard
+                    !state.powerLaunchEnabled && !state.wakeScreenOnPower -> R.string.pref_requires_power_wake
+                    !state.powerLaunchEnabled && !state.dashboardMode -> R.string.pref_requires_power_dashboard
+                    !state.wakeScreenOnPower && !state.dashboardMode -> R.string.pref_requires_wake_dashboard
+                    !state.powerLaunchEnabled -> R.string.pref_requires_power
+                    !state.wakeScreenOnPower -> R.string.pref_requires_wake
+                    !state.dashboardMode -> R.string.pref_requires_dashboard
+                    else -> null
+                }
+                val warning = stringResource(R.string.pref_dashboard_over_lockscreen_summary)
                 SettingsToggleRow(
+                    modifier = Modifier.padding(start = 16.dp),
+                    title = stringResource(R.string.pref_dashboard_over_lockscreen_title),
+                    summary = when {
+                        missing == null -> warning
+                        state.dashboardOverLockscreen -> stringResource(missing) + "\n" + warning
+                        else -> stringResource(missing)
+                    },
+                    checked = state.dashboardOverLockscreen,
+                    enabled = missing == null,
+                    testTag = "settings-toggle-${R.string.pref_dashboard_over_lockscreen_key}",
+                ) { onToggle(R.string.pref_dashboard_over_lockscreen_key, it) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsToggleRow(
+                    modifier = Modifier.padding(start = 16.dp),
                     title = stringResource(R.string.pref_trip_summary_title),
-                    summary = stringResource(R.string.pref_trip_summary_summary),
+                    summary = stringResource(
+                        if (state.dashboardMode) R.string.pref_trip_summary_summary
+                        else R.string.pref_requires_dashboard,
+                    ),
                     checked = state.showTripSummary,
                     enabled = state.dashboardMode,
                     testTag = "settings-toggle-${R.string.pref_trip_summary_key}",

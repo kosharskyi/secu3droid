@@ -27,5 +27,13 @@
     <string name="pref_wake_screen_on_power_title">Wake screen</string>
     <string name="pref_wake_screen_on_power_summary">Turn on the screen when power is connected and dismiss the lock screen if authentication is not required.</string>
     <string name="pref_dashboard_over_lockscreen_title">Show dashboard on lock screen</string>
-    <string name="pref_dashboard_over_lockscreen_summary">In dashboard mode, anyone can see ECU readings without unlocking the device. Requires Wake screen.</string>
+    <string name="pref_dashboard_over_lockscreen_summary">Anyone can see ECU readings without unlocking the device.</string>
+    <string name="pref_auto_connect_forced">Dashboard mode enables automatic connection.</string>
+    <string name="pref_requires_power">Enable launch on power connection.</string>
+    <string name="pref_requires_wake">Enable screen wake.</string>
+    <string name="pref_requires_dashboard">Enable dashboard mode.</string>
+    <string name="pref_requires_power_wake">Enable launch on power connection and screen wake.</string>
+    <string name="pref_requires_power_dashboard">Enable launch on power connection and dashboard mode.</string>
+    <string name="pref_requires_wake_dashboard">Enable screen wake and dashboard mode.</string>
+    <string name="pref_requires_power_wake_dashboard">Enable launch on power connection, screen wake and dashboard mode.</string>
 </resources>
