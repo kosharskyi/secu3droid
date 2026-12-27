@@ -260,6 +260,7 @@
     <string name="empty_logs_list">Noch keine Aufzeichnungen</string>
     <string name="start_tools">Werkzeuge</string>
     <string name="start_firmware">Firmware</string>
+    <string name="start_dashboards">Cockpits</string>
     <string name="logs_title">Protokolle</string>
     <string name="share_log_file">Protokolldatei teilen</string>
     <string name="log_share_unavailable">Die Protokolldatei ist nicht mehr verfügbar.</string>

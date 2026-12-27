@@ -80,6 +80,8 @@ import org.secu3.android.ui.DASHBOARD_ROUTE
 import org.secu3.android.ui.DASHBOARD_SETTINGS_ROUTE
 import org.secu3.android.ui.DASHBOARD_TRIP_ROUTE
 import org.secu3.android.ui.HOME_ROUTE
+import org.secu3.android.ui.OFFLINE_DASHBOARDS_ROUTE
+import org.secu3.android.ui.START_ROUTE
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.SETTINGS_ROUTE
 import java.io.File
@@ -87,6 +89,28 @@ import java.io.File
 class DashboardGaugeNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun startOpensGalleryAndEditorWithoutLiveDashboard() {
+        waitForRoute(START_ROUTE)
+        composeRule.onNodeWithTag("start-dashboards").performScrollTo().performClick()
+        waitForRoute(OFFLINE_DASHBOARDS_ROUTE)
+        composeRule.onNodeWithTag("dashboard-trip").assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-theme-toggle-row").performClick()
+        composeRule.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
+        waitForRoute(DASHBOARD_EDITOR_ROUTE)
+        composeRule.activityRule.scenario.recreate()
+        waitForRoute(DASHBOARD_EDITOR_ROUTE)
+        composeRule.onNodeWithTag("dashboard-editor-toolbar").assertIsDisplayed()
+        action("preview").performClick()
+        composeRule.onNodeWithTag("dashboard-preview-controls").performClick()
+        composeRule.onNodeWithTag("dashboard-preview-edit").performClick()
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitForRoute(OFFLINE_DASHBOARDS_ROUTE)
+        composeRule.onNodeWithTag("dashboard-trip").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.back)).performClick()
+        waitForRoute(START_ROUTE)
+    }
 
     @Test
     fun visibleDashboardKeepsReceivingPacketsDuringPause() {

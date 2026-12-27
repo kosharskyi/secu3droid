@@ -33,3 +33,7 @@ The active restricted dashboard counts as foreground for connection policy but n
 ## A wake intent counts as a fresh launch only after validation
 
 For both cold and singleTask delivery, wait for the one-use charger token and current consent before clearing connection cancellation. The resumed connection entry may have checked admission already. Refresh it when visible, or let the newly opened dashboard perform its own check. Ordinary resume and recreation must preserve cancellation.
+
+## The gallery below the editor determines connection navigation
+
+The editor route is shared. A connection can finish or drop while editing a design opened from Start, including while the system picker covers the Activity. Defer automatic navigation for that gallery and its editor until the user leaves them. Consuming a pending Connected request early would leave Start visible after Back with an already connected ECU.

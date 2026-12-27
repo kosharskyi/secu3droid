@@ -30,6 +30,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.secu3.android.utils.prefs.UserPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -62,6 +63,41 @@ class ActivityNavigationResumeTest {
         scenario.moveToState(Lifecycle.State.STARTED)
         scenario.onActivity { activity ->
             assertEquals(0, activity.uiMessageQueue.pending.value.count { it.textRes == R.string.connection_attempts_exhausted })
+        }
+    }
+
+    @Test fun offlineDashboardEditingSurvivesConnectionChanges() = withActivity { scenario ->
+        scenario.onActivity { requireNotNull(it.rootNavigationController).navigate(OFFLINE_DASHBOARDS_ROUTE) }
+        idle()
+        for (route in listOf(OFFLINE_DASHBOARDS_ROUTE, DASHBOARD_EDITOR_ROUTE)) {
+            if (route == DASHBOARD_EDITOR_ROUTE) {
+                scenario.onActivity {
+                    requireNotNull(it.rootNavigationController).navigate("$DASHBOARD_EDITOR_PATH/$DEFAULT_DESIGN_ID")
+                }
+                idle()
+            }
+            for (state in listOf(Connected, Disconnected, ConnectionTimeout, UsbReconnecting)) {
+                scenario.onActivity { publish(it, state) }
+                idle()
+                scenario.onActivity { assertRoute(it, route) }
+            }
+        }
+        scenario.onActivity { publish(it, Connected) }
+        idle()
+        scenario.onActivity {
+            assertRoute(it, DASHBOARD_EDITOR_ROUTE)
+            requireNotNull(it.rootNavigationController).popBackStack()
+        }
+        idle()
+        scenario.onActivity {
+            assertRoute(it, OFFLINE_DASHBOARDS_ROUTE)
+            requireNotNull(it.rootNavigationController).popBackStack()
+        }
+        // Start processes the deferred connection request after its next Compose frame.
+        lateinit var controller: androidx.navigation.NavHostController
+        scenario.onActivity { controller = requireNotNull(it.rootNavigationController) }
+        runBlocking {
+            withTimeout(5_000) { controller.currentBackStackEntryFlow.first { it.destination.route == HOME_ROUTE } }
         }
     }
 

@@ -335,7 +335,10 @@ class MainActivity : ComponentActivity() {
             viewModel.completeNavigation(request)
             return
         }
-        if (!request.userInitiated && dashboardMode && isDashboardRoute(destination.route)) return
+        val offlineDashboards = destination.route == OFFLINE_DASHBOARDS_ROUTE ||
+            (destination.route == DASHBOARD_EDITOR_ROUTE &&
+                controller.previousBackStackEntry?.destination?.route == OFFLINE_DASHBOARDS_ROUTE)
+        if (!request.userInitiated && (offlineDashboards || (dashboardMode && isDashboardRoute(destination.route)))) return
         viewModel.completeNavigation(request)
         if (request.automaticHomeOnlyFromStart && destination.route != START_ROUTE) return
         if (!request.userInitiated && request.route == START_ROUTE && offlineFirmware) return
@@ -525,7 +528,7 @@ class MainActivity : ComponentActivity() {
     }
 
     internal fun isDashboardRoute(route: String?): Boolean = when (route) {
-        DASHBOARD_ROUTE, DASHBOARD_SETTINGS_ROUTE, DASHBOARD_TRIP_ROUTE, DASHBOARD_EDITOR_ROUTE -> true
+        DASHBOARD_ROUTE, DASHBOARD_SETTINGS_ROUTE, OFFLINE_DASHBOARDS_ROUTE, DASHBOARD_TRIP_ROUTE, DASHBOARD_EDITOR_ROUTE -> true
         else -> false
     }
 

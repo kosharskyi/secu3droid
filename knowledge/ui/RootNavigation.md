@@ -50,9 +50,9 @@ Wait for the first settings snapshot and save the start destination independentl
 
 ## All dashboard routes share the same landscape window policy
 
-Dashboard Settings sits over the retained Dashboard entry, and the editor and trip counter each open from Dashboard Settings. Capture the original window policy once for the whole flow. Keep the landscape request across dashboard destinations. Dashboard routes must leave FLAG_KEEP_SCREEN_ON to MainActivity, even when restoring window state. Only the live dashboard and read-only preview hide the bars. The editor entry owns its own bar visibility because preview is local to that route. Run its effect against the resumed entry so an outgoing editor cannot override the next screen.
+The live gallery sits over the retained Dashboard entry. The offline gallery sits directly over Start. Both open the same editor, so keep the gallery immediately below it. The offline gallery owns its temporary theme while the live gallery shares the Dashboard theme. Only the live gallery can open the trip counter. Capture the original window policy once for the whole flow. Keep the landscape request across dashboard destinations. Dashboard routes must leave FLAG_KEEP_SCREEN_ON to MainActivity, even when restoring window state. Only the live dashboard and read-only preview hide the bars. The editor entry owns its own bar visibility because preview is local to that route. Run its effect against the resumed entry so an outgoing editor cannot override the next screen.
 
-Only dashboard mode defers automatic connection navigation across all dashboard destinations. When disabled, a disconnect or terminal timeout returns to Start even from the editor, so an unsaved draft can be lost. Bluetooth retry progress alone keeps the current destination in either mode.
+The offline gallery and its editor defer automatic connection navigation until Back returns to Start. For the live flow only dashboard mode defers navigation. With that mode disabled, a disconnect or terminal timeout returns to Start even from the live flow’s editor. Bluetooth retry progress alone keeps the current destination in either mode.
 
 ## Screen analytics follows restored navigation entries
 
@@ -101,3 +101,7 @@ The gallery picker and ACTION_VIEW share an Activity-scoped transfer ViewModel. 
 ## Only the live dashboard may be exposed over Keyguard
 
 The settings button and Back must go through system authentication. Keep transfer previews, update banners, trip summaries, reset keys and all other destinations inaccessible until unlock. An external intent cannot confer or extend the window permission.
+
+## Resolve gallery and editor parents only for the current entry
+
+Navigation Compose can first compose a departing entry after a connection timeout has already popped the entire live flow. At that point the previous entry may be absent or belong to another destination. Check the controller's current entry before resolving the theme owner.

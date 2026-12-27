@@ -126,6 +126,7 @@ internal const val LOG_SETTINGS_ROUTE = "log-settings"
 internal const val FIRMWARE_ROUTE = "firmware"
 internal const val DASHBOARD_ROUTE = "dashboard"
 internal const val DASHBOARD_TRIP_ROUTE = "dashboard-trip"
+internal const val OFFLINE_DASHBOARDS_ROUTE = "offline-dashboards"
 internal const val DASHBOARD_SETTINGS_ROUTE = "dashboard-settings"
 internal const val DASHBOARD_EDITOR_PATH = "dashboard-editor"
 internal const val DASHBOARD_EDITOR_ROUTE = "$DASHBOARD_EDITOR_PATH/{$DASHBOARD_DESIGN_ID_ARGUMENT}"
@@ -220,7 +221,7 @@ internal fun RootNavigation(activity: MainActivity) {
             LOG_SETTINGS_ROUTE -> "log_settings"
             FIRMWARE_ROUTE -> "firmware"
             DASHBOARD_ROUTE -> "dashboard"
-            DASHBOARD_SETTINGS_ROUTE -> "dashboard_settings"
+            DASHBOARD_SETTINGS_ROUTE, OFFLINE_DASHBOARDS_ROUTE -> "dashboard_settings"
             DASHBOARD_TRIP_ROUTE -> "dashboard_trip"
             DASHBOARD_EDITOR_ROUTE -> "dashboard_editor"
             SENSORS_ROUTE -> "sensors"
@@ -259,7 +260,13 @@ internal fun RootNavigation(activity: MainActivity) {
             popExitTransition = { ExitTransition.None },
         ) {
             composable(START_ROUTE) { entry ->
-                StartRoute(entry, activity, onAppUpdate = openUpdate) { blocked ->
+                StartRoute(
+                    entry, activity,
+                    onDashboards = {
+                        if (navController.currentBackStackEntry === entry) navController.navigate(OFFLINE_DASHBOARDS_ROUTE)
+                    },
+                    onAppUpdate = openUpdate,
+                ) { blocked ->
                     if (currentEntry === entry) bannerBlocked = blocked
                 }
             }
@@ -434,24 +441,33 @@ internal fun RootNavigation(activity: MainActivity) {
                     }
                 }
             }
-            composable(DASHBOARD_SETTINGS_ROUTE) { entry ->
-                val dashboardEntry = remember(entry) { navController.getBackStackEntry(DASHBOARD_ROUTE) }
-                val dashboardState = dashboardEntry.savedStateHandle
-                val darkTheme by dashboardState
-                    .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)
-                    .collectAsStateWithLifecycle()
-                DashboardSettingsRoute(
-                    entry = entry,
-                    onOpenTrip = { navController.navigate(DASHBOARD_TRIP_ROUTE) { launchSingleTop = true } },
-                    activity = activity,
-                    darkTheme = darkTheme,
-                    timingMode = settings!!.injectionTimingMode,
-                    onDarkThemeChange = { dashboardState[DASHBOARD_DARK_THEME_KEY] = it },
-                    onOpenEditor = { id ->
-                        navController.navigate("$DASHBOARD_EDITOR_PATH/${Uri.encode(id)}") { launchSingleTop = true }
-                    },
-                    onNavigateUp = { navController.popBackStack() },
-                )
+            for (galleryRoute in listOf(DASHBOARD_SETTINGS_ROUTE, OFFLINE_DASHBOARDS_ROUTE)) {
+                composable(galleryRoute) { entry ->
+                    if (navController.currentBackStackEntry !== entry) return@composable
+                    val offline = galleryRoute == OFFLINE_DASHBOARDS_ROUTE
+                    val dashboardState = remember(entry) {
+                        if (offline) entry.savedStateHandle else navController.getBackStackEntry(DASHBOARD_ROUTE).savedStateHandle
+                    }
+                    val darkTheme by dashboardState
+                        .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)
+                        .collectAsStateWithLifecycle()
+                    DashboardSettingsRoute(
+                        entry = entry,
+                        onOpenTrip = if (offline) null else {
+                            { navController.navigate(DASHBOARD_TRIP_ROUTE) { launchSingleTop = true } }
+                        },
+                        activity = activity,
+                        darkTheme = darkTheme,
+                        timingMode = settings!!.injectionTimingMode,
+                        onDarkThemeChange = { dashboardState[DASHBOARD_DARK_THEME_KEY] = it },
+                        onOpenEditor = { id ->
+                            if (navController.currentBackStackEntry === entry) {
+                                navController.navigate("$DASHBOARD_EDITOR_PATH/${Uri.encode(id)}")
+                            }
+                        },
+                        onNavigateUp = { navController.popBackStack() },
+                    )
+                }
             }
             composable(DASHBOARD_TRIP_ROUTE) { entry ->
                 val dashboardEntry = remember(entry) { navController.getBackStackEntry(DASHBOARD_ROUTE) }
@@ -464,8 +480,11 @@ internal fun RootNavigation(activity: MainActivity) {
                 route = DASHBOARD_EDITOR_ROUTE,
                 arguments = listOf(navArgument(DASHBOARD_DESIGN_ID_ARGUMENT) { type = NavType.StringType }),
             ) { entry ->
+                if (navController.currentBackStackEntry !== entry) return@composable
+                val gallery = navController.previousBackStackEntry ?: return@composable
                 val dashboardState = remember(entry) {
-                    navController.getBackStackEntry(DASHBOARD_ROUTE).savedStateHandle
+                    if (gallery.destination.route == OFFLINE_DASHBOARDS_ROUTE) gallery.savedStateHandle
+                    else navController.getBackStackEntry(DASHBOARD_ROUTE).savedStateHandle
                 }
                 val darkTheme by dashboardState
                     .getStateFlow<Boolean?>(DASHBOARD_DARK_THEME_KEY, null)

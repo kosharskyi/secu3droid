@@ -329,16 +329,24 @@ class StartScreenContentTest {
         assertEquals(originalConnect, connect.getUnclippedBoundsInRoot())
     }
 
-    @Test fun logsAndSettingsInvokeTheirCallbacks() {
+    @Test fun toolsAndSettingsInvokeTheirCallbacks() {
         val calls = mutableListOf<String>()
         compose.setContent {
-            StartScreenContent(StartScreenState(), StartScreenActions(onLogs = { calls += "logs" }, onSettings = { calls += "settings" }))
+            StartScreenContent(
+                StartScreenState(),
+                StartScreenActions(
+                    onLogs = { calls += "logs" },
+                    onDashboards = { calls += "dashboards" },
+                    onSettings = { calls += "settings" },
+                ),
+            )
         }
         compose.onNodeWithText(context.getString(R.string.start_tools)).assertExists()
         compose.onNodeWithText(context.getString(R.string.start_firmware)).assertIsEnabled()
         compose.onNodeWithTag("start-logs").performScrollTo().performClick()
+        compose.onNodeWithTag("start-dashboards").performScrollTo().performClick()
         compose.onNodeWithTag("start-settings").performScrollTo().performClick()
-        assertEquals(listOf("logs", "settings"), calls)
+        assertEquals(listOf("logs", "dashboards", "settings"), calls)
     }
 
     @Test fun transportSelectorKeepsButtonStableAndLocksWhileConnecting() {
@@ -394,6 +402,9 @@ class StartScreenContentTest {
             val logs = compose.onNodeWithTag("start-logs").assertIsDisplayed().getUnclippedBoundsInRoot()
             val firmware = compose.onNodeWithText(context.getString(R.string.start_firmware))
                 .assertIsDisplayed().assertIsEnabled().getUnclippedBoundsInRoot()
+            val dashboards = compose.onNodeWithTag("start-dashboards").assertIsEnabled().getUnclippedBoundsInRoot()
+            assertTrue("Dashboards below firmware at $size", firmware.bottom <= dashboards.top)
+            compose.onNodeWithTag("start-dashboards").performScrollTo().assertIsDisplayed()
             if (beside) {
                 assertTrue("Tools beside connection at $size", connect.right <= logs.left && logs.bottom <= firmware.top)
             } else {
@@ -414,6 +425,7 @@ class StartScreenContentTest {
         compose.onNodeWithText("USB").assertIsDisplayed()
         compose.onNodeWithTag("start-logs").assertIsDisplayed()
         compose.onNodeWithTag("start-settings").assertIsDisplayed()
+        compose.onNodeWithTag("start-dashboards").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun pairingHelpRemainsAvailableAfterReturningWithAnUnnamedDevice() {

@@ -260,6 +260,7 @@
     <string name="empty_logs_list">Brak nagranych dzienników</string>
     <string name="start_tools">Narzędzia</string>
     <string name="start_firmware">Firmware</string>
+    <string name="start_dashboards">Pulpity</string>
     <string name="logs_title">Dzienniki</string>
     <string name="share_log_file">Udostępnij plik dziennika</string>
     <string name="log_share_unavailable">Plik dziennika jest już niedostępny.</string>

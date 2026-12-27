@@ -140,7 +140,7 @@ internal fun DashboardSettingsScreen(
     onNavigateUp: () -> Unit,
     onImport: () -> Unit,
     onExport: (String, String) -> Unit,
-    onOpenTrip: () -> Unit = {},
+    onOpenTrip: (() -> Unit)? = null,
 ) {
     DashboardTheme(darkTheme = darkTheme) {
         val colors = MaterialTheme.colorScheme
@@ -162,8 +162,10 @@ internal fun DashboardSettingsScreen(
                     ),
                     onNavigateUp = onNavigateUp,
                     actions = {
-                        IconButton(onClick = onOpenTrip, modifier = Modifier.testTag("dashboard-trip")) {
-                            Icon(painterResource(R.drawable.ic_trip), stringResource(R.string.trip_title))
+                        if (onOpenTrip != null) {
+                            IconButton(onClick = onOpenTrip, modifier = Modifier.testTag("dashboard-trip")) {
+                                Icon(painterResource(R.drawable.ic_trip), stringResource(R.string.trip_title))
+                            }
                         }
                         if (gallery != null && !addTile) {
                             val label = stringResource(R.string.dashboard_add_design)

@@ -75,6 +75,7 @@ import java.io.IOException
 internal fun StartRoute(
     entry: NavBackStackEntry,
     activity: MainActivity,
+    onDashboards: () -> Unit,
     onAppUpdate: (() -> Unit)?,
     onBannerBlocked: (Boolean) -> Unit,
 ) {
@@ -263,6 +264,7 @@ internal fun StartRoute(
                         requestBluetoothPermissions(explain = true)
                     }
                 },
+                onDashboards = onDashboards,
                 onFirmware = { if (vm.prepareFirmwareNavigation()) activity.openFirmwareTools() },
                 onLogs = { activity.openLogs() }, onSettings = { activity.openSettings() },
                 onBluetoothDeviceSelected = { address -> vm.selectBluetoothDevice(address) },

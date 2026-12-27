@@ -42,7 +42,7 @@ import org.secu3.android.ui.MainActivity
 @Composable
 internal fun DashboardSettingsRoute(
     entry: NavBackStackEntry,
-    onOpenTrip: () -> Unit,
+    onOpenTrip: (() -> Unit)?,
     activity: MainActivity,
     darkTheme: Boolean?,
     timingMode: InjectionTimingMode,

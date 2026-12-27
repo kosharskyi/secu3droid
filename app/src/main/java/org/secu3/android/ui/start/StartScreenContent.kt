@@ -95,6 +95,7 @@ data class StartScreenActions(
     val onConnectOrCancel: (currentlyConnecting: Boolean) -> Unit = {},
     val onUsbSelected: (Boolean) -> Unit = {},
     val onLogs: () -> Unit = {},
+    val onDashboards: () -> Unit = {},
     val onFirmware: () -> Unit = {},
     val onSettings: () -> Unit = {},
     val onAppUpdate: (() -> Unit)? = null,
@@ -301,6 +302,10 @@ private fun StartTools(actions: StartScreenActions, wide: Boolean, modifier: Mod
                 ToolButton(R.drawable.ic_ecu, R.string.start_firmware, actions.onFirmware, tile.testTag("start-firmware"), wide)
             }
         }
+        ToolButton(
+            R.drawable.ic_dashboard, R.string.start_dashboards, actions.onDashboards,
+            Modifier.fillMaxWidth().testTag("start-dashboards"), wide,
+        )
     }
 }
 
