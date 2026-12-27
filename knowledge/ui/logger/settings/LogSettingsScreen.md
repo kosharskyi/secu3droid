@@ -6,9 +6,13 @@ The editor waits for the first successful snapshot. Format changes apply when th
 
 Close the choice on a successful write or when the user dismisses it. Report a failed write through the existing preference storage message.
 
-## The export picker delegates URI grants before saving the selection
+## A missing picker URI and an explicit reset have different meanings
 
-Canceled results and results without a URI leave the saved destination intact. Save the directory after `FileHelper` accepts the result flags and URI.
+Only the reset action can pass null to the folder change operation. Canceled results and successful results without a URI leave the previous tree intact. A non-null, malformed URI must still offer reset. Only an absent preference selects Downloads/Secu3.
+
+## Folder availability can change without a new preference snapshot
+
+Refresh on resume and after selection, including a repeated selection of the same tree. Ignore the previous check when the tree changes. Disconnected storage may return, so retain the selected URI and never silently redirect exports.
 
 ## S3L leaves CSV preferences intact
 

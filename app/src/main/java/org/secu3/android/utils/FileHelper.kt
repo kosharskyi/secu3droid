@@ -25,13 +25,17 @@
 package org.secu3.android.utils
 
 import org.secu3.android.utils.prefs.LogExportDestination
+import org.secu3.android.utils.prefs.UserPrefs
 import android.content.ContentValues
+import android.util.Log
+import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
@@ -45,6 +49,10 @@ import java.io.FileInputStream
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.secu3.android.utils.analytics.UsageAnalytics
@@ -104,14 +112,118 @@ class FileHelper @Inject constructor(
         }
     }
 
-    fun retainExportDirectoryPermission(uri: Uri, resultFlags: Int): Boolean {
-        val grantedFlags = resultFlags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        return grantedFlags == 0 || runCatching {
-            context.contentResolver.takePersistableUriPermission(uri, grantedFlags)
-        }.isSuccess
+    private val exportLock = Mutex()
+
+    internal enum class FolderResult { Saved, NoWriteAccess, GrantFailed, Unavailable }
+
+    private fun persistedFlags(uri: Uri): Int {
+        val grant = context.contentResolver.persistedUriPermissions.firstOrNull { it.uri == uri } ?: return 0
+        val read = if (grant.isReadPermission) FLAG_GRANT_READ_URI_PERMISSION else 0
+        val write = if (grant.isWritePermission) FLAG_GRANT_WRITE_URI_PERMISSION else 0
+        return read or write
     }
 
-    fun saveLog(file: File, destination: LogExportDestination): String {
+    private fun validTree(uri: Uri): Boolean =
+        uri.scheme == "content" && !uri.authority.isNullOrBlank() && DocumentsContract.isTreeUri(uri) &&
+            uri.pathSegments.size == 2 && DocumentsContract.getTreeDocumentId(uri).isNotBlank()
+
+    private fun supportsCreation(uri: Uri): Boolean = try {
+        val directory = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
+        val columns = arrayOf(Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS)
+        context.contentResolver.query(directory, columns, null, null, null)?.use { cursor ->
+            cursor.moveToFirst() && cursor.getString(0) == Document.MIME_TYPE_DIR &&
+                cursor.getInt(1) and Document.FLAG_DIR_SUPPORTS_CREATE != 0
+        } == true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+
+    internal suspend fun isExportFolderAvailable(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        canWriteFolder(uri)
+    }
+
+    private fun canWriteFolder(uri: Uri): Boolean = validTree(uri) && hasPersistedWrite(uri) && supportsCreation(uri)
+
+    private fun hasPersistedWrite(uri: Uri): Boolean = try {
+        persistedFlags(uri) and FLAG_GRANT_WRITE_URI_PERMISSION != 0
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun releaseFolder(uri: Uri, flags: Int? = null) {
+        try {
+            val release = flags ?: persistedFlags(uri)
+            if (release != 0) context.contentResolver.releasePersistableUriPermission(uri, release)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            Log.w("FileHelper", "Could not release a log directory permission")
+        }
+    }
+
+    internal suspend fun changeExportFolder(prefs: UserPrefs, uri: Uri?, resultFlags: Int = 0): FolderResult =
+        withContext(Dispatchers.IO) {
+            exportLock.withLock {
+                val previous = prefs.settings.first().logExportDirectoryUri?.toUri()
+                var acquired = 0
+                if (uri != null) {
+                    if (!validTree(uri)) return@withLock FolderResult.Unavailable
+                    try {
+                        val existing = persistedFlags(uri)
+                        val offered = resultFlags and (FLAG_GRANT_READ_URI_PERMISSION or FLAG_GRANT_WRITE_URI_PERMISSION)
+                        if ((existing or offered) and FLAG_GRANT_WRITE_URI_PERMISSION == 0) {
+                            return@withLock FolderResult.NoWriteAccess
+                        }
+                        val missing = offered and existing.inv()
+                        if (missing != 0) {
+                            context.contentResolver.takePersistableUriPermission(uri, missing)
+                            acquired = missing
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        return@withLock FolderResult.GrantFailed
+                    }
+                }
+
+                var committed = false
+                try {
+                    if (uri != null) {
+                        if (acquired != 0 && !hasPersistedWrite(uri)) return@withLock FolderResult.GrantFailed
+                        if (!supportsCreation(uri)) return@withLock FolderResult.Unavailable
+                    }
+                    // Once the edit starts, finish the handoff even if the settings entry is popped.
+                    withContext(NonCancellable) {
+                        if (previous != uri) prefs.setLogExportDirectoryUri(uri?.toString())
+                        committed = true
+                        if (previous != null && previous != uri) releaseFolder(previous)
+                    }
+                    FolderResult.Saved
+                } finally {
+                    if (!committed && uri != null && acquired != 0) releaseFolder(uri, acquired)
+                }
+            }
+        }
+
+    internal class ExportPreferencesFailure(cause: IOException) : IOException(cause)
+    internal class ExportFolderUnavailable(cause: Exception) : IOException(cause)
+
+    internal suspend fun exportLog(file: File, prefs: UserPrefs): String = withContext(Dispatchers.IO) {
+        exportLock.withLock {
+            val destination = try {
+                prefs.settings.first().logExportDestination
+            } catch (failure: IOException) {
+                throw ExportPreferencesFailure(failure)
+            }
+            saveLog(file, destination)
+        }
+    }
+
+    private fun saveLog(file: File, destination: LogExportDestination): String {
         return try {
             val result = when (destination) {
                 LogExportDestination.DefaultDownloads -> saveLogToDefaultDownloads(file)
@@ -145,16 +257,17 @@ class FileHelper @Inject constructor(
 
     private fun saveLogToDirectoryUri(file: File, directoryUri: String): String {
         val treeUri = directoryUri.toUri()
-        val directoryDocumentUri = DocumentsContract.buildDocumentUriUsingTree(
-            treeUri,
-            DocumentsContract.getTreeDocumentId(treeUri),
-        )
-        val documentUri = DocumentsContract.createDocument(
-            context.contentResolver,
-            directoryDocumentUri,
-            logFileMimeType(file),
-            file.name,
-        ) ?: throw IllegalStateException("Unable to create ${file.name}")
+        val documentUri = try {
+            require(validTree(treeUri))
+            val directory = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+            DocumentsContract.createDocument(context.contentResolver, directory, logFileMimeType(file), file.name)
+                ?: throw IOException("Could not create log document")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (!canWriteFolder(treeUri)) throw ExportFolderUnavailable(failure)
+            throw failure
+        }
 
         try {
             context.contentResolver.openOutputStream(documentUri, "w")?.use { outputStream ->

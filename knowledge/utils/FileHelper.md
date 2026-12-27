@@ -10,9 +10,13 @@ CSV is `text/csv`; S3L and unknown extensions use `application/octet-stream`. Sh
 
 The document URI returned by `createDocument` is the only URI eligible for cleanup. If opening, copying, or closing the output fails, attempt to delete that URI and preserve the write failure as the primary exception, attaching cleanup failure as suppressed detail.
 
-## Tree permission flags come from the picker result
+## A tree selection needs a durable write grant and support for creating documents
 
-Persist only the returned read/write flags; persistable and prefix flags are not accepted by `takePersistableUriPermission`. A failed grant leaves the saved export directory unchanged. When the result has no read/write flags, preserve the existing behavior of saving the URI without requesting a grant.
+The picker can return no new flags for an already authorized URI. Combine existing persisted rights with the returned read/write flags and take only missing rights. Confirm persisted write access and query the directory for FLAG_DIR_SUPPORTS_CREATE without creating a probe file. Temporary access may outlive a reset until Android closes the activity.
+
+## Keep the selected URI and its grant valid through the entire export
+
+Production callers enter through FileHelper.exportLog. The same mutex covers reading the destination through closing or cleaning up the output and changing the folder through releasing the old grant. A failed change rolls back only the new rights acquired by that call. Finish an in-flight DataStore commit and grant handoff together even when the screen leaves. Re-selecting the same URI can repair its grant without a DataStore emission.
 
 ## Export analytics wraps the shared save boundary after I/O and cleanup
 

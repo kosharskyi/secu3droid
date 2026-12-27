@@ -271,6 +271,11 @@
     <string name="log_delete_active_rejected">Detén la grabación antes de eliminar el registro activo</string>
     <string name="log_delete_failed">No se pudo eliminar el archivo de registro</string>
     <string name="pref_log_export_directory_title">Carpeta de exportación de registros</string>
+    <string name="log_folder_reset">Usar la carpeta predeterminada</string>
+    <string name="log_folder_unknown">Carpeta desconocida</string>
+    <string name="log_folder_unavailable">Carpeta no disponible. Vuelve a seleccionarla o elige otra.</string>
+    <string name="log_folder_no_write">No tienes permiso para escribir en la carpeta seleccionada.</string>
+    <string name="log_folder_grant_failed">No se pudo conservar el acceso a la carpeta.</string>
     <string name="pref_log_export_directory_default">Downloads/Secu3</string>
     <string name="log_start_writing">Iniciar grabación</string>
     <string name="sensor_logger_io_error">No se pudo escribir el registro de sensores. Comprueba el espacio disponible e inténtalo de nuevo.</string>

@@ -472,6 +472,11 @@
     <string name="log_delete_active_rejected">Stop recording before deleting the active log</string>
     <string name="log_delete_failed">Could not delete the log file</string>
     <string name="pref_log_export_directory_title">Log export folder</string>
+    <string name="log_folder_reset">Use default folder</string>
+    <string name="log_folder_unknown">Unknown folder</string>
+    <string name="log_folder_unavailable">Folder unavailable. Select it again or choose another folder.</string>
+    <string name="log_folder_no_write">No permission to write to the selected folder.</string>
+    <string name="log_folder_grant_failed">Could not retain access to the folder.</string>
     <string name="pref_log_export_directory_default">Downloads/Secu3</string>
     <string name="log_start_writing">Start recording</string>
     <string name="sensor_logger_io_error">Could not write the sensor log. Check available storage and try again.</string>

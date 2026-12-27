@@ -77,6 +77,7 @@ class LogSettingsScreenTest {
                     onSelectDelimiter = {},
                     onDismissDelimiter = {},
                     onChooseFolder = {},
+                    onResetFolder = {},
                 )
             }
         }
@@ -109,6 +110,7 @@ class LogSettingsScreenTest {
                     onSelectDelimiter = {},
                     onDismissDelimiter = { showDelimiter.value = false },
                     onChooseFolder = {},
+                    onResetFolder = {},
                 )
             }
         }
@@ -140,6 +142,37 @@ class LogSettingsScreenTest {
         delimiter.performScrollTo().assertIsEnabled()
     }
 
+    @Test fun onlyFolderActionsAreBlockedWhileSaving() {
+        val state = mutableStateOf(initial.copy(customFolder = true, savingFolder = true))
+        var resets = 0
+        compose.setContent {
+            SecuComposeTheme {
+                LogSettingsScreen(
+                    state = state.value,
+                    showDelimiter = false,
+                    onNavigateUp = {},
+                    onToggle = { _, _ -> },
+                    onOpenDelimiter = {},
+                    onSelectDelimiter = {},
+                    onDismissDelimiter = {},
+                    onChooseFolder = {},
+                    onResetFolder = { resets++ },
+                )
+            }
+        }
+        compose.onNodeWithTag("settings-export-folder-row").assertIsNotEnabled()
+        val reset = compose.onNodeWithTag("settings-export-reset-row")
+        reset.assertIsNotEnabled()
+        compose.onNodeWithTag("settings-toggle-${R.string.pref_write_log_key}").assertIsEnabled()
+        compose.runOnIdle { state.value = initial.copy(customFolder = true) }
+        reset.performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertEquals(1, resets)
+            state.value = initial
+        }
+        reset.assertDoesNotExist()
+    }
+
     @Test fun longExportLocationWrapsAndRowActionWorksAtNarrowWidthAndLargeFontInBothThemes() {
         val darkTheme = mutableStateOf(false)
         val exportLocation = "content://com.example.documents/tree/" + "engine-log-folder/".repeat(5)
@@ -159,6 +192,7 @@ class LogSettingsScreenTest {
                             onSelectDelimiter = {},
                             onDismissDelimiter = {},
                             onChooseFolder = { folderSelections++ },
+                            onResetFolder = {},
                         )
                     }
                 }

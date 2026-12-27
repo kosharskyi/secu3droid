@@ -271,6 +271,11 @@
     <string name="log_delete_active_rejected">Vor dem Löschen des aktiven Protokolls die Aufnahme stoppen</string>
     <string name="log_delete_failed">Protokolldatei konnte nicht gelöscht werden</string>
     <string name="pref_log_export_directory_title">Exportordner für Protokolle</string>
+    <string name="log_folder_reset">Standardordner verwenden</string>
+    <string name="log_folder_unknown">Unbekannter Ordner</string>
+    <string name="log_folder_unavailable">Ordner nicht verfügbar. Wählen Sie ihn erneut oder einen anderen Ordner aus.</string>
+    <string name="log_folder_no_write">Keine Schreibberechtigung für den ausgewählten Ordner.</string>
+    <string name="log_folder_grant_failed">Der Zugriff auf den Ordner konnte nicht dauerhaft gespeichert werden.</string>
     <string name="pref_log_export_directory_default">Downloads/Secu3</string>
     <string name="log_start_writing">Aufnahme starten</string>
     <string name="sensor_logger_io_error">Sensorprotokoll konnte nicht geschrieben werden. Prüfe den freien Speicher und versuche es erneut.</string>

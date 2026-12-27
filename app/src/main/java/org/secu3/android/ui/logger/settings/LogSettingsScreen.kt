@@ -73,6 +73,7 @@ internal fun LogSettingsScreen(
     onSelectDelimiter: (String) -> Unit,
     onDismissDelimiter: () -> Unit,
     onChooseFolder: () -> Unit,
+    onResetFolder: () -> Unit,
 ) {
     Scaffold(topBar = {
         SecuTopAppBar(
@@ -161,7 +162,26 @@ internal fun LogSettingsScreen(
                     summary = state.exportFolder,
                     onClick = onChooseFolder,
                     testTag = "settings-export-folder",
+                    enabled = !state.savingFolder,
                 )
+                if (state.folderUnavailable) {
+                    Text(
+                        stringResource(R.string.log_folder_unavailable),
+                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (state.customFolder) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsActionRow(
+                        title = stringResource(R.string.log_folder_reset),
+                        summary = stringResource(R.string.pref_log_export_directory_default),
+                        onClick = onResetFolder,
+                        enabled = !state.savingFolder,
+                        testTag = "settings-export-reset",
+                    )
+                }
             }
         }
         if (showDelimiter && state.writeBinaryLog) {

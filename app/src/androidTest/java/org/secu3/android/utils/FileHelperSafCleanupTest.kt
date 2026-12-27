@@ -38,11 +38,16 @@ import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -57,16 +62,19 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 import java.io.FileNotFoundException
 import org.secu3.android.ui.logger.SecuLogsViewModel
-import org.secu3.android.utils.prefs.LogExportDestination
 import org.secu3.android.ui.logger.SecuLogsEffect
 import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.utils.logger.SecuLogger
 import org.secu3.android.utils.logger.SensorLogEncoder
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
+import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.utils.analytics.UsageAnalytics
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
 
 class FileHelperSafCleanupTest {
     private lateinit var root: File
@@ -101,6 +109,7 @@ class FileHelperSafCleanupTest {
         }
         helper = FileHelper(context, analytics)
         treeUri = DocumentsContract.buildTreeDocumentUri(AUTHORITY, "primary:TestLogs")
+        runBlocking { analyticsPrefs.prefs.setLogExportDirectoryUri(treeUri.toString()) }
     }
 
     @After
@@ -110,11 +119,11 @@ class FileHelperSafCleanupTest {
     }
 
     @Test
-    fun customTreeExportKeepsSuccessfullyWrittenDocumentAndUsesCsvMime() {
+    fun customTreeExportKeepsSuccessfullyWrittenDocumentAndUsesCsvMime() = runBlocking {
         analyticsEvents.clear()
         val source = File(root, "engine.CSV").apply { writeText("rpm;map\n1000;42\n") }
 
-        val destination = helper.saveLog(source, LogExportDestination.CustomTree(treeUri.toString()))
+        val destination = helper.exportLog(source, analyticsPrefs.prefs)
 
         assertEquals("TestLogs", destination)
         assertEquals("text/csv", provider.createdMimeType)
@@ -125,11 +134,12 @@ class FileHelperSafCleanupTest {
     }
 
     @Test
-    fun defaultDownloadsMediaStoreExportReportsOnlyAfterPendingWriteIsPublished() {
+    fun defaultDownloadsMediaStoreExportReportsOnlyAfterPendingWriteIsPublished() = runBlocking {
         analyticsEvents.clear()
+        analyticsPrefs.prefs.setLogExportDirectoryUri(null)
         val source = File(root, "downloads-${System.nanoTime()}.csv").apply { writeText("rpm;map") }
 
-        val destination = helper.saveLog(source, LogExportDestination.DefaultDownloads)
+        val destination = helper.exportLog(source, analyticsPrefs.prefs)
 
         assertEquals(helper.defaultLogExportDirectoryLabel, destination)
         assertEquals("rpm;map", provider.outputFile.readText())
@@ -137,6 +147,61 @@ class FileHelperSafCleanupTest {
         assertEquals(1, provider.updateCalls)
         assertEquals(0, provider.publishedPendingValue)
         assertExportResult("success")
+    }
+
+    @Test
+    fun failedResetKeepsPreviousTree() = runBlocking {
+        val readOnly = object : DataStore<Preferences> by analyticsPrefs.dataStore {
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                throw IOException("simulated settings write failure")
+            }
+        }
+        val prefs = UserPrefs(context, readOnly)
+        val error = runCatching { helper.changeExportFolder(prefs, null) }.exceptionOrNull()
+        assertTrue(error is IOException)
+        assertEquals(treeUri.toString(), prefs.settings.first().logExportDirectoryUri)
+        assertTrue(analyticsEvents.none { it.first == "log_export_result" })
+    }
+
+    @Test
+    fun malformedSavedFolderNeverFallsBackToDownloads() = runBlocking {
+        val prefs = analyticsPrefs.prefs
+        prefs.setLogExportDirectoryUri("invalid")
+        val source = File(root, "log.csv").apply { writeText("data") }
+        val error = runCatching { helper.exportLog(source, prefs) }.exceptionOrNull()
+        assertTrue(error is FileHelper.ExportFolderUnavailable)
+        assertEquals(0, provider.insertCalls)
+        assertEquals(0, provider.createCalls)
+        assertEquals("invalid", prefs.settings.first().logExportDirectoryUri)
+        assertExportResult("failure")
+    }
+
+    @Test
+    fun resettingFolderWaitsForActiveExportAndKeepsItsFile() = runBlocking {
+        val prefs = analyticsPrefs.prefs
+        val source = File(root, "active.s3l").apply { writeText("selected data") }
+        val opened = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        provider.beforeOpen = {
+            opened.countDown()
+            check(finish.await(10, TimeUnit.SECONDS))
+        }
+        val writing = async(Dispatchers.IO) { helper.exportLog(source, prefs) }
+        try {
+            assertTrue(opened.await(5, TimeUnit.SECONDS))
+            val reset = async(start = CoroutineStart.UNDISPATCHED) { helper.changeExportFolder(prefs, null) }
+            assertNull(withTimeoutOrNull(250) { reset.await() })
+            assertEquals(treeUri.toString(), prefs.settings.first().logExportDirectoryUri)
+            finish.countDown()
+            assertEquals("TestLogs", writing.await())
+            assertEquals(FileHelper.FolderResult.Saved, reset.await())
+            assertNull(prefs.settings.first().logExportDirectoryUri)
+            assertEquals("selected data", provider.outputFile.readText())
+            assertEquals(0, provider.deleteCalls)
+            assertExportResult("success")
+        } finally {
+            finish.countDown()
+        }
     }
 
     @Test
@@ -155,6 +220,16 @@ class FileHelperSafCleanupTest {
             assertEquals(source.name, provider.createdDisplayName)
             assertEquals("selected log", provider.outputFile.readText())
             assertNull(withTimeoutOrNull(300) { viewModel.effects.first() })
+        }
+    }
+
+    @Test
+    fun missingSourceAfterDocumentCreationReportsOnlyExportFailure() = runBlocking {
+        withLogsViewModel(SavedStateHandle()) { viewModel ->
+            viewModel.exportFile(File(root, "missing.csv"))
+            assertEquals(SecuLogsEffect.ExportFailed, withTimeout(5_000) { viewModel.effects.first() })
+            assertEquals(1, provider.deleteCalls)
+            assertExportResult("failure")
         }
     }
 
@@ -191,7 +266,7 @@ class FileHelperSafCleanupTest {
         try {
             fixture.prefs.setLogExportDirectoryUri(treeUri.toString())
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                viewModel = SecuLogsViewModel(helper, fixture.prefs, state, logger, UiMessageQueue())
+                viewModel = SecuLogsViewModel(helper, fixture.prefs, state, logger)
                 store.put("pending-export", viewModel)
             }
             block(viewModel)
@@ -286,12 +361,12 @@ class FileHelperSafCleanupTest {
     }
 
     @Test
-    fun outputOpenFailureDeletesCreatedDocument() {
+    fun outputOpenFailureDeletesCreatedDocument() = runBlocking {
         analyticsEvents.clear()
         val source = File(root, "engine.s3l").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         provider.failOpen = true
 
-        val error = runCatching { helper.saveLog(source, LogExportDestination.CustomTree(treeUri.toString())) }.exceptionOrNull()
+        val error = runCatching { helper.exportLog(source, analyticsPrefs.prefs) }.exceptionOrNull()
 
         assertTrue(error is FileNotFoundException)
         assertEquals("application/octet-stream", provider.createdMimeType)
@@ -302,11 +377,11 @@ class FileHelperSafCleanupTest {
     }
 
     @Test
-    fun sourceReadFailureDeletesCreatedDocument() {
+    fun sourceReadFailureDeletesCreatedDocument() = runBlocking {
         analyticsEvents.clear()
         val source = File(root, "missing.csv")
 
-        val error = runCatching { helper.saveLog(source, LogExportDestination.CustomTree(treeUri.toString())) }.exceptionOrNull()
+        val error = runCatching { helper.exportLog(source, analyticsPrefs.prefs) }.exceptionOrNull()
 
         assertTrue(error is FileNotFoundException)
         assertTrue(error?.message.orEmpty().contains("missing.csv"))
@@ -317,13 +392,13 @@ class FileHelperSafCleanupTest {
     }
 
     @Test
-    fun cleanupFailureIsSuppressedWithoutReplacingOriginalWriteFailure() {
+    fun cleanupFailureIsSuppressedWithoutReplacingOriginalWriteFailure() = runBlocking {
         analyticsEvents.clear()
         val source = File(root, "engine.csv").apply { writeText("data") }
         provider.failOpen = true
         provider.failDelete = true
 
-        val error = runCatching { helper.saveLog(source, LogExportDestination.CustomTree(treeUri.toString())) }.exceptionOrNull()
+        val error = runCatching { helper.exportLog(source, analyticsPrefs.prefs) }.exceptionOrNull()
 
         assertSame(provider.openFailure, error)
         assertEquals(provider.createdDocumentUri, provider.deletedDocumentUri)
@@ -333,11 +408,11 @@ class FileHelperSafCleanupTest {
     }
 
     @Test
-    fun cancelledExportCleansCreatedDocumentWithoutRecordingFailure() {
+    fun cancelledExportCleansCreatedDocumentWithoutRecordingFailure() = runBlocking {
         val source = File(root, "cancelled.csv").apply { writeText("data") }
         provider.cancelOpen = true
 
-        val error = runCatching { helper.saveLog(source, LogExportDestination.CustomTree(treeUri.toString())) }.exceptionOrNull()
+        val error = runCatching { helper.exportLog(source, analyticsPrefs.prefs) }.exceptionOrNull()
 
         assertTrue(error is CancellationException)
         assertEquals(1, provider.deleteCalls)
@@ -351,6 +426,7 @@ class FileHelperSafCleanupTest {
     }
 
     private class FakeDocumentsProvider(val outputFile: File) : ContentProvider() {
+        var beforeOpen: (() -> Unit)? = null
         var failOpen = false
         var cancelOpen = false
         var failDelete = false
@@ -386,6 +462,7 @@ class FileHelperSafCleanupTest {
         }
 
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            beforeOpen?.invoke()
             if (cancelOpen) throw CancellationException("test cancellation")
             if (failOpen) throw openFailure
             outputFile.parentFile?.mkdirs()

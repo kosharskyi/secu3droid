@@ -50,9 +50,6 @@ import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.utils.logFileMimeType
 import java.io.File
 import java.io.IOException
-import org.secu3.android.R
-import org.secu3.android.ui.messages.UiMessageDuration
-import org.secu3.android.ui.messages.UiMessageQueue
 
 @HiltViewModel
 class SecuLogsViewModel @Inject constructor(
@@ -60,7 +57,6 @@ class SecuLogsViewModel @Inject constructor(
     private val userPrefs: UserPrefs,
     private val savedStateHandle: SavedStateHandle,
     private val secuLogger: SecuLogger,
-    private val uiMessageQueue: UiMessageQueue,
 ) : ViewModel() {
     private var refreshJob: Job? = null
     private val _state = MutableStateFlow<SecuLogsUiState>(SecuLogsUiState.Loading)
@@ -129,15 +125,16 @@ class SecuLogsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun saveLogFile(file: File): SecuLogsEffect = withContext(Dispatchers.IO) {
-        try {
-            val destination = fileHelper.saveLog(file, userPrefs.settings.first().logExportDestination)
+    private suspend fun saveLogFile(file: File): SecuLogsEffect {
+        return try {
+            val destination = fileHelper.exportLog(file, userPrefs)
             SecuLogsEffect.ExportSucceeded(destination)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (failure: IOException) {
-            uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG, scope = "logs")
-            SecuLogsEffect.ExportFailed
+        } catch (_: FileHelper.ExportFolderUnavailable) {
+            SecuLogsEffect.ExportFolderUnavailable
+        } catch (_: FileHelper.ExportPreferencesFailure) {
+            SecuLogsEffect.PreferencesFailed
         } catch (failure: Exception) {
             SecuLogsEffect.ExportFailed
         }
@@ -182,5 +179,7 @@ sealed interface SecuLogsEffect {
     data object ActiveLogDeleteRejected : SecuLogsEffect
     data object DeleteFailed : SecuLogsEffect
     data class ExportSucceeded(val destination: String) : SecuLogsEffect
+    data object PreferencesFailed : SecuLogsEffect
+    data object ExportFolderUnavailable : SecuLogsEffect
     data object ExportFailed : SecuLogsEffect
 }

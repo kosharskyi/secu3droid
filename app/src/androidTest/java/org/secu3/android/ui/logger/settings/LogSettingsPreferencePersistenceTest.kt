@@ -30,6 +30,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -43,7 +44,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.Lifecycle
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -55,7 +55,6 @@ import org.secu3.android.ui.LOG_SETTINGS_ROUTE
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.secu3.android.ui.messages.UiMessageQueue
 import org.secu3.android.utils.FileHelper
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
 
@@ -139,8 +138,7 @@ class LogSettingsPreferencePersistenceTest {
             InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow?.packageName
                 ?.toString()?.endsWith(".documentsui") == true
         }
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-        compose.waitUntil(10_000) { compose.activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+        dismissFolderPicker()
         compose.onNodeWithTag("settings-export-folder-row").assertIsDisplayed()
         assertEquals(initial, runBlocking { compose.activity.userPrefs.settings.first().logExportDirectoryUri })
     }
@@ -161,57 +159,97 @@ class LogSettingsPreferencePersistenceTest {
             val launchedKey = requireNotNull(state.getStringArrayList("KEY_COMPONENT_ACTIVITY_LAUNCHED_KEYS")).single()
             check(registry.dispatchResult(codes[keys.indexOf(launchedKey)], Activity.RESULT_OK, null))
         }
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-        compose.waitUntil(10_000) { compose.activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+        dismissFolderPicker()
         compose.onNodeWithTag("settings-export-folder-row").assertIsDisplayed()
         assertEquals(initial, runBlocking { compose.activity.userPrefs.settings.first().logExportDirectoryUri })
     }
 
-    @Test fun exportFolderIsSavedOnlyAfterPersistingGrantedPermission() = runBlocking {
+    private fun dismissFolderPicker() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        // DocumentsUI remembers the previous tree. Back can navigate up before it dismisses.
+        var nextBack = 0L
+        compose.waitUntil(10_000) {
+            val now = SystemClock.uptimeMillis()
+            if (now >= nextBack && instrumentation.uiAutomation.rootInActiveWindow?.packageName
+                    ?.toString()?.endsWith(".documentsui") == true
+            ) {
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                nextBack = now + 500
+            }
+            compose.activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+    }
+
+    @Test fun deniedOrUnconfirmedWriteGrantKeepsPreviousFolder() = runBlocking {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
         val uri = Uri.parse("content://example/tree/logs")
+        val previous = "content://example/tree/old"
         val grants = mutableListOf<Pair<Uri, Int>>()
-        var failGrant = false
+        val releases = mutableListOf<Pair<Uri, Int>>()
+        var failGrant = true
         val resolver = object : ContentResolver(base) {
+            override fun getPersistedUriPermissions() = emptyList<android.content.UriPermission>()
             override fun takePersistableUriPermission(uri: Uri, modeFlags: Int) {
                 grants += uri to modeFlags
                 if (failGrant) throw SecurityException("grant denied")
+            }
+            override fun releasePersistableUriPermission(uri: Uri, modeFlags: Int) {
+                releases += uri to modeFlags
             }
         }
         val context = object : ContextWrapper(base) {
             override fun getContentResolver() = resolver
         }
         val fixture = IsolatedUserPrefs(context, "settings-folder-${System.nanoTime()}")
-        val store = ViewModelStore()
-        lateinit var viewModel: LogSettingsViewModel
         try {
-            InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                val analytics = org.secu3.android.utils.analytics.UsageAnalytics(context, fixture.prefs)
-                viewModel = LogSettingsViewModel(context, fixture.prefs, FileHelper(context, analytics), UiMessageQueue())
-                store.put("settings-folder", viewModel)
-            }
+            val prefs = fixture.prefs
+            prefs.setLogExportDirectoryUri(previous)
+            val helper = FileHelper(context, org.secu3.android.utils.analytics.UsageAnalytics(context, prefs))
             val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
             val write = Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             val extra = Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
-            failGrant = true
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { viewModel.saveExportFolder(uri, read or extra) }
-            assertEquals(listOf(uri to read), grants)
-            assertEquals(null, fixture.prefs.settings.first().logExportDirectoryUri)
-
+            for (flags in listOf(extra, read or extra)) {
+                assertEquals(FileHelper.FolderResult.NoWriteAccess, helper.changeExportFolder(prefs, uri, flags))
+            }
+            assertEquals(FileHelper.FolderResult.Unavailable, helper.changeExportFolder(prefs, Uri.EMPTY, write))
+            assertEquals(emptyList<Pair<Uri, Int>>(), grants)
+            assertEquals(FileHelper.FolderResult.GrantFailed, helper.changeExportFolder(prefs, uri, write or extra))
             failGrant = false
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { viewModel.saveExportFolder(uri, read or write or extra) }
-            withTimeout(5_000) { fixture.prefs.settings.first { it.logExportDirectoryUri == uri.toString() } }
-            assertEquals(listOf(uri to read, uri to (read or write)), grants)
-
-            val noGrantUri = Uri.parse("content://example/tree/no-grant")
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { viewModel.saveExportFolder(noGrantUri, extra) }
-            withTimeout(5_000) { fixture.prefs.settings.first { it.logExportDirectoryUri == noGrantUri.toString() } }
-            assertEquals(2, grants.size)
+            assertEquals(FileHelper.FolderResult.GrantFailed, helper.changeExportFolder(prefs, uri, read or write or extra))
+            assertEquals(listOf(uri to write, uri to (read or write)), grants)
+            assertEquals(listOf(uri to (read or write)), releases)
+            assertEquals(previous, prefs.settings.first().logExportDirectoryUri)
+            assertEquals(FileHelper.FolderResult.Saved, helper.changeExportFolder(prefs, null))
+            assertEquals(null, prefs.settings.first().logExportDirectoryUri)
         } finally {
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { store.clear() }
             fixture.close()
         }
     }
+
+    @Test fun brokenSavedLocationCanBeResetAfterRecreation() {
+        val prefs = compose.activity.userPrefs
+        val previous = runBlocking { prefs.settings.first().logExportDirectoryUri }
+        try {
+            runBlocking { prefs.setLogExportDirectoryUri("invalid") }
+            openLogSettings()
+            compose.activityRule.scenario.recreate()
+            val warning = compose.activity.getString(R.string.log_folder_unavailable)
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(androidx.compose.ui.test.hasText(warning)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText(warning).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(compose.activity.getString(R.string.log_folder_unknown)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("settings-export-reset-row").performScrollTo().performClick()
+            compose.waitUntil(5_000) { runBlocking { prefs.settings.first().logExportDirectoryUri == null } }
+            compose.onNodeWithText(compose.activity.getString(R.string.pref_log_export_directory_default))
+                .performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("settings-export-reset-row").assertDoesNotExist()
+            compose.onNodeWithText(warning).assertDoesNotExist()
+        } finally {
+            runBlocking { prefs.setLogExportDirectoryUri(previous) }
+        }
+    }
+
     @Test fun csvSettingsSurviveBinarySelectionAndRecreation() {
         val prefs = compose.activity.userPrefs
         val original = runBlocking { prefs.settings.first() }

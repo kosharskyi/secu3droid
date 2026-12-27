@@ -30,6 +30,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -55,6 +57,7 @@ internal fun LogSettingsRoute(
         }
     }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshFolder() }
     LogSettingsScreen(
         state = state,
         showDelimiter = showDelimiter,
@@ -63,6 +66,7 @@ internal fun LogSettingsRoute(
         onOpenDelimiter = viewModel::openDelimiter,
         onSelectDelimiter = viewModel::setDelimiter,
         onDismissDelimiter = viewModel::dismissDelimiter,
+        onResetFolder = { viewModel.saveExportFolder(null) },
         onChooseFolder = {
             directoryPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                 addFlags(

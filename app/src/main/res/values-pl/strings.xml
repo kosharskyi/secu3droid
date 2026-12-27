@@ -271,6 +271,11 @@
     <string name="log_delete_active_rejected">Zatrzymaj nagrywanie przed usunięciem aktywnego dziennika</string>
     <string name="log_delete_failed">Nie udało się usunąć pliku dziennika</string>
     <string name="pref_log_export_directory_title">Folder eksportu dzienników</string>
+    <string name="log_folder_reset">Użyj folderu domyślnego</string>
+    <string name="log_folder_unknown">Nieznany folder</string>
+    <string name="log_folder_unavailable">Folder jest niedostępny. Wybierz go ponownie lub wskaż inny folder.</string>
+    <string name="log_folder_no_write">Brak uprawnień do zapisu w wybranym folderze.</string>
+    <string name="log_folder_grant_failed">Nie udało się zachować dostępu do folderu.</string>
     <string name="pref_log_export_directory_default">Downloads/Secu3</string>
     <string name="log_start_writing">Rozpocznij nagrywanie</string>
     <string name="sensor_logger_io_error">Nie udało się zapisać dziennika czujników. Sprawdź wolne miejsce i spróbuj ponownie.</string>

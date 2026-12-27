@@ -36,6 +36,7 @@ import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.secu3.android.R
 import org.secu3.android.ui.messages.UiMessageDuration
@@ -50,6 +51,9 @@ internal data class LogSettingsUiState(
     val csvDelimiter: String,
     val writeBinaryLog: Boolean,
     val exportFolder: String,
+    val customFolder: Boolean = false,
+    val folderUnavailable: Boolean = false,
+    val savingFolder: Boolean = false,
 )
 
 @HiltViewModel
@@ -64,9 +68,15 @@ internal class LogSettingsViewModel @Inject constructor(
     private val _showDelimiter = MutableStateFlow(false)
     val showDelimiter = _showDelimiter.asStateFlow()
 
+    private var currentFolder: String? = null
+    private var folderCheck: Job? = null
+    private var savingFolder = false
+
     init {
         viewModelScope.launch {
             userPrefs.observeSettings { reportStorageError() }.collect { settings ->
+                val changed = currentFolder != settings.logExportDirectoryUri
+                currentFolder = settings.logExportDirectoryUri
                 _state.value = LogSettingsUiState(
                     showLogControls = settings.showLogControls,
                     alwaysWriteLog = settings.isAlwaysWriteLogEnabled,
@@ -74,7 +84,11 @@ internal class LogSettingsViewModel @Inject constructor(
                     csvDelimiter = settings.csvDelimiter,
                     writeBinaryLog = settings.isBinaryLogFormatEnabled,
                     exportFolder = folderSummary(settings.logExportDirectoryUri),
+                    customFolder = currentFolder != null,
+                    folderUnavailable = !changed && _state.value?.folderUnavailable == true,
+                    savingFolder = savingFolder,
                 )
+                if (changed) refreshFolder()
             }
         }
     }
@@ -105,9 +119,37 @@ internal class LogSettingsViewModel @Inject constructor(
         }
     }
 
-    fun saveExportFolder(uri: Uri, resultFlags: Int) {
-        if (fileHelper.retainExportDirectoryPermission(uri, resultFlags)) {
-            persist { userPrefs.setLogExportDirectoryUri(uri.toString()) }
+    fun refreshFolder() {
+        folderCheck?.cancel()
+        val uri = currentFolder ?: return
+        if (savingFolder) return
+        folderCheck = viewModelScope.launch {
+            val available = fileHelper.isExportFolderAvailable(uri.toUri())
+            _state.value = _state.value?.copy(folderUnavailable = !available)
+        }
+    }
+
+    fun saveExportFolder(uri: Uri?, resultFlags: Int = 0) {
+        if (savingFolder) return
+        folderCheck?.cancel()
+        savingFolder = true
+        _state.value = _state.value?.copy(savingFolder = true)
+        viewModelScope.launch {
+            try {
+                val message = when (fileHelper.changeExportFolder(userPrefs, uri, resultFlags)) {
+                    FileHelper.FolderResult.Saved -> null
+                    FileHelper.FolderResult.NoWriteAccess -> R.string.log_folder_no_write
+                    FileHelper.FolderResult.GrantFailed -> R.string.log_folder_grant_failed
+                    FileHelper.FolderResult.Unavailable -> R.string.log_folder_unavailable
+                }
+                if (message != null) uiMessageQueue.publish(message, UiMessageDuration.LONG)
+            } catch (_: IOException) {
+                reportStorageError()
+            } finally {
+                savingFolder = false
+                _state.value = _state.value?.copy(savingFolder = false)
+                refreshFolder()
+            }
         }
     }
 
@@ -126,12 +168,11 @@ internal class LogSettingsViewModel @Inject constructor(
     }
 
     private fun folderSummary(uri: String?): String {
-        val folder = uri?.let {
-            runCatching {
-                val treeDocumentId = DocumentsContract.getTreeDocumentId(it.toUri())
-                treeDocumentId.substringAfter(':').ifBlank { treeDocumentId }
-            }.getOrNull()
-        }
-        return folder ?: context.getString(R.string.pref_log_export_directory_default)
+        if (uri == null) return context.getString(R.string.pref_log_export_directory_default)
+        val folder = runCatching {
+            val treeDocumentId = DocumentsContract.getTreeDocumentId(uri.toUri())
+            treeDocumentId.substringAfter(':').ifBlank { treeDocumentId }
+        }.getOrNull()
+        return folder?.takeIf { it.isNotBlank() } ?: context.getString(R.string.log_folder_unknown)
     }
 }

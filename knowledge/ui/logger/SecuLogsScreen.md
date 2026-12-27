@@ -29,3 +29,7 @@ Prepare the attachment in the route coroutine and recheck that its navigation en
 ## Refreshing a visible list must preserve its composition
 
 Deletion and unavailable attachments trigger another directory read. Keep the loaded list composed during that read to retain scroll position. Only the initial read and retry after failure need the loading screen. Cancel the previous refresh before starting the next so an old directory snapshot cannot restore a removed row.
+
+## Preference failures and file failures both can be IOExceptions
+
+Only the destination read can produce the preferences error. A failure creating a document can indicate an unavailable folder. After document creation, source and stream errors remain export failures, including when cleanup also fails.

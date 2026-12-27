@@ -295,6 +295,11 @@
     <string name="log_delete_active_rejected">Зупиніть запис, перш ніж видаляти активний лог</string>
     <string name="log_delete_failed">Не вдалося видалити файл логу</string>
     <string name="pref_log_export_directory_title">Папка експорту логів</string>
+    <string name="log_folder_reset">Використовувати стандартну папку</string>
+    <string name="log_folder_unknown">Невідома папка</string>
+    <string name="log_folder_unavailable">Папка недоступна. Виберіть її повторно або вкажіть іншу папку.</string>
+    <string name="log_folder_no_write">Немає дозволу на запис у вибрану папку.</string>
+    <string name="log_folder_grant_failed">Не вдалося зберегти доступ до папки.</string>
     <string name="pref_log_export_directory_default">Downloads/Secu3</string>
     <string name="log_start_writing">Почати запис</string>
     <string name="sensor_logger_io_error">Не вдалося записати лог датчиків. Перевірте вільне місце та спробуйте ще раз.</string>

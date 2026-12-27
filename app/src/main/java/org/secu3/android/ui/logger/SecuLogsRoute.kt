@@ -88,6 +88,8 @@ internal fun SecuLogsRoute(
                         SecuLogsEffect.ActiveLogDeleteRejected -> activity.getString(R.string.log_delete_active_rejected)
                         SecuLogsEffect.DeleteFailed -> activity.getString(R.string.log_delete_failed)
                         is SecuLogsEffect.ExportSucceeded -> activity.getString(R.string.log_export_success, effect.destination)
+                        SecuLogsEffect.PreferencesFailed -> activity.getString(R.string.preferences_storage_error)
+                        SecuLogsEffect.ExportFolderUnavailable -> activity.getString(R.string.log_folder_unavailable)
                         SecuLogsEffect.ExportFailed -> activity.getString(R.string.log_export_failed)
                     }
                     snackbarHostState.showSnackbar(message)
