@@ -51,3 +51,9 @@ The firmware excludes startup (bit 15) from the lamp trigger and times the lamp 
 Use the timestamp of the sampled packet. Warning and chart emissions can reuse it and must not renew a hold. Injection phase is compared in the selected display convention, so wait for the saved convention before restoring trip records. Only a peak using the averaged source depends on its averaging window.
 
 Trip peaks belong to the dashboard entry across observation restarts. A missing reading hides them while timed peaks are discarded. Changes to manual counter baselines invalidate trip-derived readings independently of the automatic trip, and fuel calibration leaves distance intact.
+
+## A zero-duration trace window belongs to the sampled dashboard
+
+A raw Sparkline uses a DashboardWindow with zero milliseconds to share the same 100 ms packet cadence as the number. The element's averaging window remains null so neither its reading nor the full-rate Graph subscription is redefined. Reserve history only for consumers that plot it.
+
+For the same source and averaging interval, keep the longest requested history once. Slice at the consumer boundary using the latest packet timestamp, including the left endpoint. An averaged Graph still sees ten seconds when a Sparkline sharing its buffer requests sixty. Repeated timestamps replace the endpoint and a non-finite point separates runs.

@@ -103,6 +103,10 @@ import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardIcon
 import org.secu3.android.domain.dashboard.DashboardInstrumentColors
 import org.secu3.android.domain.dashboard.DashboardBarStyle
+import org.secu3.android.domain.dashboard.DashboardSparkline
+import org.secu3.android.domain.dashboard.SparklinePlacement
+import org.secu3.android.domain.dashboard.SparklineScale
+import org.secu3.android.domain.dashboard.SparklineStyle
 import org.secu3.android.domain.dashboard.DashboardPeakHold
 import org.secu3.android.domain.dashboard.DashboardPeakMode
 import org.secu3.android.domain.dashboard.DashboardKind
@@ -277,8 +281,9 @@ internal fun DashboardScaleField(
 
     fun format(value: Float) = value.toString().removeSuffix(".0")
     fun parse(input: String) = input.trim().replace(',', '.').toFloatOrNull() ?: Float.NaN
-    var min by rememberSaveable { mutableStateOf(format(element.scaleRange?.min ?: defaults.minValue)) }
-    var max by rememberSaveable { mutableStateOf(format(element.scaleRange?.max ?: defaults.maxValue)) }
+    val saved = element.sparkline?.range ?: element.scaleRange
+    var min by rememberSaveable { mutableStateOf(format(saved?.min ?: defaults.minValue)) }
+    var max by rememberSaveable { mutableStateOf(format(saved?.max ?: defaults.maxValue)) }
     val range = DashboardScaleRange(parse(min), parse(max))
     val valid = range.isValid()
     CatalogWindow(title, wide = false, onDismiss = { open = false }) {
@@ -316,7 +321,9 @@ internal fun DashboardScaleField(
                 TextButton(
                     onClick = {
                         val custom = range.takeUnless { it.min == defaults.minValue && it.max == defaults.maxValue }
-                        onChange(element.copy(scaleRange = custom))
+                        val spark = element.sparkline
+                        if (spark == null) onChange(element.copy(scaleRange = custom))
+                        else onChange(element.copy(sparkline = spark.copy(range = range)))
                         open = false
                     },
                     enabled = valid, modifier = Modifier.testTag("dashboard-scale-apply"),
@@ -401,6 +408,34 @@ private fun DataProperties(
                 }
             }
             val presentation = catalog.gauge(source)
+            if (element.kind == DashboardKind.Value) {
+                val spark = element.sparkline
+                BooleanField(stringResource(R.string.dashboard_spark), spark != null, Modifier.testTag("dashboard-spark")) {
+                    onChange(element.copy(sparkline = if (it) DashboardSparkline() else null))
+                }
+                if (spark != null) {
+                    Choice(stringResource(R.string.dashboard_spark_period), DashboardSparkline.PERIODS,
+                        spark.historySeconds, { "${numbers.format(it)} $seconds" }) {
+                        onChange(element.copy(sparkline = spark.copy(historySeconds = it)))
+                    }
+                    val defaults = remember(source, timingMode) { GaugeScale(source.gauge, presentation, timingMode) }
+                    Choice(stringResource(R.string.dashboard_spark_scale), SparklineScale.entries, spark.scale, {
+                        stringResource(when (it) {
+                            SparklineScale.Auto -> R.string.dashboard_editor_auto
+                            SparklineScale.Sensor -> R.string.dashboard_spark_sensor
+                            SparklineScale.Custom -> R.string.dashboard_spark_custom
+                        })
+                    }) { mode ->
+                        val range = if (mode == SparklineScale.Custom) {
+                            spark.range ?: DashboardScaleRange(defaults.minValue, defaults.maxValue)
+                        } else null
+                        onChange(element.copy(sparkline = spark.copy(scale = mode, range = range)))
+                    }
+                    if (spark.scale == SparklineScale.Custom) {
+                        DashboardScaleField(element, defaults, stringResource(presentation.units), onChange)
+                    }
+                }
+            }
             if (element.hasScale) {
                 val defaults = remember(source, timingMode) { GaugeScale(source.gauge, presentation, timingMode) }
                 DashboardScaleField(element, defaults, stringResource(presentation.units), onChange)
@@ -592,6 +627,45 @@ private fun AppearanceProperties(
         ColorField(stringResource(R.string.dashboard_editor_foreground), element.foreground, "foreground", onSliding) {
             onChange(element.copy(foreground = it))
         }
+    }
+    element.sparkline?.let { spark ->
+        HorizontalDivider()
+        Text(stringResource(R.string.dashboard_spark), style = MaterialTheme.typography.titleSmall)
+        fun update(value: DashboardSparkline) = onChange(element.copy(sparkline = value))
+        Choice(stringResource(R.string.dashboard_spark_style), SparklineStyle.entries, spark.style, {
+            stringResource(when (it) {
+                SparklineStyle.Line -> R.string.dashboard_spark_line
+                SparklineStyle.Gradient -> R.string.dashboard_spark_gradient
+                SparklineStyle.Histogram -> R.string.dashboard_spark_histogram
+            })
+        }) { update(spark.copy(style = it)) }
+        Choice(stringResource(R.string.dashboard_spark_placement), SparklinePlacement.entries, spark.placement, {
+            stringResource(if (it == SparklinePlacement.Background) R.string.dashboard_spark_behind else R.string.dashboard_spark_bottom)
+        }) { update(spark.copy(placement = it)) }
+        if (spark.placement == SparklinePlacement.Bottom) {
+            NumberField(R.string.dashboard_spark_height, "spark-height", spark.heightPercent.toFloat(), 15f..60f,
+                onSliding, integer = true) { update(spark.copy(heightPercent = it.roundToInt())) }
+        }
+        ColorField(stringResource(R.string.dashboard_spark_color), spark.color, "spark", onSliding,
+            defaultColor = element.foreground?.let(::Color) ?: MaterialTheme.colorScheme.onSurface, showDefault = true) {
+            update(spark.copy(color = it))
+        }
+        if (spark.style != SparklineStyle.Histogram) {
+            NumberField(R.string.dashboard_spark_width, "spark-width", spark.lineWidth, .5f..4f, onSliding, step = .5f) {
+                update(spark.copy(lineWidth = it))
+            }
+        }
+        NumberField(R.string.dashboard_spark_opacity, "spark-opacity", spark.opacity.toFloat(), 5f..100f,
+            onSliding, integer = true) { update(spark.copy(opacity = it.roundToInt())) }
+        if (spark.style != SparklineStyle.Histogram) {
+            BooleanField(stringResource(R.string.dashboard_spark_point), spark.showLastPoint) {
+                update(spark.copy(showLastPoint = it))
+            }
+        }
+        BooleanField(stringResource(R.string.dashboard_spark_zero), spark.showZeroLine) {
+            update(spark.copy(showZeroLine = it))
+        }
+        HorizontalDivider()
     }
     element.peakHold?.let { peak ->
         HorizontalDivider()

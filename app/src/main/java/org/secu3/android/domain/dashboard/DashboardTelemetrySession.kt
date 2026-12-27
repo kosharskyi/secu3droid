@@ -47,9 +47,16 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
     private val reserve = if (layout.fuelAverageSeconds > 0 && thresholds.isNotEmpty()) {
         DashboardWindow(DashboardSource(GaugeType.FUEL_LEVEL), layout.fuelAverageSeconds * 1000)
     } else null
-    private val windows = layout.elements.mapNotNull { it.window }.toSet() + listOfNotNull(reserve)
+    private val windows = layout.elements.mapNotNull { it.traceWindow }.toSet() + listOfNotNull(reserve)
     private val graphs = layout.elements.filter { it.kind == DashboardKind.Graph }
-    private val averagedGraphs = graphs.mapNotNull { it.window }.toSet()
+    private val historyMillis = buildMap<DashboardWindow, Long> {
+        for (layer in layout.elements) {
+            val window = layer.traceWindow ?: continue
+            val duration = layer.sparkline?.historySeconds?.times(1000L)
+                ?: if (layer.kind == DashboardKind.Graph) SensorChartSession.WINDOW_MILLIS else continue
+            put(window, maxOf(get(window) ?: 0L, duration))
+        }
+    }
     private val calibratedWindows = windows.filterTo(mutableSetOf()) {
         it.source.trip && (it.source.gauge == GaugeType.CONSUMED_FUEL || it.source.gauge == GaugeType.FUEL_CONSUMPTION)
     }
@@ -89,7 +96,7 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
     }
 
     private fun process(samples: Flow<DashboardTelemetry>) = flow {
-        val buffers = windows.associateWith { Buffer(it, it in averagedGraphs) }
+        val buffers = windows.associateWith { Buffer(it, historyMillis[it] ?: 0L) }
         val lowSince = mutableMapOf<Float, Long>()
         var reserveActive = emptyMap<Float, Boolean>()
         var lastFuelSample: Long? = null
@@ -138,9 +145,9 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
         const val RESERVE_HYSTERESIS_L = 0.5f
     }
 
-    private class Buffer(private val window: DashboardWindow, graph: Boolean) {
+    private class Buffer(private val window: DashboardWindow, private val historyMillis: Long) {
         private val samples = ArrayDeque<SensorChartSample>()
-        private val trace = if (graph) ArrayDeque<SensorChartSample>() else null
+        private val trace = if (historyMillis > 0) ArrayDeque<SensorChartSample>() else null
         private val phase = window.source.gauge == GaugeType.BEGIN_INJ_PHASE || window.source.gauge == GaugeType.END_INJ_PHASE
         private var sum = 0.0
         private var sine = 0.0
@@ -165,6 +172,7 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
         }
 
         fun update(now: Long, value: Float?, factor: Float): DashboardAverage {
+            if (window.millis == 0) return record(now, value, factor)
             if (value == null) {
                 clearSamples()
             } else if (samples.lastOrNull()?.elapsedMillis != now) {
@@ -186,12 +194,18 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
                     if (degrees == 0f && value == 720f) 720f else degrees
                 }
             }
+            return record(now, mean, factor)
+        }
+
+        private fun record(now: Long, mean: Float?, factor: Float): DashboardAverage {
             if (trace != null) {
-                while (trace.isNotEmpty() && trace.first().elapsedMillis < now - SensorChartSession.WINDOW_MILLIS) {
+                while (trace.isNotEmpty() && trace.first().elapsedMillis < now - historyMillis) {
                     trace.removeFirst()
                 }
                 if (mean != null || trace.isNotEmpty()) {
                     if (trace.lastOrNull()?.elapsedMillis == now) trace.removeLast()
+                    // Bound memory even if a producer briefly exceeds the dashboard sampling rate.
+                    if (trace.size > historyMillis / 50L) trace.removeFirst()
                     trace.addLast(SensorChartSample(now, mean ?: Float.NaN))
                 }
             }

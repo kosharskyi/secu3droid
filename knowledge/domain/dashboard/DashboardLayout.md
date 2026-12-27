@@ -53,3 +53,7 @@ Keep bar direction and icon rotation independent of the sensor and PNG identity.
 ## Preserve dormant bar settings when the scale changes
 
 A saved zero origin applies only to a range that strictly crosses zero. The range can change with injection phase preferences even without a document edit. Keep the choice in the layer when the current range or style cannot use it. Likewise, hiding segment controls or replacing limits must not erase the saved count or color-zone choice. Absent bar fields in version 1 designs select the original solid style.
+
+## A Sparkline range belongs to the Value layer's source
+
+The optional Sparkline owns its range separately from scaleRange, which is invalid on Value. A custom range equal to the current sensor defaults is still a pinned range. Switching source, including the trip flag, returns a custom plot to sensor bounds and retains the chosen appearance.

@@ -24,6 +24,11 @@
  */
 package org.secu3.android.ui.dashboard
 
+import org.secu3.android.domain.dashboard.DashboardSparkline
+import org.secu3.android.domain.dashboard.SparklineStyle
+import org.secu3.android.domain.dashboard.SparklineScale
+import org.secu3.android.domain.dashboard.SparklinePlacement
+import org.secu3.android.domain.sensors.SensorChartSample
 import org.secu3.android.domain.dashboard.DashboardAverage
 import org.secu3.android.domain.dashboard.DashboardBarStyle
 import org.secu3.android.domain.dashboard.DashboardPeak
@@ -115,6 +120,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.domain.sensors.DashboardWarnings
 import org.secu3.android.connection.Connected
+import org.secu3.android.connection.Disconnected
 import org.secu3.android.domain.dashboard.DashboardAppearance
 import org.secu3.android.domain.dashboard.DashboardBounds
 import org.secu3.android.domain.dashboard.DashboardCondition
@@ -778,6 +784,46 @@ class DashboardContentTest {
         }
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun twelveSparklinesFitBothOrientationsAndDisappearOnDisconnect() {
+        val items = List(12) { i ->
+            DashboardElement("spark$i", DashboardKind.Value, DashboardBounds(i % 3 / 3f, i / 3 * .25f, .333f, .25f),
+                gauge = GaugeType.VOLTAGE, fontSize = 16f, sparkline = DashboardSparkline(
+                    style = SparklineStyle.entries[i % 3], placement = SparklinePlacement.entries[i / 3 % 2],
+                    historySeconds = 60, opacity = 100, lineWidth = 3f, color = 0xffff00ff))
+        }
+        val trace = List(601) { SensorChartSample(it * 100L, 10f + (it % 100) / 25f) }
+        val window = requireNotNull(items.first().traceWindow)
+        val layout = DashboardLayout(items)
+        val catalog = SensorPresentationCatalog()
+        val dial = GaugeDialRenderer()
+        var size by mutableStateOf(DpSize(360.dp, 800.dp))
+        var state by mutableStateOf(DashboardTelemetry(SensorsPacket(voltage = 10f), Connected,
+            averages = mapOf(window to DashboardAverage(10f, trace))))
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) {
+                SecuComposeTheme { DashboardCanvas(layout, catalog, dial, barRenderer, Modifier.fillMaxSize(), telemetry = state) }
+            }
+        }
+        fun checkPlots(expected: Boolean) {
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            for (item in items) {
+                val bounds = compose.onNodeWithTag("dashboard-element-${item.id}").fetchSemanticsNode().boundsInRoot
+                val width = bounds.width.toInt()
+                val pixels = IntArray(width * bounds.height.toInt())
+                bitmap.getPixels(pixels, 0, width, bounds.left.toInt(), bounds.top.toInt(), width, bounds.height.toInt())
+                assertEquals("$size ${item.id}", expected, android.graphics.Color.MAGENTA in pixels)
+            }
+        }
+        for (windowSize in listOf(size, DpSize(800.dp, 360.dp), DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
+            compose.runOnIdle { size = windowSize }
+            checkPlots(true)
+        }
+        compose.runOnIdle { state = DashboardTelemetry(connection = Disconnected) }
+        checkPlots(false)
+    }
+
     @Test
     fun numericPropertiesSelectAverageAndRoundingIndependently() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -806,6 +852,18 @@ class DashboardContentTest {
             assertEquals(2000, item.averageMillis)
             assertEquals(50f, item.roundingStep)
         }
+        compose.onNodeWithTag("dashboard-spark").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(DashboardSparkline(), item.sparkline) }
+        choose(R.string.dashboard_spark_scale, context.getString(R.string.dashboard_spark_custom))
+        compose.onNodeWithTag("dashboard-scale").performScrollTo().performClick()
+        compose.onNodeWithTag("dashboard-scale-max").performTextReplacement("8500")
+        compose.onNodeWithTag("dashboard-scale-apply").performClick()
+        compose.runOnIdle {
+            assertEquals(8500f, item.sparkline?.range?.max)
+            assertEquals(null, item.scaleRange)
+        }
+        compose.onNodeWithTag("dashboard-spark").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(null, item.sparkline) }
     }
 
     @Test
@@ -854,6 +912,16 @@ class DashboardContentTest {
                 assertEquals(original.change(error), editor.state.value.layout)
                 editor.redo()
                 assertEquals(original.change(updated), editor.state.value.layout)
+                val number = original.elements.first { it.kind == DashboardKind.Value }
+                val withSpark = number.copy(sparkline = DashboardSparkline(historySeconds = 60))
+                editor.change(withSpark)
+                editor.undo()
+                assertEquals(original.change(updated), editor.state.value.layout)
+                editor.redo()
+                assertEquals(original.change(updated).change(withSpark), editor.state.value.layout)
+                editor.select(number.id)
+                editor.duplicate()
+                assertEquals(2, editor.state.value.layout!!.elements.count { it.sparkline == withSpark.sparkline })
             }
         } finally {
             fixture.close()

@@ -134,3 +134,7 @@ Use the processed interval for segment intersections and skip empty intervals, i
 ## The peak return clock uses the packet time base
 
 Compare deadlines with monotonic nanoTime converted to milliseconds. Compose frame callbacks wake the shared clock during the return but their timestamps may use a different origin in tests. Read the clock during drawing so returning markers do not recompose the dashboard. Editor and gallery previews have fixed markers without live deadlines.
+
+## Project Sparkline samples in display units before grouping by pixel
+
+Auto bounds use the displayed samples before numeric rounding, including the injection timing convention. Group each finite run independently so a missing point cannot be bridged. Derive histogram columns from elapsed time directly. Truncating floating-point positions after horizontal projection can merge adjacent 100 ms samples and leave holes in a wide plot.

@@ -27,6 +27,7 @@ package org.secu3.android.domain.dashboard
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.ConnectionState
 import org.secu3.android.domain.sensors.DashboardWarnings
+import org.secu3.android.domain.sensors.SensorChartSession
 import org.secu3.android.domain.sensors.SensorChartSample
 import org.secu3.android.domain.sensors.SensorChartSnapshot
 import org.secu3.android.models.packets.input.FirmwareInfoPacket
@@ -64,8 +65,13 @@ internal data class DashboardTelemetry(
     }
 
     fun trace(element: DashboardElement): List<SensorChartSample> {
-        val window = element.window ?: return history[element.source].orEmpty()
-        return averages[window]?.trace.orEmpty()
+        val window = element.traceWindow ?: return history[element.source].orEmpty()
+        val trace = averages[window]?.trace.orEmpty()
+        val duration = element.sparkline?.historySeconds?.times(1000L) ?: SensorChartSession.WINDOW_MILLIS
+        val left = (trace.lastOrNull()?.elapsedMillis ?: return emptyList()) - duration
+        if (trace.first().elapsedMillis >= left) return trace
+        val index = trace.binarySearchBy(left) { it.elapsedMillis }
+        return trace.subList(if (index < 0) index.inv() else index, trace.size)
     }
 
     private fun inBand(gauge: GaugeType, band: DashboardBand): Boolean? =

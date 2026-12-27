@@ -403,15 +403,22 @@ class DashboardLayoutRepositoryTest {
                 peakHold = DashboardPeakHold(DashboardPeakMode.Both, null, true, 0L, 0xffabcdef),
                 barThickness = 100, barSegments = 3, barColorZones = true, barFromZero = true,
                 barShowValue = false, barShowTicks = false, barShowMarker = false)
+            val spark = DashboardSparkline(style = SparklineStyle.Histogram, placement = SparklinePlacement.Bottom,
+                historySeconds = 60, scale = SparklineScale.Custom, range = DashboardScaleRange(-25f, 25f),
+                color = 0L, opacity = 60, showZeroLine = true)
+            val number = DashboardElement("spark", DashboardKind.Value, bar.bounds, gauge = GaugeType.EGO_CORR, sparkline = spark)
             val layout = original.copy(elements = original.elements.map {
                 when (it.id) {
                     "check-engine" -> it.copy(customIcon = shared, iconRotation = 90)
                     "oil" -> it.copy(customIcon = shared, iconRotation = 180)
                     else -> it
                 }
-            } + bar)
+            } + bar + number)
             val icon = layout.elements.first { it.customIcon != null }
             for (invalid in listOf(icon.copy(iconRotation = 45), icon.copy(barVertical = true),
+                icon.copy(sparkline = spark), number.copy(sparkline = spark.copy(range = null)),
+                number.copy(sparkline = spark.copy(historySeconds = 12)), number.copy(sparkline = spark.copy(opacity = 0)),
+                number.copy(sparkline = spark.copy(lineWidth = 5f)), number.copy(sparkline = spark.copy(color = -1L)),
                 icon.copy(peakHold = bar.peakHold), bar.copy(peakHold = DashboardPeakHold(DashboardPeakMode.Minimum, 2)),
                 bar.copy(peakHold = DashboardPeakHold(DashboardPeakMode.Both, maximumColor = -1L)),
                 icon.copy(barReversed = true), bar.copy(iconRotation = 90), icon.copy(barStyle = DashboardBarStyle.Led),

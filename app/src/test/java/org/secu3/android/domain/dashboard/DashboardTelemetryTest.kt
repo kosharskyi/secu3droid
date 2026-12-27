@@ -100,6 +100,70 @@ class DashboardTelemetryTest {
         resumed.cancelAndJoin()
     }
 
+    @Test fun sharedSparklineWindowsKeepIndependentPeriodsAndFullGraphsKeepTenSeconds() = runBlocking {
+        val graph = graph(GaugeType.RPM, 1000)
+        val layers = DashboardSparkline.PERIODS.map { period ->
+            graph.copy(id = "raw$period", kind = DashboardKind.Value, averageMillis = 0, roundingStep = 100f,
+                sparkline = DashboardSparkline(historySeconds = period))
+        }
+        val average = layers.last().copy(id = "mean", averageMillis = 1000)
+        val samples = flow {
+            for (i in 0..610) {
+                val sample = DashboardTelemetry(SensorsPacket(rpm = i), Connected, sampledAtMillis = 100L * i)
+                emit(sample)
+                emit(sample)
+            }
+        }
+        val state = DashboardTelemetrySession(DashboardLayout(layers + average + graph)).observe(samples, unusedCharts).last()
+        assertEquals(2, state.averages.size)
+        layers.forEach { item ->
+            val points = state.trace(item)
+            assertEquals(requireNotNull(item.sparkline).historySeconds * 10 + 1, points.size)
+            assertEquals(610f, points.last().value)
+        }
+        assertEquals(101, state.trace(graph).size)
+        assertEquals(601, state.trace(average).size)
+        assertEquals(605.5f, state.trace(average).last().value)
+        assertEquals(state.value(average), state.trace(average).last().value)
+    }
+
+    @Test fun sparklinePreservesZeroGapsAndTripCalibrationAndClearsOnDisconnect() = runBlocking {
+        val item = graph(GaugeType.VOLTAGE, 0).copy(kind = DashboardKind.Value, sparkline = DashboardSparkline())
+        val fuel = item.copy(id = "fuel", gauge = GaugeType.CONSUMED_FUEL, trip = true)
+        val layout = DashboardLayout(listOf(item, fuel))
+        val trip = TripState(startKm = 0f, startLitres = 2f, fuelCounter = 4f)
+        fun sample(time: Long, value: Float, state: TripState = trip) =
+            DashboardTelemetry(SensorsPacket(voltage = value), Connected, sampledAtMillis = time, trip = state)
+        val results = DashboardTelemetrySession(layout).observe(flowOf(
+            sample(0, 0f), sample(100, Float.NaN), sample(200, 14f, trip.copy(correction = 1.5f)),
+            sample(200, 14f, trip.copy(startLitres = 4f)), DashboardTelemetry(connection = Disconnected),
+            sample(500, 12f),
+        ), unusedCharts).toList()
+        assertEquals(listOf(0f, Float.NaN, 14f), results[3].trace(item).map { it.value })
+        assertEquals(listOf(3f, 3f, 3f), results[2].trace(fuel).map { it.value })
+        assertEquals(0f, results[3].trace(fuel).single().value)
+        assertTrue(results[4].trace(item).isEmpty())
+        assertEquals(12f, results.last().trace(item).single().value)
+    }
+
+    @Test fun sparklineAutoScaleIgnoresGapsPadsExtremaAndKeepsConstantSignalsCentered() {
+        val spark = DashboardSparkline()
+        val sensor = DashboardScaleRange(0f, 100f)
+        assertNull(spark.autoRange(floatArrayOf(Float.NaN), sensor))
+        assertEquals(DashboardScaleRange(19f, 31f), spark.autoRange(floatArrayOf(20f, Float.NaN, 30f), sensor))
+        assertEquals(DashboardScaleRange(-.5f, .5f), spark.autoRange(floatArrayOf(0f, 0f), sensor))
+        assertEquals(DashboardScaleRange(-1f, 11f), spark.copy(showZeroLine = true).autoRange(floatArrayOf(10f), sensor))
+    }
+
+    @Test fun customSparklineRangeFollowsOnlyTheOriginalSource() {
+        val spark = DashboardSparkline(scale = SparklineScale.Custom, range = DashboardScaleRange(0f, 10f))
+        val layer = graph(GaugeType.DISTANCE, 0).copy(kind = DashboardKind.Value, sparkline = spark)
+        val layout = DashboardLayout(listOf(layer))
+        assertEquals(spark, layout.change(layer.copy(fontSize = 25f)).elements.single().sparkline)
+        assertEquals(spark.copy(range = null, scale = SparklineScale.Sensor),
+            layout.change(layer.copy(trip = true)).elements.single().sparkline)
+    }
+
     @Test fun peaksChooseTheUnroundedRawOrAveragedSourceOnTheSameDashboard() = runBlocking {
         val hold = DashboardPeakHold(DashboardPeakMode.Maximum)
         val raw = DashboardElement("raw", DashboardKind.Bar, DashboardBounds(0f, 0f, .5f, .5f),

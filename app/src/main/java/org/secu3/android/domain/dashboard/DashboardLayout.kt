@@ -64,6 +64,46 @@ data class DashboardBounds(val x: Float, val y: Float, val width: Float, val hei
     }
 }
 
+@Keep enum class SparklineStyle { Line, Gradient, Histogram }
+@Keep enum class SparklinePlacement { Background, Bottom }
+@Keep enum class SparklineScale { Auto, Sensor, Custom }
+
+@Keep
+data class DashboardSparkline(
+    val style: SparklineStyle = SparklineStyle.Gradient,
+    val placement: SparklinePlacement = SparklinePlacement.Background,
+    val historySeconds: Int = 30,
+    val scale: SparklineScale = SparklineScale.Auto,
+    val range: DashboardScaleRange? = null,
+    val heightPercent: Int = 30,
+    val color: Long? = null,
+    val lineWidth: Float = 1.5f,
+    val opacity: Int = 35,
+    val showLastPoint: Boolean = true,
+    val showZeroLine: Boolean = false,
+) {
+    internal fun autoRange(values: FloatArray, sensor: DashboardScaleRange): DashboardScaleRange? {
+        var low = Float.POSITIVE_INFINITY
+        var high = Float.NEGATIVE_INFINITY
+        for (value in values) if (value.isFinite()) {
+            low = minOf(low, value)
+            high = maxOf(high, value)
+        }
+        if (low > high) return null
+        if (showZeroLine) {
+            low = minOf(0f, low)
+            high = maxOf(0f, high)
+        }
+        val half = maxOf((high - low) * .6f, (sensor.max - sensor.min) * .005f)
+        val center = low + (high - low) / 2
+        return DashboardScaleRange(center - half, center + half)
+    }
+
+    companion object {
+        val PERIODS = listOf(10, 15, 30, 60)
+    }
+}
+
 @Keep enum class DashboardPeakMode { Maximum, Minimum, Both }
 
 @Keep
@@ -163,7 +203,11 @@ data class DashboardElement(
     val barReversed: Boolean? = null,
     val iconRotation: Int? = null,
     val peakHold: DashboardPeakHold? = null,
+    val sparkline: DashboardSparkline? = null,
 ) {
+    internal val traceWindow: DashboardWindow?
+        get() = window ?: if (sparkline != null) source?.let { DashboardWindow(it, 0) } else null
+
     internal val window: DashboardWindow?
         get() {
             val millis = averageMillis ?: return null
@@ -347,6 +391,11 @@ data class DashboardLayout(
                 averageMillis = if (element.numeric && element.source == it.source) element.averageMillis else 0,
                 roundingStep = if (element.numeric && element.source == it.source) element.roundingStep else null,
                 scaleRange = if (element.hasScale && element.source == it.source) element.scaleRange else null,
+                sparkline = element.sparkline?.let { spark ->
+                    if (element.source != it.source && spark.scale == SparklineScale.Custom) {
+                        spark.copy(scale = SparklineScale.Sensor, range = null)
+                    } else spark
+                },
                 limits = if (element.numeric && element.source == it.source) element.limits else null,
             ) else it
         })

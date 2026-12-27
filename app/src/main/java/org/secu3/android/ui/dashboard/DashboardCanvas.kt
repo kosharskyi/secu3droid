@@ -37,9 +37,11 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
@@ -113,6 +115,7 @@ import org.secu3.android.connection.UsbReconnecting
 import org.secu3.android.connection.UsbReconnectingAwaitingEcu
 import org.secu3.android.domain.dashboard.DashboardAlignment
 import org.secu3.android.domain.dashboard.DashboardBounds
+import org.secu3.android.domain.dashboard.SparklinePlacement
 import org.secu3.android.domain.dashboard.DashboardCondition
 import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardIcon
@@ -765,8 +768,9 @@ private fun DashboardLayer(
                 val source = element.source
                 val gauge = source?.gauge
                 val presentation = source?.let(catalog::gauge)
-                val scale = remember(element.hasScale, gauge, presentation, timingMode, element.scaleRange) {
-                    if (element.hasScale && gauge != null && presentation != null) {
+                val needsScale = element.hasScale || element.sparkline != null
+                val scale = remember(needsScale, gauge, presentation, timingMode, element.scaleRange) {
+                    if (needsScale && gauge != null && presentation != null) {
                         GaugeScale(gauge, presentation, timingMode, element.scaleRange)
                     } else null
                 }
@@ -873,14 +877,31 @@ private fun DashboardLayer(
                             else -> element.text
                         }
                         val styledCaption = kind == DashboardKind.Caption && element.shortCaption == true
+                        val spark = element.sparkline
+                        val bottom = if (spark?.placement == SparklinePlacement.Bottom) spark.heightPercent / 100f else 0f
+                        if (spark != null && scale != null && preview != DashboardCondition.Unavailable) {
+                            key(source, element.averageMillis, scale) {
+                                DashboardSparklinePlot(
+                                    spark, scale, catalog, telemetry.trace(element), preview != null,
+                                    spark.color?.let(::Color) ?: alert ?: color,
+                                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                        .fillMaxHeight(if (bottom > 0f) bottom else 1f),
+                                )
+                            }
+                        }
+                        val reading = if (bottom == 0f) Modifier else Modifier.align(Alignment.TopCenter)
+                            .fillMaxWidth().fillMaxHeight(1f - bottom).wrapContentSize(itemAlignment)
                         Text(
                             text,
-                            modifier = if (kind == DashboardKind.Value) Modifier.semantics {
+                            autoSize = if (bottom > 0f) TextAutoSize.StepBased(
+                                minFontSize = minOf(5f, fontSize.value).sp, maxFontSize = fontSize,
+                            ) else null,
+                            modifier = if (kind == DashboardKind.Value) reading.semantics {
                                 contentDescription = "$label $formatted $unit".trim()
                             } else Modifier,
                             color = if (styledCaption) foreground ?: MaterialTheme.colorScheme.onSurfaceVariant
                                 else override ?: highlight ?: color,
-                            fontSize = fontSize, lineHeight = fontSize,
+                            fontSize = fontSize, lineHeight = if (bottom > 0f) 1.em else fontSize,
                             maxLines = if (kind == DashboardKind.Text) Int.MAX_VALUE else 1,
                             overflow = TextOverflow.Ellipsis,
                             fontWeight = when {

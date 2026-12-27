@@ -263,6 +263,14 @@ class DashboardLayoutRepository @Inject constructor(
                     element.barShowMarker == null && element.barShowValue == null && element.barFromZero == null &&
                     element.barColorZones == null)
             }
+            element.sparkline?.let { spark ->
+                require(element.kind == DashboardKind.Value && element.gauge != null)
+                require(spark.style in SparklineStyle.entries && spark.placement in SparklinePlacement.entries)
+                require(spark.scale in SparklineScale.entries && spark.historySeconds in DashboardSparkline.PERIODS)
+                require(if (spark.scale == SparklineScale.Custom) spark.range?.isValid() == true else spark.range == null)
+                require(spark.heightPercent in 15..60 && spark.opacity in 5..100 && spark.lineWidth in .5f..4f)
+                spark.color?.let { require(it in 0..0xffffffffL) }
+            }
             element.peakHold?.let { peak ->
                 require(element.kind == DashboardKind.Bar || element.kind == DashboardKind.Dial)
                 require(element.gauge != null && peak.mode in DashboardPeakMode.entries)
