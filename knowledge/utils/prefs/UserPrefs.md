@@ -1,18 +1,16 @@
-## Appearance migration distinguishes a missing key from a stored value
+## Renamed DataStore keys migrate before the first snapshot
 
-The new appearance key takes precedence whenever present; unknown or null values resolve to System. Only when it is absent does the legacy boolean apply (`false` = Light, `true` = Dark); when both keys are absent, use System. Reading this fallback is read-only and must not persist either key.
+Only the user DataStore has a migration. Move each renamed entry and remove its source in the same transaction. A present destination always wins, including an explicit false. Never import SharedPreferences again. A missing or unknown `appearance_mode` follows the system.
 
-`UserPrefs` maps this precedence into its canonical `Settings.appearanceMode`; UI consumers must use that value. The legacy boolean is migrated only for reading older installations. Persisted appearance values are the stable strings `system`, `light`, and `dark`.
+Use separate integer keys for `connection_retries` and `fuel_pulses_per_litre` because DataStore identifies keys by name across types. Preserve the old effective limit of 30 for larger positive Int values. Invalid strings leave the destination absent so normal defaults apply.
 
 ## DataStore owns settings reads and writes
 
-The active values from `${packageName}_preferences` and `app_shared_prefs` migrate through `PreferencesMigrations` into `user_preferences.preferences_pb` and `app_preferences.preferences_pb`. Its finite allowlists include only keys still consumed by production; `columns_count` remains in the old file. Existing DataStore values win if migration is retried. Both stores are excluded from backup through the `datastore/` file path while the old SharedPreferences exclusion policy remains in place.
-
 Settings consumers use the single `Settings` snapshot so multi-key observations stay coherent, and writes are suspending. Long-lived observers use `observeSettings` to report an I/O failure and retry centrally; one-shot reads and writes still propagate failures to their caller. Do not add synchronous accessors or treat failed reads as defaults.
 
-## The legacy `writeLog` key now controls button visibility
+## Recording and control visibility are independent
 
-Keep the persisted keys `writeLog` and `alwaysWriteLog` and their false defaults. `showLogControls` reads the existing `writeLog` value for the Sensors controls. The manager uses `isAlwaysWriteLogEnabled` independently, even if the controls are hidden.
+The manager observes `auto_logging` even when `show_log_controls` is off. Sensors still exposes Stop for an active file.
 
 ## Sensor gauge style defaults to the precise arc without repairing storage
 
@@ -22,29 +20,21 @@ The stable `sensor_gauge_style` values are `current`, `precise_arc`, `thin_needl
 
 The stable `injection_timing_mode` values are `btdc_720`, `atdc_720`, `btdc_360`, and `atdc_360`; missing or unknown values read as the `btdc_720` default without repairing storage. Main Settings owns the selector, and Sensors, Dashboard, and Fuel Injection parameters consume this same snapshot. Parameter edits transform the displayed value back to the desktop ECU representation; unchanged rounded values retain the exact raw packet Float.
 
-## Legacy dashboard settings seed the factory layout
-
-`dashboard_left_gauge` and `dashboard_right_gauge` store `GaugeType.name`; missing or unknown names resolve in memory to RPM and vehicle speed respectively without repairing storage. `dashboard_gauge_style` stores one of `classic`, `precise_arc`, `thin_needle`, `filled_arc`, `triangular_needle`, or `sport`; missing or unknown values resolve in memory to Filled Arc without repairing storage. The dashboard layout repository reads them together until the user saves a layout. An explicit factory reset uses RPM, speed, and Filled Arc.
-
 ## Fuel consumption calibration is independent of the ECU injector parameter
 
-`fuel_flow_pulses_per_litre` is an application preference matching Manager's `FFFConst`: missing or invalid stored values resolve in memory to 16,000, and explicit writes accept only 1,000–32,000. It controls local sensor-flow presentation and logging; do not derive it from or write it to the ECU injector packet.
-
-## Retired sensor column preference is intentionally ignored
-
-Older installs may still contain the `columns_count` SharedPreferences key. No code reads, rewrites, or removes it; the Sensors UI derives columns from its current content width, and leaving the stale key untouched avoids an unnecessary preference migration.
+`fuel_pulses_per_litre` is an application preference matching Manager's `FFFConst`: missing or invalid stored values resolve in memory to 16,000, and explicit writes accept only 1,000–32,000. It controls local sensor-flow presentation and logging; do not derive it from or write it to the ECU injector packet.
 
 ## Bluetooth selection identity is the stored address
 
-`bluetoothDeviceAddress` is the only Bluetooth identity used to validate, start, or reconnect a connection. `bluetoothDeviceName` is retained as display metadata only; older installs that have only the name must select their device again instead of guessing among bonded devices with duplicate names. The retired `bluetooth_auto_launch` flag only identifies an old Android observation to unregister. Replacing or clearing the MAC must discard that flag atomically so cleanup never targets a different adapter.
+`bluetooth_device_address` is the only Bluetooth identity used to validate, start, or reconnect a connection. Names come from the current bonded devices and can collide. The retired `bluetooth_auto_launch` flag only identifies an old Android observation to unregister. Replacing or clearing the MAC must discard that flag atomically so cleanup never targets a different adapter.
 
-## The `wakelock` setting is the shared USB and Bluetooth background policy
+## The `background_work` setting is the shared USB and Bluetooth background policy
 
-Keep the persisted key `wakelock` and its false default. It now controls both transports: changing it while connected does not disconnect the ECU; when disabled, a true app background transition ends the session, and when enabled the foreground connection service keeps it alive. The connection-notification permission request-history flag records only whether Android's runtime prompt was already shown; permission grant state itself is always queried from Android.
+Changing the preference while connected keeps the ECU session open. With background work disabled, a true app background transition ends the session. With it enabled the foreground connection service keeps it alive. The connection-notification permission request-history flag records only whether Android's runtime prompt was already shown; permission grant state itself is always queried from Android.
 
 ## Dashboard mode temporarily forces automatic connection
 
-The independent auto-connect choice survives dashboard mode. An absent `auto_connect` key inherits `connect_on_power` only when auto-launch was also enabled. Capture that fallback before changing auto-launch so a dormant charger setting cannot silently activate later.
+The independent auto-connect choice survives dashboard mode. Boot launch, charger launch and automatic connection all default to false independently.
 
 ## Usage analytics consent defaults to disabled
 
@@ -62,14 +52,6 @@ The integer `dashboard_error_hold_ms` belongs to the user store. Missing or unsu
 
 An absent `show_trip_summary` defaults to true even when dashboard mode is off. Preserve an explicit opt-out across mode changes and design resets. The automatic trip baseline never belongs in the user store with the manual reset counters.
 
-## The original launch key remains the charger choice
-
-Until `boot_launch_enabled` is present, boot inherits `auto_launch_enabled` so existing installs keep both triggers. Before changing the charger choice, capture the old boot value and any legacy auto-connect fallback in the same edit. Otherwise enabling charger launch on a fresh install would silently enable boot launch too.
-
 ## Screen wake and background operation are independent
 
-Both lock-screen choices default off, even when boot or charger launch is inherited. Keep the saved choices when a parent switch is off. Only power launch can enable screen wake, and only dashboard mode can enable locked telemetry.
-
-## USB and Bluetooth share the legacy string key for manual attempts
-
-Keep `connectionRetries` as a stored string for migration compatibility. The snapshot exposes only the effective integer. Old positive Int values above 30 resolve to 30, while missing, malformed, overflowing or nonpositive values resolve to 5 without rewriting storage. New writes must be within 1–30.
+Both lock-screen choices default off, even when boot or charger launch is enabled. Keep the saved choices when a parent switch is off. Only power launch can enable screen wake, and only dashboard mode can enable locked telemetry.

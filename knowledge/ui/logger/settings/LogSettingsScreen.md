@@ -17,3 +17,7 @@ Refresh on resume and after selection, including a repeated selection of the sam
 ## S3L leaves CSV preferences intact
 
 Only the format flag changes. Keep showing the saved header and delimiter while disabled, and dismiss an open delimiter picker when an external settings update selects S3L so returning to CSV cannot reopen it.
+
+## Stop sending Back as soon as Settings resumes
+
+DocumentsUI can retain the previous folder, so dismissing the picker can require several Back events. Its accessibility window can outlive the Activity transition. Check the resumed lifecycle before sending another Back to avoid leaving Settings, then scroll the export row into view before asserting its visibility.

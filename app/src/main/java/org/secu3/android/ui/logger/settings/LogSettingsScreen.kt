@@ -89,8 +89,8 @@ internal fun LogSettingsScreen(
             return@Scaffold
         }
 
-        val delimiterValues = stringArrayResource(R.array.csv_delimeters_values)
-        val delimiterLabels = stringArrayResource(R.array.csv_delimeters)
+        val delimiterValues = stringArrayResource(R.array.csv_delimiters_values)
+        val delimiterLabels = stringArrayResource(R.array.csv_delimiters)
         val delimiterIndex = delimiterValues.indexOf(state.csvDelimiter).takeIf { it >= 0 } ?: 1
         Column(
             Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState())
@@ -100,18 +100,18 @@ internal fun LogSettingsScreen(
         ) {
             SettingsSection {
                 SettingsToggleRow(
-                    title = stringResource(R.string.pref_write_log_title),
-                    summary = stringResource(R.string.pref_write_log_summary),
+                    title = stringResource(R.string.pref_show_log_controls_title),
+                    summary = stringResource(R.string.pref_show_log_controls_summary),
                     checked = state.showLogControls,
-                    testTag = "settings-toggle-${R.string.pref_write_log_key}",
-                ) { onToggle(R.string.pref_write_log_key, it) }
+                    testTag = "settings-toggle-${R.string.pref_show_log_controls_key}",
+                ) { onToggle(R.string.pref_show_log_controls_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsToggleRow(
-                    title = stringResource(R.string.pref_always_write_log_title),
-                    summary = stringResource(R.string.pref_always_write_log_summary),
-                    checked = state.alwaysWriteLog,
-                    testTag = "settings-toggle-${R.string.pref_always_write_log_key}",
-                ) { onToggle(R.string.pref_always_write_log_key, it) }
+                    title = stringResource(R.string.pref_auto_logging_title),
+                    summary = stringResource(R.string.pref_auto_logging_summary),
+                    checked = state.autoLogging,
+                    testTag = "settings-toggle-${R.string.pref_auto_logging_key}",
+                ) { onToggle(R.string.pref_auto_logging_key, it) }
             }
             SettingsSection(title = stringResource(R.string.log_format_title)) {
                 Column(Modifier.selectableGroup()) {
@@ -150,7 +150,7 @@ internal fun LogSettingsScreen(
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsActionRow(
-                    title = stringResource(R.string.pref_log_csv_delimeter_title),
+                    title = stringResource(R.string.pref_log_csv_delimiter_title),
                     summary = delimiterLabels[delimiterIndex],
                     onClick = onOpenDelimiter,
                     enabled = !state.writeBinaryLog,
@@ -190,7 +190,7 @@ internal fun LogSettingsScreen(
             ChoiceDialog(
                 title = {
                     Text(
-                        text = stringResource(R.string.pref_log_csv_delimeter_title),
+                        text = stringResource(R.string.pref_log_csv_delimiter_title),
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,

@@ -45,7 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import javax.inject.Named
 import org.secu3.android.utils.prefs.AppPrefs
-import org.secu3.android.utils.prefs.PreferencesMigrations
+import org.secu3.android.utils.prefs.UserPrefsMigration
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.utils.prefs.ParameterSettingsPrefs
 import org.secu3.android.db.AppDatabase
@@ -68,10 +68,9 @@ object UtilsModule {
     fun getUserPrefsDataStore(
         @ApplicationContext context: Context,
         @Named(PREFERENCE_DATASTORE_SCOPE) scope: CoroutineScope,
-        migrations: PreferencesMigrations,
     ): DataStore<Preferences> {
         return PreferenceDataStoreFactory.create(
-            migrations = listOf(migrations.userPrefsMigration()),
+            migrations = listOf(UserPrefsMigration(context)),
             scope = scope,
             produceFile = { context.preferencesDataStoreFile("user_preferences") },
         )
@@ -83,9 +82,7 @@ object UtilsModule {
     fun getAppPrefsDataStore(
         @ApplicationContext context: Context,
         @Named(PREFERENCE_DATASTORE_SCOPE) scope: CoroutineScope,
-        migrations: PreferencesMigrations,
     ): DataStore<Preferences> = PreferenceDataStoreFactory.create(
-        migrations = listOf(migrations.appPrefsMigration()),
         scope = scope,
         produceFile = { context.preferencesDataStoreFile("app_preferences") },
     )

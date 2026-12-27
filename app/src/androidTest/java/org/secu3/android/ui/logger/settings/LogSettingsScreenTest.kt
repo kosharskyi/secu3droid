@@ -57,7 +57,7 @@ class LogSettingsScreenTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val initial = LogSettingsUiState(
         showLogControls = true,
-        alwaysWriteLog = false,
+        autoLogging = false,
         writeCsvHeader = true,
         csvDelimiter = ";",
         writeBinaryLog = false,
@@ -83,8 +83,8 @@ class LogSettingsScreenTest {
         }
 
         val toggles = listOf(
-            Triple(R.string.pref_write_log_key, R.string.pref_write_log_title, initial.showLogControls),
-            Triple(R.string.pref_always_write_log_key, R.string.pref_always_write_log_title, initial.alwaysWriteLog),
+            Triple(R.string.pref_show_log_controls_key, R.string.pref_show_log_controls_title, initial.showLogControls),
+            Triple(R.string.pref_auto_logging_key, R.string.pref_auto_logging_title, initial.autoLogging),
             Triple(R.string.pref_log_csv_write_title_key, R.string.pref_log_csv_write_title, initial.writeCsvHeader),
         )
         toggles.forEach { (key, title, checked) ->
@@ -117,7 +117,7 @@ class LogSettingsScreenTest {
         val csv = compose.onNodeWithText(context.getString(R.string.log_format_csv))
         val binary = compose.onNodeWithText(context.getString(R.string.log_format_s3l))
         val header = compose.onNodeWithTag("settings-toggle-${R.string.pref_log_csv_write_title_key}")
-        val delimiter = compose.onNodeWithText(context.getString(R.string.pref_log_csv_delimeter_title))
+        val delimiter = compose.onNodeWithText(context.getString(R.string.pref_log_csv_delimiter_title))
         csv.performScrollTo().assertIsSelected().performClick()
         binary.performScrollTo().assertIsNotSelected().performClick()
         csv.assertIsSelected()
@@ -163,7 +163,7 @@ class LogSettingsScreenTest {
         compose.onNodeWithTag("settings-export-folder-row").assertIsNotEnabled()
         val reset = compose.onNodeWithTag("settings-export-reset-row")
         reset.assertIsNotEnabled()
-        compose.onNodeWithTag("settings-toggle-${R.string.pref_write_log_key}").assertIsEnabled()
+        compose.onNodeWithTag("settings-toggle-${R.string.pref_show_log_controls_key}").assertIsEnabled()
         compose.runOnIdle { state.value = initial.copy(customFolder = true) }
         reset.performScrollTo().assertIsEnabled().performClick()
         compose.runOnIdle {

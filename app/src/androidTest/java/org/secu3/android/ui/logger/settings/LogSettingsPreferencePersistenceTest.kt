@@ -68,13 +68,13 @@ class LogSettingsPreferencePersistenceTest {
         try {
             runBlocking {
                 compose.activity.userPrefs.setShowLogControls(true)
-                compose.activity.userPrefs.setAlwaysWriteLogEnabled(false)
+                compose.activity.userPrefs.setAutoLoggingEnabled(false)
             }
             openLogSettings()
-            val tag = "settings-toggle-${R.string.pref_always_write_log_key}"
+            val tag = "settings-toggle-${R.string.pref_auto_logging_key}"
             compose.onNodeWithTag(tag).performScrollTo().assertIsOff().performClick()
             compose.waitUntil(5_000) {
-                runBlocking { compose.activity.userPrefs.settings.first().isAlwaysWriteLogEnabled }
+                runBlocking { compose.activity.userPrefs.settings.first().isAutoLoggingEnabled }
             }
             compose.activityRule.scenario.recreate()
             compose.waitForIdle()
@@ -85,7 +85,7 @@ class LogSettingsPreferencePersistenceTest {
             assertEquals("Activity recreation does not admit a logger session", existingLogs, files.listOfLogs.toSet())
         } finally {
             runBlocking {
-                compose.activity.userPrefs.setAlwaysWriteLogEnabled(initial.isAlwaysWriteLogEnabled)
+                compose.activity.userPrefs.setAutoLoggingEnabled(initial.isAutoLoggingEnabled)
                 compose.activity.userPrefs.setShowLogControls(initial.showLogControls)
             }
             compose.waitForIdle()
@@ -97,9 +97,9 @@ class LogSettingsPreferencePersistenceTest {
         try {
             openLogSettings()
             assertEquals(LOG_SETTINGS_ROUTE, compose.activity.rootNavigationController?.currentDestination?.route)
-            val toggle = compose.onNodeWithTag("settings-toggle-${R.string.pref_write_log_key}")
+            val toggle = compose.onNodeWithTag("settings-toggle-${R.string.pref_show_log_controls_key}")
             if (originalValue) toggle.assertIsOn() else toggle.assertIsOff()
-            compose.onNodeWithText(compose.activity.getString(R.string.pref_write_log_title)).performClick()
+            compose.onNodeWithText(compose.activity.getString(R.string.pref_show_log_controls_title)).performClick()
             compose.waitForIdle()
             val changedValue = !originalValue
             if (changedValue) toggle.assertIsOn() else toggle.assertIsOff()
@@ -110,20 +110,20 @@ class LogSettingsPreferencePersistenceTest {
 
             compose.activityRule.scenario.recreate()
             compose.waitForIdle()
-            if (changedValue) compose.onNodeWithTag("settings-toggle-${R.string.pref_write_log_key}").assertIsOn()
-            else compose.onNodeWithTag("settings-toggle-${R.string.pref_write_log_key}").assertIsOff()
+            if (changedValue) compose.onNodeWithTag("settings-toggle-${R.string.pref_show_log_controls_key}").assertIsOn()
+            else compose.onNodeWithTag("settings-toggle-${R.string.pref_show_log_controls_key}").assertIsOff()
 
             runBlocking { compose.activity.userPrefs.setShowLogControls(originalValue) }
             compose.waitForIdle()
-            if (originalValue) compose.onNodeWithTag("settings-toggle-${R.string.pref_write_log_key}").assertIsOn()
-            else compose.onNodeWithTag("settings-toggle-${R.string.pref_write_log_key}").assertIsOff()
+            if (originalValue) compose.onNodeWithTag("settings-toggle-${R.string.pref_show_log_controls_key}").assertIsOn()
+            else compose.onNodeWithTag("settings-toggle-${R.string.pref_show_log_controls_key}").assertIsOff()
 
             compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).performClick()
             compose.waitForIdle()
             assertEquals(LOGS_ROUTE, compose.activity.rootNavigationController?.currentDestination?.route)
             compose.onNodeWithContentDescription(compose.activity.getString(R.string.log_settings_title)).performClick()
-            if (originalValue) compose.onNodeWithTag("settings-toggle-${R.string.pref_write_log_key}").assertIsOn()
-            else compose.onNodeWithTag("settings-toggle-${R.string.pref_write_log_key}").assertIsOff()
+            if (originalValue) compose.onNodeWithTag("settings-toggle-${R.string.pref_show_log_controls_key}").assertIsOn()
+            else compose.onNodeWithTag("settings-toggle-${R.string.pref_show_log_controls_key}").assertIsOff()
         } finally {
             runBlocking { compose.activity.userPrefs.setShowLogControls(originalValue) }
             compose.waitForIdle()
@@ -139,7 +139,6 @@ class LogSettingsPreferencePersistenceTest {
                 ?.toString()?.endsWith(".documentsui") == true
         }
         dismissFolderPicker()
-        compose.onNodeWithTag("settings-export-folder-row").assertIsDisplayed()
         assertEquals(initial, runBlocking { compose.activity.userPrefs.settings.first().logExportDirectoryUri })
     }
 
@@ -160,7 +159,6 @@ class LogSettingsPreferencePersistenceTest {
             check(registry.dispatchResult(codes[keys.indexOf(launchedKey)], Activity.RESULT_OK, null))
         }
         dismissFolderPicker()
-        compose.onNodeWithTag("settings-export-folder-row").assertIsDisplayed()
         assertEquals(initial, runBlocking { compose.activity.userPrefs.settings.first().logExportDirectoryUri })
     }
 
@@ -169,15 +167,17 @@ class LogSettingsPreferencePersistenceTest {
         // DocumentsUI remembers the previous tree. Back can navigate up before it dismisses.
         var nextBack = 0L
         compose.waitUntil(10_000) {
+            if (compose.activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@waitUntil true
             val now = SystemClock.uptimeMillis()
             if (now >= nextBack && instrumentation.uiAutomation.rootInActiveWindow?.packageName
                     ?.toString()?.endsWith(".documentsui") == true
             ) {
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-                nextBack = now + 500
+                nextBack = SystemClock.uptimeMillis() + 1_000
             }
-            compose.activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            false
         }
+        compose.onNodeWithTag("settings-export-folder-row").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun deniedOrUnconfirmedWriteGrantKeepsPreviousFolder() = runBlocking {
@@ -254,8 +254,8 @@ class LogSettingsPreferencePersistenceTest {
         val prefs = compose.activity.userPrefs
         val original = runBlocking { prefs.settings.first() }
         val resources = compose.activity.resources
-        val values = resources.getStringArray(R.array.csv_delimeters_values)
-        val label = resources.getStringArray(R.array.csv_delimeters)[values.indexOf("|")]
+        val values = resources.getStringArray(R.array.csv_delimiters_values)
+        val label = resources.getStringArray(R.array.csv_delimiters)[values.indexOf("|")]
         val headerTag = "settings-toggle-${R.string.pref_log_csv_write_title_key}"
         try {
             runBlocking {
@@ -265,7 +265,7 @@ class LogSettingsPreferencePersistenceTest {
             }
             openLogSettings()
             compose.onNodeWithTag(headerTag).performScrollTo().assertIsOff().performClick()
-            compose.onNodeWithText(resources.getString(R.string.pref_log_csv_delimeter_title))
+            compose.onNodeWithText(resources.getString(R.string.pref_log_csv_delimiter_title))
                 .performScrollTo().performClick()
             compose.onNodeWithText(label).performScrollTo().performClick()
             compose.waitUntil(5_000) {

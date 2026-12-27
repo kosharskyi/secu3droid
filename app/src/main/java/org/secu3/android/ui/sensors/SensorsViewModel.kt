@@ -59,22 +59,20 @@ import org.secu3.android.utils.Task
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.messages.UiMessageQueue
-import java.io.IOException
-import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 
 @HiltViewModel
 class SensorsViewModel @Inject constructor(
     private val secu3ConnectionManager: Secu3ConnectionManager,
     private val sensorPacketObserver: SensorPacketObserver,
-    private val userPrefs: UserPrefs,
+    userPrefs: UserPrefs,
     private val secuLogger: SecuLogger,
     private val sensorChartSession: SensorChartSession,
     private val repository: SensorConfigurationRepository,
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
     private val savedStateHandle: SavedStateHandle,
-    private val uiMessageQueue: UiMessageQueue,
+    uiMessageQueue: UiMessageQueue,
 ) : ViewModel() {
 
     internal val cardEditor = SensorCardEditor(repository, viewModelScope)
@@ -171,18 +169,6 @@ class SensorsViewModel @Inject constructor(
         _state.update { it.copy(selectedPage = selectedPage) }
         taskGate.selectPage(selectedPage)
         restartChartCollection()
-    }
-
-    fun setOldViewEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            try {
-                userPrefs.setOldSensorViewEnabled(enabled)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: IOException) {
-                uiMessageQueue.publish(org.secu3.android.R.string.preferences_storage_error, UiMessageDuration.LONG, scope = "sensors")
-            }
-        }
     }
 
     private fun refreshPreferences(settings: UserPrefs.Settings) {

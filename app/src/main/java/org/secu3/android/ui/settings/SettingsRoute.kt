@@ -196,7 +196,7 @@ internal fun SettingsRoute(
             onNavigateUp = onNavigateUp,
             onToggle = { key, value ->
                 when {
-                    key == R.string.pref_wakelock_key -> coroutineScope.launch {
+                    key == R.string.pref_background_work_key -> coroutineScope.launch {
                         try {
                             activity.onBackgroundWorkPreferenceChanged(value)
                             if (value && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasRuntimeNotificationPermission()) {

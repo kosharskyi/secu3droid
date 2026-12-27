@@ -1,10 +1,10 @@
 ## The main design keeps the existing layout key
 
-The catalog defaults to the main design when `dashboard_designs_v1` is absent. The main design uses `dashboard_layout_v1`. Until that document exists, derive the two factory dials from `dashboard_left_gauge`, `dashboard_right_gauge` and `dashboard_gauge_style` in the same snapshot. An explicitly saved empty layout takes precedence over those keys. Keep enum names stable across release builds because the documents store the names.
+The catalog defaults to the main design when `dashboard_designs_v1` is absent. The main design uses `dashboard_layout_v1`. Only a missing main document selects the factory layout. An explicitly saved empty layout remains empty. Keep enum names stable across release builds because the documents store the names.
 
 ## Renaming the main design must preserve its special ID
 
-Only the default ID may have a missing name, which asks the UI for the localized main label. After a rename it has a normal user-entered name but still uses the original layout key and legacy fallback.
+Only the default ID may have a missing name, which asks the UI for the localized main label. After a rename it has a normal user-entered name but still uses the original layout key and factory fallback.
 
 ## Deleting the active design selects the first readable remaining design atomically
 

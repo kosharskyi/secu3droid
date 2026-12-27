@@ -29,11 +29,10 @@ import org.junit.Test
 
 class SensorGaugeStyleTest {
     @Test
-    fun bothSelectorsCoverEveryDialAndKeepDistinctPreferenceKeys() {
+    fun sensorStylesCoverEveryDialAndRoundTripTheirKeys() {
         assertEquals(DashboardGaugeStyle.entries, SensorGaugeStyle.entries.map { it.dial })
         SensorGaugeStyle.entries.forEach {
             assertEquals(it, SensorGaugeStyle.fromPreference(it.preferenceValue))
-            assertEquals(it.dial, DashboardGaugeStyle.fromPreference(it.dial.preferenceValue))
         }
     }
 

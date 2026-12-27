@@ -27,7 +27,6 @@ package org.secu3.android.utils.prefs
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -36,11 +35,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.secu3.android.R
 import org.secu3.android.models.InjectionTimingMode
-import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.SensorGaugeStyle
-import org.secu3.android.models.sensors.GaugeType
 import java.util.UUID
 
 class UserPrefsTest {
@@ -87,7 +83,7 @@ class UserPrefsTest {
                 assertEquals(bits and 3 == 3, settings.shouldWakeScreen)
                 assertEquals(bits == 15, settings.canShowLockedDashboard)
                 assertTrue(settings.isBootLaunchEnabled)
-                assertFalse(settings.isWakeLockEnabled)
+                assertFalse(settings.isBackgroundWorkEnabled)
             }
             prefs.setPowerLaunchEnabled(false)
             assertFalse(prefs.settings.first().canShowLockedDashboard)
@@ -99,54 +95,17 @@ class UserPrefsTest {
     }
 
     @Test
-    fun launchChoicesInheritTheCombinedSettingUntilEditedIndependently() = runBlocking {
+    fun launchChoicesAreIndependentAndDashboardModePreservesManualChoice() = runBlocking {
         val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
         try {
             val prefs = fixture.prefs
-            val legacy = booleanPreferencesKey("auto_launch_enabled")
-            for (stored in listOf(null, false, true)) {
-                for (powerFirst in listOf(false, true)) {
-                    fixture.dataStore.edit {
-                        it.clear()
-                        if (stored != null) it[legacy] = stored
-                        it[booleanPreferencesKey("connect_on_power")] = true
-                    }
-                    val enabled = stored == true
-                    val initial = prefs.settings.first()
-                    assertEquals(enabled, initial.isBootLaunchEnabled)
-                    assertEquals(enabled, initial.isPowerLaunchEnabled)
-                    if (powerFirst) prefs.setPowerLaunchEnabled(!enabled)
-                    else prefs.setBootLaunchEnabled(!enabled)
-                    val changed = prefs.settings.first()
-                    assertEquals(if (powerFirst) enabled else !enabled, changed.isBootLaunchEnabled)
-                    assertEquals(if (powerFirst) !enabled else enabled, changed.isPowerLaunchEnabled)
-                    assertEquals(enabled, changed.isAutoConnectEnabled)
-                    if (powerFirst) prefs.setBootLaunchEnabled(!enabled)
-                    else prefs.setPowerLaunchEnabled(!enabled)
-                    val both = prefs.settings.first()
-                    assertEquals(!enabled, both.isBootLaunchEnabled)
-                    assertEquals(!enabled, both.isPowerLaunchEnabled)
-                    assertEquals(enabled, both.isAutoConnectEnabled)
-                }
-            }
-        } finally {
-            fixture.close()
-        }
-    }
-
-    @Test
-    fun onlyAnActiveChargerOptInMigratesAndDashboardModePreservesManualChoice() = runBlocking {
-        val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
-        try {
-            val prefs = fixture.prefs
-            val launch = booleanPreferencesKey(context.getString(R.string.pref_power_launch_key))
-            fixture.dataStore.edit { it[booleanPreferencesKey("connect_on_power")] = true }
+            prefs.setPowerLaunchEnabled(true)
+            assertFalse(prefs.settings.first().isBootLaunchEnabled)
             assertFalse(prefs.settings.first().isAutoConnectEnabled)
-            fixture.dataStore.edit { it[launch] = true }
-            assertTrue(prefs.settings.first().isAutoConnectEnabled)
+            prefs.setBootLaunchEnabled(true)
             prefs.setPowerLaunchEnabled(false)
-            assertTrue(prefs.settings.first().isAutoConnectEnabled)
-            prefs.setAutoConnectEnabled(false)
+            assertTrue(prefs.settings.first().isBootLaunchEnabled)
+            assertFalse(prefs.settings.first().isPowerLaunchEnabled)
             prefs.setDashboardModeEnabled(true)
             assertTrue(prefs.settings.first().isAutoConnectEnabled)
             prefs.setDashboardModeEnabled(false)
@@ -165,24 +124,21 @@ class UserPrefsTest {
             assertFalse(initial.isAutoConnectEnabled)
             prefs.setAutoConnectEnabled(true)
             assertFalse(initial.showLogControls)
-            assertFalse(initial.isAlwaysWriteLogEnabled)
+            assertFalse(initial.isAutoLoggingEnabled)
             assertFalse(initial.isUsageAnalyticsEnabled)
             assertEquals(LogExportDestination.DefaultDownloads, initial.logExportDestination)
             assertEquals(";", initial.csvDelimiter)
             assertEquals(SensorGaugeStyle.PreciseArc, initial.sensorGaugeStyle)
             assertEquals(InjectionTimingMode.Default, initial.injectionTimingMode)
             assertEquals(UserPrefs.DEFAULT_FUEL_FLOW_PULSES_PER_LITRE, initial.fuelFlowPulsesPerLitre)
-            assertEquals(GaugeType.RPM, initial.dashboardLeftGauge)
-            assertEquals(GaugeType.VEHICLE_SPEED, initial.dashboardRightGauge)
-            assertEquals(DashboardGaugeStyle.FilledArc, initial.dashboardGaugeStyle)
             prefs.setShowLogControls(true)
-            prefs.setAlwaysWriteLogEnabled(true)
+            prefs.setAutoLoggingEnabled(true)
             prefs.setUsageAnalyticsEnabled(true)
             prefs.setCsvDelimiter("|")
             val updated = prefs.settings.first()
             assertTrue(updated.isAutoConnectEnabled)
             assertTrue(updated.showLogControls)
-            assertTrue(updated.isAlwaysWriteLogEnabled)
+            assertTrue(updated.isAutoLoggingEnabled)
             assertTrue(updated.isUsageAnalyticsEnabled)
             prefs.setUsageAnalyticsEnabled(false)
             assertFalse(prefs.settings.first().isUsageAnalyticsEnabled)
@@ -191,10 +147,10 @@ class UserPrefsTest {
             for (showControls in listOf(false, true)) {
                 for (automaticLogging in listOf(false, true)) {
                     prefs.setShowLogControls(showControls)
-                    prefs.setAlwaysWriteLogEnabled(automaticLogging)
+                    prefs.setAutoLoggingEnabled(automaticLogging)
                     val combination = prefs.settings.first()
                     assertEquals(showControls, combination.showLogControls)
-                    assertEquals(automaticLogging, combination.isAlwaysWriteLogEnabled)
+                    assertEquals(automaticLogging, combination.isAutoLoggingEnabled)
                 }
             }
         } finally {
@@ -246,52 +202,13 @@ class UserPrefsTest {
     }
 
     @Test
-    fun dashboardGaugeSettingsDefaultUnknownAndPersistAtomicallyWithoutChangingSensorStyle() = runBlocking {
-        val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
-        try {
-            val leftKey = stringPreferencesKey(UserPrefs.DASHBOARD_LEFT_GAUGE_KEY)
-            val rightKey = stringPreferencesKey(UserPrefs.DASHBOARD_RIGHT_GAUGE_KEY)
-            val styleKey = stringPreferencesKey(UserPrefs.DASHBOARD_GAUGE_STYLE_KEY)
-            val sensorStyleKey = stringPreferencesKey(UserPrefs.SENSOR_GAUGE_STYLE_KEY)
-            fixture.dataStore.edit {
-                it[leftKey] = "UNKNOWN_SENSOR"
-                it[rightKey] = GaugeType.WBO_AFR_TABL.name
-                it[styleKey] = "unknown_dashboard_style"
-                it[sensorStyleKey] = SensorGaugeStyle.ThinNeedle.preferenceValue
-            }
-            val withUnknown = fixture.prefs.settings.first()
-            assertEquals(GaugeType.RPM, withUnknown.dashboardLeftGauge)
-            assertEquals(GaugeType.WBO_AFR_TABL, withUnknown.dashboardRightGauge)
-            assertEquals(DashboardGaugeStyle.FilledArc, withUnknown.dashboardGaugeStyle)
-            assertEquals(SensorGaugeStyle.ThinNeedle, withUnknown.sensorGaugeStyle)
-            assertEquals("unknown_dashboard_style", fixture.dataStore.data.first()[styleKey])
-
-            fixture.prefs.setDashboardGaugeSettings(GaugeType.MAP2, GaugeType.CONSUMED_FUEL, DashboardGaugeStyle.FilledArc)
-            val saved = fixture.prefs.settings.first()
-            assertEquals(GaugeType.MAP2, saved.dashboardLeftGauge)
-            assertEquals(GaugeType.CONSUMED_FUEL, saved.dashboardRightGauge)
-            assertEquals(DashboardGaugeStyle.FilledArc, saved.dashboardGaugeStyle)
-            assertEquals(SensorGaugeStyle.ThinNeedle, saved.sensorGaugeStyle)
-            val persisted = fixture.dataStore.data.first()
-            assertEquals(GaugeType.MAP2.name, persisted[leftKey])
-            assertEquals(GaugeType.CONSUMED_FUEL.name, persisted[rightKey])
-            assertEquals(DashboardGaugeStyle.FilledArc.preferenceValue, persisted[styleKey])
-            fixture.prefs.setSensorGaugeStyle(SensorGaugeStyle.Sport)
-            assertEquals("sport", fixture.dataStore.data.first()[sensorStyleKey])
-            assertEquals(SensorGaugeStyle.Sport, fixture.prefs.settings.first().sensorGaugeStyle)
-        } finally {
-            fixture.close()
-        }
-    }
-
-    @Test
     fun retiredBluetoothObservationRetriesWithoutChangingSelectionOrEnablingAutoConnect() = runBlocking {
         val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
         val key = booleanPreferencesKey("bluetooth_auto_launch")
         val address = "00:11:22:33:44:55"
         try {
             val prefs = fixture.prefs
-            prefs.setBluetoothDevice(address, "ECU")
+            prefs.setBluetoothDeviceAddress(address)
             prefs.clearLegacyBluetoothObservation { error("Fresh install") }
             val before = prefs.settings.first()
             fixture.dataStore.edit { it[key] = true }
@@ -311,45 +228,21 @@ class UserPrefsTest {
         val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
         try {
             val prefs = fixture.prefs
-            prefs.setBluetoothDevice("00:11:22:33:44:55", "ECU")
+            prefs.setBluetoothDeviceAddress("00:11:22:33:44:55")
             val selected = prefs.settings.first()
             assertEquals("00:11:22:33:44:55", selected.bluetoothDeviceAddress)
-            assertEquals("ECU", selected.bluetoothDeviceName)
             val legacyKey = booleanPreferencesKey("bluetooth_auto_launch")
             fixture.dataStore.edit { it[legacyKey] = true }
-            prefs.setBluetoothDevice("00:11:22:33:44:55", "Renamed")
+            prefs.setBluetoothDeviceAddress("00:11:22:33:44:55")
             assertEquals(true, fixture.dataStore.data.first()[legacyKey])
-            prefs.setBluetoothDevice("00:11:22:33:44:66", "Replacement")
+            prefs.setBluetoothDeviceAddress("00:11:22:33:44:66")
             assertNull(fixture.dataStore.data.first()[legacyKey])
-            prefs.clearBluetoothDeviceAddress()
+            prefs.setBluetoothDeviceAddress(null)
             assertNull(prefs.settings.first().bluetoothDeviceAddress)
-            prefs.setBluetoothDevice(null, null)
-            val cleared = prefs.settings.first()
-            assertNull(cleared.bluetoothDeviceAddress)
-            assertNull(cleared.bluetoothDeviceName)
             assertFalse(prefs.saveConnectionRetries("0"))
             assertFalse(prefs.saveConnectionRetries("bad"))
             assertTrue(prefs.saveConnectionRetries("7"))
             assertEquals(7, prefs.settings.first().connectionRetries)
-        } finally {
-            fixture.close()
-        }
-    }
-
-    @Test
-    fun legacyAttemptLimitsAreNormalizedWithoutRewritingStorage() = runBlocking {
-        val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
-        val key = stringPreferencesKey(context.getString(R.string.pref_connection_retries_key))
-        try {
-            assertEquals(5, fixture.prefs.settings.first().connectionRetries)
-            for ((raw, expected) in mapOf(
-                "" to 5, "abc" to 5, "0" to 5, "-1" to 5, "009" to 9,
-                "50" to 30, "2147483647" to 30, "2147483648" to 5,
-            )) {
-                fixture.dataStore.edit { it[key] = raw }
-                assertEquals(expected, fixture.prefs.settings.first().connectionRetries)
-                assertEquals(raw, fixture.dataStore.data.first()[key])
-            }
         } finally {
             fixture.close()
         }
@@ -389,20 +282,6 @@ class UserPrefsTest {
             prefs.setLogExportDirectoryUri(null)
             assertEquals(LogExportDestination.DefaultDownloads, prefs.settings.first().logExportDestination)
             assertNull(prefs.settings.first().logExportDirectoryUri)
-        } finally {
-            fixture.close()
-        }
-    }
-
-    @Test
-    fun retiredColumnKeyIsNotPartOfSettingsOrWrites() = runBlocking {
-        val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
-        try {
-            val retiredKey = stringPreferencesKey("columns_count")
-            fixture.dataStore.edit { it[retiredKey] = "3" }
-            fixture.prefs.setOldSensorViewEnabled(true)
-            assertEquals("3", fixture.dataStore.data.first()[retiredKey])
-            assertTrue(fixture.prefs.settings.first().oldSensorViewEnabled)
         } finally {
             fixture.close()
         }

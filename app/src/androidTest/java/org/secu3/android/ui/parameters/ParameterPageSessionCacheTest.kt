@@ -2788,7 +2788,7 @@ class ParameterPageSessionCacheTest {
             ViewModelProvider(compose.activity)[MainActivityViewModel::class.java].connectionManager
         }
         val prefs = Secu3ConnectionManager::class.java.getDeclaredField("mPrefs").apply { isAccessible = true }.get(manager) as UserPrefs
-        val originalWakeLockPreference = prefs.settings.first().isWakeLockEnabled
+        val originalBackgroundWorkPreference = prefs.settings.first().isBackgroundWorkEnabled
         manager.onBackgroundWorkPreferenceChanged(false)
         try {
             val usbField = Secu3ConnectionManager::class.java.declaredFields.first { UsbConnection::class.java.isAssignableFrom(it.type) }
@@ -2835,12 +2835,12 @@ class ParameterPageSessionCacheTest {
                     failure,
                 )
             }
-            return FakeUsbTransport(manager, connection, portField, driver, requests, writes, nextWriteBarrier, originalWakeLockPreference)
+            return FakeUsbTransport(manager, connection, portField, driver, requests, writes, nextWriteBarrier, originalBackgroundWorkPreference)
         } catch (failure: Throwable) {
             try {
                 manager.stopConnection()
             } finally {
-                manager.onBackgroundWorkPreferenceChanged(originalWakeLockPreference)
+                manager.onBackgroundWorkPreferenceChanged(originalBackgroundWorkPreference)
             }
             throw failure
         }
@@ -2854,7 +2854,7 @@ class ParameterPageSessionCacheTest {
         private val requests: ConcurrentHashMap<Char, AtomicInteger>,
         val writes: CopyOnWriteArrayList<ByteArray>,
         private val nextWriteBarrier: AtomicReference<WriteBarrier?>,
-        private val originalWakeLockPreference: Boolean,
+        private val originalBackgroundWorkPreference: Boolean,
     ) {
         val isConnected get() = manager.isConnected
 
@@ -2928,7 +2928,7 @@ class ParameterPageSessionCacheTest {
                     portField.set(connection, null)
                     Connection::class.java.getDeclaredField("isRunning").apply { isAccessible = true }.setBoolean(connection, false)
                 } finally {
-                    kotlinx.coroutines.runBlocking { manager.onBackgroundWorkPreferenceChanged(originalWakeLockPreference) }
+                    kotlinx.coroutines.runBlocking { manager.onBackgroundWorkPreferenceChanged(originalBackgroundWorkPreference) }
                 }
             }
         }

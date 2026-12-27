@@ -46,7 +46,7 @@ import org.secu3.android.utils.prefs.UserPrefs
 
 internal data class LogSettingsUiState(
     val showLogControls: Boolean,
-    val alwaysWriteLog: Boolean,
+    val autoLogging: Boolean,
     val writeCsvHeader: Boolean,
     val csvDelimiter: String,
     val writeBinaryLog: Boolean,
@@ -79,7 +79,7 @@ internal class LogSettingsViewModel @Inject constructor(
                 currentFolder = settings.logExportDirectoryUri
                 _state.value = LogSettingsUiState(
                     showLogControls = settings.showLogControls,
-                    alwaysWriteLog = settings.isAlwaysWriteLogEnabled,
+                    autoLogging = settings.isAutoLoggingEnabled,
                     writeCsvHeader = settings.isCsvTitleEnabled,
                     csvDelimiter = settings.csvDelimiter,
                     writeBinaryLog = settings.isBinaryLogFormatEnabled,
@@ -96,8 +96,8 @@ internal class LogSettingsViewModel @Inject constructor(
     fun setBooleanPreference(keyResource: Int, value: Boolean) {
         persist {
             when (keyResource) {
-                R.string.pref_write_log_key -> userPrefs.setShowLogControls(value)
-                R.string.pref_always_write_log_key -> userPrefs.setAlwaysWriteLogEnabled(value)
+                R.string.pref_show_log_controls_key -> userPrefs.setShowLogControls(value)
+                R.string.pref_auto_logging_key -> userPrefs.setAutoLoggingEnabled(value)
                 R.string.pref_log_csv_write_title_key -> userPrefs.setCsvTitleEnabled(value)
                 R.string.pref_write_binary_log_key -> userPrefs.setBinaryLogFormatEnabled(value)
             }

@@ -84,7 +84,6 @@ sealed interface DashboardDesignSource {
 @Singleton
 class DashboardLayoutRepository @Inject constructor(
     @Named(UserPrefs.USER_PREFS_DATASTORE) private val store: DataStore<Preferences>,
-    private val prefs: UserPrefs,
     @param:ApplicationContext private val context: Context,
 ) {
     private val iconStorage = Mutex()
@@ -226,8 +225,7 @@ class DashboardLayoutRepository @Inject constructor(
         if (id != DEFAULT_DESIGN_ID) {
             throw InvalidDashboardLayout(IllegalArgumentException("Missing dashboard layout"))
         }
-        val legacy = prefs.readSettings(preferences)
-        return DashboardLayout.factory(legacy.dashboardLeftGauge, legacy.dashboardRightGauge, legacy.dashboardGaugeStyle)
+        return DashboardLayout.factory()
     }
 
     internal fun decode(json: String): DashboardLayout = try {

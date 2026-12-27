@@ -10,19 +10,19 @@
     <string name="pref_connection_retries_summary">Próby ręcznego połączenia i jego przywrócenia przez USB i Bluetooth: %s</string>
     <string name="pref_connection_retries_hint">Wpisz od %1$d do %2$d. Połączenia automatyczne nie mają limitu prób.</string>
     <string name="connection_attempts_exhausted">Wyczerpano limit prób połączenia. Sprawdź adapter i zapłon, a następnie spróbuj ponownie.</string>
-    <string name="pref_write_log_title">Pokaż sterowanie nagrywaniem</string>
-    <string name="pref_write_log_summary">Pokaż na ekranie czujników przyciski rozpoczynania nagrywania i dodawania znaczników. Podczas nagrywania przycisk zatrzymania jest zawsze dostępny.</string>
-    <string name="pref_always_write_log_title">Automatycznie rozpocznij nagrywanie przy łączeniu z ECU</string>
-    <string name="pref_always_write_log_summary">Rozpoczynaj nagrywanie przy łączeniu z ECU i kontynuuj je podczas kolejnych prób połączenia. Wyłączenie tej opcji zatrzymuje tylko nagrywanie rozpoczęte automatycznie.</string>
+    <string name="pref_show_log_controls_title">Pokaż sterowanie nagrywaniem</string>
+    <string name="pref_show_log_controls_summary">Pokaż na ekranie czujników przyciski rozpoczynania nagrywania i dodawania znaczników. Podczas nagrywania przycisk zatrzymania jest zawsze dostępny.</string>
+    <string name="pref_auto_logging_title">Automatycznie rozpocznij nagrywanie przy łączeniu z ECU</string>
+    <string name="pref_auto_logging_summary">Rozpoczynaj nagrywanie przy łączeniu z ECU i kontynuuj je podczas kolejnych prób połączenia. Wyłączenie tej opcji zatrzymuje tylko nagrywanie rozpoczęte automatycznie.</string>
     <string name="log_format_title">Format zapisu</string>
     <string name="log_format_csv">CSV — tekstowy</string>
     <string name="log_format_s3l">S3L — binarny</string>
     <string name="log_format_summary">Zmiany formatu i ustawień CSV będą dotyczyć następnego pliku.</string>
     <string name="log_csv_settings_title">Ustawienia CSV</string>
     <string name="pref_log_csv_write_title">Dodawaj nazwy kolumn</string>
-    <string name="pref_log_csv_delimeter_title">Separator pól dziennika</string>
-    <string name="pref_wakelock_title">Zezwól na działanie w tle</string>
-    <string name="pref_wakelock_summary">Utrzymuje połączenia USB i Bluetooth oraz nagrywanie w tle</string>
+    <string name="pref_log_csv_delimiter_title">Separator pól dziennika</string>
+    <string name="pref_background_work_title">Zezwól na działanie w tle</string>
+    <string name="pref_background_work_summary">Utrzymuje połączenia USB i Bluetooth oraz nagrywanie w tle</string>
     <string name="connection_notifications_title">Powiadomienia o połączeniu</string>
     <string name="connection_notifications_enabled">Powiadomienia dozwolone</string>
     <string name="connection_notifications_disabled">Powiadomienia wyłączone. Dotknij, aby zezwolić.</string>
@@ -115,7 +115,7 @@
         <item>Gaz</item>
         <item>Benzyna + gaz</item>
     </string-array>
-    <string-array name="csv_delimeters">
+    <string-array name="csv_delimiters">
         <item>\",\" Przecinek</item>
         <item>\";\" Średnik</item>
         <item>\":\" Dwukropek</item>

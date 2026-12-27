@@ -121,7 +121,7 @@ class DashboardLayoutRepositoryTest {
     }
 
     @Test
-    fun designsPreserveTheLegacyLayoutAndPersistTheirSelectionAndIcons() = runBlocking {
+    fun designsStartWithFactoryLayoutAndPersistTheirSelectionAndIcons() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val directory = Files.createTempDirectory(app.cacheDir.toPath(), "dashboard").toFile()
         val context = object : ContextWrapper(app) {
@@ -134,15 +134,9 @@ class DashboardLayoutRepositoryTest {
             val firstJob = SupervisorJob()
             try {
                 val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(firstJob + Dispatchers.IO)) { file }
-                store.edit {
-                    it[stringPreferencesKey(UserPrefs.DASHBOARD_LEFT_GAUGE_KEY)] = GaugeType.VOLTAGE.name
-                    it[stringPreferencesKey(UserPrefs.DASHBOARD_RIGHT_GAUGE_KEY)] = GaugeType.VEHICLE_SPEED.name
-                    it[stringPreferencesKey(UserPrefs.DASHBOARD_GAUGE_STYLE_KEY)] = DashboardGaugeStyle.ThinNeedle.preferenceValue
-                }
-                val repo = DashboardLayoutRepository(store, UserPrefs(context, store), context)
+                val repo = DashboardLayoutRepository(store, context)
                 val factory = repo.loadForEditing(DEFAULT_DESIGN_ID)
-                assertEquals(GaugeType.VOLTAGE, factory.elements.first().gauge)
-                assertEquals(DashboardGaugeStyle.ThinNeedle, factory.elements.first().gaugeStyle)
+                assertEquals(DashboardLayout.factory(), factory)
                 assertEquals(factory, repo.designGallery.first().single().layout)
 
                 val png = writePng(directory)
@@ -208,7 +202,7 @@ class DashboardLayoutRepositoryTest {
                 val reopened = PreferenceDataStoreFactory.create(scope = CoroutineScope(secondJob + Dispatchers.IO)) { file }
                 val prefs = UserPrefs(context, reopened)
                 assertEquals(15_000, prefs.settings.first().dashboardErrorHoldMillis)
-                val repo = DashboardLayoutRepository(reopened, prefs, context)
+                val repo = DashboardLayoutRepository(reopened, context)
                 val catalog = repo.designCatalog.first()
                 assertEquals(trackDesign, catalog.activeDesign)
                 assertEquals(DashboardLayout(), repo.activeLayout.first())
@@ -277,7 +271,7 @@ class DashboardLayoutRepositoryTest {
         }
         val fixture = IsolatedUserPrefs(context, "templates")
         try {
-            val repo = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            val repo = DashboardLayoutRepository(fixture.dataStore, context)
             val original = repo.activeLayout.first()
             for (template in DashboardTemplate.entries) {
                 repo.createDesign(template.name, template)
@@ -307,7 +301,7 @@ class DashboardLayoutRepositoryTest {
         }
         val fixture = IsolatedUserPrefs(context, "dashboard-delete")
         try {
-            val repo = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            val repo = DashboardLayoutRepository(fixture.dataStore, context)
             repo.createDesign("Track")
             repo.createDesign("Road")
             val catalog = repo.designCatalog.first()
@@ -355,7 +349,7 @@ class DashboardLayoutRepositoryTest {
         }
         val fixture = IsolatedUserPrefs(context, "dashboard-invalid")
         try {
-            val repo = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            val repo = DashboardLayoutRepository(fixture.dataStore, context)
             suspend fun expectFailure(action: suspend () -> Unit) {
                 try {
                     action()
@@ -396,7 +390,7 @@ class DashboardLayoutRepositoryTest {
         }
         var fixture = IsolatedUserPrefs(context, "transfer")
         try {
-            val repo = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            val repo = DashboardLayoutRepository(fixture.dataStore, context)
             val archive = DashboardDesignArchive(context, repo)
             val file = File(directory, "Панель.s3dd")
             val uri = Uri.fromFile(file)
@@ -432,7 +426,7 @@ class DashboardLayoutRepositoryTest {
             repo.deleteDesign(DEFAULT_DESIGN_ID)
             fixture.close()
             fixture = IsolatedUserPrefs(context, "transfer")
-            val restored = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            val restored = DashboardLayoutRepository(fixture.dataStore, context)
             val copies = restored.designGallery.first()
             assertEquals(2, copies.size)
             val ids = copies.map { item ->
@@ -460,7 +454,7 @@ class DashboardLayoutRepositoryTest {
         val file = File.createTempFile("archive", ".s3dd", context.cacheDir)
         val uri = Uri.fromFile(file)
         try {
-            val repo = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context)
+            val repo = DashboardLayoutRepository(fixture.dataStore, context)
             val archive = DashboardDesignArchive(context, repo)
             repo.createDesign("Empty", DashboardTemplate.Empty)
             val before = repo.designCatalog.first()

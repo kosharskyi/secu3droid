@@ -1,5 +1,5 @@
 <resources>
-    <string name="pref_appearance_mode_key" translatable="false">appearanceMode</string>
+    <string name="pref_appearance_mode_key" translatable="false">appearance_mode</string>
     <string name="appearance_title">Appearance</string>
     <string name="appearance_system">System default</string>
     <string name="appearance_light">Light</string>

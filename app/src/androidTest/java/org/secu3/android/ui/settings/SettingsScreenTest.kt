@@ -60,7 +60,7 @@ import org.secu3.android.ui.compose.SecuComposeTheme
 class SettingsScreenTest {
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val initial = SettingsUiState(connectionRetries = "3", wakeLock = false)
+    private val initial = SettingsUiState(connectionRetries = "3", backgroundWork = false)
 
     @Test fun appearanceChoiceReportsSelectionAndLeavesDismissalToPreferenceOwner() {
         val current = mutableStateOf(initial)
@@ -136,7 +136,7 @@ class SettingsScreenTest {
                     onNavigateUp = { back = true },
                     onToggle = { key, value ->
                         state.value = when (key) {
-                            R.string.pref_wakelock_key -> state.value.copy(wakeLock = value)
+                            R.string.pref_background_work_key -> state.value.copy(backgroundWork = value)
                             else -> state.value
                         }
                     },
@@ -152,13 +152,13 @@ class SettingsScreenTest {
 
         compose.onNodeWithText(context.getString(R.string.pref_connection_retries_summary, "3"))
             .performScrollTo().assertIsDisplayed()
-        val backgroundWork = compose.onNodeWithTag("settings-toggle-${R.string.pref_wakelock_key}")
+        val backgroundWork = compose.onNodeWithTag("settings-toggle-${R.string.pref_background_work_key}")
         backgroundWork.performScrollTo().assertIsOff()
-        compose.onNodeWithText(context.getString(R.string.pref_wakelock_title)).performClick()
+        compose.onNodeWithText(context.getString(R.string.pref_background_work_title)).performClick()
         backgroundWork.assertIsOn()
 
         compose.onNodeWithTag("settings-export-folder-row").assertDoesNotExist()
-        compose.onNodeWithTag("settings-toggle-${R.string.pref_write_log_key}").assertDoesNotExist()
+        compose.onNodeWithTag("settings-toggle-${R.string.pref_show_log_controls_key}").assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.pref_about_title)).performScrollTo().performClick()
         compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
         compose.runOnIdle { assertTrue(about && back) }

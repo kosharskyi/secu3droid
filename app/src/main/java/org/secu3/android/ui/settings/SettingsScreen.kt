@@ -65,7 +65,7 @@ import org.secu3.android.utils.prefs.UserPrefs
 
 data class SettingsUiState(
     val connectionRetries: String,
-    val wakeLock: Boolean,
+    val backgroundWork: Boolean,
     val appearanceMode: AppearanceMode = AppearanceMode.System,
     val fuelFlowPulsesPerLitre: String = "16000",
     val injectionTimingMode: InjectionTimingMode = InjectionTimingMode.Default,
@@ -137,11 +137,11 @@ internal fun SettingsContent(
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsToggleRow(
-                    title = stringResource(R.string.pref_wakelock_title),
-                    summary = stringResource(R.string.pref_wakelock_summary),
-                    checked = state.wakeLock,
-                    testTag = "settings-toggle-${R.string.pref_wakelock_key}",
-                ) { onToggle(R.string.pref_wakelock_key, it) }
+                    title = stringResource(R.string.pref_background_work_title),
+                    summary = stringResource(R.string.pref_background_work_summary),
+                    checked = state.backgroundWork,
+                    testTag = "settings-toggle-${R.string.pref_background_work_key}",
+                ) { onToggle(R.string.pref_background_work_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsActionRow(
                     title = stringResource(R.string.connection_notifications_title),

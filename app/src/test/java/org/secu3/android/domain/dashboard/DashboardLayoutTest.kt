@@ -313,11 +313,11 @@ class DashboardLayoutTest {
     }
 
     @Test
-    fun factoryMigratesBothBindingsAndStyle() {
-        val layout = DashboardLayout.factory(GaugeType.VOLTAGE, GaugeType.WBO_AFR, DashboardGaugeStyle.Classic)
+    fun factoryUsesDefaultDialsAndStyle() {
+        val layout = DashboardLayout.factory()
         val dials = layout.elements.filter { it.kind == DashboardKind.Dial }
-        assertEquals(listOf(GaugeType.VOLTAGE, GaugeType.WBO_AFR), dials.map { it.gauge })
-        assertTrue(dials.all { it.gaugeStyle == DashboardGaugeStyle.Classic })
+        assertEquals(listOf(GaugeType.RPM, GaugeType.VEHICLE_SPEED), dials.map { it.gauge })
+        assertTrue(dials.all { it.gaugeStyle == DashboardGaugeStyle.FilledArc })
         assertTrue(layout.elements.any { it.gauge == GaugeType.TEMPERATURE })
     }
 

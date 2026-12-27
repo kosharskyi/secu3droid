@@ -142,7 +142,7 @@ class SettingsViewModel @Inject constructor(
     private fun readSettings(settings: UserPrefs.Settings, correction: Float?): SettingsUiState =
         SettingsUiState(
             connectionRetries = settings.connectionRetries.toString(),
-            wakeLock = settings.isWakeLockEnabled,
+            backgroundWork = settings.isBackgroundWorkEnabled,
             appearanceMode = settings.appearanceMode,
             tripCorrection = correction,
             fuelFlowPulsesPerLitre = settings.fuelFlowPulsesPerLitre.toString(),

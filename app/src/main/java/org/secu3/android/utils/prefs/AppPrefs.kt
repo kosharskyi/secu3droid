@@ -39,7 +39,7 @@ import org.threeten.bp.LocalDate
 class AppPrefs @Inject constructor(
     @Named(APP_PREFS_DATASTORE) private val dataStore: DataStore<Preferences>,
 ) {
-    private val lastAppVersionCheckKey = stringPreferencesKey(LAST_APP_VERSION_CHECK_KEY)
+    private val lastAppVersionCheckKey = stringPreferencesKey("last_app_version_check_stamp")
 
     private val releaseKey = stringPreferencesKey("available_app_release")
     private val shownTagKey = stringPreferencesKey("last_shown_app_release_tag")
@@ -68,6 +68,5 @@ class AppPrefs @Inject constructor(
 
     companion object {
         const val APP_PREFS_DATASTORE = "appPrefsDataStore"
-        const val LAST_APP_VERSION_CHECK_KEY = "last_app_version_check_stamp"
     }
 }

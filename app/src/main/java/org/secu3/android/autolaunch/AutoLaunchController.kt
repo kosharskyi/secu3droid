@@ -125,7 +125,7 @@ class AutoLaunchController @Inject constructor(
         if (settings.shouldWakeScreen) {
             pending = null
             openApp(wake = wakeToken)
-            if (!settings.isWakeLockEnabled || !settings.isAutoConnectEnabled) return
+            if (!settings.isBackgroundWorkEnabled || !settings.isAutoConnectEnabled) return
         }
         if (!settings.isAutoConnectEnabled) {
             openApp()
@@ -138,7 +138,7 @@ class AutoLaunchController @Inject constructor(
             if (openNormally) openApp()
             return
         }
-        if (settings.isWakeLockEnabled) {
+        if (settings.isBackgroundWorkEnabled) {
             if (openNormally) openApp()
             connections.startBtConnection(address)
         } else if (openNormally) {

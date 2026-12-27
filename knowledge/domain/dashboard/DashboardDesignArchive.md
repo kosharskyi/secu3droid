@@ -1,6 +1,6 @@
 ## A .s3dd file contains one resolved design
 
-Version 1 is a ZIP with UTF-8 `design.json` containing numeric `version`, display `name` and the ordinary `layout` object. Include exactly one `icons/<uuid>.png` per distinct custom icon reference, including hidden layers. Resolve the original main design's legacy fallback and localized name at export. Never transfer the catalog ID, active selection or device preferences.
+Version 1 is a ZIP with UTF-8 `design.json` containing numeric `version`, display `name` and the ordinary `layout` object. Include exactly one `icons/<uuid>.png` per distinct custom icon reference, including hidden layers. Resolve the original main design's factory fallback and localized name at export. Never transfer the catalog ID, active selection or device preferences.
 
 ## Bound both the provider stream and the decompressed entries
 

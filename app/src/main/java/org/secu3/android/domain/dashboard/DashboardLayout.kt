@@ -496,25 +496,21 @@ data class DashboardLayout(
         const val GRID_STEPS = 20
         private const val POSITION_EPSILON = .000001f
 
-        fun factory(
-            left: GaugeType = GaugeType.RPM,
-            right: GaugeType = GaugeType.VEHICLE_SPEED,
-            style: DashboardGaugeStyle = DashboardGaugeStyle.Default,
-        ): DashboardLayout {
+        fun factory(): DashboardLayout {
             val sideMargin = .035f
             val cardGap = .014f
             val readouts = listOf("coolant" to GaugeType.TEMPERATURE, "voltage" to GaugeType.VOLTAGE, "fuel" to GaugeType.FUEL_LEVEL)
             val cardWidth = (1f - 2 * sideMargin - (readouts.size - 1) * cardGap) / readouts.size
             fun dial(id: String, x: Float, gauge: GaugeType) = DashboardElement(
                 id, DashboardKind.Dial, DashboardBounds(x, .225f, .447f, .593f),
-                gauge = gauge, gaugeStyle = style, limits = DashboardLimits.defaults(gauge),
+                gauge = gauge, limits = DashboardLimits.defaults(gauge),
                 fontSize = 47f, unitFontSize = 15f, showDialTitle = false,
             )
 
             return DashboardLayout(
                 listOf(
-                    dial("left", .043f, left),
-                    dial("right", .510f, right),
+                    dial("left", .043f, GaugeType.RPM),
+                    dial("right", .510f, GaugeType.VEHICLE_SPEED),
                 ) + warningLayers() + readouts.flatMapIndexed { index, (id, gauge) ->
                     iconCard(id, gauge, DashboardBounds(sideMargin + index * (cardWidth + cardGap), .83f, cardWidth, .135f))
                 },

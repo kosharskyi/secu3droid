@@ -59,7 +59,7 @@ class DashboardImportTest {
         val fixture = IsolatedUserPrefs(app, "view-${System.nanoTime()}")
         try {
             val uri = FileProvider.getUriForFile(app, "org.secu3.android.fileprovider", file)
-            val repo = DashboardLayoutRepository(fixture.dataStore, fixture.prefs, app)
+            val repo = DashboardLayoutRepository(fixture.dataStore, app)
             runBlocking {
                 DashboardDesignArchive(app, repo).export(uri, DashboardLayoutRepository.DEFAULT_DESIGN_ID, "Preview")
             }

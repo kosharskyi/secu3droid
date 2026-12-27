@@ -25,20 +25,18 @@
   -->
 
 <resources>       
-    <string name="pref_connection_retries_key" translatable="false">connectionRetries</string>
-    <string name="pref_bluetooth_device_key" translatable="false">bluetoothDeviceName</string>
-    <string name="pref_bluetooth_device_address_key" translatable="false">bluetoothDeviceAddress</string>
-    <string name="pref_write_log_key" translatable="false">writeLog</string>
-    <string name="pref_always_write_log_key" translatable="false">alwaysWriteLog</string>
-    <string name="pref_write_binary_log_key" translatable="false">writeBinaryLog</string>
-    <string name="pref_log_csv_write_title_key" translatable="false">logCsvTitle</string>
-    <string name="pref_log_csv_delimeter_key" translatable="false">logCsvDelimeter</string>
-    <string name="pref_log_export_directory_key" translatable="false">logExportDirectory</string>
-    <string name="pref_night_mode_key" translatable="false">nightMode</string>
+    <string name="pref_connection_retries_key" translatable="false">connection_retries</string>
+    <string name="pref_bluetooth_device_address_key" translatable="false">bluetooth_device_address</string>
+    <string name="pref_show_log_controls_key" translatable="false">show_log_controls</string>
+    <string name="pref_auto_logging_key" translatable="false">auto_logging</string>
+    <string name="pref_write_binary_log_key" translatable="false">binary_log_format</string>
+    <string name="pref_log_csv_write_title_key" translatable="false">csv_header</string>
+    <string name="pref_log_csv_delimiter_key" translatable="false">csv_delimiter</string>
+    <string name="pref_log_export_directory_key" translatable="false">log_export_directory</string>
     <string name="pref_auto_connect_key" translatable="false">auto_connect</string>
     <string name="pref_dashboard_mode_key" translatable="false">dashboard_mode</string>
     <string name="pref_trip_summary_key" translatable="false">show_trip_summary</string>
-    <string name="pref_wakelock_key" translatable="false">wakelock</string>
+    <string name="pref_background_work_key" translatable="false">background_work</string>
     <string name="pref_usage_analytics_key" translatable="false">usage_analytics_enabled</string>
     <string name="pref_boot_launch_key" translatable="false">boot_launch_enabled</string>
     <string name="pref_wake_screen_on_power_key" translatable="false">wake_screen_on_power</string>

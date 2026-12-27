@@ -349,7 +349,6 @@ class DashboardTransportSelectionTest {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         var preferences: UserPrefs? = null
         var oldAddress: String? = null
-        var oldName: String? = null
         try {
             awaitNavigationReady(scenario)
             scenario.onActivity { preferences = it.userPrefs }
@@ -357,8 +356,7 @@ class DashboardTransportSelectionTest {
             runBlocking {
                 val settings = userPrefs.settings.first()
                 oldAddress = settings.bluetoothDeviceAddress
-                oldName = settings.bluetoothDeviceName
-                userPrefs.setBluetoothDevice(null, null)
+                userPrefs.setBluetoothDeviceAddress(null)
             }
 
             scenario.moveToState(Lifecycle.State.STARTED)
@@ -378,9 +376,8 @@ class DashboardTransportSelectionTest {
             assertFalse(hasBluetoothWarning)
         } finally {
             val address = oldAddress
-            val name = oldName
-            if (address != null || name != null) {
-                runBlocking { preferences?.setBluetoothDevice(address, name) }
+            if (address != null) {
+                runBlocking { preferences?.setBluetoothDeviceAddress(address) }
             }
             scenario.close()
         }

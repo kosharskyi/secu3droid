@@ -58,6 +58,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import java.io.IOException
@@ -592,8 +593,8 @@ class UsbSessionIntegrationTest {
 
     @Test fun sensorCalibrationWaitsForSettingsWithoutBlockingFirmwareAndUpdatesBothStreams() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val calibrationKey = stringPreferencesKey(UserPrefs.FUEL_FLOW_PULSES_PER_LITRE_KEY)
-        val store = DelayedPreferencesDataStore(mutablePreferencesOf(calibrationKey to "8000"))
+        val calibrationKey = intPreferencesKey(UserPrefs.FUEL_FLOW_PULSES_PER_LITRE_KEY)
+        val store = DelayedPreferencesDataStore(mutablePreferencesOf(calibrationKey to 8_000))
         val fixture = Fixture(delayedStore = store)
         try {
             store.initialReadStarted.await()
@@ -703,7 +704,7 @@ class UsbSessionIntegrationTest {
     @Test fun manualUsbRechecksLimitDuringPauseAndClosesAutoLogOnExhaustion() = runBlocking {
         val fixture = Fixture()
         try {
-            fixture.prefs.setAlwaysWriteLogEnabled(true)
+            fixture.prefs.setAutoLoggingEnabled(true)
             fixture.await { fixture.automaticLoggingPolicy() == true }
             fixture.setConnectionRetriesPreference(5)
             fixture.startUsbConnection(usbDevice("/dev/bus/usb/099/014", 0x1234, 0x5678))
@@ -748,7 +749,7 @@ class UsbSessionIntegrationTest {
         val fileHelper = FileHelper(InstrumentationRegistry.getInstrumentation().targetContext, fixture.analytics)
         val existingLogs = fileHelper.listOfLogs.toSet()
         try {
-            fixture.prefs.setAlwaysWriteLogEnabled(true)
+            fixture.prefs.setAutoLoggingEnabled(true)
             fixture.await { fixture.automaticLoggingPolicy() == true }
             fixture.usb.testDevice = device
             fixture.usb.permissionGranted = false
@@ -1254,7 +1255,7 @@ class UsbSessionIntegrationTest {
     @Test fun usbDetachStopsServiceImmediatelyAndPublishesDisconnected() = runBlocking {
         val fixture = Fixture()
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.attach(80)
             fixture.confirmFirmware()
             fixture.foregroundOnStart()
@@ -1272,7 +1273,7 @@ class UsbSessionIntegrationTest {
     @Test fun delayedFirstBackgroundPolicyUsesTheRealBackgroundTransition() = runBlocking {
         for (savedEnabled in listOf(true, false)) {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            val policyKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_wakelock_key))
+            val policyKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_background_work_key))
             val store = DelayedPreferencesDataStore(mutablePreferencesOf(policyKey to savedEnabled))
             val fixture = Fixture(delayedStore = store)
             try {
@@ -1304,7 +1305,7 @@ class UsbSessionIntegrationTest {
         val fixture = Fixture(btPrefs = UserPrefs(context, store))
         try {
             fixture.setAutoConnect(true)
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.manager.onAppBackgrounded()
             val preflight = launch { fixture.manager.startBtConnection("02:00:00:00:00:01") }
             fixture.await { fixture.serviceIsStarted() }
@@ -1326,8 +1327,8 @@ class UsbSessionIntegrationTest {
         val addressKey = androidx.datastore.preferences.core.stringPreferencesKey(
             context.getString(org.secu3.android.R.string.pref_bluetooth_device_address_key),
         )
-        val sensorLogKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_write_log_key))
-        val autoLogKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_always_write_log_key))
+        val sensorLogKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_show_log_controls_key))
+        val autoLogKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_auto_logging_key))
         val store = DelayedPreferencesDataStore(
             mutablePreferencesOf(addressKey to "02:00:00:00:00:01", sensorLogKey to true, autoLogKey to true),
         )
@@ -1350,7 +1351,7 @@ class UsbSessionIntegrationTest {
 
     @Test fun managerBackgroundPolicyRecoversWhenSameValueReturnsAfterReadFailure() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val key = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_wakelock_key))
+        val key = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_background_work_key))
         val store = DelayedPreferencesDataStore(mutablePreferencesOf(key to true)).apply {
             failOnceAfterInitialEmission = true
         }
@@ -1562,7 +1563,7 @@ class UsbSessionIntegrationTest {
         val originalRetries = fixture.connectionRetriesPreference()
         val originalAddress = fixture.bluetoothAddressPreference()
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.setConnectionRetriesPreference(2)
             fixture.setBluetoothAddressPreference("02:00:00:00:00:01")
             fixture.selectBluetoothSessionForTest()
@@ -1601,7 +1602,7 @@ class UsbSessionIntegrationTest {
     @Test fun bluetoothTransientFailureThenSuccessKeepsServiceWithoutDisconnected() = runBlocking {
         val fixture = Fixture()
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.selectBluetoothSessionForTest()
             fixture.emitBluetoothEvent(ConnectionEvent(ConnectionFailed(IOException("temporary"))))
             fixture.await { fixture.manager.currentConnectionState is ConnectionFailed }
@@ -1625,8 +1626,8 @@ class UsbSessionIntegrationTest {
     @Test fun establishedBluetoothLossStaysOnReconnectProgressWithoutDisconnecting() = runBlocking {
         val fixture = Fixture()
         try {
-            fixture.setWakeLockPreference(true)
-            fixture.prefs.setAlwaysWriteLogEnabled(false)
+            fixture.setBackgroundWorkPreference(true)
+            fixture.prefs.setAutoLoggingEnabled(false)
             fixture.await { fixture.automaticLoggingPolicy() == false }
             fixture.selectBluetoothSessionForTest()
             fixture.logger.startLogging(RecordingOrigin.MANUAL)
@@ -1656,7 +1657,7 @@ class UsbSessionIntegrationTest {
         val existingLogs = fileHelper.listOfLogs.toSet()
         try {
             fixture.prefs.setShowLogControls(false)
-            fixture.prefs.setAlwaysWriteLogEnabled(true)
+            fixture.prefs.setAutoLoggingEnabled(true)
             fixture.await { fixture.automaticLoggingPolicy() == true }
             val start = launch(start = CoroutineStart.UNDISPATCHED) { fixture.manager.startBtConnection() }
             transportStore.initialReadStarted.await()
@@ -1696,16 +1697,16 @@ class UsbSessionIntegrationTest {
     @Test fun togglingAutomaticLoggingPreservesManualRecordingUntilSessionEnds() = runBlocking {
         val fixture = Fixture()
         try {
-            fixture.prefs.setAlwaysWriteLogEnabled(false)
+            fixture.prefs.setAutoLoggingEnabled(false)
             fixture.await { fixture.automaticLoggingPolicy() == false }
             fixture.selectBluetoothSessionForTest()
             fixture.logger.startLogging(RecordingOrigin.MANUAL)
             fixture.logger.awaitCommandsForTests()
             assertTrue(fixture.logger.isLoggerStarted)
 
-            fixture.prefs.setAlwaysWriteLogEnabled(true)
+            fixture.prefs.setAutoLoggingEnabled(true)
             fixture.await { fixture.automaticLoggingPolicy() == true }
-            fixture.prefs.setAlwaysWriteLogEnabled(false)
+            fixture.prefs.setAutoLoggingEnabled(false)
             fixture.await { fixture.automaticLoggingPolicy() == false }
             fixture.logger.awaitCommandsForTests()
             assertTrue(fixture.logger.isLoggerStarted)
@@ -1724,17 +1725,17 @@ class UsbSessionIntegrationTest {
         val existingFiles = files.listOfLogs.toSet()
         try {
             fixture.prefs.setShowLogControls(true)
-            fixture.prefs.setAlwaysWriteLogEnabled(false)
+            fixture.prefs.setAutoLoggingEnabled(false)
             fixture.await { fixture.automaticLoggingPolicy() == false }
             fixture.selectBluetoothSessionForTest()
 
-            fixture.prefs.setAlwaysWriteLogEnabled(true)
+            fixture.prefs.setAutoLoggingEnabled(true)
             fixture.await { fixture.automaticLoggingPolicy() == true && fixture.logger.isLoggerStarted }
             val firstFile = files.listOfLogs.single { it !in existingFiles }
 
-            fixture.prefs.setAlwaysWriteLogEnabled(false)
+            fixture.prefs.setAutoLoggingEnabled(false)
             fixture.await { fixture.automaticLoggingPolicy() == false && !fixture.logger.isLoggerStarted }
-            fixture.prefs.setAlwaysWriteLogEnabled(true)
+            fixture.prefs.setAutoLoggingEnabled(true)
             fixture.await { fixture.automaticLoggingPolicy() == true && fixture.logger.isLoggerStarted }
             val secondFile = files.listOfLogs.single { it !in existingFiles && it != firstFile }
 
@@ -1758,8 +1759,8 @@ class UsbSessionIntegrationTest {
 
     @Test fun usbManagerAdmissionStartsAutoLogBeforeFirstPacketAndKeepsSameFileAcrossRetry() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val controlsKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_write_log_key))
-        val automaticKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_always_write_log_key))
+        val controlsKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_show_log_controls_key))
+        val automaticKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_auto_logging_key))
         val binaryKey = booleanPreferencesKey(context.getString(org.secu3.android.R.string.pref_write_binary_log_key))
         val store = DelayedPreferencesDataStore(
             mutablePreferencesOf(controlsKey to false, automaticKey to true, binaryKey to true),
@@ -1876,7 +1877,7 @@ class UsbSessionIntegrationTest {
     @Test fun bluetoothRetryExhaustionAfterDisconnectPublishesFinalTimeout() = runBlocking {
         val fixture = Fixture()
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.selectBluetoothSessionForTest()
             fixture.emitBluetoothEvent(ConnectionEvent(Connected))
             fixture.await { fixture.manager.currentConnectionState == Connected }
@@ -1980,7 +1981,7 @@ class UsbSessionIntegrationTest {
     @Test fun serviceStartFailureDoesNotEndConnectionAndForegroundReconcilesAgain() {
         val fixture = Fixture()
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.serviceContext.failNextStart = true
             fixture.selectBluetoothSessionForTest()
 
@@ -2004,7 +2005,7 @@ class UsbSessionIntegrationTest {
     @Test fun repeatedFirmwareAndConnectedEventsReuseRunningService() = runBlocking {
         val fixture = Fixture()
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.selectBluetoothSessionForTest()
             repeat(5) { fixture.emitBluetoothPacket(firmwarePacket()) }
             fixture.btDriver.publish(Connected)
@@ -2022,7 +2023,7 @@ class UsbSessionIntegrationTest {
     @Test fun oldServiceDestructionPreservesPendingUsbRestart() {
         val fixture = Fixture(autoPromoteService = false)
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.usbDriver.select("USB")
             fixture.usbDriver.publish(Connected)
             fixture.serviceManager.onForegroundStarted()
@@ -2041,7 +2042,7 @@ class UsbSessionIntegrationTest {
     @Test fun disconnectDefersServiceStopUntilForegroundPromotion() {
         val fixture = Fixture(autoPromoteService = false)
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.selectBluetoothSessionForTest()
             val commands = fixture.serviceContext.commandHistory
             assertEquals(true, commands.last())
@@ -2061,20 +2062,20 @@ class UsbSessionIntegrationTest {
     @Test fun reEnablingBackgroundWorkCancelsStopWhileServiceIsStarting() {
         val fixture = Fixture(autoPromoteService = false)
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.selectBluetoothSessionForTest()
             val commands = fixture.serviceContext.commandHistory
             assertEquals(true, commands.last())
             val startIndex = commands.lastIndex
 
-            fixture.setWakeLockPreference(false)
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(false)
+            fixture.setBackgroundWorkPreference(true)
             fixture.foregroundOnStart()
             fixture.serviceManager.onForegroundStarted()
             assertEquals(listOf(true), commands.drop(startIndex))
             assertEquals(Connected, fixture.manager.currentConnectionState)
 
-            fixture.setWakeLockPreference(false)
+            fixture.setBackgroundWorkPreference(false)
             runBlocking { fixture.await { commands.last() == false } }
             assertEquals(listOf(true, false), commands.drop(startIndex))
             assertEquals(Connected, fixture.manager.currentConnectionState)
@@ -2086,7 +2087,7 @@ class UsbSessionIntegrationTest {
     @Test fun usbRetryCancelsDeferredStopWhileServiceIsStarting() {
         val fixture = Fixture(autoPromoteService = false)
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.usbDriver.select("USB")
             fixture.usbDriver.publish(Connected)
             val commands = fixture.serviceContext.commandHistory
@@ -2166,7 +2167,7 @@ class UsbSessionIntegrationTest {
     @Test fun enabledBackgroundPreferencePreservesBtSessionAndServiceOnBackground() {
         val fixture = Fixture()
         try {
-            fixture.setWakeLockPreference(true)
+            fixture.setBackgroundWorkPreference(true)
             fixture.selectBluetoothSessionForTest()
             fixture.foregroundOnStart()
             assertTrue(fixture.serviceIsStarted())
@@ -2588,13 +2589,13 @@ class UsbSessionIntegrationTest {
             prefs.setAutoConnectEnabled(enabled)
             await { manager.autoConnectEnabled.value == enabled }
         }
-        fun setWakeLockPreference(value: Boolean) = runBlocking { manager.onBackgroundWorkPreferenceChanged(value) }
+        fun setBackgroundWorkPreference(value: Boolean) = runBlocking { manager.onBackgroundWorkPreferenceChanged(value) }
         fun isBluetoothRunning() = bt.isRunning
         fun connectionRetriesPreference() = runBlocking { prefs.settings.first().connectionRetries }
         fun setConnectionRetriesPreference(value: Int) = runBlocking { prefs.setConnectionRetries(value) }
         fun bluetoothAddressPreference() = runBlocking { prefs.settings.first().bluetoothDeviceAddress }
         fun setBluetoothAddressPreference(value: String?) = runBlocking {
-            prefs.setBluetoothDevice(value, prefs.settings.first().bluetoothDeviceName)
+            prefs.setBluetoothDeviceAddress(value)
         }
         fun backgroundPolicy() = (managerField("backgroundWorkEnabled").get(manager) as MutableStateFlow<Boolean?>).value
         fun automaticLoggingPolicy() = managerField("automaticLoggingEnabled").get(manager) as Boolean?

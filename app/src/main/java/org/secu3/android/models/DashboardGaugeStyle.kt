@@ -38,8 +38,5 @@ enum class DashboardGaugeStyle(val preferenceValue: String) {
 
     companion object {
         val Default = FilledArc
-
-        fun fromPreference(value: String?): DashboardGaugeStyle =
-            entries.firstOrNull { it.preferenceValue == value } ?: Default
     }
 }

@@ -210,8 +210,8 @@ class Secu3ConnectionManager @Inject constructor(
     /** Preference changes update service use immediately without ending a live connection. */
     suspend fun onBackgroundWorkPreferenceChanged(enabled: Boolean) {
         backgroundPreferenceMutex.withLock {
-            mPrefs.setWakeLockEnabled(enabled)
-            val persistedValue = mPrefs.settings.first().isWakeLockEnabled
+            mPrefs.setBackgroundWorkEnabled(enabled)
+            val persistedValue = mPrefs.settings.first().isBackgroundWorkEnabled
             backgroundWorkEnabled.first { it == persistedValue }
         }
     }
@@ -328,15 +328,15 @@ class Secu3ConnectionManager @Inject constructor(
                         if (!hasConnected) stopPendingConnection()
                     }
                     val previousAutomaticLogging = automaticLoggingEnabled
-                    val currentAutomaticLogging = settings.isAlwaysWriteLogEnabled
-                    backgroundWorkEnabled.value = settings.isWakeLockEnabled
+                    val currentAutomaticLogging = settings.isAutoLoggingEnabled
+                    backgroundWorkEnabled.value = settings.isBackgroundWorkEnabled
                     automaticLoggingEnabled = currentAutomaticLogging
                     if (currentConnection != null && previousAutomaticLogging != currentAutomaticLogging) {
                         if (currentAutomaticLogging) secuLogger.startLogging(RecordingOrigin.AUTOMATIC)
                         else if (previousAutomaticLogging == true) secuLogger.stopAutomaticLogging()
                     }
                     initialSettingsHandled.complete(Unit)
-                    applyBackgroundWorkPolicy(settings.isWakeLockEnabled)
+                    applyBackgroundWorkPolicy(settings.isBackgroundWorkEnabled)
                 }
             }
         }

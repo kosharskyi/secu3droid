@@ -12,19 +12,19 @@
     <string name="pref_connection_retries_summary">Попыток ручного подключения и восстановления связи по USB и Bluetooth: %s</string>
     <string name="pref_connection_retries_hint">Введите от %1$d до %2$d. Для автоматического подключения число попыток не ограничено.</string>
     <string name="connection_attempts_exhausted">Попытки подключения исчерпаны. Проверьте адаптер и зажигание и повторите подключение.</string>
-    <string name="pref_write_log_title">Показывать кнопки записи лога</string>
-    <string name="pref_write_log_summary">Показывать кнопки начала записи и добавления меток на экране «Датчики». Во время записи кнопка остановки всегда доступна.</string>
-    <string name="pref_always_write_log_title">Автоматически начинать запись при подключении к ЭБУ</string>
-    <string name="pref_always_write_log_summary">Начинать запись при подключении к ЭБУ и продолжать её при повторных попытках подключения. Отключение останавливает только автоматически начатую запись.</string>
+    <string name="pref_show_log_controls_title">Показывать кнопки записи лога</string>
+    <string name="pref_show_log_controls_summary">Показывать кнопки начала записи и добавления меток на экране «Датчики». Во время записи кнопка остановки всегда доступна.</string>
+    <string name="pref_auto_logging_title">Автоматически начинать запись при подключении к ЭБУ</string>
+    <string name="pref_auto_logging_summary">Начинать запись при подключении к ЭБУ и продолжать её при повторных попытках подключения. Отключение останавливает только автоматически начатую запись.</string>
     <string name="log_format_title">Формат записи</string>
     <string name="log_format_csv">CSV — текстовый</string>
     <string name="log_format_s3l">S3L — двоичный</string>
     <string name="log_format_summary">Изменения формата и параметров CSV применяются к следующему файлу.</string>
     <string name="log_csv_settings_title">Параметры CSV</string>
     <string name="pref_log_csv_write_title">Добавлять названия столбцов</string>
-    <string name="pref_log_csv_delimeter_title">Разделитель полей лога</string>
-    <string name="pref_wakelock_title">Разрешить работу в фоновом режиме</string>
-    <string name="pref_wakelock_summary">Поддерживать соединения по USB и Bluetooth и запись логов в фоновом режиме</string>
+    <string name="pref_log_csv_delimiter_title">Разделитель полей лога</string>
+    <string name="pref_background_work_title">Разрешить работу в фоновом режиме</string>
+    <string name="pref_background_work_summary">Поддерживать соединения по USB и Bluetooth и запись логов в фоновом режиме</string>
     <string name="connection_notifications_title">Уведомления о соединении</string>
     <string name="connection_notifications_enabled">Уведомления разрешены</string>
     <string name="connection_notifications_disabled">Уведомления отключены. Нажмите, чтобы разрешить их.</string>
@@ -118,7 +118,7 @@
         <item>Динамическая MAP2</item>
     </string-array>
 
-    <string-array name="csv_delimeters">
+    <string-array name="csv_delimiters">
         <item>\",\" Запятая</item>
         <item>\";\" Точка с запятой</item>
         <item>\":\" Двоеточие</item>

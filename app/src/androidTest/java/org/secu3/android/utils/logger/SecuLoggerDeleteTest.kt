@@ -197,14 +197,14 @@ class SecuLoggerDeleteTest {
     @Test
     fun loggerHasNoAutomaticPolicyAndDoesNotUseControlVisibilityAsPermission() = runBlocking {
         assertFalse(prefs.settings.first().showLogControls)
-        assertFalse(prefs.settings.first().isAlwaysWriteLogEnabled)
+        assertFalse(prefs.settings.first().isAutoLoggingEnabled)
         logger.logPacket(SensorsPacket(rpm = 500))
         logger.awaitCommandsForTests()
         assertFalse(logger.isLoggerStarted)
         assertTrue(files.listOfLogs.isEmpty())
 
         prefs.setShowLogControls(true)
-        prefs.setAlwaysWriteLogEnabled(true)
+        prefs.setAutoLoggingEnabled(true)
         logger.logPacket(SensorsPacket(rpm = 1_000))
         logger.awaitCommandsForTests()
         assertFalse("logger has no automatic-start policy", logger.isLoggerStarted)
@@ -213,7 +213,7 @@ class SecuLoggerDeleteTest {
         withTimeout(5_000) { logger.state.first { it } }
         val activeFile = files.listOfLogs.single()
         prefs.setShowLogControls(false)
-        prefs.setAlwaysWriteLogEnabled(false)
+        prefs.setAutoLoggingEnabled(false)
         logger.logPacket(SensorsPacket(rpm = 2_000))
         assertTrue("settings policy is owned by manager, not logger", logger.isLoggerStarted)
         assertTrue(activeFile.readText().contains("2000"))

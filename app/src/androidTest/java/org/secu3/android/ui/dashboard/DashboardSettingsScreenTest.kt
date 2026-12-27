@@ -134,7 +134,7 @@ class DashboardSettingsScreenTest {
         }
         val prefs = UserPrefs(context, store)
         val model = DashboardSettingsViewModel(
-            prefs, DashboardLayoutRepository(store, prefs, context), SensorPresentationCatalog(), GaugeDialRenderer(),
+            prefs, DashboardLayoutRepository(store, context), SensorPresentationCatalog(), GaugeDialRenderer(),
         )
         try {
             compose.waitUntil(5_000) { model.state.value.errorHoldMillis == 3_000 }

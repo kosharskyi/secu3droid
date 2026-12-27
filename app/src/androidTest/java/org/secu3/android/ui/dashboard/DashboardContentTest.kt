@@ -521,7 +521,7 @@ class DashboardContentTest {
         val fixture = IsolatedUserPrefs(context, "scale")
         try {
             val editor = DashboardEditorViewModel(
-                DashboardLayoutRepository(fixture.dataStore, fixture.prefs, context),
+                DashboardLayoutRepository(fixture.dataStore, context),
                 SavedStateHandle(mapOf(DASHBOARD_DESIGN_ID_ARGUMENT to DashboardLayoutRepository.DEFAULT_DESIGN_ID)),
                 SensorPresentationCatalog(), GaugeDialRenderer(),
             )

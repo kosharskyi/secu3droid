@@ -157,7 +157,7 @@ class BluetoothDeviceSetup @Inject constructor(
             if (!adapter.isEnabled) return@withLock null
             val device = BluetoothDeviceAddress.find(address, adapter.bondedDevices) { it.address }
             if (device == null) {
-                userPrefs.clearBluetoothDeviceAddress()
+                userPrefs.setBluetoothDeviceAddress(null)
                 removeAssociation(address)
             }
             device
@@ -171,7 +171,7 @@ class BluetoothDeviceSetup @Inject constructor(
         try {
             val address = BluetoothDeviceAddress.normalize(device.address) ?: return@withLock false
             val previous = userPrefs.settings.first().bluetoothDeviceAddress
-            userPrefs.setBluetoothDevice(address, device.name)
+            userPrefs.setBluetoothDeviceAddress(address)
             if (previous != null && !BluetoothDeviceAddress.matches(previous, address)) removeAssociation(previous)
             true
         } catch (_: SecurityException) {

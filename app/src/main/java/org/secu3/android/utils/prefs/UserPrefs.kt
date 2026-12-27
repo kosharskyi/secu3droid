@@ -42,30 +42,25 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.delay
 import java.io.IOException
 import org.secu3.android.R
 import org.secu3.android.models.InjectionTimingMode
-import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.SensorGaugeStyle
-import org.secu3.android.models.sensors.GaugeType
 
 @Singleton
 class UserPrefs @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @ApplicationContext context: Context,
     @Named(USER_PREFS_DATASTORE) private val dataStore: DataStore<Preferences>,
 ) {
-    private val writeLogKey = booleanPreferencesKey(context.getString(R.string.pref_write_log_key))
-    private val alwaysWriteLogKey = booleanPreferencesKey(context.getString(R.string.pref_always_write_log_key))
+    private val showLogControlsKey = booleanPreferencesKey(context.getString(R.string.pref_show_log_controls_key))
+    private val autoLoggingKey = booleanPreferencesKey(context.getString(R.string.pref_auto_logging_key))
     private val writeBinaryKey = booleanPreferencesKey(context.getString(R.string.pref_write_binary_log_key))
     private val csvTitleKey = booleanPreferencesKey(context.getString(R.string.pref_log_csv_write_title_key))
-    private val csvDelimiterKey = stringPreferencesKey(context.getString(R.string.pref_log_csv_delimeter_key))
-    private val wakeLockKey = booleanPreferencesKey(context.getString(R.string.pref_wakelock_key))
-    private val legacyBluetoothAutoLaunchKey = booleanPreferencesKey("bluetooth_auto_launch")
-    private val legacyConnectOnPowerKey = booleanPreferencesKey("connect_on_power")
+    private val csvDelimiterKey = stringPreferencesKey(context.getString(R.string.pref_log_csv_delimiter_key))
+    private val backgroundWorkKey = booleanPreferencesKey(context.getString(R.string.pref_background_work_key))
     private val autoConnectKey = booleanPreferencesKey(context.getString(R.string.pref_auto_connect_key))
     private val dashboardModeKey = booleanPreferencesKey(context.getString(R.string.pref_dashboard_mode_key))
     private val tripSummaryKey = booleanPreferencesKey(context.getString(R.string.pref_trip_summary_key))
@@ -75,20 +70,15 @@ class UserPrefs @Inject constructor(
     private val powerLaunchKey = booleanPreferencesKey(context.getString(R.string.pref_power_launch_key))
     private val usageAnalyticsEnabledKey = booleanPreferencesKey(USAGE_ANALYTICS_ENABLED_KEY)
     private val notificationPermissionRequestedKey = booleanPreferencesKey(context.getString(R.string.connection_notifications_permission_requested_key))
-    private val legacyAppearanceKey = booleanPreferencesKey(context.getString(R.string.pref_night_mode_key))
     private val appearanceKey = stringPreferencesKey(context.getString(R.string.pref_appearance_mode_key))
-    private val bluetoothNameKey = stringPreferencesKey(context.getString(R.string.pref_bluetooth_device_key))
     private val bluetoothAddressKey = stringPreferencesKey(context.getString(R.string.pref_bluetooth_device_address_key))
-    private val connectionRetriesKey = stringPreferencesKey(context.getString(R.string.pref_connection_retries_key))
+    private val connectionRetriesKey = intPreferencesKey(context.getString(R.string.pref_connection_retries_key))
     private val logExportDirectoryKey = stringPreferencesKey(context.getString(R.string.pref_log_export_directory_key))
     private val oldSensorsViewKey = booleanPreferencesKey(OLD_SENSORS_VIEW_KEY)
     private val sensorGaugeStyleKey = stringPreferencesKey(SENSOR_GAUGE_STYLE_KEY)
     private val injectionTimingModeKey = stringPreferencesKey(INJECTION_TIMING_MODE_KEY)
-    private val fuelFlowPulsesPerLitreKey = stringPreferencesKey(FUEL_FLOW_PULSES_PER_LITRE_KEY)
+    private val fuelFlowPulsesPerLitreKey = intPreferencesKey(FUEL_FLOW_PULSES_PER_LITRE_KEY)
     private val dashboardErrorHoldKey = intPreferencesKey("dashboard_error_hold_ms")
-    private val dashboardLeftGaugeKey = stringPreferencesKey(DASHBOARD_LEFT_GAUGE_KEY)
-    private val dashboardRightGaugeKey = stringPreferencesKey(DASHBOARD_RIGHT_GAUGE_KEY)
-    private val dashboardGaugeStyleKey = stringPreferencesKey(DASHBOARD_GAUGE_STYLE_KEY)
     private val autoReadSavedErrorsKey = booleanPreferencesKey(AUTO_READ_SAVED_ERRORS_KEY)
 
     val settings: Flow<Settings> = dataStore.data
@@ -110,26 +100,25 @@ class UserPrefs @Inject constructor(
         }
     }
 
-    internal fun readSettings(preferences: Preferences) = Settings(
-        showLogControls = preferences[writeLogKey] ?: false,
-        isAlwaysWriteLogEnabled = preferences[alwaysWriteLogKey] ?: false,
+    private fun readSettings(preferences: Preferences) = Settings(
+        showLogControls = preferences[showLogControlsKey] ?: false,
+        isAutoLoggingEnabled = preferences[autoLoggingKey] ?: false,
         isBinaryLogFormatEnabled = preferences[writeBinaryKey] ?: false,
         isCsvTitleEnabled = preferences[csvTitleKey] ?: false,
         csvDelimiter = preferences[csvDelimiterKey] ?: ";",
-        isWakeLockEnabled = preferences[wakeLockKey] ?: false,
-        autoConnect = readAutoConnect(preferences),
+        isBackgroundWorkEnabled = preferences[backgroundWorkKey] ?: false,
+        autoConnect = preferences[autoConnectKey] ?: false,
         isDashboardModeEnabled = preferences[dashboardModeKey] ?: false,
         showTripSummary = preferences[tripSummaryKey] ?: true,
-        isBootLaunchEnabled = preferences[bootLaunchKey] ?: preferences[powerLaunchKey] ?: false,
+        isBootLaunchEnabled = preferences[bootLaunchKey] ?: false,
         wakeScreenOnPower = preferences[wakeScreenKey] ?: false,
         dashboardOverLockscreen = preferences[lockedDashboardKey] ?: false,
         isPowerLaunchEnabled = preferences[powerLaunchKey] ?: false,
         isUsageAnalyticsEnabled = preferences[usageAnalyticsEnabledKey] ?: false,
         hasRequestedConnectionNotificationPermission = preferences[notificationPermissionRequestedKey] ?: false,
-        appearanceMode = readAppearanceMode(preferences),
-        bluetoothDeviceName = preferences[bluetoothNameKey],
+        appearanceMode = AppearanceMode.fromPreference(preferences[appearanceKey]),
         bluetoothDeviceAddress = preferences[bluetoothAddressKey],
-        connectionRetries = preferences[connectionRetriesKey]?.toIntOrNull()
+        connectionRetries = preferences[connectionRetriesKey]
             ?.takeIf { it >= MIN_CONNECTION_RETRIES }?.coerceAtMost(MAX_CONNECTION_RETRIES)
             ?: DEFAULT_CONNECTION_RETRIES,
         logExportDirectoryUri = preferences[logExportDirectoryKey],
@@ -137,52 +126,26 @@ class UserPrefs @Inject constructor(
         sensorGaugeStyle = SensorGaugeStyle.fromPreference(preferences[sensorGaugeStyleKey]),
         injectionTimingMode = InjectionTimingMode.fromPreference(preferences[injectionTimingModeKey]),
         fuelFlowPulsesPerLitre = preferences[fuelFlowPulsesPerLitreKey]
-            ?.toIntOrNull()
             ?.takeIf { it in FUEL_FLOW_PULSES_PER_LITRE_MIN..FUEL_FLOW_PULSES_PER_LITRE_MAX }
             ?: DEFAULT_FUEL_FLOW_PULSES_PER_LITRE,
-        dashboardLeftGauge = GaugeType.entries.firstOrNull { it.name == preferences[dashboardLeftGaugeKey] }
-            ?: DEFAULT_DASHBOARD_LEFT_GAUGE,
-        dashboardRightGauge = GaugeType.entries.firstOrNull { it.name == preferences[dashboardRightGaugeKey] }
-            ?: DEFAULT_DASHBOARD_RIGHT_GAUGE,
         dashboardErrorHoldMillis = preferences[dashboardErrorHoldKey]?.takeIf { it in DASHBOARD_ERROR_HOLDS }
             ?: DEFAULT_DASHBOARD_ERROR_HOLD_MILLIS,
-        dashboardGaugeStyle = DashboardGaugeStyle.fromPreference(preferences[dashboardGaugeStyleKey]),
         autoReadSavedErrors = preferences[autoReadSavedErrorsKey] ?: true,
     )
 
-    private fun readAutoConnect(preferences: Preferences): Boolean =
-        preferences[autoConnectKey] ?: (preferences[powerLaunchKey] == true && preferences[legacyConnectOnPowerKey] == true)
-
-    private fun readAppearanceMode(preferences: Preferences): AppearanceMode {
-        if (preferences.contains(appearanceKey)) return AppearanceMode.fromPreference(preferences[appearanceKey])
-        return when (preferences[legacyAppearanceKey]) {
-            true -> AppearanceMode.Dark
-            false -> AppearanceMode.Light
-            null -> AppearanceMode.System
-        }
-    }
-
-    suspend fun setShowLogControls(value: Boolean) = update { this[writeLogKey] = value }
-    suspend fun setAlwaysWriteLogEnabled(value: Boolean) = update { this[alwaysWriteLogKey] = value }
+    suspend fun setShowLogControls(value: Boolean) = update { this[showLogControlsKey] = value }
+    suspend fun setAutoLoggingEnabled(value: Boolean) = update { this[autoLoggingKey] = value }
     suspend fun setBinaryLogFormatEnabled(value: Boolean) = update { this[writeBinaryKey] = value }
     suspend fun setCsvTitleEnabled(value: Boolean) = update { this[csvTitleKey] = value }
     suspend fun setCsvDelimiter(value: String) = update { this[csvDelimiterKey] = value }
-    suspend fun setWakeLockEnabled(value: Boolean) = update { this[wakeLockKey] = value }
+    suspend fun setBackgroundWorkEnabled(value: Boolean) = update { this[backgroundWorkKey] = value }
     suspend fun setAutoConnectEnabled(value: Boolean) = update { this[autoConnectKey] = value }
     suspend fun setDashboardModeEnabled(value: Boolean) = update { this[dashboardModeKey] = value }
     suspend fun setShowTripSummary(value: Boolean) = update { this[tripSummaryKey] = value }
     suspend fun setBootLaunchEnabled(value: Boolean) = update { this[bootLaunchKey] = value }
     suspend fun setWakeScreenOnPower(value: Boolean) = update { this[wakeScreenKey] = value }
     suspend fun setDashboardOverLockscreen(value: Boolean) = update { this[lockedDashboardKey] = value }
-    suspend fun setPowerLaunchEnabled(value: Boolean) = update {
-        // Before the split, auto_launch_enabled also controlled boot.
-        if (!contains(bootLaunchKey)) this[bootLaunchKey] = this[powerLaunchKey] ?: false
-        if (contains(legacyConnectOnPowerKey)) {
-            this[autoConnectKey] = readAutoConnect(this)
-            remove(legacyConnectOnPowerKey)
-        }
-        this[powerLaunchKey] = value
-    }
+    suspend fun setPowerLaunchEnabled(value: Boolean) = update { this[powerLaunchKey] = value }
     suspend fun setUsageAnalyticsEnabled(value: Boolean) = update { this[usageAnalyticsEnabledKey] = value }
     suspend fun setConnectionNotificationPermissionRequested(value: Boolean) = update { this[notificationPermissionRequestedKey] = value }
     suspend fun setAppearanceMode(value: AppearanceMode) = update { this[appearanceKey] = value.preferenceValue }
@@ -193,19 +156,14 @@ class UserPrefs @Inject constructor(
         if (address == null || stop(address)) update { remove(legacyBluetoothAutoLaunchKey) }
     }
 
-    suspend fun setBluetoothDevice(address: String?, name: String?) = update {
-        if (!address.equals(this[bluetoothAddressKey], ignoreCase = true)) remove(legacyBluetoothAutoLaunchKey)
+    suspend fun setBluetoothDeviceAddress(address: String?) = update {
+        if (address == null || !address.equals(this[bluetoothAddressKey], ignoreCase = true)) remove(legacyBluetoothAutoLaunchKey)
         if (address == null) remove(bluetoothAddressKey) else this[bluetoothAddressKey] = address
-        if (name == null) remove(bluetoothNameKey) else this[bluetoothNameKey] = name
     }
 
-    suspend fun clearBluetoothDeviceAddress() = update {
-        remove(bluetoothAddressKey)
-        remove(legacyBluetoothAutoLaunchKey)
-    }
     suspend fun setConnectionRetries(value: Int) {
         require(value in MIN_CONNECTION_RETRIES..MAX_CONNECTION_RETRIES)
-        update { this[connectionRetriesKey] = value.toString() }
+        update { this[connectionRetriesKey] = value }
     }
 
     suspend fun setLogExportDirectoryUri(value: String?) = update {
@@ -218,18 +176,12 @@ class UserPrefs @Inject constructor(
     suspend fun setInjectionTimingMode(value: InjectionTimingMode) = update { this[injectionTimingModeKey] = value.preferenceValue }
     suspend fun setFuelFlowPulsesPerLitre(value: Int) {
         require(value in FUEL_FLOW_PULSES_PER_LITRE_MIN..FUEL_FLOW_PULSES_PER_LITRE_MAX)
-        update { this[fuelFlowPulsesPerLitreKey] = value.toString() }
+        update { this[fuelFlowPulsesPerLitreKey] = value }
     }
 
     suspend fun setDashboardErrorHoldMillis(value: Int) {
         require(value in DASHBOARD_ERROR_HOLDS)
         update { this[dashboardErrorHoldKey] = value }
-    }
-
-    suspend fun setDashboardGaugeSettings(left: GaugeType, right: GaugeType, style: DashboardGaugeStyle) = update {
-        this[dashboardLeftGaugeKey] = left.name
-        this[dashboardRightGaugeKey] = right.name
-        this[dashboardGaugeStyleKey] = style.preferenceValue
     }
 
     fun parseConnectionRetries(value: String): Int? =
@@ -256,11 +208,11 @@ class UserPrefs @Inject constructor(
 
     data class Settings(
         val showLogControls: Boolean,
-        val isAlwaysWriteLogEnabled: Boolean,
+        val isAutoLoggingEnabled: Boolean,
         val isBinaryLogFormatEnabled: Boolean,
         val isCsvTitleEnabled: Boolean,
         val csvDelimiter: String,
-        val isWakeLockEnabled: Boolean,
+        val isBackgroundWorkEnabled: Boolean,
         private val autoConnect: Boolean,
         val isDashboardModeEnabled: Boolean,
         val showTripSummary: Boolean,
@@ -271,7 +223,6 @@ class UserPrefs @Inject constructor(
         val isUsageAnalyticsEnabled: Boolean,
         val hasRequestedConnectionNotificationPermission: Boolean,
         val appearanceMode: AppearanceMode,
-        val bluetoothDeviceName: String?,
         val bluetoothDeviceAddress: String?,
         val connectionRetries: Int,
         val logExportDirectoryUri: String?,
@@ -279,10 +230,7 @@ class UserPrefs @Inject constructor(
         val sensorGaugeStyle: SensorGaugeStyle,
         val injectionTimingMode: InjectionTimingMode,
         val fuelFlowPulsesPerLitre: Int,
-        val dashboardLeftGauge: GaugeType,
-        val dashboardRightGauge: GaugeType,
         val dashboardErrorHoldMillis: Int,
-        val dashboardGaugeStyle: DashboardGaugeStyle,
         val autoReadSavedErrors: Boolean,
     ) {
         val shouldWakeScreen get() = isPowerLaunchEnabled && wakeScreenOnPower
@@ -293,6 +241,7 @@ class UserPrefs @Inject constructor(
     }
 
     companion object {
+        internal val legacyBluetoothAutoLaunchKey = booleanPreferencesKey("bluetooth_auto_launch")
         const val MIN_CONNECTION_RETRIES = 1
         const val MAX_CONNECTION_RETRIES = 30
         const val DEFAULT_CONNECTION_RETRIES = 5
@@ -300,20 +249,14 @@ class UserPrefs @Inject constructor(
         const val OLD_SENSORS_VIEW_KEY = "old_sensors_view"
         const val SENSOR_GAUGE_STYLE_KEY = "sensor_gauge_style"
         const val INJECTION_TIMING_MODE_KEY = "injection_timing_mode"
-        const val FUEL_FLOW_PULSES_PER_LITRE_KEY = "fuel_flow_pulses_per_litre"
+        const val FUEL_FLOW_PULSES_PER_LITRE_KEY = "fuel_pulses_per_litre"
         const val USAGE_ANALYTICS_ENABLED_KEY = "usage_analytics_enabled"
         const val DEFAULT_FUEL_FLOW_PULSES_PER_LITRE = 16_000
         const val FUEL_FLOW_PULSES_PER_LITRE_MIN = 1_000
         const val FUEL_FLOW_PULSES_PER_LITRE_MAX = 32_000
         const val DEFAULT_DASHBOARD_ERROR_HOLD_MILLIS = 3_000
         val DASHBOARD_ERROR_HOLDS = listOf(DEFAULT_DASHBOARD_ERROR_HOLD_MILLIS, 5_000, 10_000, 15_000, 30_000)
-        const val DASHBOARD_LEFT_GAUGE_KEY = "dashboard_left_gauge"
-        const val DASHBOARD_RIGHT_GAUGE_KEY = "dashboard_right_gauge"
-        const val DASHBOARD_GAUGE_STYLE_KEY = "dashboard_gauge_style"
         const val AUTO_READ_SAVED_ERRORS_KEY = "auto_read_saved_errors"
-        val DEFAULT_DASHBOARD_LEFT_GAUGE = GaugeType.RPM
-        val DEFAULT_DASHBOARD_RIGHT_GAUGE = GaugeType.VEHICLE_SPEED
-
     }
 }
 
