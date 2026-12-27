@@ -93,6 +93,8 @@ import org.secu3.android.ui.firmwareeditor.FirmwareIoRoute
 import org.secu3.android.ui.parameters.settings.ParameterSettingsRoute
 import org.secu3.android.ui.messages.UiMessageDuration
 import org.secu3.android.ui.settings.AboutScreen
+import org.secu3.android.ui.settings.ThirdPartyLicensesScreen
+import org.secu3.android.ui.settings.LicenseDetailsScreen
 import org.secu3.android.ui.settings.SettingsRoute
 import org.secu3.android.ui.dashboard.DASHBOARD_DESIGN_ID_ARGUMENT
 import org.secu3.android.ui.dashboard.DashboardTransferDialog
@@ -119,6 +121,8 @@ internal const val PARAMETERS_ROUTE = "parameters"
 internal const val PARAMETER_SETTINGS_ROUTE = "parameter-settings"
 internal const val SETTINGS_ROUTE = "settings"
 internal const val ABOUT_ROUTE = "about"
+internal const val LICENSES_ROUTE = "third-party-licenses"
+internal const val LICENSE_DETAILS_ROUTE = "$LICENSES_ROUTE/{componentId}"
 internal const val ERRORS_ROUTE = "errors"
 internal const val LTFT_MAPS_ROUTE = "ltft-maps"
 internal const val LOGS_ROUTE = "logs"
@@ -142,6 +146,19 @@ internal const val DIAGNOSTICS_ADDITIONAL_ROUTE = "diagnostics-additional"
 
 @Composable
 internal fun RootNavigation(activity: MainActivity) {
+    fun openLink(url: String, scope: String) {
+        fun reportFailure() {
+            activity.uiMessageQueue.publish(R.string.about_link_unavailable, UiMessageDuration.SHORT, scope = scope)
+        }
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            reportFailure()
+        } catch (_: SecurityException) {
+            reportFailure()
+        }
+    }
+
     var settings by remember(activity.userPrefs) { mutableStateOf<UserPrefs.Settings?>(null) }
     var loadFailed by remember(activity.userPrefs) { mutableStateOf(false) }
     LaunchedEffect(activity.userPrefs) {
@@ -362,20 +379,25 @@ internal fun RootNavigation(activity: MainActivity) {
                 )
             }
             composable(ABOUT_ROUTE) {
-                fun reportLinkFailure() {
-                    activity.uiMessageQueue.publish(R.string.about_link_unavailable, UiMessageDuration.SHORT, scope = ABOUT_ROUTE)
-                }
                 AboutScreen(
                     onNavigateUp = { navController.popBackStack() },
-                    onOpenLink = { url ->
-                        try {
-                            activity.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                        } catch (_: ActivityNotFoundException) {
-                            reportLinkFailure()
-                        } catch (_: SecurityException) {
-                            reportLinkFailure()
-                        }
-                    },
+                    onOpenLink = { openLink(it, ABOUT_ROUTE) },
+                    onOpenLicenses = { navController.navigate(LICENSES_ROUTE) { launchSingleTop = true } },
+                )
+            }
+            composable(LICENSES_ROUTE) {
+                ThirdPartyLicensesScreen(
+                    activity.thirdPartyLicenses,
+                    onNavigateUp = { navController.popBackStack() },
+                    onOpenComponent = { id -> navController.navigate("$LICENSES_ROUTE/$id") { launchSingleTop = true } },
+                )
+            }
+            composable(LICENSE_DETAILS_ROUTE) { entry ->
+                LicenseDetailsScreen(
+                    activity.thirdPartyLicenses,
+                    entry.arguments?.getString("componentId").orEmpty(),
+                    onNavigateUp = { navController.popBackStack() },
+                    onOpenLink = { openLink(it, LICENSE_DETAILS_ROUTE) },
                 )
             }
             composable(ERRORS_ROUTE) { entry ->

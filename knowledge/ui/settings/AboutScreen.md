@@ -13,3 +13,7 @@ On the Android 15 tablet emulator, the top inset briefly shrank from 72 to 48 px
 ## Link launch failures belong to the About route
 
 The system can reject an ACTION_VIEW request even for a valid web address. Keep the implicit intent so Android can choose a browser or another handler. Report missing handlers and security restrictions through the About message scope so a queued error cannot follow the user to another screen.
+
+## Restore license scroll positions after content loads
+
+Keep the scroll container out of composition until local documents are available. Measuring an empty reader during restoration can clamp the saved offset. The detail route takes only a stable catalog ID and uses the route pattern as the scope for external-link errors, including after recreation.

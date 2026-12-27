@@ -86,6 +86,15 @@
     <string name="about_project">Project</string>
     <string name="about_website">SECU-3 website</string>
     <string name="about_license">GNU GPL v3 license</string>
+    <string name="about_licenses">Third-party licenses</string>
+    <string name="about_licenses_intro">Secu3Droid uses the following third-party components.</string>
+    <string name="about_fonts">Fonts</string>
+    <string name="about_libraries">Libraries</string>
+    <string name="about_author">Author</string>
+    <string name="about_project_page">Project page</string>
+    <string name="about_modules">Modules and versions</string>
+    <string name="about_license_error">Could not load the license document.</string>
+    <string name="about_component_missing">Component not found.</string>
     <string name="about_sources">Source code</string>
     <string name="about_link_unavailable">Could not open the link. Check that a browser is installed.</string>
 

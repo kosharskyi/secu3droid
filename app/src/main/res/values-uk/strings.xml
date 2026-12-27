@@ -60,6 +60,15 @@
     <string name="about_project">Проєкт</string>
     <string name="about_website">Сайт SECU-3</string>
     <string name="about_license">Ліцензія GNU GPL v3</string>
+    <string name="about_licenses">Ліцензії сторонніх компонентів</string>
+    <string name="about_licenses_intro">У Secu3Droid використано такі сторонні компоненти.</string>
+    <string name="about_fonts">Шрифти</string>
+    <string name="about_libraries">Бібліотеки</string>
+    <string name="about_author">Автор</string>
+    <string name="about_project_page">Сторінка проєкту</string>
+    <string name="about_modules">Модулі та версії</string>
+    <string name="about_license_error">Не вдалося завантажити текст ліцензії.</string>
+    <string name="about_component_missing">Компонент не знайдено.</string>
     <string name="about_sources">Вихідний код</string>
     <string name="about_link_unavailable">Не вдалося відкрити посилання. Перевірте, чи встановлено браузер.</string>
 

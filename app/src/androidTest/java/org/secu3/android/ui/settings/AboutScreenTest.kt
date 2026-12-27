@@ -37,12 +37,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.secu3.android.domain.licenses.ThirdPartyLicenses
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -58,7 +64,7 @@ class AboutScreenTest {
 
     @Test fun contentUsesTheAvailableWidthUpToItsReadingWidth() {
         compose.setContent {
-            SecuComposeTheme { AboutScreen(onNavigateUp = {}, onOpenLink = {}) }
+            SecuComposeTheme { AboutScreen(onNavigateUp = {}, onOpenLicenses = {}, onOpenLink = {}) }
         }
         val viewport = compose.onNodeWithTag("about-viewport").getUnclippedBoundsInRoot()
         val content = compose.onNodeWithTag("about-content").getUnclippedBoundsInRoot()
@@ -80,7 +86,7 @@ class AboutScreenTest {
         compose.setContent {
             CompositionLocalProvider(LocalWindowInfo provides window) {
                 Box(Modifier.height(height.value)) {
-                    SecuComposeTheme { AboutScreen(onNavigateUp = {}, onOpenLink = {}) }
+                    SecuComposeTheme { AboutScreen(onNavigateUp = {}, onOpenLicenses = {}, onOpenLink = {}) }
                 }
             }
         }
@@ -98,6 +104,57 @@ class AboutScreenTest {
         assertEquals(before, range().value(), 0f)
     }
 
+    @Test fun licenseAssetsAndBothRobotoNoticesAreReadableOffline() = runBlocking {
+        val licenses = ThirdPartyLicenses(context)
+        val catalog = licenses.catalog()
+        assertEquals(5, catalog.count { it.isFont })
+        for (component in catalog) {
+            val documents = licenses.documents(component)
+            assertTrue(documents.all { !it.paragraphs.isNullOrEmpty() })
+            if (component.id == "robotocondensed") {
+                assertEquals(listOf("SIL Open Font License 1.1", "Apache License 2.0"), documents.map { it.title })
+            }
+        }
+        val missing = catalog.first().copy(documents = mapOf("missing" to "Missing"))
+        assertEquals(null, licenses.documents(missing).single().paragraphs)
+    }
+
+    @Test fun groupedLibrariesExposeModuleVersionsBeforeLongNotices() {
+        val licenses = ThirdPartyLicenses(context)
+        compose.setContent {
+            SecuComposeTheme { LicenseDetailsScreen(licenses, "gms", {}, {}) }
+        }
+        val modules = context.getString(R.string.about_modules)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(modules).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(modules).performClick()
+        compose.onNodeWithText("com.google.android.gms:play-services-base").assertExists()
+    }
+
+    @Test fun bothRobotoDocumentsAreReachableFromTheSameReader() {
+        val licenses = ThirdPartyLicenses(context)
+        compose.setContent {
+            SecuComposeTheme { LicenseDetailsScreen(licenses, "robotocondensed", {}, {}) }
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("SIL Open Font License 1.1").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("license-reader").performScrollToNode(hasText("Apache License 2.0"))
+        compose.onNodeWithText("Apache License 2.0").assertIsDisplayed()
+    }
+
+    @Test fun invalidLicenseIdShowsErrorAndKeepsBackAvailable() {
+        var back = false
+        val licenses = ThirdPartyLicenses(context)
+        compose.setContent {
+            SecuComposeTheme { LicenseDetailsScreen(licenses, "../unknown", { back = true }, {}) }
+        }
+        val message = context.getString(R.string.about_component_missing)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(message).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+        assertTrue(back)
+    }
+
     @Test fun linkRowsOpenTheirDestinations() {
         val expectedLinks = mapOf(
             R.string.about_forum to "https://secu-3.org/forum/viewtopic.php?f=8&t=11&start=2147483647",
@@ -108,7 +165,7 @@ class AboutScreenTest {
         )
         val opened = mutableListOf<String>()
         compose.setContent {
-            SecuComposeTheme { AboutScreen(onNavigateUp = {}, onOpenLink = { opened += it }) }
+            SecuComposeTheme { AboutScreen(onNavigateUp = {}, onOpenLicenses = {}, onOpenLink = { opened += it }) }
         }
         expectedLinks.keys.forEach { label ->
             compose.onNodeWithText(context.getString(label))

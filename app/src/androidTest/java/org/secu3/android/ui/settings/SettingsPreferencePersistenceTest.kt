@@ -563,6 +563,32 @@ class SettingsPreferencePersistenceTest {
         }
     }
 
+    @Test fun licensesRestoreReadingPositionAndReturnToAbout() {
+        compose.onNodeWithTag("start-settings").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.pref_about_title)).performScrollTo().performClick()
+        val licenses = compose.onNodeWithText(compose.activity.getString(R.string.about_licenses))
+        licenses.performScrollTo().performClick()
+        fun await(tag: String) {
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        }
+        await("license-list")
+        val usb = compose.onNodeWithTag("license-usb-row")
+        usb.performScrollTo().performClick()
+        await("license-reader")
+        compose.onNodeWithTag("license-reader").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 200f) }
+        val position = scrollRange().value()
+        org.junit.Assert.assertTrue(position > 0f)
+        compose.activityRule.scenario.recreate()
+        await("license-reader")
+        assertEquals(position, scrollRange().value(), 1f)
+        val back = compose.onNodeWithContentDescription(compose.activity.getString(R.string.back))
+        back.performClick()
+        await("license-list")
+        usb.assertIsDisplayed()
+        back.performClick()
+        licenses.assertIsDisplayed()
+    }
+
     @Test fun aboutScrollSurvivesRecreationAtStartMiddleAndEnd() {
         compose.onNodeWithTag("start-settings").performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.pref_about_title)).performScrollTo().performClick()

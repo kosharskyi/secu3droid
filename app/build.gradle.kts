@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -192,4 +194,45 @@ dependencies {
     // Compose UI tests still resolve an older Espresso transitively; keep 3.7.0 explicit for API 37.
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.compose.ui.test.junit4)
+}
+
+tasks.register("verifyThirdPartyLicenses") {
+    group = "verification"
+    description = "Check bundled license documents against the resolved release libraries and fonts"
+    val licenses = file("src/main/assets/licenses")
+    val fonts = file("src/main/res/font")
+    val artifacts = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.artifacts.resolvedArtifacts }
+    doLast {
+        val catalog = JsonSlurper().parse(licenses.resolve("catalog.json")) as List<*>
+        val ids = mutableSetOf<String>()
+        val bundledFonts = mutableSetOf<String>()
+        val libraries = mutableSetOf<String>()
+        for (item in catalog) {
+            val row = item as Map<*, *>
+            val id = row["id"] as String
+            check(id.matches(Regex("[a-z0-9-]+")) && ids.add(id)) { "Invalid or duplicate ID: $id" }
+            val documents = row["documents"] as Map<*, *>
+            check(documents.isNotEmpty()) { "No license for $id" }
+            for (path in documents.keys) {
+                val document = licenses.resolve(path as String)
+                check(document.isFile && document.readText().isNotBlank()) { "Missing license for $id: $path" }
+            }
+            val modules = row["modules"] as? List<*>
+            if (modules == null) bundledFonts.add(id)
+            else for (module in modules) check(libraries.add(module as String)) { "Duplicate module: $module" }
+        }
+        val fontIds = fonts.listFiles().orEmpty().map { it.nameWithoutExtension }.toSet()
+        check(bundledFonts == fontIds) { "Font catalog mismatch: ${bundledFonts - fontIds}, ${fontIds - bundledFonts}" }
+        // Lint-only AAR and empty Guava compatibility artifact. A version change requires another review.
+        val excluded = setOf("com.google.dagger:dagger-lint-aar:2.61",
+            "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava")
+        val resolved = artifacts.get().map { artifact ->
+            val key = artifact.id.componentIdentifier as ModuleComponentIdentifier
+            "${key.group}:${key.module}:${key.version}"
+        }.toSet() - excluded
+        check(resolved == libraries) {
+            "Review licenses for ${resolved - libraries}. Remove stale entries: ${libraries - resolved}"
+        }
+        logger.lifecycle("Verified ${libraries.size} release modules and ${fontIds.size} fonts")
+    }
 }

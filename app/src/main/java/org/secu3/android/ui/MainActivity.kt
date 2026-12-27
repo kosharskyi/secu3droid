@@ -52,6 +52,7 @@ import android.hardware.usb.UsbManager
 import android.app.KeyguardManager
 import android.os.Build
 import org.secu3.android.R
+import org.secu3.android.domain.licenses.ThirdPartyLicenses
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -74,6 +75,7 @@ import org.secu3.android.utils.analytics.UsageAnalytics
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject internal lateinit var thirdPartyLicenses: ThirdPartyLicenses
     @Inject lateinit var uiMessageQueue: UiMessageQueue
     @Inject lateinit var usageAnalytics: UsageAnalytics
     @Inject internal lateinit var firmwareSession: FirmwareTransferSession

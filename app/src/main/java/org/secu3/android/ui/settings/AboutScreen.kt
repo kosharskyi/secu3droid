@@ -61,6 +61,7 @@ import java.time.LocalDateTime
 internal fun AboutScreen(
     onNavigateUp: () -> Unit,
     onOpenLink: (String) -> Unit,
+    onOpenLicenses: () -> Unit,
 ) {
     val year = LocalDateTime.now().year
     val scroll = rememberScrollState()
@@ -125,6 +126,11 @@ internal fun AboutScreen(
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     AboutLink(R.string.about_sources) { onOpenLink("https://github.com/kosharskyi/secu3droid") }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsActionRow(
+                        title = stringResource(R.string.about_licenses),
+                        onClick = onOpenLicenses,
+                    )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
