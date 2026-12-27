@@ -66,7 +66,12 @@ internal fun DashboardSettingsRoute(
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) transfer.open(uri)
     }
+    var previewId by rememberSaveable { mutableStateOf<String?>(null) }
+    val preview = state.gallery?.find { it.design.id == previewId }?.layout
+    DashboardSystemBars(activity.window, fullscreen = preview != null)
     DashboardSettingsScreen(
+        preview = preview,
+        onPreview = { previewId = it },
         onImport = { open.launch(arrayOf("*/*")) },
         onExport = { id, name ->
             exportId = id

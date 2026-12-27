@@ -71,6 +71,7 @@ class DashboardSettingsScreenTest {
     private val main = DashboardDesignPreview(DashboardDesign(DEFAULT_DESIGN_ID), DashboardLayout.factory(), true)
     private val track = DashboardDesignPreview(DashboardDesign("track", "Track"), DashboardLayout(), false)
     private val state = mutableStateOf(DashboardSettingsState())
+    private val previewId = mutableStateOf<String?>(null)
     private var editedId: String? = null
     private var deletedId: String? = null
     private var selectedId: String? = null
@@ -87,11 +88,13 @@ class DashboardSettingsScreenTest {
             DashboardSettingsScreen(
                 state = state.value, darkTheme = dark, timingMode = InjectionTimingMode.Default,
                 presentationCatalog = catalog, gaugeDialRenderer = renderer,
+                preview = state.value.gallery?.find { it.design.id == previewId.value }?.layout,
+                onPreview = { previewId.value = it },
                 onDarkThemeChange = {},
                 onShowDialog = { state.value = state.value.copy(dialog = it) },
                 isValidDesignName = { it.isNotBlank() },
                 onErrorHoldChange = {
-                    state.value = state.value.copy(errorHoldMillis = it, dialog = null, saveFailed = false)
+                    state.value = state.value.copy(errorHoldMillis = it, dialog = DashboardSettingsDialog.General, saveFailed = false)
                 },
                 onSaveName = { name ->
                     submittedNames.add(name)
@@ -149,15 +152,17 @@ class DashboardSettingsScreenTest {
                 store.fail = false
                 model.setErrorHold(15_000)
             }
-            compose.waitUntil(5_000) { model.state.value.errorHoldMillis == 15_000 && model.state.value.dialog == null }
+            compose.waitUntil(5_000) { model.state.value.errorHoldMillis == 15_000 && model.state.value.dialog == DashboardSettingsDialog.General }
         } finally {
             model.viewModelScope.cancel()
         }
     }
 
     @Test
-    fun errorDurationSupportsCancelRetryAndSelectionAboveGallery() {
+    fun errorDurationReturnsToGeneralSettingsOnCancelAndSave() {
         show(main, track)
+        compose.onNodeWithTag("dashboard-error-hold").assertDoesNotExist()
+        compose.onNodeWithTag("dashboard-general").performClick()
         val row = compose.onNodeWithTag("dashboard-error-hold")
         val unit = context.getString(R.string.units_sec)
         row.assertTextContains("3 $unit").performClick()
@@ -172,14 +177,39 @@ class DashboardSettingsScreenTest {
         row.assertTextContains("30 $unit").performClick()
         longest.performScrollTo().assertIsSelected()
         compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+        compose.onNodeWithTag("dashboard-general-close").performClick()
         scrollTo("track")
         compose.onNodeWithTag("dashboard-open-editor-track").performScrollTo().assertIsDisplayed()
     }
 
     @Test
+    fun addedDesignAndPreviewKeepSelectionAndScrollPosition() {
+        show(main)
+        compose.onNodeWithTag("dashboard-select-design-$DEFAULT_DESIGN_ID").assertDoesNotExist()
+        compose.runOnIdle { state.value = state.value.copy(gallery = listOf(main, track)) }
+        compose.onNodeWithTag("dashboard-select-design-track").performScrollTo().assertIsDisplayed()
+        val many = (1..24).map { track.copy(design = DashboardDesign("d$it", "Design $it")) }
+        compose.runOnIdle { state.value = state.value.copy(gallery = listOf(main, track) + many) }
+        compose.waitForIdle()
+        val last = compose.onNodeWithTag("dashboard-thumbnail-d24")
+        last.assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals("d24", previewId.value)
+            assertNull(selectedId)
+            assertNull(editedId)
+        }
+        compose.onNodeWithTag("dashboard-close-preview").performClick()
+        last.assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-add-design").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-import").assertIsDisplayed()
+        compose.runOnIdle { state.value = state.value.copy(gallery = listOf(main)) }
+        compose.onNodeWithTag("dashboard-open-editor-$DEFAULT_DESIGN_ID").assertIsDisplayed()
+    }
+
+    @Test
     fun gallerySelectsAndEditsSeparatelyAndConfirmsDeletion() {
         show(main, track)
-        compose.onNodeWithTag("dashboard-select-design-$DEFAULT_DESIGN_ID").assertIsSelected()
+        compose.onNodeWithTag("dashboard-thumbnail-$DEFAULT_DESIGN_ID").assertIsSelected()
         compose.onNodeWithTag("dashboard-thumbnail-$DEFAULT_DESIGN_ID", useUnmergedTree = true).assertIsDisplayed()
         scrollTo("track")
         compose.onNodeWithTag("dashboard-open-editor-track").performScrollTo().performClick()
@@ -269,7 +299,7 @@ class DashboardSettingsScreenTest {
     @Test
     fun transferActionsTargetTheSelectedCardWithoutActivatingIt() {
         show(main, track)
-        compose.onNodeWithTag("dashboard-import").performScrollTo().performClick()
+        compose.onNodeWithTag("dashboard-import").assertIsDisplayed().performClick()
         scrollTo("track")
         compose.onNodeWithTag("dashboard-design-menu-track").performScrollTo().performClick()
         compose.onNodeWithTag("dashboard-export-track").performScrollTo().performClick()
@@ -283,7 +313,7 @@ class DashboardSettingsScreenTest {
     @Test
     fun brokenPreviewStillOffersRecoveryAndKeepsOtherDesignsVisible() {
         show(main, track.copy(layout = null))
-        compose.onNodeWithTag("dashboard-select-design-$DEFAULT_DESIGN_ID").assertIsDisplayed()
+        compose.onNodeWithTag("dashboard-thumbnail-$DEFAULT_DESIGN_ID").assertIsDisplayed()
         scrollTo("track")
         compose.onNodeWithTag("dashboard-select-design-track").assertIsNotEnabled()
         compose.onNodeWithTag("dashboard-open-editor-track").performScrollTo().performClick()

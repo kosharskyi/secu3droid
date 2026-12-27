@@ -88,4 +88,8 @@
     <string name="dashboard_export_failed">Could not export the design</string>
     <string name="dashboard_import_save_failed">Cannot save the design. Check available storage and the 32 MiB icon limit.</string>
     <string name="dashboard_transfer_busy">Finish the current design transfer first</string>
+    <string name="dashboard_dark_theme">Dark theme</string>
+    <string name="dashboard_session_hint">For this session only</string>
+    <string name="dashboard_view_design">Preview %1$s</string>
+    <string name="dashboard_all_designs">For all designs</string>
 </resources>

@@ -46,6 +46,7 @@ import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 
 internal sealed interface DashboardSettingsDialog {
+    data object General : DashboardSettingsDialog
     data object ErrorHold : DashboardSettingsDialog
     data class AddDesign(val source: DashboardDesignSource = DashboardTemplate.Classic) : DashboardSettingsDialog
     data class RenameDesign(val design: DashboardDesign) : DashboardSettingsDialog
@@ -102,7 +103,7 @@ internal class DashboardSettingsViewModel @Inject constructor(
         }
     }
 
-    fun setErrorHold(millis: Int) = save { prefs.setDashboardErrorHoldMillis(millis) }
+    fun setErrorHold(millis: Int) = save(DashboardSettingsDialog.General) { prefs.setDashboardErrorHoldMillis(millis) }
 
     fun selectDesign(id: String) = save { repository.selectDesign(id) }
 
@@ -112,13 +113,13 @@ internal class DashboardSettingsViewModel @Inject constructor(
         state.first { it.gallery?.none { item -> item.design.id == id } == true }
     }
 
-    private fun save(action: suspend () -> Unit) {
+    private fun save(nextDialog: DashboardSettingsDialog? = null, action: suspend () -> Unit) {
         if (state.value.saving) return
         mutableState.update { it.copy(saving = true, saveFailed = false) }
         viewModelScope.launch {
             try {
                 action()
-                mutableState.update { it.copy(saving = false, dialog = null) }
+                mutableState.update { it.copy(saving = false, dialog = nextDialog) }
             } catch (_: IOException) {
                 mutableState.update { it.copy(saving = false, saveFailed = true) }
             }

@@ -25,8 +25,10 @@
 package org.secu3.android.ui.dashboard
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +58,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -64,16 +67,24 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -96,9 +107,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -115,12 +130,23 @@ import org.secu3.android.domain.dashboard.DashboardDesignSource
 import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardTemplate
 import org.secu3.android.models.InjectionTimingMode
+import org.secu3.android.ui.compose.SecuComposeTheme
 import org.secu3.android.ui.compose.SecuTopAppBar
 import org.secu3.android.ui.compose.clearFocusOnBackgroundTap
 import org.secu3.android.ui.compose.clearFocusOnDone
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 import org.secu3.android.utils.prefs.UserPrefs
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GalleryTooltip(label: String, content: @Composable (String) -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) { content(label) }
+}
 
 @Composable
 internal fun DashboardSettingsScreen(
@@ -140,54 +166,77 @@ internal fun DashboardSettingsScreen(
     onNavigateUp: () -> Unit,
     onImport: () -> Unit,
     onExport: (String, String) -> Unit,
+    preview: DashboardLayout?,
+    onPreview: (String?) -> Unit,
     onOpenTrip: (() -> Unit)? = null,
 ) {
-    DashboardTheme(darkTheme = darkTheme) {
+    val grid = rememberLazyGridState()
+    if (preview != null) {
+        BackHandler { onPreview(null) }
+        SecuComposeTheme(darkTheme) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Box(contentAlignment = Alignment.Center) {
+                    DesignThumbnail(preview, presentationCatalog, gaugeDialRenderer, timingMode)
+                    FilledTonalIconButton(
+                        onClick = { onPreview(null) },
+                        modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(12.dp).testTag("dashboard-close-preview"),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close))
+                    }
+                }
+            }
+        }
+        return
+    }
+    SecuComposeTheme(darkTheme) {
         val colors = MaterialTheme.colorScheme
         val dark = colors.background.luminance() < .5f
         val gallery = state.gallery
-        val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-        val columns = when {
-            windowWidth >= 900.dp -> 3
-            windowWidth >= 500.dp -> 2
-            else -> 1
-        }.coerceAtMost((gallery?.size ?: 0) + 1)
-        val addTile = gallery != null && gallery.size < columns
+        val density = LocalDensity.current
+        val width = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } / density.fontScale.coerceAtLeast(1f)
         val add = { onShowDialog(DashboardSettingsDialog.AddDesign()) }
+        val enabled = gallery != null && !state.saving
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 SecuTopAppBar(
-                    title = stringResource(
-                        if (windowWidth < 560.dp) R.string.dashboard_designs_title else R.string.dashboard_settings_title,
-                    ),
+                    title = stringResource(R.string.start_dashboards),
+                    titleMaxLines = if (width < 400.dp) 2 else 1,
                     onNavigateUp = onNavigateUp,
                     actions = {
-                        if (onOpenTrip != null) {
-                            IconButton(onClick = onOpenTrip, modifier = Modifier.testTag("dashboard-trip")) {
-                                Icon(painterResource(R.drawable.ic_trip), stringResource(R.string.trip_title))
+                        val importModifier = Modifier.testTag("dashboard-import")
+                        if (width >= 720.dp) {
+                            TextButton(onClick = onImport, enabled = enabled, modifier = importModifier) {
+                                Icon(painterResource(R.drawable.ic_download), null, Modifier.size(20.dp))
+                                Text(stringResource(R.string.editor_import), Modifier.padding(start = 6.dp))
+                            }
+                        } else {
+                            GalleryTooltip(stringResource(R.string.dashboard_import)) { label ->
+                                IconButton(onClick = onImport, enabled = enabled, modifier = importModifier) {
+                                    Icon(painterResource(R.drawable.ic_download), label)
+                                }
                             }
                         }
-                        if (gallery != null && !addTile) {
-                            val label = stringResource(R.string.dashboard_add_design)
-                            if (windowWidth < 760.dp) {
-                                IconButton(onClick = add, enabled = !state.saving, modifier = Modifier.testTag("dashboard-add-design")) {
+                        val createModifier = Modifier.testTag("dashboard-add-design")
+                        if (width >= 520.dp) {
+                            Button(onClick = add, enabled = enabled, modifier = createModifier) {
+                                Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp))
+                                Text(stringResource(R.string.dashboard_create_design), Modifier.padding(start = 6.dp))
+                            }
+                        } else {
+                            GalleryTooltip(stringResource(R.string.dashboard_add_design)) { label ->
+                                FilledIconButton(onClick = add, enabled = enabled, modifier = createModifier) {
                                     Icon(painterResource(R.drawable.ic_toolbar_add), label)
                                 }
-                            } else {
-                                FilledTonalButton(onClick = add, enabled = !state.saving, modifier = Modifier.testTag("dashboard-add-design")) {
-                                    Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp))
-                                    Text(label, Modifier.padding(start = 6.dp))
-                                }
                             }
                         }
-                        IconButton(
-                            onClick = { onDarkThemeChange(!dark) },
-                            modifier = Modifier.testTag("dashboard-theme-toggle-row"),
-                        ) {
-                            Icon(
-                                painterResource(if (dark) R.drawable.ic_light_mode else R.drawable.ic_dark_mode),
-                                stringResource(if (dark) R.string.dashboard_theme_switch_to_light else R.string.dashboard_theme_switch_to_dark),
-                            )
+                        GalleryTooltip(stringResource(R.string.dashboard_settings_title)) { label ->
+                            IconButton(
+                                onClick = { onShowDialog(DashboardSettingsDialog.General) },
+                                enabled = !state.saving, modifier = Modifier.testTag("dashboard-general"),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_tune), label)
+                            }
                         }
                     },
                 )
@@ -200,18 +249,30 @@ internal fun DashboardSettingsScreen(
                     ).widthIn(max = 1240.dp).fillMaxWidth(),
                 ) {
                     val spacing = if (maxHeight < 320.dp) 10.dp else 16.dp
+                    val single = gallery.size == 1
+                    val columns = when {
+                        maxWidth >= 900.dp -> 3
+                        maxWidth >= 560.dp -> 2
+                        else -> 1
+                    }.coerceAtMost(gallery.size.coerceAtLeast(1))
                     val cellWidth = (maxWidth - spacing * (columns + 1)) / columns
+                    val sideBySide = single && cellWidth >= 500.dp
+                    val stacked = single || cellWidth < 300.dp * density.fontScale.coerceAtLeast(1f)
+                    val footer = when {
+                        sideBySide -> 0.dp
+                        stacked -> 68.dp + 40.dp * density.fontScale
+                        else -> 64.dp
+                    }
                     val previewHeight = minOf(
-                        cellWidth / DashboardLayout.ASPECT_RATIO,
-                        (maxHeight - spacing * 2 - 64.dp).coerceAtLeast(100.dp),
+                        cellWidth * (if (sideBySide) .61f else 1f) / DashboardLayout.ASPECT_RATIO,
+                        (maxHeight - spacing * 2 - footer).coerceAtLeast(88.dp),
                     )
                     val hasReplacement = gallery.any { !it.active && it.layout != null }
-                    val grid = rememberLazyGridState()
                     var previousCount by remember { mutableStateOf(gallery.size) }
                     LaunchedEffect(gallery.size) {
                         val added = gallery.size > previousCount
                         previousCount = gallery.size
-                        if (added) grid.animateScrollToItem(gallery.size + 1)
+                        if (added) grid.animateScrollToItem(gallery.lastIndex)
                     }
                     LazyVerticalGrid(
                         state = grid,
@@ -221,63 +282,17 @@ internal fun DashboardSettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(spacing),
                         modifier = Modifier.fillMaxSize().testTag("dashboard-gallery"),
                     ) {
-                        item(key = "error-hold", span = { GridItemSpan(maxLineSpan) }) {
-                            Surface(
-                                onClick = { onShowDialog(DashboardSettingsDialog.ErrorHold) },
-                                enabled = !state.saving && state.errorHoldMillis != null,
-                                shape = MaterialTheme.shapes.medium, color = colors.surfaceContainer,
-                                modifier = Modifier.testTag("dashboard-error-hold"),
-                            ) {
-                                Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Text(stringResource(R.string.dashboard_error_hold), Modifier.weight(1f))
-                                    state.errorHoldMillis?.let { Text(errorHoldLabel(it), color = colors.primary) }
-                                }
-                            }
-                        }
-                        item(key = "import", span = { GridItemSpan(maxLineSpan) }) {
-                            FilledTonalButton(
-                                onClick = onImport, enabled = !state.saving,
-                                modifier = Modifier.testTag("dashboard-import"),
-                            ) { Text(stringResource(R.string.dashboard_import)) }
-                        }
                         items(gallery, key = { it.design.id }) { item ->
                             DesignCard(
-                                item, previewHeight, canDelete = !item.active || hasReplacement, enabled = !state.saving,
+                                item, previewHeight, single, sideBySide, stacked,
+                                canDelete = !item.active || hasReplacement, enabled = !state.saving,
                                 onExport = onExport,
+                                onPreview = { onPreview(item.design.id) },
                                 onSelect = { onSelectDesign(item.design.id) },
                                 onEdit = { onOpenEditor(item.design.id) },
                                 onShowDialog = onShowDialog,
                             ) {
-                                DesignThumbnail(item.layout, presentationCatalog, gaugeDialRenderer, timingMode)
-                            }
-                        }
-                        if (addTile) item(key = "add") {
-                            Surface(
-                                onClick = add,
-                                enabled = !state.saving, shape = MaterialTheme.shapes.large,
-                                color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant),
-                                modifier = Modifier.testTag("dashboard-add-design"),
-                            ) {
-                                Box(
-                                    Modifier.fillMaxWidth().height(previewHeight + 64.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(
-                                            painterResource(R.drawable.ic_add), null, tint = colors.onPrimaryContainer,
-                                            modifier = Modifier.background(colors.primaryContainer, MaterialTheme.shapes.extraLarge)
-                                                .padding(12.dp).size(26.dp),
-                                        )
-                                        Text(
-                                            stringResource(R.string.dashboard_add_design),
-                                            Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium,
-                                        )
-                                    }
-                                }
+                                DesignThumbnail(item.layout, presentationCatalog, gaugeDialRenderer, timingMode, previewHeight)
                             }
                         }
                     }
@@ -285,7 +300,12 @@ internal fun DashboardSettingsScreen(
             }
         }
         when (val dialog = state.dialog) {
-            DashboardSettingsDialog.ErrorHold -> ErrorHoldDialog(state, onErrorHoldChange) { onShowDialog(null) }
+            DashboardSettingsDialog.General -> GeneralSettingsDialog(
+                state, dark, onDarkThemeChange, onShowDialog, onOpenTrip,
+            )
+            DashboardSettingsDialog.ErrorHold -> ErrorHoldDialog(state, onErrorHoldChange) {
+                onShowDialog(DashboardSettingsDialog.General)
+            }
             is DashboardSettingsDialog.AddDesign, is DashboardSettingsDialog.RenameDesign -> DesignNameDialog(
                 state, isValidDesignName, onSaveName, onShowDialog,
             ) { layout -> DesignThumbnail(layout, presentationCatalog, gaugeDialRenderer, timingMode) }
@@ -299,6 +319,68 @@ internal fun DashboardSettingsScreen(
             null -> Unit
         }
     }
+}
+
+@Composable
+private fun GeneralSettingsDialog(
+    state: DashboardSettingsState,
+    dark: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit,
+    onShowDialog: (DashboardSettingsDialog?) -> Unit,
+    onOpenTrip: (() -> Unit)?,
+) {
+    val dismiss = { onShowDialog(null) }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.dashboard_settings_title), style = MaterialTheme.typography.titleLarge)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("dashboard-error-hold")
+                        .clickable(enabled = state.errorHoldMillis != null) { onShowDialog(DashboardSettingsDialog.ErrorHold) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.dashboard_error_hold))
+                        Text(stringResource(R.string.dashboard_all_designs), style = MaterialTheme.typography.bodySmall)
+                    }
+                    state.errorHoldMillis?.let { Text(errorHoldLabel(it), color = MaterialTheme.colorScheme.primary) }
+                }
+                val themeAction = stringResource(
+                    if (dark) R.string.dashboard_theme_switch_to_light else R.string.dashboard_theme_switch_to_dark,
+                )
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("dashboard-theme-toggle-row")
+                        .semantics { contentDescription = themeAction }
+                        .toggleable(dark, role = Role.Switch, onValueChange = onDarkThemeChange),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.dashboard_dark_theme))
+                        Text(stringResource(R.string.dashboard_session_hint), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(checked = dark, onCheckedChange = null)
+                }
+                if (onOpenTrip != null) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("dashboard-trip")
+                            .clickable { dismiss(); onOpenTrip() },
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_trip), null)
+                        Text(stringResource(R.string.trip_title))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = dismiss, modifier = Modifier.testTag("dashboard-general-close")) {
+                Text(stringResource(R.string.close))
+            }
+        },
+    )
 }
 
 @Composable
@@ -342,6 +424,7 @@ private fun DesignThumbnail(
     presentationCatalog: SensorPresentationCatalog,
     gaugeDialRenderer: GaugeDialRenderer,
     timingMode: InjectionTimingMode,
+    galleryHeight: Dp? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     if (layout == null || layout.elements.isEmpty()) {
@@ -357,11 +440,24 @@ private fun DesignThumbnail(
             )
         }
     } else {
-        DashboardCanvas(
-            layout, presentationCatalog, gaugeDialRenderer,
-            Modifier.fillMaxSize().clearAndSetSemantics { },
-            preview = DashboardCondition.Inactive, timingMode = timingMode,
-        )
+        DashboardTheme(null) {
+            val density = LocalDensity.current
+            // Miniatures scale labels with the instrument geometry. Full-screen preview uses the device scale.
+            val previewDensity = if (galleryHeight == null) density else Density(density.density, fontScale = 1f)
+            CompositionLocalProvider(LocalDensity provides previewDensity) {
+                val maxWidth = galleryHeight?.times(DashboardLayout.ASPECT_RATIO) ?: Dp.Infinity
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DashboardCanvas(
+                        layout, presentationCatalog, gaugeDialRenderer,
+                        Modifier.widthIn(max = maxWidth).fillMaxSize().clearAndSetSemantics { },
+                        preview = DashboardCondition.Inactive, timingMode = timingMode,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -369,6 +465,10 @@ private fun DesignThumbnail(
 private fun DesignCard(
     item: DashboardDesignPreview,
     previewHeight: Dp,
+    single: Boolean,
+    sideBySide: Boolean,
+    stacked: Boolean,
+    onPreview: () -> Unit,
     canDelete: Boolean,
     enabled: Boolean,
     onSelect: () -> Unit,
@@ -382,83 +482,121 @@ private fun DesignCard(
     val name = dashboardDesignName(design)
     val available = item.layout != null
     var menu by remember { mutableStateOf(false) }
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = colors.surface,
-        border = if (item.active) BorderStroke(2.dp, colors.primary) else BorderStroke(1.dp, colors.outlineVariant),
-    ) {
-        Column(
-            Modifier.testTag("dashboard-select-design-${design.id}")
-                .selectable(item.active, enabled = enabled && available, role = Role.RadioButton) {
-                    if (!item.active) onSelect()
-                },
+    val thumbnail: @Composable (Modifier) -> Unit = { modifier ->
+        val label = stringResource(R.string.dashboard_view_design, name)
+        Box(
+            modifier.height(previewHeight).testTag("dashboard-thumbnail-${design.id}")
+                .semantics { contentDescription = label; selected = item.active }
+                .clickable(enabled = enabled && available, role = Role.Button, onClick = onPreview),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier.fillMaxWidth().height(previewHeight)
-                    .background(colors.surfaceContainerLowest).testTag("dashboard-thumbnail-${design.id}"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.widthIn(max = previewHeight * 2.35f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                    preview()
+            preview()
+        }
+    }
+    val title: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier.padding(vertical = 4.dp)) {
+            Text(
+                name, style = if (single) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (item.active) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(painterResource(R.drawable.ic_check_circle), null, Modifier.size(16.dp), tint = colors.primary)
+                    Text(stringResource(R.string.dashboard_active_design), style = MaterialTheme.typography.labelMedium,
+                        color = colors.primary)
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 14.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (item.active || available) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (item.active) Icon(painterResource(R.drawable.ic_check_circle), null, Modifier.size(16.dp), tint = colors.primary)
-                            Text(
-                                stringResource(if (item.active) R.string.dashboard_active_design else R.string.dashboard_activate_design),
-                                style = MaterialTheme.typography.labelMedium, color = colors.primary,
-                            )
-                        }
-                    }
+        }
+    }
+    val actions: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!item.active) {
+                FilledTonalButton(
+                    onClick = onSelect, enabled = enabled && available,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.weight(1f, fill = false).testTag("dashboard-select-design-${design.id}"),
+                ) { Text(stringResource(R.string.dashboard_activate_design)) }
+            }
+            val edit = Modifier.testTag("dashboard-open-editor-${design.id}")
+            if (single) {
+                FilledTonalButton(onClick = onEdit, enabled = enabled, modifier = edit.weight(1f, fill = false)) {
+                    Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(20.dp))
+                    Text(stringResource(R.string.dashboard_editor_edit), Modifier.padding(start = 6.dp))
                 }
-                FilledTonalIconButton(onClick = onEdit, enabled = enabled,
-                    modifier = Modifier.testTag("dashboard-open-editor-${design.id}")) {
+            } else {
+                IconButton(onClick = onEdit, enabled = enabled, modifier = edit) {
                     Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.dashboard_edit_design, name))
                 }
-                Box {
-                    IconButton(onClick = { menu = true }, enabled = enabled,
-                        modifier = Modifier.testTag("dashboard-design-menu-${design.id}")) {
-                        Icon(painterResource(R.drawable.ic_more), stringResource(R.string.dashboard_design_actions, name))
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dashboard_editor_duplicate)) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null) },
-                            enabled = available,
-                            onClick = {
-                                menu = false
-                                onShowDialog(DashboardSettingsDialog.AddDesign(DashboardDesignSource.Copy(design.id)))
-                            },
-                            modifier = Modifier.testTag("dashboard-duplicate-design-${design.id}"),
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dashboard_rename_design)) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
-                            onClick = { menu = false; onShowDialog(DashboardSettingsDialog.RenameDesign(design)) },
-                            modifier = Modifier.testTag("dashboard-rename-design-${design.id}"),
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.dashboard_export)) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_export), null) },
-                            enabled = available,
-                            onClick = { menu = false; onExport(design.id, name) },
-                            modifier = Modifier.testTag("dashboard-export-${design.id}"),
-                        )
-                        if (canDelete) DropdownMenuItem(
-                            text = { Text(stringResource(R.string.delete), color = colors.error) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null, tint = colors.error) },
-                            onClick = { menu = false; onShowDialog(DashboardSettingsDialog.DeleteDesign(design)) },
-                            modifier = Modifier.testTag("dashboard-delete-design-${design.id}"),
-                        )
-                    }
+            }
+            Box {
+                IconButton(onClick = { menu = true }, enabled = enabled,
+                    modifier = Modifier.testTag("dashboard-design-menu-${design.id}")) {
+                    Icon(painterResource(R.drawable.ic_more), stringResource(R.string.dashboard_design_actions, name))
                 }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.dashboard_editor_duplicate)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null) },
+                        enabled = available,
+                        onClick = {
+                            menu = false
+                            onShowDialog(DashboardSettingsDialog.AddDesign(DashboardDesignSource.Copy(design.id)))
+                        },
+                        modifier = Modifier.testTag("dashboard-duplicate-design-${design.id}"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.dashboard_rename_design)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
+                        onClick = { menu = false; onShowDialog(DashboardSettingsDialog.RenameDesign(design)) },
+                        modifier = Modifier.testTag("dashboard-rename-design-${design.id}"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.dashboard_export)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_export), null) },
+                        enabled = available,
+                        onClick = { menu = false; onExport(design.id, name) },
+                        modifier = Modifier.testTag("dashboard-export-${design.id}"),
+                    )
+                    if (canDelete) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delete), color = colors.error) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null, tint = colors.error) },
+                        onClick = { menu = false; onShowDialog(DashboardSettingsDialog.DeleteDesign(design)) },
+                        modifier = Modifier.testTag("dashboard-delete-design-${design.id}"),
+                    )
+                }
+            }
+        }
+    }
+    val details: @Composable (Modifier) -> Unit = { modifier ->
+        if (stacked) {
+            Column(
+                modifier.padding(horizontal = if (sideBySide) 20.dp else 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(if (sideBySide) 16.dp else 0.dp),
+            ) {
+                title(Modifier.fillMaxWidth())
+                actions()
+            }
+        } else {
+            Row(modifier.heightIn(min = 64.dp).padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                title(Modifier.weight(1f))
+                Box(Modifier.widthIn(max = 224.dp)) { actions() }
+            }
+        }
+    }
+    Surface(
+        shape = MaterialTheme.shapes.large, color = colors.surface,
+        border = if (!single && item.active) BorderStroke(2.dp, colors.primary) else BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        if (sideBySide) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                thumbnail(Modifier.weight(.61f))
+                details(Modifier.weight(.39f))
+            }
+        } else {
+            Column {
+                thumbnail(Modifier.fillMaxWidth())
+                details(Modifier.fillMaxWidth())
             }
         }
     }
@@ -722,7 +860,7 @@ internal fun DashboardTransferDialog(model: DashboardTransferViewModel, timingMo
     val busy by model.busy.collectAsStateWithLifecycle()
     val design = preview
     if (design != null) {
-        DashboardTheme(darkTheme = null) {
+        SecuComposeTheme {
             DesignNameDialog(
                 state = DashboardSettingsState(saving = busy),
                 isValidDesignName = model::validName,

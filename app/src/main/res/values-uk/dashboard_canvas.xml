@@ -88,4 +88,8 @@
     <string name="dashboard_export_failed">Не вдалося експортувати дизайн</string>
     <string name="dashboard_import_save_failed">Не вдалося зберегти дизайн. Перевірте вільне місце та ліміт іконок у 32 МіБ.</string>
     <string name="dashboard_transfer_busy">Спочатку завершіть поточне перенесення дизайну</string>
+    <string name="dashboard_dark_theme">Темна тема</string>
+    <string name="dashboard_session_hint">Для поточного сеансу</string>
+    <string name="dashboard_view_design">Переглянути дизайн «%1$s»</string>
+    <string name="dashboard_all_designs">Для всіх дизайнів</string>
 </resources>

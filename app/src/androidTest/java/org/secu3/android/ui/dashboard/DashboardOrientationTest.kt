@@ -296,7 +296,15 @@ class DashboardOrientationTest {
             if (ready) return
             SystemClock.sleep(50L)
         } while (SystemClock.elapsedRealtime() < timeoutAt)
-        assertTrue("Dashboard window effects did not become active", ready)
+        scenario.onActivity { activity ->
+            val actual = activity.rootNavigationController?.currentDestination?.route
+            val bars = systemBarsVisibilityMask(activity) and primarySystemBarsMask
+            assertTrue(
+                "Expected $route bars=$expectedBars, got $actual bars=$bars " +
+                    "keepScreenOn=${screenKeptOn(activity)} pluggedIn=${pluggedIn(activity)}",
+                ready,
+            )
+        }
     }
 
     private fun awaitHomeWindowState(

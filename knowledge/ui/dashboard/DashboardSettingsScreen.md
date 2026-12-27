@@ -18,6 +18,18 @@ The add dialog stays open while its source changes. Initialize the name and grid
 
 Android’s first-use immersive mode hint can own system input while Compose already reports the trip screen or editor menu as displayed. Device-wide injection then changes system volume or sends Back to the hint. Dispatch the down/up pair through the target node’s Android root view so the screen still routes keys through focus and the popup still handles Back before the editor.
 
-## Two full-span rows precede the designs
+## Keep gallery scroll state alive outside the preview branch
 
-Keep the duration selector and import action inside the grid so short windows can scroll them away. The last design is at grid index `gallery.size + 1`. The optional add tile follows the designs.
+Full-screen preview temporarily removes the lazy grid. Keep its state composed and save only the preview ID so recreation resolves the current layout from the gallery. The grid contains only designs, so the appended design is at gallery.lastIndex.
+
+## Keep the warm palette inside the preview
+
+Use the session override on the gallery theme and let the nested DashboardTheme inherit it. The import dialog can also open without a gallery entry, so it inherits the app theme. Never use the simulated canvas as the activation target.
+
+## Scale simulated gallery readings with the miniature
+
+A large system font can truncate the tachometer value inside a reduced 16:9 preview. Normalize the font scale only inside the gallery miniature. Keep the user's text size on the surrounding controls and in full-screen preview.
+
+## Check the emulator taskbar before diagnosing a missing navigation bar
+
+On the API 35 tablet emulator, changing between phone and tablet display sizes can leave no navigationBars inset source even on the launcher after wm size reset. If the orientation test reports only the status bar, check dumpsys window on the launcher. Reboot the emulator if the navigation bar source is missing before repeating the test.

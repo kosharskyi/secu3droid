@@ -244,7 +244,7 @@ internal fun RootNavigation(activity: MainActivity) {
     SideEffect { activity.applyAppearance(dark) }
     if (activity.isDashboardRoute(route)) {
         DashboardWindowEffect(activity)
-        if (route != DASHBOARD_EDITOR_ROUTE) {
+        if (route == DASHBOARD_ROUTE || route == DASHBOARD_TRIP_ROUTE) {
             DashboardSystemBars(activity.window, fullscreen = route == DASHBOARD_ROUTE)
         }
     }

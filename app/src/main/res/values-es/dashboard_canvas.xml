@@ -89,4 +89,8 @@
     <string name="dashboard_export_failed">No se pudo exportar el diseño</string>
     <string name="dashboard_import_save_failed">No se pudo guardar el diseño. Comprueba el espacio libre y el límite de 32 MiB para iconos.</string>
     <string name="dashboard_transfer_busy">Finaliza primero la transferencia de diseño actual</string>
+    <string name="dashboard_dark_theme">Tema oscuro</string>
+    <string name="dashboard_session_hint">Solo para esta sesión</string>
+    <string name="dashboard_view_design">Vista previa de «%1$s»</string>
+    <string name="dashboard_all_designs">Para todos los diseños</string>
 </resources>

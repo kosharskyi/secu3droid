@@ -89,4 +89,8 @@
     <string name="dashboard_export_failed">Design konnte nicht exportiert werden</string>
     <string name="dashboard_import_save_failed">Speichern fehlgeschlagen. Prüfen Sie den freien Speicher und das Limit von 32 MiB für Symbole.</string>
     <string name="dashboard_transfer_busy">Schließen Sie zuerst die aktuelle Designübertragung ab</string>
+    <string name="dashboard_dark_theme">Dunkles Design</string>
+    <string name="dashboard_session_hint">Nur für diese Sitzung</string>
+    <string name="dashboard_view_design">Vorschau von „%1$s“</string>
+    <string name="dashboard_all_designs">Für alle Designs</string>
 </resources>

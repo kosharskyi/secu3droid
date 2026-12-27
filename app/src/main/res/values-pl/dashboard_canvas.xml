@@ -89,4 +89,8 @@
     <string name="dashboard_export_failed">Nie udało się wyeksportować projektu</string>
     <string name="dashboard_import_save_failed">Nie można zapisać projektu. Sprawdź wolne miejsce i limit 32 MiB na ikony.</string>
     <string name="dashboard_transfer_busy">Najpierw zakończ bieżące przenoszenie projektu</string>
+    <string name="dashboard_dark_theme">Ciemny motyw</string>
+    <string name="dashboard_session_hint">Tylko w tej sesji</string>
+    <string name="dashboard_view_design">Podgląd projektu „%1$s”</string>
+    <string name="dashboard_all_designs">Dla wszystkich projektów</string>
 </resources>

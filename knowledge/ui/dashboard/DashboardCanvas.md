@@ -56,7 +56,7 @@ The dial keeps its track and ticks but hides any arc or pointer when the input i
 
 ## The Dashboard theme choice is temporary and route-local
 
-The saved layout colors belong to the document. Dashboard Settings writes the optional light/dark override to the live Dashboard entry's saved state. The editor must read that same entry even when editing an inactive design. All three destinations layer the warm palette over the resolved light theme locally. A new Dashboard entry inherits the application theme.
+The saved layout colors belong to the document. Dashboard Settings writes the optional light/dark override to the live Dashboard entry's saved state. The editor must read that same entry even when editing an inactive design. In the gallery, only design previews use the warm light palette. The controls use the session’s ordinary Material theme. A new Dashboard entry inherits the application theme.
 
 ## Keep factory warnings below the Android window handle
 
