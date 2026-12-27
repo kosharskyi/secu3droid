@@ -38,6 +38,8 @@ import org.secu3.android.domain.dashboard.DashboardLayoutRepository
 import org.secu3.android.utils.prefs.IsolatedUserPrefs
 import java.nio.file.Files
 import android.graphics.Bitmap
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -434,6 +436,115 @@ class DashboardContentTest {
             image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
             assertTrue(0xff26c6da.toInt() in pixels)
             assertEquals(item in instruments, 0xffffd54f.toInt() in pixels)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun barFillStartsAtTheSelectedEdgeAcrossWindows() {
+        val bars = List(4) { index ->
+            DashboardElement("bar$index", DashboardKind.Bar,
+                DashboardBounds(.05f + index % 2 * .5f, .05f + index / 2 * .5f, .4f, .4f),
+                gauge = GaugeType.FUEL_LEVEL, scaleRange = DashboardScaleRange(0f, 100f),
+                instrumentColors = DashboardInstrumentColors(0xffff0000, 0L),
+                barVertical = index >= 2, barReversed = index % 2 == 1)
+        }
+        var window by mutableStateOf(DpSize(360.dp, 800.dp))
+        var percent by mutableStateOf<Int?>(25)
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                SecuComposeTheme {
+                    DashboardCanvas(DashboardLayout(bars), SensorPresentationCatalog(), GaugeDialRenderer(),
+                        Modifier.fillMaxSize(), telemetry = DashboardTelemetry(percent?.let { SensorsPacket(ftls = it.toFloat()) }, Connected))
+                }
+            }
+        }
+        for (size in listOf(window, DpSize(800.dp, 360.dp), DpSize(800.dp, 1280.dp),
+            DpSize(500.dp, 400.dp), DpSize(1280.dp, 800.dp))) {
+            for (value in if (size.width == 1280.dp) listOf(null, 0, 25, 50, 75, 100) else listOf(25)) {
+                compose.runOnIdle { window = size; percent = value }
+                for (bar in bars) {
+                    val node = compose.onNodeWithTag("dashboard-element-${bar.id}")
+                    val image = node.captureToImage().asAndroidBitmap()
+                    val vertical = bar.barVertical == true
+                    val length = if (vertical) {
+                        val layer = node.fetchSemanticsNode()
+                        (layer.children.single().boundsInRoot.top - layer.boundsInRoot.top).toInt()
+                    } else image.width
+                    val cross = if (vertical) image.width else image.height
+                    for (quarter in 0..3) {
+                        val sample = length * (2 * quarter + 1) / 8
+                        val axis = if (vertical != bar.barReversed) length - sample - 1 else sample
+                        val filled = (0 until cross).any {
+                            val pixel = if (vertical) image.getPixel(it, axis) else image.getPixel(axis, it)
+                            pixel == android.graphics.Color.RED
+                        }
+                        assertEquals("$size ${bar.id} at $value quarter $quarter", quarter * 25 < (value ?: 0), filled)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun rectangularIconFitsAtEveryClockwiseRotation() {
+        val red = android.graphics.Color.RED
+        val blue = android.graphics.Color.BLUE
+        val bitmap = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(blue)
+        bitmap.setPixels(IntArray(40 * 40) { red }, 0, 40, 0, 0, 40, 40)
+        val icons = mapOf("shared" to bitmap.asImageBitmap())
+        val layers = DashboardElement.ICON_ROTATIONS.mapIndexed { index, degrees ->
+            DashboardElement("icon$degrees", DashboardKind.Icon,
+                DashboardBounds(.05f + index % 2 * .5f, .05f + index / 2 * .5f, .4f, .4f),
+                customIcon = "shared", tintIcon = false, iconRotation = degrees)
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalDashboardPreviewIcons provides icons) {
+                SecuComposeTheme {
+                    DashboardCanvas(DashboardLayout(layers), SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize())
+                }
+            }
+        }
+        for (layer in layers) {
+            val image = compose.onNodeWithTag("dashboard-element-${layer.id}").captureToImage().asAndroidBitmap()
+            val degrees = requireNotNull(layer.iconRotation)
+            val vertical = degrees == 90 || degrees == 270
+            val length = if (vertical) minOf(image.height, image.width * 2) else minOf(image.width, image.height * 2)
+            val x = image.width / 2
+            val y = image.height / 2
+            val offset = length * (if (degrees < 180) 45 else -45) / 100
+            assertEquals(red, if (vertical) image.getPixel(x, y - offset) else image.getPixel(x - offset, y))
+            assertEquals(blue, if (vertical) image.getPixel(x, y + offset) else image.getPixel(x + offset, y))
+        }
+    }
+
+    @Test
+    fun tintedEngineIconKeepsItsAspectRatioAfterRotation() {
+        val layers = DashboardElement.ICON_ROTATIONS.mapIndexed { index, degrees ->
+            DashboardElement("engine$degrees", DashboardKind.Icon,
+                DashboardBounds(.05f + index % 2 * .5f, .05f + index / 2 * .5f, .4f, .4f),
+                foreground = 0xffff0000, iconRotation = degrees)
+        }
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardCanvas(DashboardLayout(layers), SensorPresentationCatalog(), GaugeDialRenderer(), Modifier.fillMaxSize())
+            }
+        }
+        for (layer in layers) {
+            val image = compose.onNodeWithTag("dashboard-element-${layer.id}").captureToImage().asAndroidBitmap()
+            val pixels = IntArray(image.width * image.height)
+            image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+            val bounds = android.graphics.Rect()
+            pixels.forEachIndexed { index, color ->
+                if (color == android.graphics.Color.RED) {
+                    val x = index % image.width
+                    val y = index / image.width
+                    bounds.union(x, y, x + 1, y + 1)
+                }
+            }
+            val vertical = layer.iconRotation == 90 || layer.iconRotation == 270
+            assertEquals(if (vertical) 37f / 54f else 54f / 37f, bounds.width().toFloat() / bounds.height(), .12f)
         }
     }
 

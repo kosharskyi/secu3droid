@@ -524,8 +524,27 @@ private fun AppearanceProperties(
         DashboardKind.Caption -> BooleanField(stringResource(R.string.dashboard_editor_short_caption), element.shortCaption == true) {
             onChange(element.copy(shortCaption = it))
         }
-        DashboardKind.Icon -> BooleanField(stringResource(R.string.dashboard_editor_tint_icon), element.tintIcon) {
-            onChange(element.copy(tintIcon = it))
+        DashboardKind.Bar -> {
+            Choice(
+                stringResource(R.string.dashboard_editor_orientation), listOf(false, true), element.barVertical == true,
+                { stringResource(if (it) R.string.dashboard_editor_vertical else R.string.dashboard_editor_horizontal) },
+            ) { vertical ->
+                if (vertical != (element.barVertical == true)) onChange(element.copy(barVertical = vertical.takeIf { it }))
+            }
+            BooleanField(stringResource(R.string.dashboard_editor_reverse_fill), element.barReversed == true) { reversed ->
+                onChange(element.copy(barReversed = reversed.takeIf { it }))
+            }
+        }
+        DashboardKind.Icon -> {
+            Choice(
+                stringResource(R.string.dashboard_editor_rotation), DashboardElement.ICON_ROTATIONS, element.iconRotation ?: 0,
+                { "$it°" },
+            ) { degrees ->
+                if (degrees != (element.iconRotation ?: 0)) onChange(element.copy(iconRotation = degrees.takeUnless { it == 0 }))
+            }
+            BooleanField(stringResource(R.string.dashboard_editor_tint_icon), element.tintIcon) {
+                onChange(element.copy(tintIcon = it))
+            }
         }
         else -> Unit
     }

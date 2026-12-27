@@ -40,6 +40,11 @@
     <string name="dashboard_editor_sensor">Origen del sensor</string>
     <string name="dashboard_editor_icon">Icono integrado</string>
     <string name="dashboard_editor_import_png">Importar PNG con transparencia</string>
+    <string name="dashboard_editor_orientation">Orientación</string>
+    <string name="dashboard_editor_horizontal">Horizontal</string>
+    <string name="dashboard_editor_vertical">Vertical</string>
+    <string name="dashboard_editor_reverse_fill">Invertir el sentido de llenado</string>
+    <string name="dashboard_editor_rotation">Rotación</string>
     <string name="dashboard_editor_tint_icon">Colorear como silueta</string>
     <string name="dashboard_editor_style">Estilo de esfera</string>
     <string name="dashboard_editor_position">Posición y tamaño (%)</string>

@@ -253,6 +253,8 @@ class DashboardLayoutRepository @Inject constructor(
             require(!element.trip || element.gauge == GaugeType.DISTANCE ||
                 element.gauge == GaugeType.CONSUMED_FUEL || element.gauge == GaugeType.FUEL_CONSUMPTION)
             require(element.icon in DashboardIcon.entries && element.alignment in DashboardAlignment.entries)
+            require(element.kind == DashboardKind.Bar || (element.barVertical == null && element.barReversed == null))
+            element.iconRotation?.let { require(element.kind == DashboardKind.Icon && it in DashboardElement.ICON_ROTATIONS) }
             require(element.text.length <= 300)
             require(element.averageMillis == 0 || (element.numeric && element.source != null &&
                 element.averageMillis in DashboardElement.AVERAGE_MILLIS))

@@ -35,6 +35,21 @@ import org.secu3.android.models.sensors.IndicatorType
 
 class DashboardLayoutTest {
     @Test
+    fun orientationStaysWithTheLayerWhenDuplicatingAndRebinding() {
+        val bounds = DashboardBounds(.1f, .1f, .2f, .3f)
+        val bar = DashboardElement("bar", DashboardKind.Bar, bounds, gauge = GaugeType.RPM,
+            barVertical = true, barReversed = true)
+        val icon = DashboardElement("icon", DashboardKind.Icon, bounds, iconRotation = 270)
+        val changed = DashboardLayout(listOf(bar, icon)).change(bar.copy(gauge = GaugeType.FUEL_LEVEL))
+        assertEquals(bar.copy(gauge = GaugeType.FUEL_LEVEL), changed.elements.first())
+        val (layout, ids) = changed.duplicate(setOf(bar.id, icon.id))
+        val copies = layout.elements.filter { it.id in ids }
+        assertEquals(true, copies.first().barVertical)
+        assertEquals(true, copies.first().barReversed)
+        assertEquals(270, copies.last().iconRotation)
+    }
+
+    @Test
     fun duplicatingAnIndicatorPreservesHiddenTransparentAndAutomaticBackgrounds() {
         val lamp = DashboardElement(
             "lamp", DashboardKind.Indicator, DashboardBounds(.1f, .1f, .2f, .1f),

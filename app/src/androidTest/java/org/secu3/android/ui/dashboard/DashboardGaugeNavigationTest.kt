@@ -589,6 +589,45 @@ class DashboardGaugeNavigationTest {
     }
 
     @Test
+    fun barAndIconAppearanceChangesAreUndoable() {
+        openEditor()
+        fun appearance() {
+            composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+            composeRule.onNodeWithTag("dashboard-properties-tab-1").performClick()
+        }
+        fun history(command: String) {
+            composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+            action(command).performClick()
+            appearance()
+        }
+        action("add").performClick()
+        composeRule.onNodeWithTag("dashboard-add-Bar").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-source-RPM").performClick()
+        appearance()
+        val vertical = composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_vertical))
+        val reverse = composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_reverse_fill))
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.dashboard_editor_horizontal)).performClick()
+        vertical.performClick()
+        reverse.assertIsOff().performClick()
+        history("undo")
+        vertical.assertExists()
+        reverse.assertIsOff()
+        history("redo")
+        reverse.assertIsOn()
+        composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+        action("add").performClick()
+        composeRule.onNodeWithTag("dashboard-add-Icon").performScrollTo().performClick()
+        composeRule.onNodeWithTag("dashboard-source-none").performClick()
+        appearance()
+        composeRule.onNodeWithText("0°").performClick()
+        composeRule.onNodeWithText("90°").performClick()
+        history("undo")
+        composeRule.onNodeWithText("0°").assertExists()
+        history("redo")
+        composeRule.onNodeWithText("90°").assertExists()
+    }
+
+    @Test
     fun indicatorBackgroundSurvivesVisibilityChangesAndSupportsUndo() {
         openEditor()
         action("add").performClick()

@@ -45,3 +45,7 @@ Keep averaging and rounding when duplicating or restyling a layer. Clear both wh
 ## A missing state background and zero have different meanings
 
 Older designs omit `DashboardAppearance.background`. Keep null for automatic fallback to the element surface. Zero is a saved, fully transparent override. Preserve both values when hiding a state or clearing its binding.
+
+## Orientation belongs to the layer across source changes
+
+Keep bar direction and icon rotation independent of the sensor and PNG identity. Two layers may share an archive PNG and point in different directions. Use null for horizontal, forward and unrotated defaults so returning to the original appearance restores equality with older documents in editor history.

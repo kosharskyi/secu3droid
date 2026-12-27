@@ -227,6 +227,7 @@ class DashboardLayoutRepositoryTest {
                 val json = requireNotNull(reopened.data.first()[stringPreferencesKey("dashboard_layout_v1")])
                 assertFalse(json.contains("showDialTitle") || json.contains("themeSurface") || json.contains("shortCaption"))
                 assertFalse(json.contains("scaleRange"))
+                assertFalse(json.contains("barVertical") || json.contains("barReversed") || json.contains("iconRotation"))
                 assertFalse(json.contains("\"background\""))
                 assertFalse(json.contains("packVisibleChildren") || json.contains("limits"))
                 reopened.edit {
@@ -397,9 +398,21 @@ class DashboardLayoutRepositoryTest {
             val png = writePng(directory)
             val shared = repo.importIcon(Uri.fromFile(png))
             val original = DashboardLayout.factory()
+            val bar = DashboardElement("bar", DashboardKind.Bar, DashboardBounds(.1f, .2f, .3f, .4f),
+                gauge = GaugeType.RPM, barVertical = true, barReversed = true)
             val layout = original.copy(elements = original.elements.map {
-                if (it.id in listOf("check-engine", "oil")) it.copy(customIcon = shared) else it
-            })
+                when (it.id) {
+                    "check-engine" -> it.copy(customIcon = shared, iconRotation = 90)
+                    "oil" -> it.copy(customIcon = shared, iconRotation = 180)
+                    else -> it
+                }
+            } + bar)
+            val icon = layout.elements.first { it.customIcon != null }
+            for (invalid in listOf(icon.copy(iconRotation = 45), icon.copy(barVertical = true),
+                icon.copy(barReversed = true), bar.copy(iconRotation = 90))) {
+                val json = repo.encodeLayout(layout.change(invalid)).toString()
+                assertTrue(runCatching { repo.decode(json) }.exceptionOrNull() is DashboardLayoutRepository.InvalidDashboardLayout)
+            }
             repo.save(DEFAULT_DESIGN_ID, layout)
             archive.export(uri, DEFAULT_DESIGN_ID, "Панель")
             val design = archive.read(uri)

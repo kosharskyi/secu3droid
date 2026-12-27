@@ -40,6 +40,11 @@
     <string name="dashboard_editor_sensor">Źródło danych czujnika</string>
     <string name="dashboard_editor_icon">Wbudowana ikona</string>
     <string name="dashboard_editor_import_png">Importuj PNG z przezroczystością</string>
+    <string name="dashboard_editor_orientation">Orientacja</string>
+    <string name="dashboard_editor_horizontal">Pozioma</string>
+    <string name="dashboard_editor_vertical">Pionowa</string>
+    <string name="dashboard_editor_reverse_fill">Odwróć kierunek wypełniania</string>
+    <string name="dashboard_editor_rotation">Obrót</string>
     <string name="dashboard_editor_tint_icon">Wypełnij kontur kolorem</string>
     <string name="dashboard_editor_style">Styl tarczy</string>
     <string name="dashboard_editor_position">Położenie i rozmiar (%)</string>

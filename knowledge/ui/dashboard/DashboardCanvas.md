@@ -118,3 +118,7 @@ Resolve the state background before painting the element so transparency reveals
 ## Import previews must not fall back to local icons
 
 An empty preview map means images are still decoding. Only a null map allows reading the private PNG directory. Reuse each decoded image across repeated layers and limit the whole preview to about four million pixels.
+
+## Rotate only the bar plot and fit icons after rotation
+
+The bar's positive axis points right before rotation. Rotate it counterclockwise for bottom-up fill and right-side ticks, reflecting only its length for reverse fill. The reading stays in the original frame. For a quarter-turn icon, fit and align its swapped dimensions in the padded frame before drawing. Rotating the whole layer clips rectangular PNGs and moves the alignment to the wrong edge.

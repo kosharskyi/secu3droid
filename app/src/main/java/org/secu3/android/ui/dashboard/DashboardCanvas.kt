@@ -73,6 +73,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -759,24 +763,37 @@ private fun DashboardLayer(
                                         }
                                         drawPath(path, accent, style = Stroke(width = 2.dp.toPx()))
                                     } else {
-                                        val height = minOf(size.height * .32f, size.width * .08f)
-                                        val top = center.y - height * .7f
-                                        val origin = Offset(0f, top)
-                                        val corner = androidx.compose.ui.geometry.CornerRadius(height * .24f)
-                                        drawRoundRect(track, origin, Size(size.width, height), corner)
-                                        scale.normalized(value)?.let {
-                                            val x = size.width * it
-                                            drawRoundRect(accent, origin, Size(x, height), corner)
-                                            val stroke = minOf(2.dp.toPx(), size.width * .02f)
-                                            val marker = x.coerceIn(stroke / 2f, size.width - stroke / 2f)
-                                            drawLine(accent, Offset(marker, top - height * .25f),
-                                                Offset(marker, top + height * 1.25f), stroke)
-                                        }
-                                        val y = top + height * 1.42f
-                                        repeat(11) { i ->
-                                            val x = size.width * i / 10f
-                                            val length = height * (if (i % 5 == 0) .54f else .28f)
-                                            drawLine(tickColor, Offset(x, y), Offset(x, y + length), 1.dp.toPx())
+                                        val vertical = element.barVertical == true
+                                        val length = if (vertical) size.height else size.width
+                                        val breadth = if (vertical) size.width else size.height
+                                        withTransform({
+                                            if (vertical) {
+                                                translate(0f, length)
+                                                rotate(-90f, Offset.Zero)
+                                            }
+                                            if (element.barReversed == true) {
+                                                scale(-1f, 1f, Offset(length / 2f, 0f))
+                                            }
+                                        }) {
+                                            val height = minOf(breadth * .32f, length * .08f)
+                                            val top = breadth / 2f - height * .7f
+                                            val origin = Offset(0f, top)
+                                            val corner = androidx.compose.ui.geometry.CornerRadius(height * .24f)
+                                            drawRoundRect(track, origin, Size(length, height), corner)
+                                            scale.normalized(value)?.let {
+                                                val x = length * it
+                                                drawRoundRect(accent, origin, Size(x, height), corner)
+                                                val stroke = minOf(2.dp.toPx(), length * .02f)
+                                                val marker = x.coerceIn(stroke / 2f, length - stroke / 2f)
+                                                drawLine(accent, Offset(marker, top - height * .25f),
+                                                    Offset(marker, top + height * 1.25f), stroke)
+                                            }
+                                            val y = top + height * 1.42f
+                                            repeat(11) { i ->
+                                                val x = length * i / 10f
+                                                val tick = height * (if (i % 5 == 0) .54f else .28f)
+                                                drawLine(tickColor, Offset(x, y), Offset(x, y + tick), 1.dp.toPx())
+                                            }
                                         }
                                     }
                                 }
@@ -1081,8 +1098,7 @@ internal fun DashboardIconImage(element: DashboardElement, color: Color, alignme
             else -> label
         })
     }
-    val modifier = Modifier.fillMaxSize()
-    if (custom != null) {
+    val painter = if (custom != null) {
         val directory = LocalContext.current.filesDir
         val preview = LocalDashboardPreviewIcons.current
         val bitmap = if (preview != null) preview[custom] else produceState<ImageBitmap?>(null, custom, directory) {
@@ -1091,9 +1107,30 @@ internal fun DashboardIconImage(element: DashboardElement, color: Color, alignme
                 BitmapFactory.decodeFile(file.path)?.asImageBitmap()
             }
         }.value
-        bitmap?.let { Image(it, contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment) }
+        if (bitmap == null) return
+        remember(bitmap) { BitmapPainter(bitmap) }
     } else {
-        Image(painterResource(icon), contentDescription, modifier, colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment)
+        painterResource(icon)
+    }
+    val degrees = element.iconRotation ?: 0
+    if (degrees == 0) {
+        Image(painter, contentDescription, Modifier.fillMaxSize(), colorFilter = tint, contentScale = ContentScale.Fit, alignment = alignment)
+        return
+    }
+    Canvas(Modifier.fillMaxSize(), contentDescription = contentDescription) {
+        val source = painter.intrinsicSize
+        val rotated = if (degrees == 180) source else Size(source.height, source.width)
+        val fit = minOf(size.width / rotated.width, size.height / rotated.height)
+        val bounds = IntSize((rotated.width * fit).roundToInt(), (rotated.height * fit).roundToInt())
+        val origin = alignment.align(bounds, IntSize(size.width.toInt(), size.height.toInt()), layoutDirection)
+        val target = source * fit
+        withTransform({
+            translate(origin.x + bounds.width / 2f, origin.y + bounds.height / 2f)
+            rotate(degrees.toFloat(), Offset.Zero)
+            translate(-target.width / 2f, -target.height / 2f)
+        }) {
+            with(painter) { draw(target, colorFilter = tint) }
+        }
     }
 }
 

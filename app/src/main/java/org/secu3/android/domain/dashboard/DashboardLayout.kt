@@ -133,6 +133,9 @@ data class DashboardElement(
     val roundingStep: Float? = null,
     val scaleRange: DashboardScaleRange? = null,
     val instrumentColors: DashboardInstrumentColors? = null,
+    val barVertical: Boolean? = null,
+    val barReversed: Boolean? = null,
+    val iconRotation: Int? = null,
 ) {
     internal val window: DashboardWindow?
         get() {
@@ -230,6 +233,7 @@ data class DashboardElement(
 
     companion object {
         val AVERAGE_MILLIS = listOf(0, 300, 500, 1000, 2000, 3000, 5000, 10000, 30000, 60000)
+        val ICON_ROTATIONS = listOf(0, 90, 180, 270)
         val ROUNDING_STEPS = listOf(.001f, .005f, .01f, .05f, .1f, .5f, 1f, 5f, 10f, 25f, 50f, 100f)
         val DECIMAL_PLACES = 0..3
         val SPEED_THRESHOLD_RANGE = 1..250

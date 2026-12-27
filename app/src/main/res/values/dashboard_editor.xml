@@ -39,6 +39,11 @@
     <string name="dashboard_editor_sensor">Sensor source</string>
     <string name="dashboard_editor_icon">Built-in icon</string>
     <string name="dashboard_editor_import_png">Import PNG with transparency</string>
+    <string name="dashboard_editor_orientation">Orientation</string>
+    <string name="dashboard_editor_horizontal">Horizontal</string>
+    <string name="dashboard_editor_vertical">Vertical</string>
+    <string name="dashboard_editor_reverse_fill">Reverse fill</string>
+    <string name="dashboard_editor_rotation">Rotation</string>
     <string name="dashboard_editor_tint_icon">Color as a silhouette</string>
     <string name="dashboard_editor_style">Dial style</string>
     <string name="dashboard_editor_position">Position and size (%)</string>

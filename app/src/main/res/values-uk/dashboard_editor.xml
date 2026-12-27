@@ -39,6 +39,11 @@
     <string name="dashboard_editor_sensor">Джерело даних</string>
     <string name="dashboard_editor_icon">Вбудована іконка</string>
     <string name="dashboard_editor_import_png">Імпортувати PNG із прозорістю</string>
+    <string name="dashboard_editor_orientation">Орієнтація</string>
+    <string name="dashboard_editor_horizontal">Горизонтальна</string>
+    <string name="dashboard_editor_vertical">Вертикальна</string>
+    <string name="dashboard_editor_reverse_fill">Зворотне заповнення</string>
+    <string name="dashboard_editor_rotation">Поворот</string>
     <string name="dashboard_editor_tint_icon">Фарбувати як силует</string>
     <string name="dashboard_editor_style">Стиль шкали</string>
     <string name="dashboard_editor_position">Позиція та розмір (%)</string>
