@@ -64,6 +64,23 @@ data class DashboardBounds(val x: Float, val y: Float, val width: Float, val hei
     }
 }
 
+@Keep enum class DashboardPeakMode { Maximum, Minimum, Both }
+
+@Keep
+data class DashboardPeakHold(
+    val mode: DashboardPeakMode,
+    val holdSeconds: Int? = 3,
+    val useAverage: Boolean = false,
+    val maximumColor: Long? = null,
+    val minimumColor: Long? = null,
+) {
+    companion object {
+        const val MIN_COLOR = 0xff29b6f6L
+        const val MAX_COLOR = 0xffff9800L
+        val DURATIONS = listOf(1, 3, 5, 10, null)
+    }
+}
+
 @Keep enum class DashboardBarStyle { Solid, Segmented, Led, Marker }
 @Keep enum class DashboardKind { Dial, Bar, Graph, Value, Text, Caption, Unit, Indicator, Icon, Group }
 
@@ -145,6 +162,7 @@ data class DashboardElement(
     val barVertical: Boolean? = null,
     val barReversed: Boolean? = null,
     val iconRotation: Int? = null,
+    val peakHold: DashboardPeakHold? = null,
 ) {
     internal val window: DashboardWindow?
         get() {

@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import org.secu3.android.domain.dashboard.DashboardBarStyle
 import org.secu3.android.domain.dashboard.DashboardElement
+import org.secu3.android.ui.sensors.GaugePeak
 import org.secu3.android.ui.sensors.GaugeRange
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -51,6 +52,7 @@ class DashboardBarRenderer @Inject constructor() {
         ranges: List<GaugeRange> = emptyList(),
         active: Color = accent,
         zeroColor: Color = ticks,
+        peaks: List<GaugePeak> = emptyList(),
     ) {
         val vertical = element.barVertical == true
         val length = if (vertical) size.height else size.width
@@ -153,6 +155,33 @@ class DashboardBarRenderer @Inject constructor() {
             if (origin != null) {
                 val x = length * origin
                 drawLine(zeroColor, Offset(x, top), Offset(x, top + height), stroke)
+            }
+            for (peak in peaks) {
+                val color = peak.color.copy(alpha = peak.color.alpha * track.alpha)
+                val edge = Color.Black.copy(alpha = color.alpha * .85f)
+                val x = inset + span * peak.position
+                if (style == DashboardBarStyle.Led) {
+                    val r = minOf(6.dp.toPx(), breadth * .18f, length * .045f)
+                    val centerX = x.coerceIn(r * 1.25f, length - r * 1.25f)
+                    val ledRadius = minOf(height, length / (element.barSegments ?: 20)) / 2f
+                    val tip = maxOf(mid - ledRadius, r * 2f)
+                    val triangle = Path().apply {
+                        moveTo(centerX, tip)
+                        lineTo(centerX - r, tip - r * 1.6f)
+                        lineTo(centerX + r, tip - r * 1.6f)
+                        close()
+                    }
+                    drawPath(triangle, edge, style = androidx.compose.ui.graphics.drawscope.Stroke(r * .35f))
+                    drawPath(triangle, color)
+                } else {
+                    val width = minOf(3.dp.toPx(), length * .04f)
+                    val px = x.coerceIn(width, length - width)
+                    val half = minOf(maxOf(height * .65f, 5.dp.toPx()), mid, breadth - mid)
+                    val from = Offset(px, mid - half)
+                    val to = Offset(px, mid + half)
+                    drawLine(edge, from, to, width * 1.75f)
+                    drawLine(color, from, to, width)
+                }
             }
             if (showTicks) {
                 val y = top + height * 1.42f

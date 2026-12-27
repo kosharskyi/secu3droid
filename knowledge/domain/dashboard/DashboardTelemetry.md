@@ -45,3 +45,9 @@ The same gauge can represent instantaneous or trip consumption. Only trip litres
 ## Error conditions are independent of the Check Engine lamp
 
 The firmware excludes startup (bit 15) from the lamp trigger and times the lamp separately. Use the held mask even when the lamp is off. The built-in oil warning still excludes SECU-3T and uses its own 500 ms hold for bit 20. Reading the configurable mask here would extend the built-in lamp as well. Reject out-of-range indices before shifting because JVM shifts wrap at 32.
+
+## Compare peak samples before rounding or bounding the scale
+
+Use the timestamp of the sampled packet. Warning and chart emissions can reuse it and must not renew a hold. Injection phase is compared in the selected display convention, so wait for the saved convention before restoring trip records. Only a peak using the averaged source depends on its averaging window.
+
+Trip peaks belong to the dashboard entry across observation restarts. A missing reading hides them while timed peaks are discarded. Changes to manual counter baselines invalidate trip-derived readings independently of the automatic trip, and fuel calibration leaves distance intact.

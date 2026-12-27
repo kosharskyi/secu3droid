@@ -5,3 +5,7 @@ The manual trip expires its counters after two seconds and connection loss clear
 ## A break in observation is not evidence of ECU loss
 
 The editor, gallery and stopped Activity can all release the sensor subscription. Give a pending trip a fresh observation window on return. A completed summary survives that interruption in the dashboard entry, but must clear on the first new packet even at zero RPM. Dismissing it must not re-arm the previous trip.
+
+## Trip peaks need the automatic trip even with summaries disabled
+
+The summary preference controls publication of the result. A dashboard with a trip peak still needs the same positive-RPM start and silence timeout. Publish the start timestamp independently so expiration can clear the peak even if no further packet arrives.

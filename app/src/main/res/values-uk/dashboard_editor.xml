@@ -39,6 +39,16 @@
     <string name="dashboard_editor_sensor">Джерело даних</string>
     <string name="dashboard_editor_icon">Вбудована іконка</string>
     <string name="dashboard_editor_import_png">Імпортувати PNG із прозорістю</string>
+    <string name="dashboard_peak">Фіксація піків (Peak Hold)</string>
+    <string name="dashboard_peak_mode">Режим фіксації</string>
+    <string name="dashboard_peak_max">Максимум</string>
+    <string name="dashboard_peak_min">Мінімум</string>
+    <string name="dashboard_peak_both">Мінімум і максимум</string>
+    <string name="dashboard_peak_time">Час утримання</string>
+    <string name="dashboard_peak_trip">За поїздку</string>
+    <string name="dashboard_peak_average">Враховувати усереднення</string>
+    <string name="dashboard_peak_max_color">Колір максимуму</string>
+    <string name="dashboard_peak_min_color">Колір мінімуму</string>
     <string name="dashboard_bar_style">Стиль стовпчика</string>
     <string name="dashboard_bar_solid">Суцільний</string>
     <string name="dashboard_bar_segmented">Сегментний</string>

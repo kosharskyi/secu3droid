@@ -40,6 +40,16 @@
     <string name="dashboard_editor_sensor">Źródło danych czujnika</string>
     <string name="dashboard_editor_icon">Wbudowana ikona</string>
     <string name="dashboard_editor_import_png">Importuj PNG z przezroczystością</string>
+    <string name="dashboard_peak">Zapamiętywanie wartości szczytowych</string>
+    <string name="dashboard_peak_mode">Tryb zapamiętywania</string>
+    <string name="dashboard_peak_max">Maksimum</string>
+    <string name="dashboard_peak_min">Minimum</string>
+    <string name="dashboard_peak_both">Minimum i maksimum</string>
+    <string name="dashboard_peak_time">Czas podtrzymania</string>
+    <string name="dashboard_peak_trip">Cała podróż</string>
+    <string name="dashboard_peak_average">Uwzględniaj uśrednianie</string>
+    <string name="dashboard_peak_max_color">Kolor maksimum</string>
+    <string name="dashboard_peak_min_color">Kolor minimum</string>
     <string name="dashboard_bar_style">Styl słupka</string>
     <string name="dashboard_bar_solid">Ciągły</string>
     <string name="dashboard_bar_segmented">Segmentowy</string>

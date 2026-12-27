@@ -45,3 +45,7 @@ Gson leaves a missing boxed `averageMillis` null on a layer. Normalize this on d
 ## An archive UUID is local to one transfer
 
 Never resolve an incoming icon ID against the device's private files. Multiple layers with the same archive ID share a single new file after confirmation. Hold the pruning mutex through the catalog commit and remove only the files created by this attempt if it fails. Cancellation after a successful DataStore write must not remove the new files.
+
+## An identical design copy starts with independent peaks
+
+Read the active design identity and layout from the same preferences snapshot. Comparing layouts alone drops a switch to an identical clone, while independent flows can transiently associate the old instruments with the new design.

@@ -47,6 +47,7 @@ internal data class DashboardTelemetry(
     val trip: TripState = TripState(),
     val sampledAtMillis: Long = 0L,
     val averages: Map<DashboardWindow, DashboardAverage> = emptyMap(),
+    val peaks: Map<String, DashboardPeaks> = emptyMap(),
     val reserveActive: Map<Float, Boolean> = emptyMap(),
 ) {
     fun value(type: GaugeType): Float? {

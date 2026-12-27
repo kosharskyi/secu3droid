@@ -24,6 +24,7 @@
  */
 package org.secu3.android.ui.dashboard
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
@@ -102,6 +103,8 @@ import org.secu3.android.domain.dashboard.DashboardElement
 import org.secu3.android.domain.dashboard.DashboardIcon
 import org.secu3.android.domain.dashboard.DashboardInstrumentColors
 import org.secu3.android.domain.dashboard.DashboardBarStyle
+import org.secu3.android.domain.dashboard.DashboardPeakHold
+import org.secu3.android.domain.dashboard.DashboardPeakMode
 import org.secu3.android.domain.dashboard.DashboardKind
 import org.secu3.android.domain.dashboard.DashboardScaleRange
 import org.secu3.android.domain.dashboard.DashboardSignal
@@ -368,6 +371,35 @@ private fun DataProperties(
                 listOf(null) + DashboardElement.DECIMAL_PLACES, element.decimalPlaces,
                 { it?.toString() ?: auto }, emptyLabel = auto,
             ) { onChange(element.copy(decimalPlaces = it)) }
+            if (element.kind == DashboardKind.Dial || element.kind == DashboardKind.Bar) {
+                val peak = element.peakHold
+                Text(stringResource(R.string.dashboard_peak), style = MaterialTheme.typography.titleSmall)
+                Choice(
+                    stringResource(R.string.dashboard_peak_mode), listOf(null) + DashboardPeakMode.entries, peak?.mode,
+                    { mode ->
+                        when (mode) {
+                            null -> off
+                            DashboardPeakMode.Maximum -> stringResource(R.string.dashboard_peak_max)
+                            DashboardPeakMode.Minimum -> stringResource(R.string.dashboard_peak_min)
+                            DashboardPeakMode.Both -> stringResource(R.string.dashboard_peak_both)
+                        }
+                    }, emptyLabel = off,
+                ) { mode ->
+                    onChange(element.copy(peakHold = mode?.let { peak?.copy(mode = it) ?: DashboardPeakHold(it) }))
+                }
+                if (peak != null) {
+                    val trip = stringResource(R.string.dashboard_peak_trip)
+                    Choice(
+                        stringResource(R.string.dashboard_peak_time), DashboardPeakHold.DURATIONS, peak.holdSeconds,
+                        { duration -> duration?.let { "${numbers.format(it)} $seconds" } ?: trip }, emptyLabel = trip,
+                    ) { onChange(element.copy(peakHold = peak.copy(holdSeconds = it))) }
+                    if (element.window != null) {
+                        BooleanField(stringResource(R.string.dashboard_peak_average), peak.useAverage) {
+                            onChange(element.copy(peakHold = peak.copy(useAverage = it)))
+                        }
+                    }
+                }
+            }
             val presentation = catalog.gauge(source)
             if (element.hasScale) {
                 val defaults = remember(source, timingMode) { GaugeScale(source.gauge, presentation, timingMode) }
@@ -560,6 +592,23 @@ private fun AppearanceProperties(
         ColorField(stringResource(R.string.dashboard_editor_foreground), element.foreground, "foreground", onSliding) {
             onChange(element.copy(foreground = it))
         }
+    }
+    element.peakHold?.let { peak ->
+        HorizontalDivider()
+        Text(stringResource(R.string.dashboard_peak), style = MaterialTheme.typography.titleSmall)
+        if (peak.mode != DashboardPeakMode.Minimum) {
+            ColorField(stringResource(R.string.dashboard_peak_max_color), peak.maximumColor, "peak-max", onSliding,
+                defaultColor = Color(DashboardPeakHold.MAX_COLOR), showDefault = true) {
+                onChange(element.copy(peakHold = peak.copy(maximumColor = it)))
+            }
+        }
+        if (peak.mode != DashboardPeakMode.Maximum) {
+            ColorField(stringResource(R.string.dashboard_peak_min_color), peak.minimumColor, "peak-min", onSliding,
+                defaultColor = Color(DashboardPeakHold.MIN_COLOR), showDefault = true) {
+                onChange(element.copy(peakHold = peak.copy(minimumColor = it)))
+            }
+        }
+        HorizontalDivider()
     }
     BooleanField(stringResource(R.string.dashboard_editor_theme_surface), element.themeSurface == true) {
         onChange(element.copy(themeSurface = it, background = if (it) null else element.background))

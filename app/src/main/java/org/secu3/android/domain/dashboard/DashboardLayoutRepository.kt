@@ -107,7 +107,8 @@ class DashboardLayoutRepository @Inject constructor(
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     val activeLayout = store.data.map { preferences ->
-        readLayout(preferences, readCatalog(preferences).activeDesignId)
+        val design = readCatalog(preferences).activeDesign
+        DashboardDesignPreview(design, readLayout(preferences, design.id), active = true)
     }.distinctUntilChanged()
 
     fun isValidDesignName(name: String) = name.isNotBlank()
@@ -261,6 +262,13 @@ class DashboardLayoutRepository @Inject constructor(
                     element.barSegments == null && element.barThickness == null && element.barShowTicks == null &&
                     element.barShowMarker == null && element.barShowValue == null && element.barFromZero == null &&
                     element.barColorZones == null)
+            }
+            element.peakHold?.let { peak ->
+                require(element.kind == DashboardKind.Bar || element.kind == DashboardKind.Dial)
+                require(element.gauge != null && peak.mode in DashboardPeakMode.entries)
+                require(peak.holdSeconds in DashboardPeakHold.DURATIONS)
+                peak.maximumColor?.let { require(it in 0..0xffffffffL) }
+                peak.minimumColor?.let { require(it in 0..0xffffffffL) }
             }
             element.iconRotation?.let { require(element.kind == DashboardKind.Icon && it in DashboardElement.ICON_ROTATIONS) }
             require(element.text.length <= 300)

@@ -40,6 +40,16 @@
     <string name="dashboard_editor_sensor">Sensorquelle</string>
     <string name="dashboard_editor_icon">Integriertes Symbol</string>
     <string name="dashboard_editor_import_png">PNG mit Transparenz importieren</string>
+    <string name="dashboard_peak">Spitzenwertspeicher</string>
+    <string name="dashboard_peak_mode">Speichermodus</string>
+    <string name="dashboard_peak_max">Maximum</string>
+    <string name="dashboard_peak_min">Minimum</string>
+    <string name="dashboard_peak_both">Minimum und Maximum</string>
+    <string name="dashboard_peak_time">Haltezeit</string>
+    <string name="dashboard_peak_trip">Gesamte Fahrt</string>
+    <string name="dashboard_peak_average">Gemittelte Werte verwenden</string>
+    <string name="dashboard_peak_max_color">Farbe des Maximums</string>
+    <string name="dashboard_peak_min_color">Farbe des Minimums</string>
     <string name="dashboard_bar_style">Balkenstil</string>
     <string name="dashboard_bar_solid">Durchgehend</string>
     <string name="dashboard_bar_segmented">Segmentiert</string>

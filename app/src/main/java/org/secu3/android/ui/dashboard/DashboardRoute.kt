@@ -60,10 +60,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
-import kotlinx.coroutines.launch
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardTelemetry
-import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.MainActivity
 import org.secu3.android.ui.compose.SecuComposeTheme
 
@@ -84,18 +82,17 @@ internal fun DashboardRoute(
         extras = entry.defaultViewModelCreationExtras,
     )
     val saved by viewModel.layout.collectAsStateWithLifecycle(initialValue = null)
-    val timingMode by viewModel.timingMode.collectAsStateWithLifecycle(initialValue = InjectionTimingMode.Default)
-    val layout = saved?.getOrNull()
+    val timingMode = viewModel.timingMode.collectAsStateWithLifecycle(initialValue = null).value
+    val design = saved?.getOrNull()
+    val layout = design?.layout
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var telemetry by remember(layout) { mutableStateOf(DashboardTelemetry()) }
+    var telemetry by remember(design?.design?.id, layout, timingMode) { mutableStateOf(DashboardTelemetry()) }
     val summary by viewModel.summary.collectAsStateWithLifecycle()
-    LaunchedEffect(lifecycle, layout, viewModel, isCurrent, showTripSummary) {
-        if (!showTripSummary) viewModel.clearAutomaticTrip()
-        if (!isCurrent || layout == null) return@LaunchedEffect
+    LaunchedEffect(lifecycle, design?.design?.id, layout, timingMode, viewModel, isCurrent, showTripSummary) {
+        if (!isCurrent || design == null || layout == null || timingMode == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (showTripSummary) launch { viewModel.monitorTrip() }
             try {
-                viewModel.telemetry(layout).collect { telemetry = it }
+                viewModel.telemetry(design, timingMode, showTripSummary).collect { telemetry = it }
             } finally {
                 telemetry = DashboardTelemetry()
             }
@@ -116,12 +113,12 @@ internal fun DashboardRoute(
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    layout != null -> DashboardCanvas(
+                    layout != null && timingMode != null -> DashboardCanvas(
                         layout, viewModel.presentationCatalog, viewModel.gaugeDialRenderer, viewModel.barRenderer,
                         Modifier.fillMaxSize(),
                         telemetry = telemetry, timingMode = timingMode,
                     )
-                    saved == null -> CircularProgressIndicator()
+                    saved == null || timingMode == null -> CircularProgressIndicator()
                     else -> Text(stringResource(R.string.dashboard_editor_load_error))
                 }
                 DashboardControls(onClick = onOpenSettings, label = R.string.dashboard_settings_title)

@@ -40,6 +40,16 @@
     <string name="dashboard_editor_sensor">Origen del sensor</string>
     <string name="dashboard_editor_icon">Icono integrado</string>
     <string name="dashboard_editor_import_png">Importar PNG con transparencia</string>
+    <string name="dashboard_peak">Retención de picos</string>
+    <string name="dashboard_peak_mode">Modo de retención</string>
+    <string name="dashboard_peak_max">Máximo</string>
+    <string name="dashboard_peak_min">Mínimo</string>
+    <string name="dashboard_peak_both">Mínimo y máximo</string>
+    <string name="dashboard_peak_time">Tiempo de retención</string>
+    <string name="dashboard_peak_trip">Todo el viaje</string>
+    <string name="dashboard_peak_average">Usar valores promediados</string>
+    <string name="dashboard_peak_max_color">Color del máximo</string>
+    <string name="dashboard_peak_min_color">Color del mínimo</string>
     <string name="dashboard_bar_style">Estilo de barra</string>
     <string name="dashboard_bar_solid">Continua</string>
     <string name="dashboard_bar_segmented">Segmentada</string>

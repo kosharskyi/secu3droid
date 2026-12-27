@@ -26,6 +26,10 @@ package org.secu3.android.ui.dashboard
 
 import org.secu3.android.domain.dashboard.DashboardAverage
 import org.secu3.android.domain.dashboard.DashboardBarStyle
+import org.secu3.android.domain.dashboard.DashboardPeak
+import org.secu3.android.domain.dashboard.DashboardPeaks
+import org.secu3.android.domain.dashboard.DashboardPeakHold
+import org.secu3.android.domain.dashboard.DashboardPeakMode
 import org.secu3.android.domain.dashboard.DashboardBand
 import org.secu3.android.domain.dashboard.DashboardLimit
 import org.secu3.android.domain.dashboard.DashboardLimits
@@ -487,6 +491,51 @@ class DashboardContentTest {
                 }
             }
         }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun peakMarkersReachEveryStyleAndDisappearWithTheReading() {
+        val hold = DashboardPeakHold(DashboardPeakMode.Both, maximumColor = 0xffff00ff, minimumColor = 0xff00ffff)
+        val base = DashboardElement("base", DashboardKind.Bar, DashboardBounds(0f, 0f, .25f, .25f),
+            gauge = GaugeType.RPM, peakHold = hold, barShowMarker = false, barShowTicks = false, barShowValue = false,
+            scaleRange = DashboardScaleRange(0f, 8000f), showDialTitle = false)
+        val items = (DashboardBarStyle.entries.map { base.copy(barStyle = it) } +
+            DashboardBarStyle.entries.map { base.copy(barStyle = it, barVertical = true, barReversed = true) } +
+            DashboardGaugeStyle.entries.map { base.copy(kind = DashboardKind.Dial, gaugeStyle = it) })
+            .mapIndexed { i, item ->
+                item.copy(id = "layer$i", bounds = base.bounds.copy(x = (i % 4) * .25f, y = (i / 4) * .25f))
+            }
+        var window by mutableStateOf(DpSize(800.dp, 360.dp))
+        var live by mutableStateOf(true)
+        val peaks = items.associate { it.id to DashboardPeaks(DashboardPeak(1200f), DashboardPeak(6800f)) }
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(window)) {
+                SecuComposeTheme {
+                    DashboardCanvas(DashboardLayout(items), SensorPresentationCatalog(), GaugeDialRenderer(), barRenderer,
+                        Modifier.fillMaxSize(), telemetry = DashboardTelemetry(
+                            if (live) SensorsPacket(rpm = 4000) else null, Connected, peaks = peaks))
+                }
+            }
+        }
+        for (size in listOf(window, DpSize(360.dp, 800.dp), DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp))) {
+            compose.runOnIdle { window = size }
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            for (item in items) {
+                val bounds = compose.onNodeWithTag("dashboard-element-${item.id}").fetchSemanticsNode().boundsInRoot
+                val width = bounds.width.toInt()
+                val pixels = IntArray(width * bounds.height.toInt())
+                image.getPixels(pixels, 0, width, bounds.left.toInt(), bounds.top.toInt(), width, bounds.height.toInt())
+                for (color in listOf(android.graphics.Color.MAGENTA, android.graphics.Color.CYAN)) {
+                    assertTrue("$size ${item.id} $color", color in pixels)
+                }
+            }
+        }
+        compose.runOnIdle { live = false }
+        val empty = compose.onRoot().captureToImage().asAndroidBitmap()
+        val pixels = IntArray(empty.width * empty.height)
+        empty.getPixels(pixels, 0, empty.width, 0, 0, empty.width, empty.height)
+        assertTrue(android.graphics.Color.MAGENTA !in pixels && android.graphics.Color.CYAN !in pixels)
     }
 
     @Test

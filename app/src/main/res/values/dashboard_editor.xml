@@ -39,6 +39,16 @@
     <string name="dashboard_editor_sensor">Sensor source</string>
     <string name="dashboard_editor_icon">Built-in icon</string>
     <string name="dashboard_editor_import_png">Import PNG with transparency</string>
+    <string name="dashboard_peak">Peak Hold</string>
+    <string name="dashboard_peak_mode">Peak mode</string>
+    <string name="dashboard_peak_max">Maximum</string>
+    <string name="dashboard_peak_min">Minimum</string>
+    <string name="dashboard_peak_both">Minimum and maximum</string>
+    <string name="dashboard_peak_time">Hold time</string>
+    <string name="dashboard_peak_trip">Entire trip</string>
+    <string name="dashboard_peak_average">Use averaged readings</string>
+    <string name="dashboard_peak_max_color">Maximum color</string>
+    <string name="dashboard_peak_min_color">Minimum color</string>
     <string name="dashboard_bar_style">Bar style</string>
     <string name="dashboard_bar_solid">Solid</string>
     <string name="dashboard_bar_segmented">Segmented</string>

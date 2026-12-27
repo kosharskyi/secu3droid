@@ -41,7 +41,9 @@ import kotlinx.coroutines.flow.retryWhen
 import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardTelemetrySession
-import org.secu3.android.domain.dashboard.DashboardLayout
+import org.secu3.android.domain.dashboard.DashboardDesignPreview
+import org.secu3.android.domain.dashboard.DashboardPeakSession
+import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository
 import org.secu3.android.domain.dashboard.DashboardTelemetry
 import org.secu3.android.domain.dashboard.AutomaticTripSession
@@ -69,7 +71,7 @@ class DashboardViewModel @Inject constructor(
     val gaugeDialRenderer: GaugeDialRenderer,
     val barRenderer: DashboardBarRenderer,
 ) : ViewModel() {
-    val layout = repository.activeLayout.map<DashboardLayout, Result<DashboardLayout>> { Result.success(it) }
+    val layout = repository.activeLayout.map<DashboardDesignPreview, Result<DashboardDesignPreview>> { Result.success(it) }
         .retryWhen { failure, _ ->
             if (failure !is IOException) return@retryWhen false
             emit(Result.failure(failure))
@@ -85,9 +87,8 @@ class DashboardViewModel @Inject constructor(
 
     private val automaticTrip = AutomaticTripSession()
     internal val summary = automaticTrip.summary
-    internal suspend fun monitorTrip() = automaticTrip.monitor(samples)
+    private val peaks = DashboardPeakSession()
     internal fun dismissSummary() = automaticTrip.dismiss()
-    internal fun clearAutomaticTrip() = automaticTrip.clear()
 
     internal val trip = samples.map { it.trip }.distinctUntilChanged()
     private val messages = Channel<Int>(Channel.BUFFERED)
@@ -108,6 +109,8 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    internal fun telemetry(layout: DashboardLayout) =
-        DashboardTelemetrySession(layout).observe(samples, chartSession).onStart { emit(DashboardTelemetry()) }
+    internal fun telemetry(design: DashboardDesignPreview, timing: InjectionTimingMode, showSummary: Boolean) =
+        DashboardTelemetrySession(requireNotNull(design.layout))
+            .observe(samples, chartSession, peaks, design.design.id, timing, automaticTrip, showSummary)
+            .onStart { emit(DashboardTelemetry()) }
 }

@@ -182,7 +182,7 @@ class DashboardLayoutRepositoryTest {
                 val catalog = repo.designCatalog.first()
                 assertEquals(listOf(null, "Track", "Road"), catalog.designs.map { it.name })
                 assertEquals(DEFAULT_DESIGN_ID, catalog.activeDesignId)
-                assertEquals(expected, repo.activeLayout.first())
+                assertEquals(expected, requireNotNull(repo.activeLayout.first().layout))
                 trackDesign = catalog.designs.single { it.name == "Track" }
                 assertEquals(DashboardLayout.factory(), repo.loadForEditing(trackDesign.id))
                 repo.renameDesign(DEFAULT_DESIGN_ID, " Original ")
@@ -192,7 +192,7 @@ class DashboardLayoutRepositoryTest {
                 UserPrefs(context, store).setDashboardErrorHoldMillis(15_000)
                 repo.selectDesign(trackDesign.id)
                 repo.save(trackDesign.id, DashboardLayout())
-                assertEquals(DashboardLayout(), repo.activeLayout.first())
+                assertEquals(DashboardLayout(), requireNotNull(repo.activeLayout.first().layout))
                 assertTrue(File(directory, "dashboard-icons/$retained.png").exists())
             } finally {
                 firstJob.cancelAndJoin()
@@ -205,7 +205,7 @@ class DashboardLayoutRepositoryTest {
                 val repo = DashboardLayoutRepository(reopened, context)
                 val catalog = repo.designCatalog.first()
                 assertEquals(trackDesign, catalog.activeDesign)
-                assertEquals(DashboardLayout(), repo.activeLayout.first())
+                assertEquals(DashboardLayout(), requireNotNull(repo.activeLayout.first().layout))
                 assertEquals(DashboardLayout(), repo.loadForEditing(catalog.designs.single { it.name == "Road" }.id))
                 assertEquals("Original", catalog.designs.single { it.id == DEFAULT_DESIGN_ID }.name)
                 val restored = repo.loadForEditing(DEFAULT_DESIGN_ID)
@@ -237,14 +237,14 @@ class DashboardLayoutRepositoryTest {
                 assertEquals(earlierLayout, repo.loadForEditing(DEFAULT_DESIGN_ID))
                 assertEquals(trackDesign, repo.designCatalog.first().activeDesign)
                 repo.selectDesign(DEFAULT_DESIGN_ID)
-                assertEquals(earlierLayout, repo.activeLayout.first())
+                assertEquals(earlierLayout, requireNotNull(repo.activeLayout.first().layout))
 
                 val key = stringPreferencesKey("dashboard_layout_v1")
                 val fuel = earlierLayout.elements.first().copy(gauge = GaugeType.FUEL_LEVEL)
                 val old = DashboardLayout(listOf(fuel, fuel.copy(id = "graph", kind = DashboardKind.Graph)), fuelAverageSeconds = 30)
                 repo.save(DEFAULT_DESIGN_ID, old)
                 reopened.edit { it[key] = requireNotNull(it[key]).replace(",\"averageMillis\":0", "") }
-                val migrated = repo.activeLayout.first()
+                val migrated = requireNotNull(repo.activeLayout.first().layout)
                 assertEquals(listOf(30000, 30000), migrated.elements.map { it.averageMillis })
                 val edited = migrated.change(fuel.copy(averageMillis = 0, roundingStep = .05f))
                 repo.save(DEFAULT_DESIGN_ID, edited)
@@ -252,7 +252,7 @@ class DashboardLayoutRepositoryTest {
                 assertEquals(30, edited.fuelAverageSeconds)
 
                 repo.save(DEFAULT_DESIGN_ID, DashboardLayout())
-                assertEquals(DashboardLayout(), repo.activeLayout.first())
+                assertEquals(DashboardLayout(), requireNotNull(repo.activeLayout.first().layout))
                 assertTrue(File(directory, "dashboard-icons").listFiles().orEmpty().isEmpty())
             } finally {
                 secondJob.cancelAndJoin()
@@ -273,7 +273,7 @@ class DashboardLayoutRepositoryTest {
         val fixture = IsolatedUserPrefs(context, "templates")
         try {
             val repo = DashboardLayoutRepository(fixture.dataStore, context)
-            val original = repo.activeLayout.first()
+            val original = requireNotNull(repo.activeLayout.first().layout)
             for (template in DashboardTemplate.entries) {
                 repo.createDesign(template.name, template)
                 val id = repo.designCatalog.first().designs.last().id
@@ -285,7 +285,7 @@ class DashboardLayoutRepositoryTest {
                 assertEquals(draft, template.layout())
             }
             assertEquals(DEFAULT_DESIGN_ID, repo.designCatalog.first().activeDesignId)
-            assertEquals(original, repo.activeLayout.first())
+            assertEquals(original, requireNotNull(repo.activeLayout.first().layout))
         } finally {
             fixture.close()
             directory.deleteRecursively()
@@ -324,12 +324,12 @@ class DashboardLayoutRepositoryTest {
 
             repo.deleteDesign(road.id)
             assertEquals(DEFAULT_DESIGN_ID, repo.designCatalog.first().activeDesignId)
-            assertEquals(mainLayout, repo.activeLayout.first())
+            assertEquals(mainLayout, requireNotNull(repo.activeLayout.first().layout))
             assertNull(fixture.dataStore.data.first()[stringPreferencesKey("dashboard_layout_${road.id}")])
 
             repo.deleteDesign(DEFAULT_DESIGN_ID)
             assertEquals(DashboardDesignCatalog(listOf(copy), copy.id), repo.designCatalog.first())
-            assertEquals(trackLayout, repo.activeLayout.first())
+            assertEquals(trackLayout, requireNotNull(repo.activeLayout.first().layout))
             assertNull(fixture.dataStore.data.first()[stringPreferencesKey("dashboard_layout_v1")])
             val icons = File(directory, DashboardLayoutRepository.ICON_DIRECTORY)
             assertTrue(File(icons, "$shared.png").isFile)
@@ -374,7 +374,7 @@ class DashboardLayoutRepositoryTest {
             repo.createDesign("Fallback", DashboardTemplate.Empty)
             repo.deleteDesign(DEFAULT_DESIGN_ID)
             assertEquals("Fallback", repo.designCatalog.first().activeDesign.name)
-            assertEquals(DashboardLayout(), repo.activeLayout.first())
+            assertEquals(DashboardLayout(), requireNotNull(repo.activeLayout.first().layout))
         } finally {
             fixture.close()
             directory.deleteRecursively()
@@ -400,6 +400,7 @@ class DashboardLayoutRepositoryTest {
             val original = DashboardLayout.factory()
             val bar = DashboardElement("bar", DashboardKind.Bar, DashboardBounds(.1f, .2f, .3f, .4f),
                 gauge = GaugeType.RPM, barVertical = true, barReversed = true, barStyle = DashboardBarStyle.Segmented,
+                peakHold = DashboardPeakHold(DashboardPeakMode.Both, null, true, 0L, 0xffabcdef),
                 barThickness = 100, barSegments = 3, barColorZones = true, barFromZero = true,
                 barShowValue = false, barShowTicks = false, barShowMarker = false)
             val layout = original.copy(elements = original.elements.map {
@@ -411,6 +412,8 @@ class DashboardLayoutRepositoryTest {
             } + bar)
             val icon = layout.elements.first { it.customIcon != null }
             for (invalid in listOf(icon.copy(iconRotation = 45), icon.copy(barVertical = true),
+                icon.copy(peakHold = bar.peakHold), bar.copy(peakHold = DashboardPeakHold(DashboardPeakMode.Minimum, 2)),
+                bar.copy(peakHold = DashboardPeakHold(DashboardPeakMode.Both, maximumColor = -1L)),
                 icon.copy(barReversed = true), bar.copy(iconRotation = 90), icon.copy(barStyle = DashboardBarStyle.Led),
                 bar.copy(barSegments = 2), bar.copy(barSegments = 101), bar.copy(barThickness = 9), bar.copy(barThickness = 101))) {
                 val json = repo.encodeLayout(layout.change(invalid)).toString()

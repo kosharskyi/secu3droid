@@ -42,7 +42,8 @@ internal class AutomaticTripSession(private val timeoutMillis: Long = 5_000) {
     private val completed = MutableStateFlow<TripSummary?>(null)
     val summary = completed.asStateFlow()
 
-    private var startMillis = 0L
+    private val started = MutableStateFlow<Long?>(null)
+    val startedAt = started.asStateFlow()
     private var lastMillis = 0L
     private var current: TripState? = null
 
@@ -52,10 +53,12 @@ internal class AutomaticTripSession(private val timeoutMillis: Long = 5_000) {
 
     fun clear() {
         current = null
+        started.value = null
         dismiss()
     }
 
-    suspend fun monitor(samples: Flow<DashboardTelemetry>) {
+    suspend fun monitor(samples: Flow<DashboardTelemetry>, showSummary: Boolean = true) {
+        if (!showSummary) dismiss()
         // Both transport loss and a silent connected adapter stop delivering fresh packets.
         // Returning from settings or sleep starts a fresh observation window for a pending trip.
         samples.filter { it.connection == Connected && it.packet != null }
@@ -65,8 +68,9 @@ internal class AutomaticTripSession(private val timeoutMillis: Long = 5_000) {
                 sample.packet?.let { record(sample, it.rpm) }
                 val trip = current ?: return@collectLatest
                 delay(timeoutMillis)
-                completed.value = TripSummary(trip, lastMillis - startMillis)
+                if (showSummary) completed.value = TripSummary(trip, lastMillis - requireNotNull(started.value))
                 current = null
+                started.value = null
             }
     }
 
@@ -75,7 +79,7 @@ internal class AutomaticTripSession(private val timeoutMillis: Long = 5_000) {
         val reading = sample.trip
         val counters = current ?: run {
             if (rpm <= 0) return
-            startMillis = sample.sampledAtMillis
+            started.value = sample.sampledAtMillis
             TripState(startKm = reading.odometer, startLitres = reading.fuelCounter)
         }
         lastMillis = sample.sampledAtMillis

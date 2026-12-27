@@ -27,6 +27,11 @@ package org.secu3.android.domain.dashboard
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.connection.Connected
 import org.secu3.android.domain.sensors.SensorChartSample
 import org.secu3.android.domain.sensors.SensorChartSession
@@ -50,8 +55,33 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
     }
     private val rawGraphs = graphs.filter { it.window == null }.mapNotNull { it.source }.toSet()
 
-    fun observe(samples: Flow<DashboardTelemetry>, charts: SensorChartSession): Flow<DashboardTelemetry> {
-        val readings = if (windows.isEmpty() && thresholds.isEmpty()) samples else process(samples)
+    private val instruments = layout.elements.filter { it.peakHold != null }
+
+    fun observe(
+        samples: Flow<DashboardTelemetry>,
+        charts: SensorChartSession,
+        peaks: DashboardPeakSession = DashboardPeakSession(),
+        designId: String = DashboardLayoutRepository.DEFAULT_DESIGN_ID,
+        timingMode: InjectionTimingMode = InjectionTimingMode.Default,
+        automaticTrip: AutomaticTripSession = AutomaticTripSession(),
+        showSummary: Boolean = false,
+    ): Flow<DashboardTelemetry> = flow {
+        val needsTrip = instruments.any { it.peakHold?.holdSeconds == null }
+        coroutineScope {
+            if (showSummary || needsTrip) launch { automaticTrip.monitor(samples, showSummary) }
+            else automaticTrip.clear()
+            peaks.configure(designId, instruments, timingMode)
+            val processed = if (windows.isEmpty() && thresholds.isEmpty()) samples else process(samples)
+            val withPeaks = when {
+                instruments.isEmpty() -> processed
+                needsTrip -> combine(processed, automaticTrip.startedAt) { sample, start -> peaks.update(sample, start) }
+                else -> processed.map { peaks.update(it, null) }
+            }
+            emitAll(withCharts(withPeaks, charts))
+        }
+    }
+
+    private fun withCharts(readings: Flow<DashboardTelemetry>, charts: SensorChartSession): Flow<DashboardTelemetry> {
         if (rawGraphs.isEmpty()) return readings
         return combine(readings, charts.observe()) { latest, snapshot ->
             latest.copy(history = latest.chartReadings(snapshot, rawGraphs))

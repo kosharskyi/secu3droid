@@ -45,6 +45,21 @@ class AutomaticTripSessionTest {
         return DashboardTelemetry(packet, Connected, sampledAtMillis = time, trip = TripState().at(packet, null))
     }
 
+    @Test fun tripBoundariesRemainAvailableWithSummariesDisabled() = runBlocking {
+        session.monitor(flow {
+            emit(sample(1, 1f, 1f, rpm = 0))
+            kotlinx.coroutines.yield()
+            assertNull(session.startedAt.value)
+            emit(sample(10, 1f, 1f))
+            kotlinx.coroutines.yield()
+            assertEquals(10L, session.startedAt.value)
+            emit(DashboardTelemetry(connection = Disconnected))
+            assertEquals(10L, session.startedAt.value)
+        }, showSummary = false)
+        assertNull(session.startedAt.value)
+        assertNull(session.summary.value)
+    }
+
     @Test fun ignitionAndInitialConnectionFailureAreNotTrips() = runBlocking {
         session.monitor(flowOf(DashboardTelemetry(), sample(1, 2f, 3f, rpm = 0), DashboardTelemetry(connection = Disconnected)))
         assertNull(session.summary.value)

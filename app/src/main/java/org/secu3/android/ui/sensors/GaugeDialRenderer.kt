@@ -51,6 +51,8 @@ import org.secu3.android.models.DashboardGaugeStyle
 import org.secu3.android.models.sensors.GaugeType
 import org.secu3.android.ui.sensors.models.GaugeScale
 
+internal data class GaugePeak(val position: Float, val color: Color)
+
 internal data class GaugeRange(val start: Float, val end: Float, val color: Color)
 
 @Singleton
@@ -66,6 +68,7 @@ class GaugeDialRenderer @Inject constructor() {
         dialMeasure: NewGaugeDialMeasure?,
         inlineUnits: Boolean = false,
         highlightLastSegment: Boolean = false,
+        peaks: List<GaugePeak> = emptyList(),
     ) {
         if (size.minDimension <= 0f) return
         when (style) {
@@ -81,6 +84,18 @@ class GaugeDialRenderer @Inject constructor() {
                 style, scale, sections, progress, activeColor, colors.onSurfaceVariant,
                 lerp(colors.surface, colors.onSurface, .16f), highlightLastSegment,
             )
+        }
+        if (progress == null || peaks.isEmpty()) return
+        val radius = dialMeasure?.faceRadius?.toPx() ?: size.minDimension *
+            (if (style == DashboardGaugeStyle.Classic) .46f else .445f)
+        val cy = dialMeasure?.centerY?.toPx() ?: center.y
+        val stroke = (radius * .035f).coerceAtLeast(2.dp.toPx()).coerceAtMost(radius * .10f)
+        val outer = if (dialMeasure != null) radius else radius * 1.04f
+        for (peak in peaks) {
+            val angle = scale.angleAt(peak.position)
+            val edge = Color.Black.copy(alpha = peak.color.alpha * .85f)
+            drawGaugeTick(angle, edge, center.x, cy, outer, radius * .87f, stroke * 1.65f)
+            drawGaugeTick(angle, peak.color, center.x, cy, outer, radius * .87f, stroke)
         }
     }
 

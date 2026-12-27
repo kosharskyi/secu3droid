@@ -24,6 +24,9 @@
  */
 package org.secu3.android.domain.dashboard
 
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -66,6 +69,51 @@ class DashboardTelemetryTest {
     }
 
     private val unusedCharts = SensorChartSession(emptyFlow(), { error("Unexpected chart subscription") }, System::nanoTime)
+
+    @Test fun tripPeaksSurviveSettingsAndShortLossThenExpireWithSummaryDisabled() = runBlocking {
+        val item = DashboardElement("rpm", DashboardKind.Bar, DashboardBounds(0f, 0f, 1f, 1f),
+            gauge = GaugeType.RPM, peakHold = DashboardPeakHold(DashboardPeakMode.Maximum, null))
+        val automatic = AutomaticTripSession(timeoutMillis = 300)
+        val session = DashboardTelemetrySession(DashboardLayout(listOf(item)))
+        val samples = MutableStateFlow(DashboardTelemetry())
+        val state = MutableStateFlow(DashboardTelemetry())
+        val stream = session.observe(samples, unusedCharts, automaticTrip = automatic)
+        fun watch() = launch { stream.collect { state.value = it } }
+        fun sample(time: Long, rpm: Int) =
+            DashboardTelemetry(SensorsPacket(rpm = rpm), Connected, sampledAtMillis = time)
+        suspend fun awaitPeak(time: Long, expected: Float?) = withTimeout(2000) {
+            state.first { it.sampledAtMillis == time && it.peaks["rpm"]?.maximum?.value == expected }
+        }
+        val first = watch()
+        samples.value = sample(100, 4200)
+        awaitPeak(100, 4200f)
+        first.cancelAndJoin()
+        samples.value = DashboardTelemetry(connection = Disconnected, sampledAtMillis = 200)
+        val resumed = watch()
+        awaitPeak(200, null)
+        samples.value = sample(300, 1000)
+        awaitPeak(300, 4200f)
+        awaitPeak(300, null)
+        assertNull(automatic.summary.value)
+        samples.value = sample(400, 1300)
+        awaitPeak(400, 1300f)
+        resumed.cancelAndJoin()
+    }
+
+    @Test fun peaksChooseTheUnroundedRawOrAveragedSourceOnTheSameDashboard() = runBlocking {
+        val hold = DashboardPeakHold(DashboardPeakMode.Maximum)
+        val raw = DashboardElement("raw", DashboardKind.Bar, DashboardBounds(0f, 0f, .5f, .5f),
+            gauge = GaugeType.RPM, averageMillis = 1000, roundingStep = 100f, peakHold = hold)
+        val mean = raw.copy(id = "mean", kind = DashboardKind.Dial, peakHold = hold.copy(useAverage = true))
+        val samples = flow {
+            for ((index, rpm) in listOf(1200, 5002, 1000).withIndex()) {
+                emit(DashboardTelemetry(SensorsPacket(rpm = rpm), Connected, sampledAtMillis = index * 100L))
+            }
+        }
+        val state = DashboardTelemetrySession(DashboardLayout(listOf(raw, mean))).observe(samples, unusedCharts).last()
+        assertEquals(5002f, state.peaks["raw"]?.maximum?.value)
+        assertEquals(3101f, state.peaks["mean"]?.maximum?.value)
+    }
 
     private fun fuelSample(time: Long, litres: Float) =
         DashboardTelemetry(SensorsPacket(ftls = litres, rpm = 1234), Connected, sampledAtMillis = time)

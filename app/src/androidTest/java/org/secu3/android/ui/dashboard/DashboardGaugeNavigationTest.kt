@@ -590,6 +590,32 @@ class DashboardGaugeNavigationTest {
     }
 
     @Test
+    fun peakHoldModeDurationAndColorsFollowUndo() {
+        openDialProperties()
+        fun field(id: Int) = composeRule.onNodeWithText(composeRule.activity.getString(id))
+        fun history(actionName: String) {
+            composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+            action(actionName).performClick()
+            composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+            composeRule.onNodeWithTag("dashboard-properties-tab-0").performClick()
+        }
+        composeRule.onNodeWithTag("dashboard-properties-tab-0").performClick()
+        field(R.string.dashboard_peak_time).assertDoesNotExist()
+        field(R.string.dashboard_peak_mode).performScrollTo().performClick()
+        field(R.string.dashboard_peak_both).performClick()
+        field(R.string.dashboard_peak_time).performScrollTo().performClick()
+        field(R.string.dashboard_peak_trip).performClick()
+        history("undo")
+        field(R.string.dashboard_peak_both).assertExists()
+        field(R.string.dashboard_peak_trip).assertDoesNotExist()
+        history("redo")
+        field(R.string.dashboard_peak_trip).assertExists()
+        composeRule.onNodeWithTag("dashboard-properties-tab-1").performClick()
+        composeRule.onNodeWithTag("dashboard-color-peak-max").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-color-peak-min").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun barAndIconAppearanceChangesAreUndoable() {
         openEditor()
         fun appearance() {

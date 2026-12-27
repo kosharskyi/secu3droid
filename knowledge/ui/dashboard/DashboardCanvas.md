@@ -130,3 +130,7 @@ With both ticks and a marker, 32% must reproduce the old shorter-side cap and of
 ## Match the leading segment against the unfiltered reading
 
 Use the processed interval for segment intersections and skip empty intervals, including a zero crossing in the middle of a segment. Earlier segments use their midpoint's band. Only the segment at the moving end uses the current raw alert. Apply explicit scale opacity once to threshold colors, including the leading segment. When hiding the reading move its accessibility description to the plot container.
+
+## The peak return clock uses the packet time base
+
+Compare deadlines with monotonic nanoTime converted to milliseconds. Compose frame callbacks wake the shared clock during the return but their timestamps may use a different origin in tests. Read the clock during drawing so returning markers do not recompose the dashboard. Editor and gallery previews have fixed markers without live deadlines.

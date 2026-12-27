@@ -47,6 +47,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.delay
+import org.secu3.android.domain.dashboard.DashboardPeak
+import org.secu3.android.domain.dashboard.DashboardPeakHold
+import org.secu3.android.domain.dashboard.DashboardPeakMode
+import org.secu3.android.domain.dashboard.DashboardPeaks
+import org.secu3.android.ui.sensors.GaugePeak
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -152,6 +160,7 @@ internal fun DashboardCanvas(
     showBounds: Boolean = false,
     selectionOverlay: (@Composable BoxScope.(DashboardBounds?) -> Unit)? = null,
 ) {
+    val peakClock = if (telemetry.peaks.isEmpty()) null else rememberPeakClock(telemetry.peaks)
     val currentSelection by rememberUpdatedState(selection)
     val select by rememberUpdatedState(onSelect)
     val editElement by rememberUpdatedState(onEditElement)
@@ -292,7 +301,7 @@ internal fun DashboardCanvas(
                 key(element.id) {
                     DashboardLayer(
                         element, layers.children[element.id].orEmpty(), width, height, fontScale,
-                        presentationCatalog, gaugeDialRenderer, barRenderer, telemetry, timingMode, preview, null,
+                        presentationCatalog, gaugeDialRenderer, barRenderer, telemetry, peakClock, timingMode, preview, null,
                     )
                 }
             }
@@ -629,6 +638,49 @@ private fun dashboardReading(
     return raw?.let { catalog.displayValue(gauge, it, timingMode) }?.takeIf(Float::isFinite)
 }
 
+// All markers on a dashboard share a single clock. Only draw callbacks read its frame updates.
+@Composable
+private fun rememberPeakClock(peaks: Map<String, DashboardPeaks>): State<Long> {
+    return produceState(System.nanoTime() / 1_000_000L, peaks) {
+        val deadlines = peaks.values.flatMap { listOfNotNull(it.minimum?.releaseAt, it.maximum?.releaseAt) }.sorted()
+        while (true) {
+            val now = System.nanoTime() / 1_000_000L
+            value = now
+            val next = deadlines.firstOrNull { it + DashboardPeak.RETURN_MS > now } ?: break
+            if (next > now) delay(next - now) else withFrameNanos { }
+        }
+    }
+}
+
+@Composable
+private fun peakMarkers(
+    hold: DashboardPeakHold,
+    scale: GaugeScale,
+    value: Float,
+    peaks: DashboardPeaks?,
+    clock: State<Long>?,
+    preview: Boolean,
+): () -> List<GaugePeak> {
+    val current = requireNotNull(scale.normalized(value))
+    return {
+        buildList {
+            fun addMark(peak: DashboardPeak?, sample: Float, color: Long) {
+                val position = if (preview) sample else scale.normalized(peak?.value) ?: return
+                if (position == current) return
+                val elapsed = if (preview || peak?.releaseAt == null || clock == null) 0L else clock.value - peak.releaseAt
+                val fraction = elapsed.coerceAtLeast(0L).toFloat() / DashboardPeak.RETURN_MS
+                if (fraction < 1f) add(GaugePeak(position + (current - position) * fraction, Color(color)))
+            }
+            if (hold.mode != DashboardPeakMode.Maximum) {
+                addMark(peaks?.minimum, current * .32f, hold.minimumColor ?: DashboardPeakHold.MIN_COLOR)
+            }
+            if (hold.mode != DashboardPeakMode.Minimum) {
+                addMark(peaks?.maximum, 1f - (1f - current) * .32f, hold.maximumColor ?: DashboardPeakHold.MAX_COLOR)
+            }
+        }
+    }
+}
+
 @Composable
 private fun DashboardLayer(
     element: DashboardElement,
@@ -640,6 +692,7 @@ private fun DashboardLayer(
     renderer: GaugeDialRenderer,
     barRenderer: DashboardBarRenderer,
     telemetry: DashboardTelemetry,
+    peakClock: State<Long>?,
     timingMode: InjectionTimingMode,
     preview: DashboardCondition?,
     inherited: Color?,
@@ -701,7 +754,7 @@ private fun DashboardLayer(
                 for (child in children) key(child.id) {
                     DashboardLayer(
                         child, emptyList(), parentWidth * content.width, parentHeight * content.height, fontScale, catalog,
-                        renderer, barRenderer, telemetry, timingMode, preview, foreground,
+                        renderer, barRenderer, telemetry, peakClock, timingMode, preview, foreground,
                         iconAlert = tintIcon?.takeIf { child.canHighlightIcon },
                         cardBackground = child == card && child.background == null && child.themeSurface != true,
                         hasIcon = hasCardIcon && child == card,
@@ -717,13 +770,16 @@ private fun DashboardLayer(
                         GaugeScale(gauge, presentation, timingMode, element.scaleRange)
                     } else null
                 }
+                val markers = if (element.peakHold != null && scale != null && value != null) {
+                    peakMarkers(element.peakHold, scale, value, telemetry.peaks[element.id], peakClock, preview != null)
+                } else null
                 val formatted = if (value != null && gauge != null) catalog.formatValue(gauge, element.rounded(value), element.decimalPlaces) else "—"
                 val label = presentation?.let { stringResource(it.title) }.orEmpty()
                 val unit = presentation?.let { stringResource(it.units) }.orEmpty()
                 val fontSize = (element.fontSize * fontScale).sp
                 when (kind) {
                     DashboardKind.Dial -> if (scale != null) DashboardDial(
-                        element, scale, renderer, foreground, value, formatted, label, unit, fontScale, align, override ?: highlight, actual,
+                        element, scale, renderer, foreground, value, formatted, label, unit, fontScale, align, override ?: highlight, actual, markers,
                     )
                     DashboardKind.Bar, DashboardKind.Graph -> {
                         val trace = telemetry.trace(element)
@@ -773,7 +829,7 @@ private fun DashboardLayer(
                                     } else {
                                         with(barRenderer) {
                                             drawBar(element, scale.normalized(value), scale.normalized(0f),
-                                                accent, track, tickColor, ranges, active, zeroColor)
+                                                accent, track, tickColor, ranges, active, zeroColor, markers?.invoke().orEmpty())
                                         }
                                     }
                                 }
@@ -941,6 +997,7 @@ internal fun DashboardDial(
     textAlignment: Alignment.Horizontal,
     highlight: Color? = null,
     actual: Float? = value,
+    markers: (() -> List<GaugePeak>)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -991,6 +1048,7 @@ internal fun DashboardDial(
                     drawGauge(
                         element.gaugeStyle, scale, colors, ranges, animated().takeIf { progress != null },
                         active, tickLabels, measure, inlineUnits = analog, highlightLastSegment = limits != null,
+                        peaks = markers?.invoke().orEmpty(),
                     )
                 }
             }
