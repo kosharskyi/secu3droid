@@ -703,6 +703,8 @@ class UsbSessionIntegrationTest {
 
     @Test fun manualUsbRechecksLimitDuringPauseAndClosesAutoLogOnExhaustion() = runBlocking {
         val fixture = Fixture()
+        val files = FileHelper(InstrumentationRegistry.getInstrumentation().targetContext, fixture.analytics)
+        val before = files.listOfLogs.toSet()
         try {
             fixture.prefs.setAutoLoggingEnabled(true)
             fixture.await { fixture.automaticLoggingPolicy() == true }
@@ -713,6 +715,7 @@ class UsbSessionIntegrationTest {
             fixture.await(5_000) { fixture.states.lastOrNull() == ConnectionTimeout }
             fixture.logger.awaitCommandsForTests()
             assertFalse(fixture.logger.isLoggerStarted)
+            assertEquals(before, files.listOfLogs.toSet())
             assertEquals(1, fixture.usb.openCount)
         } finally { fixture.close() }
     }
@@ -1663,12 +1666,19 @@ class UsbSessionIntegrationTest {
             transportStore.initialReadStarted.await()
             fixture.await { fixture.logger.isLoggerStarted }
             assertEquals("BLUETOOTH", fixture.currentTransport())
-            val automaticFile = fileHelper.listOfLogs.single { it !in existingLogs }
+            assertEquals(existingLogs, fileHelper.listOfLogs.toSet())
             fixture.manager.startBtConnection() // duplicate command while selected must not start a second log
             fixture.logger.awaitCommandsForTests()
-            assertEquals(automaticFile, fileHelper.listOfLogs.single { it !in existingLogs })
+            assertEquals(existingLogs, fileHelper.listOfLogs.toSet())
 
             fixture.btDriver.publish(Connected)
+            fixture.btDriver.fail(Reconnecting, ConnectionEvent.End.RETRYING)
+            fixture.logger.awaitCommandsForTests()
+            assertTrue(fixture.logger.isLoggerStarted)
+            assertEquals(existingLogs, fileHelper.listOfLogs.toSet())
+            fixture.btDriver.publish(Connected)
+            fixture.logger.logPacket(SensorsPacket())
+            val automaticFile = fileHelper.listOfLogs.single { it !in existingLogs }
             fixture.btDriver.fail(Reconnecting, ConnectionEvent.End.RETRYING)
             fixture.await { fixture.manager.currentConnectionState == Reconnecting }
             fixture.logger.awaitCommandsForTests()
@@ -1759,12 +1769,18 @@ class UsbSessionIntegrationTest {
 
             fixture.prefs.setAutoLoggingEnabled(true)
             fixture.await { fixture.automaticLoggingPolicy() == true && fixture.logger.isLoggerStarted }
+            assertEquals(existingFiles, files.listOfLogs.toSet())
+            fixture.await { fixture.currentFuelFlowCalibration() != null }
+            fixture.emitBluetoothPacket(sensorFlowFrame())
+            fixture.await { files.listOfLogs.any { it !in existingFiles && it.length() > 0 } }
             val firstFile = files.listOfLogs.single { it !in existingFiles }
 
             fixture.prefs.setAutoLoggingEnabled(false)
             fixture.await { fixture.automaticLoggingPolicy() == false && !fixture.logger.isLoggerStarted }
             fixture.prefs.setAutoLoggingEnabled(true)
             fixture.await { fixture.automaticLoggingPolicy() == true && fixture.logger.isLoggerStarted }
+            fixture.emitBluetoothPacket(sensorFlowFrame())
+            fixture.await { files.listOfLogs.any { it !in existingFiles && it != firstFile && it.length() > 0 } }
             val secondFile = files.listOfLogs.single { it !in existingFiles && it != firstFile }
 
             fixture.logger.stopLogging()
@@ -1805,8 +1821,8 @@ class UsbSessionIntegrationTest {
             store.releaseInitialRead.complete(Unit)
             fixture.await { fixture.logger.isLoggerStarted }
             assertEquals("USB", fixture.currentTransport())
+            fixture.await { fileHelper.listOfLogs.any { it !in existingLogs && it.length() == 252L } }
             val automaticFile = fileHelper.listOfLogs.single { it !in existingLogs }
-            fixture.await { automaticFile.length() == 252L }
             assertTrue("the first packet is logged after the manager admits the session", automaticFile.exists())
 
             fixture.confirmFirmware()

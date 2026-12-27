@@ -110,6 +110,17 @@ class SecuLoggerDeleteTest {
             assertTrue(recordingLogger.isLoggerStarted)
             assertEquals(1, events.count { it.first == "log_recording_started" })
             assertEquals("csv", events.single().second.getString("format"))
+
+            recordingLogger.stopLogging()
+            prefs.setBinaryLogFormatEnabled(true)
+            recordingLogger.startLogging(RecordingOrigin.AUTOMATIC)
+            recordingLogger.stopAutomaticLogging()
+            recordingLogger.startLogging(RecordingOrigin.AUTOMATIC)
+            recordingLogger.awaitCommandsForTests()
+            assertEquals(1, events.size)
+            recordingLogger.logPacket(SensorsPacket())
+            recordingLogger.logPacket(SensorsPacket())
+            assertEquals(listOf("csv", "s3l"), events.map { it.second.getString("format") })
         } finally {
             recordingLogger.stopLogging()
             withTimeout(5_000) { recordingLogger.awaitCommandsForTests() }
@@ -133,6 +144,92 @@ class SecuLoggerDeleteTest {
         logger.stopAutomaticLogging()
         logger.awaitCommandsForTests()
         assertTrue(logger.isLoggerStarted)
+    }
+
+    @Test
+    fun automaticCsvKeepsStartSettingsAndFirstMarkUntilTheFirstPacket() = runBlocking {
+        prefs.setCsvTitleEnabled(true)
+        prefs.setCsvDelimiter("|")
+        logger.startLogging(RecordingOrigin.AUTOMATIC)
+        logger.awaitCommandsForTests()
+        assertTrue(logger.isLoggerStarted)
+        assertTrue(files.listOfLogs.isEmpty())
+        prefs.setBinaryLogFormatEnabled(true)
+        prefs.setCsvTitleEnabled(false)
+        prefs.setCsvDelimiter(";")
+        logger.setMark1()
+        logger.setMark3()
+        logger.startLogging(RecordingOrigin.MANUAL)
+        logger.logPacket(SensorsPacket(rpm = 1234))
+        val file = files.listOfLogs.single()
+        assertEquals("csv", file.extension)
+        assertEquals(LogDeletionResult.Active, logger.deleteLogFile(file))
+        logger.logPacket(SensorsPacket(rpm = 2345))
+        logger.stopAutomaticLogging()
+        logger.awaitCommandsForTests()
+        assertFalse(logger.isLoggerStarted)
+        val rows = file.readLines()
+        assertEquals(3, rows.size)
+        assertTrue(rows.first().startsWith("Time|"))
+        val data = rows.drop(1).map { it.split('|') }
+        assertEquals(listOf("1234", "2345"), data.map { it[1].trim() })
+        assertEquals(listOf("4", "0"), data.map { it[it.lastIndex - 2].trim() })
+    }
+
+    @Test
+    fun stoppedAutomaticStartLeavesNoFileAndNoPendingMark() = runBlocking {
+        for (binary in listOf(false, true)) {
+            prefs.setBinaryLogFormatEnabled(binary)
+            logger.startLogging(RecordingOrigin.AUTOMATIC)
+            logger.setMark2()
+            logger.stopLogging()
+            logger.logPacket(SensorsPacket())
+            assertFalse(logger.isLoggerStarted)
+            assertTrue(files.listOfLogs.isEmpty())
+        }
+        prefs.setBinaryLogFormatEnabled(false)
+        logger.startLogging(RecordingOrigin.AUTOMATIC)
+        logger.logPacket(SensorsPacket())
+        val columns = files.listOfLogs.single().readLines().single().split(';')
+        assertEquals("0", columns[columns.lastIndex - 2].trim())
+    }
+
+    @Test
+    fun automaticOpenFailureRequiresANewStart() = runBlocking {
+        val path = File(context.filesDir, "logs")
+        path.writeText("not a directory")
+        logger.startLogging(RecordingOrigin.AUTOMATIC)
+        logger.awaitCommandsForTests()
+        assertTrue(logger.isLoggerStarted)
+        logger.logPacket(SensorsPacket())
+        assertFalse(logger.isLoggerStarted)
+        assertTrue(path.delete())
+        logger.logPacket(SensorsPacket())
+        assertTrue(files.listOfLogs.isEmpty())
+        assertEquals(1, messages.pending.value.count { it.textRes == org.secu3.android.R.string.sensor_logger_io_error })
+        logger.startLogging(RecordingOrigin.AUTOMATIC)
+        logger.logPacket(SensorsPacket())
+        assertTrue(files.listOfLogs.single().length() > 0L)
+    }
+
+    @Test
+    fun failedFirstCsvRowRemovesOnlyTheNewFileAndDisarmsRecording() = runBlocking {
+        val existing = File(files.logsDir, "existing.csv").apply { writeText("keep") }
+        prefs.setCsvTitleEnabled(true)
+        // Force a formatting exception after the header has been written.
+        prefs.setCsvDelimiter("%q")
+        logger.startLogging(RecordingOrigin.AUTOMATIC)
+        logger.logPacket(SensorsPacket())
+        assertFalse(logger.isLoggerStarted)
+        assertEquals(listOf(existing), files.listOfLogs)
+        assertEquals("keep", existing.readText())
+        prefs.setCsvDelimiter(";")
+        logger.logPacket(SensorsPacket())
+        assertEquals(listOf(existing), files.listOfLogs)
+        assertEquals(1, messages.pending.value.count { it.textRes == org.secu3.android.R.string.sensor_logger_io_error })
+        logger.startLogging(RecordingOrigin.AUTOMATIC)
+        logger.logPacket(SensorsPacket())
+        assertEquals(2, files.listOfLogs.single { it != existing }.readLines().size)
     }
 
     @Test

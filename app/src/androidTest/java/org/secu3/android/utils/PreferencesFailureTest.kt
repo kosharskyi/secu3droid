@@ -152,7 +152,7 @@ class PreferencesFailureTest {
         val logger = SecuLogger(prefs, files, messages, SensorLogEncoder(), org.secu3.android.utils.analytics.UsageAnalytics(context, prefs))
         try {
             storage.failReads = true
-            logger.startLogging(RecordingOrigin.MANUAL)
+            logger.startLogging(RecordingOrigin.AUTOMATIC)
             withTimeout(5_000) { logger.awaitCommandsForTests() }
             assertFalse(logger.isLoggerStarted)
             val startError = withTimeout(5_000) {
@@ -164,15 +164,15 @@ class PreferencesFailureTest {
             storage.failReads = false
             prefs.setBinaryLogFormatEnabled(true)
             messages.acknowledge(startError.id)
-            logger.startLogging(RecordingOrigin.MANUAL)
+            logger.startLogging(RecordingOrigin.AUTOMATIC)
             withTimeout(5_000) { logger.awaitCommandsForTests() }
             assertTrue(logger.isLoggerStarted)
+            assertTrue(files.listOfLogs.isEmpty())
+            storage.failReads = true
             withTimeout(5_000) { logger.logPacket(SensorsPacket()) }
             val activeFile = files.listOfLogs.single()
             assertEquals(252L, activeFile.length())
 
-            // Packet writes use the format selected at open; they do not reread unrelated settings.
-            storage.failReads = true
             withTimeout(5_000) { logger.logPacket(SensorsPacket(rpm = 2_000)) }
             assertTrue(logger.isLoggerStarted)
             assertEquals(504L, activeFile.length())

@@ -78,6 +78,7 @@ class SecuLogger @Inject constructor(
     internal val state: StateFlow<Boolean> = mutableState.asStateFlow()
     val isLoggerStarted: Boolean get() = mutableState.value
 
+    private var pendingAutomatic: UserPrefs.Settings? = null
     private var activeLog: ActiveLog? = null
     private var mark: Int = 0
     private var csvDelimiter: String = ";"
@@ -101,7 +102,7 @@ class SecuLogger @Inject constructor(
 
     fun startLogging(origin: RecordingOrigin) {
         commands.post {
-            if (activeLog != null) return@post
+            if (isLoggerStarted) return@post
             mark = 0
             val settings = try {
                 prefs.settings.first()
@@ -111,40 +112,43 @@ class SecuLogger @Inject constructor(
                 reportFailure("Could not read sensor log settings", failure)
                 return@post
             }
-            try {
-                val file = createLogFile(settings.isBinaryLogFormatEnabled)
-                val openedLog = if (settings.isBinaryLogFormatEnabled) {
-                    ActiveLog(origin = origin, file = file, binaryStream = FileOutputStream(file))
-                } else {
-                    val writer = FileWriter(file, true)
-                    try {
-                        if (settings.isCsvTitleEnabled) {
-                            writer.append(encoder.csvTitle(settings.csvDelimiter))
-                            writer.flush()
-                        }
-                    } catch (failure: Exception) {
-                        closeAfterFailure(writer, failure)
-                        throw failure
-                    }
-                    csvDelimiter = settings.csvDelimiter
-                    ActiveLog(origin = origin, file = file, csvWriter = writer)
-                }
-                activeLog = openedLog
+            if (origin == RecordingOrigin.AUTOMATIC) {
+                pendingAutomatic = settings
                 mutableState.value = true
-                usageAnalytics.logRecordingStarted(if (openedLog.isBinary) "s3l" else "csv")
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                activeLog = null
-                mutableState.value = false
-                reportFailure("Could not start sensor log", failure)
+            } else {
+                openLog(settings, origin)
             }
         }
     }
 
+    private fun openLog(settings: UserPrefs.Settings, origin: RecordingOrigin, firstPacket: SensorsPacket? = null) {
+        var created: File? = null
+        try {
+            val file = createLogFile(settings.isBinaryLogFormatEnabled)
+            created = file
+            val opened = if (settings.isBinaryLogFormatEnabled) {
+                ActiveLog(origin, file, binaryStream = FileOutputStream(file))
+            } else {
+                ActiveLog(origin, file, csvWriter = FileWriter(file))
+            }
+            activeLog = opened
+            csvDelimiter = settings.csvDelimiter
+            if (opened.csvWriter != null && settings.isCsvTitleEnabled) {
+                opened.csvWriter.append(encoder.csvTitle(csvDelimiter))
+                opened.csvWriter.flush()
+            }
+            if (firstPacket != null) writePacket(opened, firstPacket)
+        } catch (failure: Exception) {
+            closeActiveLog(failure, created)
+            return
+        }
+        mutableState.value = true
+        usageAnalytics.logRecordingStarted(if (settings.isBinaryLogFormatEnabled) "s3l" else "csv")
+    }
+
     fun stopAutomaticLogging() {
         commands.post {
-            if (activeLog?.origin != RecordingOrigin.AUTOMATIC) return@post
+            if (pendingAutomatic == null && activeLog?.origin != RecordingOrigin.AUTOMATIC) return@post
             closeActiveLog()
         }
     }
@@ -168,43 +172,47 @@ class SecuLogger @Inject constructor(
     }
 
     suspend fun logPacket(sensorsPacket: SensorsPacket) = commands.await {
+        pendingAutomatic?.let { settings ->
+            pendingAutomatic = null
+            openLog(settings, RecordingOrigin.AUTOMATIC, sensorsPacket)
+            return@await
+        }
         val current = activeLog ?: return@await
         try {
-            if (current.isBinary) {
-                current.binaryStream!!.write(encoder.encodeBinaryRecord(sensorsPacket, mark, LocalTime.now()))
-            } else {
-                current.csvWriter!!.append(encoder.encodeCsvRow(sensorsPacket, mark, csvDelimiter, LocalTime.now()))
-                current.csvWriter.flush()
-            }
-            mark = 0
+            writePacket(current, sensorsPacket)
         } catch (failure: IOException) {
             closeActiveLog(failure)
         }
     }
 
-    private fun closeActiveLog(operationFailure: IOException? = null) {
+    private fun writePacket(current: ActiveLog, sensorsPacket: SensorsPacket) {
+        if (current.isBinary) {
+            current.binaryStream!!.write(encoder.encodeBinaryRecord(sensorsPacket, mark, LocalTime.now()))
+        } else {
+            current.csvWriter!!.append(encoder.encodeCsvRow(sensorsPacket, mark, csvDelimiter, LocalTime.now()))
+            current.csvWriter.flush()
+        }
         mark = 0
-        val current = activeLog ?: return
-        activeLog = null
+    }
+
+    private fun closeActiveLog(operationFailure: Exception? = null, incomplete: File? = null) {
+        mark = 0
+        pendingAutomatic = null
         mutableState.value = false
+        val current = activeLog
+        activeLog = null
         var failure = operationFailure
         try {
-            if (current.isBinary) current.binaryStream!!.close() else current.csvWriter!!.close()
+            current?.binaryStream?.close()
+            current?.csvWriter?.close()
         } catch (closeFailure: IOException) {
             if (failure == null) failure = closeFailure else failure.addSuppressed(closeFailure)
         }
-        failure?.let {
-            val message = if (operationFailure == null) "Could not close sensor log" else "Could not write sensor log"
-            reportFailure(message, it)
+        if (incomplete != null && !runCatching { incomplete.delete() }.getOrDefault(false)) {
+            Log.w("SecuLogger", "Could not remove incomplete sensor log")
         }
-    }
-
-    private fun closeAfterFailure(writer: FileWriter, failure: Throwable) {
-        try {
-            writer.close()
-        } catch (closeFailure: IOException) {
-            failure.addSuppressed(closeFailure)
-        }
+        if (failure is CancellationException) throw failure
+        failure?.let { reportFailure("Sensor log I/O failed", it) }
     }
 
     private fun reportFailure(message: String, failure: Throwable) {
@@ -214,11 +222,11 @@ class SecuLogger @Inject constructor(
 
     private fun createLogFile(binary: Boolean): File {
         val base = if (binary) fileHelper.generateS3lFile else fileHelper.generateCsvFile
-        if (!base.exists()) return base
+        if (base.createNewFile()) return base
         var suffix = 1
         while (true) {
             val candidate = File(base.parentFile, "${base.nameWithoutExtension}_$suffix.${base.extension}")
-            if (!candidate.exists()) return candidate
+            if (candidate.createNewFile()) return candidate
             suffix++
         }
     }
