@@ -11,6 +11,8 @@
     <string name="pref_auto_launch_title">Automatyczne uruchamianie</string>
     <string name="pref_boot_launch_title">Otwieraj Secu3Droid po uruchomieniu urządzenia</string>
     <string name="pref_power_launch_title">Otwieraj Secu3Droid po podłączeniu zasilania</string>
+    <string name="power_monitor_starting">Uruchamianie monitorowania zasilania…</string>
+    <string name="power_monitor_failed">Nie udało się uruchomić monitorowania zasilania. Automatyczne uruchamianie po podłączeniu zasilania jest chwilowo niedostępne.</string>
     <string name="pref_power_launch_summary">Usługa działająca w tle wykrywa podłączenie ładowarki.</string>
     <string name="auto_launch_permission_title">Uprawnienie do automatycznego uruchamiania</string>
     <string name="auto_launch_permission_message">Aby otwierać Secu3Droid z tła, wybierz Secu3Droid w ustawieniach Androida i zezwól na wyświetlanie nad innymi aplikacjami.</string>

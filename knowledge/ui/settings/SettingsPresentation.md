@@ -56,3 +56,7 @@ When dashboard mode is off, keep the saved checkmark and show the warning alongs
 ## Reset confirmation belongs to the navigation entry
 
 Keep the pending action in the entry ViewModel and bind it only to long-lived owners. A recreated Activity can confirm the same choice without retaining the old Activity or repeating an in-flight edit. Failure keeps that choice available for retry. An explicit section reset also clears dormant choices that normal parent toggles preserve.
+
+## Charger monitoring failure never changes the saved switch
+
+An accepted power-launch preference can coexist with a failed service. Show retry only with the opt-in and overlay grant present. Repairing a missing grant takes precedence, and retry must not request notification access or simulate a charger event.

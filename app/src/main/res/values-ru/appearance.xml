@@ -10,6 +10,8 @@
     <string name="pref_auto_launch_title">Автозапуск</string>
     <string name="pref_boot_launch_title">Открывать Secu3Droid после запуска устройства</string>
     <string name="pref_power_launch_title">Открывать Secu3Droid при подключении питания</string>
+    <string name="power_monitor_starting">Запуск службы мониторинга…</string>
+    <string name="power_monitor_failed">Не удалось запустить службу мониторинга питания. Автозапуск при подключении питания временно недоступен.</string>
     <string name="pref_power_launch_summary">Фоновая служба отслеживает подключение зарядного устройства.</string>
     <string name="auto_launch_permission_title">Разрешение на автозапуск</string>
     <string name="auto_launch_permission_message">Чтобы Secu3Droid мог открываться из фона, выберите его в настройках Android и разрешите показ поверх других приложений.</string>

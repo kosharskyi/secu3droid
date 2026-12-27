@@ -21,3 +21,11 @@ The exported Activity cannot trust the OPEN_APP action or a caller-supplied trig
 ## Issuing a wake token does not clear a canceled connection
 
 The foreground launch can reopen automatic admission only after the Activity accepts the validated wake. A stale or replayed wake must not undo a later cancellation.
+
+## A start request is not confirmation of charger monitoring
+
+Keep the saved opt-in if Android refuses the request or service initialization fails. Only the service can confirm readiness after foreground promotion, receiver registration, any required permission watcher and a current enabled snapshot. A sticky restart can have no intent. Never wait for confirmation inside the boot receiver's five-second window.
+
+## A timeout permits a late confirmation until retry or opt-out
+
+The ten-second deadline belongs to the process, independent of the Activity. Match readiness, cleanup and failure to the originating request. Retire it before an intentional stop so destruction cannot overwrite a reset or a newer attempt. A timeout alone does not prove that Android discarded the start.

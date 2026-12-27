@@ -62,6 +62,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
+import org.secu3.android.autolaunch.MonitoringState
 import org.secu3.android.utils.prefs.AppearanceMode
 import org.secu3.android.ui.compose.ChoiceDialog
 import org.secu3.android.ui.compose.SecuComposeTheme
@@ -168,6 +169,55 @@ class SettingsScreenTest {
         compose.onNodeWithText("Choice 1: ${"long label ".repeat(10)}").assertIsDisplayed()
         compose.onNodeWithText(lastChoiceLabel).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(context.getString(android.R.string.ok)).assertIsDisplayed()
+    }
+
+    @Test fun powerMonitoringShowsRetryOnlyForAnEnabledPermittedFailure() {
+        val state = mutableStateOf(initial.copy(powerLaunchEnabled = true, monitoring = MonitoringState.Failed))
+        val granted = mutableStateOf(true)
+        var retries = 0
+        compose.setContent {
+            SecuComposeTheme {
+                SettingsContent(
+                    state = state.value,
+                    dialog = null,
+                    onNavigateUp = {},
+                    onToggle = { _, _ -> error("Retry must not toggle consent") },
+                    onEditRetries = {},
+                    onValidateRetries = { true },
+                    onSaveRetries = {},
+                    onSelectDialog = {},
+                    onDismissDialog = {},
+                    onShowAbout = {},
+                    autoLaunchPermissionGranted = granted.value,
+                    onRetryMonitoring = { retries++ },
+                )
+            }
+        }
+        val error = compose.onNodeWithText(context.getString(R.string.power_monitor_failed))
+        val retry = compose.onNodeWithText(context.getString(R.string.retry))
+        error.performScrollTo().assertIsDisplayed()
+        retry.performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(1, retries)
+            state.value = state.value.copy(monitoring = MonitoringState.Starting)
+        }
+        retry.assertDoesNotExist()
+        error.assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.power_monitor_starting)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("settings-toggle-${R.string.pref_power_launch_key}").assertIsOn().assertIsEnabled()
+        compose.runOnIdle {
+            state.value = state.value.copy(monitoring = MonitoringState.Failed)
+            granted.value = false
+        }
+        compose.onNodeWithText(context.getString(R.string.auto_launch_permission_missing)).assertExists()
+        retry.assertDoesNotExist()
+        error.assertDoesNotExist()
+        compose.runOnIdle {
+            granted.value = true
+            state.value = state.value.copy(powerLaunchEnabled = false)
+        }
+        retry.assertDoesNotExist()
+        error.assertDoesNotExist()
     }
 
     @Test fun lockScreenPanelExplainsOnlyMissingChoicesAndKeepsPrivacyWarning() {

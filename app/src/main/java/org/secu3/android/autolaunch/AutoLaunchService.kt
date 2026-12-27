@@ -60,10 +60,16 @@ class AutoLaunchService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var settingsJob: Job? = null
-    private var monitoring = false
+    private var request: String? = null
+    private var foreground = false
+    private var receiverRegistered = false
+    private var watchingPermission = false
     private val overlayPermissionListener = AppOpsManager.OnOpChangedListener { _, _ ->
         scope.launch {
-            if (!autoLaunch.hasLaunchPermission()) stopSelf()
+            if (!autoLaunch.hasLaunchPermission()) {
+                request?.let(autoLaunch.monitoring::stop)
+                stopSelf()
+            }
         }
     }
     private val powerReceiver = object : BroadcastReceiver() {
@@ -82,49 +88,81 @@ class AutoLaunchService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!monitoring) {
-            val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            } else {
-                0
-            }
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), serviceType)
-            ContextCompat.registerReceiver(
-                this,
-                powerReceiver,
-                IntentFilter(Intent.ACTION_POWER_CONNECTED),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                getSystemService(AppOpsManager::class.java).startWatchingMode(
-                    AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, packageName, overlayPermissionListener,
-                )
-            }
-            monitoring = true
+        // Android can recreate a sticky service without the original intent.
+        val attempt = intent?.getStringExtra(AutoLaunchController.EXTRA_MONITOR_REQUEST)
+            ?: autoLaunch.monitoring.stickyRequest()
+        settingsJob?.cancel()
+        request = attempt
+        try {
+            if (!receiverRegistered) registerMonitoring()
+        } catch (failure: RuntimeException) {
+            Log.w(TAG, "Cannot initialize charger monitoring", failure)
+            autoLaunch.monitoring.failed(attempt)
+            releaseMonitoring()
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
 
-        settingsJob?.cancel()
         settingsJob = scope.launch {
             if (autoLaunch.hasLaunchPermission()) {
                 userPrefs.observeSettings { failure ->
                     Log.w(TAG, "Cannot read auto-launch preference while monitoring the charger", failure)
-                }.first { !it.isPowerLaunchEnabled }
+                }.first { settings ->
+                    val enabled = settings.isPowerLaunchEnabled && autoLaunch.hasLaunchPermission()
+                    if (enabled) autoLaunch.monitoring.ready(attempt)
+                    !enabled
+                }
             }
+            autoLaunch.monitoring.stop(attempt)
             stopSelf(startId)
         }
         return START_STICKY
     }
 
+    private fun registerMonitoring() {
+        val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), serviceType)
+        foreground = true
+        ContextCompat.registerReceiver(
+            this,
+            powerReceiver,
+            IntentFilter(Intent.ACTION_POWER_CONNECTED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        receiverRegistered = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            getSystemService(AppOpsManager::class.java).startWatchingMode(
+                AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, packageName, overlayPermissionListener,
+            )
+            watchingPermission = true
+        }
+    }
+
     override fun onDestroy() {
         scope.cancel()
-        if (monitoring) {
-            unregisterReceiver(powerReceiver)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                getSystemService(AppOpsManager::class.java).stopWatchingMode(overlayPermissionListener)
-            }
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        }
+        // Expected stops and initialization failures already retired this request.
+        request?.let(autoLaunch.monitoring::failed)
+        releaseMonitoring()
         super.onDestroy()
+    }
+
+    private fun releaseMonitoring() {
+        if (receiverRegistered) {
+            unregisterReceiver(powerReceiver)
+            receiverRegistered = false
+        }
+        if (watchingPermission) {
+            getSystemService(AppOpsManager::class.java).stopWatchingMode(overlayPermissionListener)
+            watchingPermission = false
+        }
+        if (foreground) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            foreground = false
+        }
     }
 
     private fun notification(): Notification {

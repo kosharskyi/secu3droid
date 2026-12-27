@@ -11,6 +11,8 @@
     <string name="pref_auto_launch_title">Autostart</string>
     <string name="pref_boot_launch_title">Secu3Droid beim Gerätestart öffnen</string>
     <string name="pref_power_launch_title">Secu3Droid beim Anschließen eines Ladegeräts öffnen</string>
+    <string name="power_monitor_starting">Stromüberwachung wird gestartet…</string>
+    <string name="power_monitor_failed">Die Stromüberwachung konnte nicht gestartet werden. Der automatische Start beim Anschließen des Ladegeräts ist vorübergehend nicht verfügbar.</string>
     <string name="pref_power_launch_summary">Ein Hintergrunddienst erkennt, wenn ein Ladegerät angeschlossen wird.</string>
     <string name="auto_launch_permission_title">Autostart-Berechtigung</string>
     <string name="auto_launch_permission_message">Um Secu3Droid aus dem Hintergrund zu öffnen, wähle Secu3Droid in den Android-Einstellungen und erlaube die Anzeige über anderen Apps.</string>

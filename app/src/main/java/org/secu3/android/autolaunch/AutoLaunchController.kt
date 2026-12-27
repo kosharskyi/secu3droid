@@ -40,7 +40,14 @@ import org.secu3.android.connection.BluetoothPermissionPolicy
 import org.secu3.android.connection.Secu3ConnectionManager
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.secu3.android.ui.MainActivity
@@ -54,6 +61,10 @@ class AutoLaunchController @Inject constructor(
     private val permissions: BluetoothPermissionPolicy,
     private val connections: Secu3ConnectionManager,
 ) {
+    internal val monitoring = ChargerMonitoring(CoroutineScope(Dispatchers.Default)) {
+        Log.w(TAG, "Charger monitoring did not confirm readiness within 10 seconds")
+    }
+    val monitoringState = monitoring.state
     private val preferenceUpdate = Mutex()
 
     private data class ScreenWake(val token: String, val fromBoot: Boolean)
@@ -65,6 +76,7 @@ class AutoLaunchController @Inject constructor(
 
     internal suspend fun resetAutoLaunchSettings() = preferenceUpdate.withLock {
         userPrefs.resetAutoLaunchSettings()
+        monitoring.stop()
     }
 
     suspend fun setBootLaunchEnabled(enabled: Boolean): Boolean = preferenceUpdate.withLock {
@@ -73,20 +85,23 @@ class AutoLaunchController @Inject constructor(
         true
     }
 
+    /** The result describes acceptance of the preference. The service reports readiness separately. */
     suspend fun setPowerLaunchEnabled(enabled: Boolean): Boolean = preferenceUpdate.withLock {
         if (enabled && !hasLaunchPermission()) return@withLock false
 
         userPrefs.setPowerLaunchEnabled(enabled)
-        if (enabled && !startMonitoring()) {
-            userPrefs.setPowerLaunchEnabled(false)
-            return@withLock false
-        }
+        if (enabled) startMonitoring() else monitoring.stop()
         true
     }
 
-    internal suspend fun onAppResumed() = preferenceUpdate.withLock {
+    internal suspend fun retryMonitoring() = preferenceUpdate.withLock {
+        if (userPrefs.settings.first().isPowerLaunchEnabled && hasLaunchPermission()) startMonitoring()
+        else monitoring.stop()
+    }
+
+    internal suspend fun onAppResumed() {
         try {
-            if (userPrefs.settings.first().isPowerLaunchEnabled && hasLaunchPermission()) startMonitoring()
+            retryMonitoring()
         } catch (failure: IOException) {
             Log.w(TAG, "Cannot restore charger monitoring", failure)
         }
@@ -107,10 +122,13 @@ class AutoLaunchController @Inject constructor(
     }
 
     internal suspend fun onBootCompleted() = autoConnection.withLock {
-        val settings = userPrefs.settings.first()
-        if (!hasLaunchPermission()) return@withLock
-        if (settings.isPowerLaunchEnabled) startMonitoring()
-        if (settings.isBootLaunchEnabled) openApp(fromBoot = true)
+        preferenceUpdate.withLock {
+            val settings = userPrefs.settings.first()
+            if (hasLaunchPermission()) {
+                if (settings.isPowerLaunchEnabled) startMonitoring()
+                if (settings.isBootLaunchEnabled) openApp(fromBoot = true)
+            }
+        }
     }
 
     internal suspend fun onPowerConnected() = autoConnection.withLock {
@@ -137,16 +155,16 @@ class AutoLaunchController @Inject constructor(
             context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
         } && bluetoothSetup.isEnabled && bluetoothSetup.savedBondedDevice() != null
 
-    private fun startMonitoring(): Boolean {
+    private fun startMonitoring() {
+        val request = monitoring.begin() ?: return
         try {
-            ContextCompat.startForegroundService(context, Intent(context, AutoLaunchService::class.java))
-            return true
-        } catch (failure: IllegalStateException) {
+            val intent = Intent(context, AutoLaunchService::class.java).putExtra(EXTRA_MONITOR_REQUEST, request)
+            ContextCompat.startForegroundService(context, intent)
+        } catch (failure: RuntimeException) {
+            if (failure !is IllegalStateException && failure !is SecurityException) throw failure
             Log.w(TAG, "Cannot start charger monitoring", failure)
-        } catch (failure: SecurityException) {
-            Log.w(TAG, "Cannot start charger monitoring", failure)
+            monitoring.failed(request)
         }
-        return false
     }
 
     private fun openApp(fromBoot: Boolean) {
@@ -165,8 +183,64 @@ class AutoLaunchController @Inject constructor(
     }
 
     internal companion object {
+        const val EXTRA_MONITOR_REQUEST = "monitor_request"
         const val ACTION_OPEN_APP = "org.secu3.android.OPEN_APP"
         const val EXTRA_SCREEN_WAKE = "org.secu3.android.SCREEN_WAKE"
         const val TAG = "AutoLaunchController"
+    }
+}
+
+enum class MonitoringState { Stopped, Starting, Running, Failed }
+
+/** One process-local request owns the timeout and all subsequent service callbacks. */
+internal class ChargerMonitoring(
+    private val scope: CoroutineScope,
+    private val timeoutMillis: Long = 10_000,
+    private val onTimeout: () -> Unit,
+) {
+    private val status = MutableStateFlow(MonitoringState.Stopped)
+    val state = status.asStateFlow()
+    private var current: String? = null
+    private var timeout: Job? = null
+
+    @Synchronized fun begin(): String? {
+        if (status.value == MonitoringState.Starting || status.value == MonitoringState.Running) return null
+        val request = UUID.randomUUID().toString()
+        current = request
+        status.value = MonitoringState.Starting
+        timeout = scope.launch {
+            delay(timeoutMillis)
+            synchronized(this@ChargerMonitoring) {
+                if (request == current && status.value == MonitoringState.Starting) {
+                    // A slow service can still confirm this attempt until a retry supersedes it.
+                    status.value = MonitoringState.Failed
+                    onTimeout()
+                }
+            }
+        }
+        return request
+    }
+
+    // A sticky restart can race an explicit start from Activity resume.
+    @Synchronized fun stickyRequest(): String = current ?: checkNotNull(begin())
+
+    @Synchronized fun ready(request: String) {
+        if (request != current) return
+        timeout?.cancel()
+        status.value = MonitoringState.Running
+    }
+
+    @Synchronized fun failed(request: String) {
+        if (request != current) return
+        timeout?.cancel()
+        current = null
+        status.value = MonitoringState.Failed
+    }
+
+    @Synchronized fun stop(request: String? = null) {
+        if (request != null && request != current) return
+        timeout?.cancel()
+        current = null
+        status.value = MonitoringState.Stopped
     }
 }

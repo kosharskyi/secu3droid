@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.secu3.android.R
+import org.secu3.android.autolaunch.MonitoringState
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.compose.SettingsActionRow
 import org.secu3.android.ui.compose.ChoiceDialog
@@ -77,6 +78,7 @@ data class SettingsUiState(
     val dashboardMode: Boolean = false,
     val showTripSummary: Boolean = true,
     val tripCorrection: Float? = null,
+    val monitoring: MonitoringState = MonitoringState.Stopped,
 )
 
 @Composable
@@ -104,6 +106,7 @@ internal fun SettingsContent(
     onResetConnection: () -> Unit = {},
     onResetInstruments: () -> Unit = {},
     onResetAutoLaunch: () -> Unit = {},
+    onRetryMonitoring: () -> Unit = {},
 ) {
     val appearanceLabel: (AppearanceMode) -> Int = { mode ->
         when (mode) {
@@ -196,12 +199,28 @@ internal fun SettingsContent(
                     testTag = "settings-toggle-${R.string.pref_boot_launch_key}",
                 ) { onToggle(R.string.pref_boot_launch_key, it) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                val monitoring = state.monitoring.takeIf { state.powerLaunchEnabled && autoLaunchPermissionGranted }
                 SettingsToggleRow(
                     title = stringResource(R.string.pref_power_launch_title),
-                    summary = stringResource(R.string.pref_power_launch_summary),
+                    summary = when (monitoring) {
+                        MonitoringState.Starting -> stringResource(R.string.power_monitor_starting)
+                        MonitoringState.Failed -> null
+                        else -> stringResource(R.string.pref_power_launch_summary)
+                    },
                     checked = state.powerLaunchEnabled,
                     testTag = "settings-toggle-${R.string.pref_power_launch_key}",
                 ) { onToggle(R.string.pref_power_launch_key, it) }
+                if (monitoring == MonitoringState.Failed) {
+                    Text(
+                        stringResource(R.string.power_monitor_failed),
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    TextButton(onClick = onRetryMonitoring, modifier = Modifier.padding(start = 6.dp)) {
+                        Text(stringResource(R.string.retry))
+                    }
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsToggleRow(
                     title = stringResource(R.string.pref_auto_connect_title),

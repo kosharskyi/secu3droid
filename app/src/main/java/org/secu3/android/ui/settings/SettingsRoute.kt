@@ -216,6 +216,7 @@ internal fun SettingsRoute(
                 }
             },
             autoLaunchPermissionGranted = autoLaunchPermissionGranted,
+            onRetryMonitoring = viewModel::retryMonitoring,
             onAutoLaunchPermission = {
                 pendingLaunchKey = null
                 autoLaunchPermissionDialog = true

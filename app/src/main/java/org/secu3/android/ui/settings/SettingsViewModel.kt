@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.combine
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.TripComputer
 import org.secu3.android.autolaunch.AutoLaunchController
+import org.secu3.android.autolaunch.MonitoringState
 import org.secu3.android.utils.prefs.AppearanceMode
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.utils.prefs.UserPrefs
@@ -74,9 +75,12 @@ class SettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            userPrefs.observeSettings { uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG) }
-                .combine(tripComputer.correction, ::readSettings)
-                .collect { _state.value = it }
+            combine(
+                userPrefs.observeSettings { uiMessageQueue.publish(R.string.preferences_storage_error, UiMessageDuration.LONG) },
+                tripComputer.correction,
+                autoLaunch.monitoringState,
+                ::readSettings,
+            ).collect { _state.value = it }
         }
     }
 
@@ -105,6 +109,8 @@ class SettingsViewModel @Inject constructor(
             if (!autoLaunch.setPowerLaunchEnabled(enabled)) showAutoLaunchUnavailable()
         })
     }
+
+    fun retryMonitoring() = persist(write = autoLaunch::retryMonitoring)
 
     fun showAutoLaunchUnavailable() {
         uiMessageQueue.publish(R.string.auto_launch_unavailable, UiMessageDuration.LONG)
@@ -144,7 +150,7 @@ class SettingsViewModel @Inject constructor(
         _dialog.value = null
     }
 
-    private fun readSettings(settings: UserPrefs.Settings, correction: Float?): SettingsUiState =
+    private fun readSettings(settings: UserPrefs.Settings, correction: Float?, monitoring: MonitoringState): SettingsUiState =
         SettingsUiState(
             connectionRetries = settings.connectionRetries.toString(),
             backgroundWork = settings.isBackgroundWorkEnabled,
@@ -156,6 +162,7 @@ class SettingsViewModel @Inject constructor(
             bootLaunchEnabled = settings.isBootLaunchEnabled,
             dashboardOverLockscreen = settings.dashboardOverLockscreen,
             powerLaunchEnabled = settings.isPowerLaunchEnabled,
+            monitoring = monitoring,
             autoConnect = settings.isAutoConnectEnabled,
             dashboardMode = settings.isDashboardModeEnabled,
             showTripSummary = settings.showTripSummary,

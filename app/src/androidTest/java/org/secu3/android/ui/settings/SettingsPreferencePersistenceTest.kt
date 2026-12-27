@@ -26,7 +26,9 @@ package org.secu3.android.ui.settings
 
 import android.app.Instrumentation
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -60,6 +62,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.secu3.android.R
 import org.secu3.android.autolaunch.AutoLaunchController
+import org.secu3.android.autolaunch.AutoLaunchService
+import org.secu3.android.autolaunch.MonitoringState
 import org.secu3.android.domain.dashboard.TripComputer
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.ui.ABOUT_ROUTE
@@ -150,6 +154,66 @@ class SettingsPreferencePersistenceTest {
                 prefs.setShowTripSummary(original.showTripSummary)
                 prefs.setAutoConnectEnabled(original.isAutoConnectEnabled)
             }
+        }
+    }
+
+    @Test fun missingServicePreservesConsentUntilRetryCanActuallyStartIt() {
+        val controller = compose.activity.autoLaunch
+        assumeTrue(controller.hasLaunchPermission())
+        val prefs = compose.activity.userPrefs
+        val context = compose.activity.applicationContext
+        val service = ComponentName(context, AutoLaunchService::class.java)
+        val manager = context.packageManager
+        val original = runBlocking { prefs.settings.first().isPowerLaunchEnabled }
+        val previous = manager.getComponentEnabledSetting(service)
+        try {
+            runBlocking { controller.setPowerLaunchEnabled(false) }
+            manager.setComponentEnabledSetting(
+                service, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP,
+            )
+            runBlocking { controller.setPowerLaunchEnabled(true) }
+            compose.waitUntil(15_000) { controller.monitoringState.value == MonitoringState.Failed }
+            assertEquals(true, runBlocking { prefs.settings.first().isPowerLaunchEnabled })
+            manager.setComponentEnabledSetting(service, previous, PackageManager.DONT_KILL_APP)
+            runBlocking { controller.retryMonitoring() }
+            compose.waitUntil(12_000) { controller.monitoringState.value == MonitoringState.Running }
+        } finally {
+            manager.setComponentEnabledSetting(service, previous, PackageManager.DONT_KILL_APP)
+            runBlocking { controller.setPowerLaunchEnabled(original) }
+        }
+    }
+
+    @Test fun monitoringConfirmsServiceReadinessAndRecoversAfterUnexpectedStop() {
+        val controller = compose.activity.autoLaunch
+        assumeTrue(controller.hasLaunchPermission())
+        val prefs = compose.activity.userPrefs
+        val original = runBlocking { prefs.settings.first().isPowerLaunchEnabled }
+        val context = compose.activity.applicationContext
+        fun awaitState(expected: MonitoringState) {
+            compose.waitUntil(12_000) { controller.monitoringState.value == expected }
+        }
+        try {
+            compose.onNodeWithTag("start-settings").performClick()
+            runBlocking { controller.setPowerLaunchEnabled(true) }
+            awaitState(MonitoringState.Running)
+            val service = Intent(context, AutoLaunchService::class.java)
+            context.stopService(service)
+            awaitState(MonitoringState.Failed)
+            assertEquals(true, runBlocking { prefs.settings.first().isPowerLaunchEnabled })
+            val retry = compose.onNodeWithText(context.getString(R.string.retry))
+            retry.performScrollTo().performClick()
+            awaitState(MonitoringState.Running)
+            retry.assertDoesNotExist()
+
+            context.stopService(service)
+            awaitState(MonitoringState.Failed)
+            compose.activityRule.scenario.recreate()
+            awaitState(MonitoringState.Running)
+            runBlocking { controller.setPowerLaunchEnabled(false) }
+            awaitState(MonitoringState.Stopped)
+            retry.assertDoesNotExist()
+        } finally {
+            runBlocking { controller.setPowerLaunchEnabled(original) }
         }
     }
 

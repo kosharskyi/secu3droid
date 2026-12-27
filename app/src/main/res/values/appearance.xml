@@ -11,6 +11,8 @@
     <string name="pref_auto_launch_title">Auto-launch</string>
     <string name="pref_boot_launch_title">Open Secu3Droid on device startup</string>
     <string name="pref_power_launch_title">Open Secu3Droid when power is connected</string>
+    <string name="power_monitor_starting">Starting power monitoring…</string>
+    <string name="power_monitor_failed">Could not start power monitoring. Auto-launch on power connection is temporarily unavailable.</string>
     <string name="pref_power_launch_summary">Uses a background service to detect when a charger is connected.</string>
     <string name="auto_launch_permission_title">Auto-launch permission</string>
     <string name="auto_launch_permission_message">To open Secu3Droid from the background, select Secu3Droid in Android settings and allow it to display over other apps.</string>
