@@ -61,13 +61,14 @@ class UserPrefsMigrationTest {
         val folder = "content://example/tree/logs"
         val layout = stringPreferencesKey("dashboard_layout_v1")
         try {
-            for (pass in 0..2) {
+            for (pass in 0..3) {
                 val job = SupervisorJob()
                 try {
                     val store = UtilsModule.getUserPrefsDataStore(isolated, CoroutineScope(job + Dispatchers.IO))
                     if (pass == 0) {
                         assertTrue(store.data.first().asMap().isEmpty())
                         store.edit {
+                            it[booleanPreferencesKey("auto_launch_enabled")] = true
                             it[booleanPreferencesKey("writeLog")] = true
                             it[booleanPreferencesKey("alwaysWriteLog")] = true
                             it[booleanPreferencesKey("writeBinaryLog")] = true
@@ -85,6 +86,8 @@ class UserPrefsMigrationTest {
                     }
                     val prefs = UserPrefs(isolated, store)
                     val settings = prefs.settings.first()
+                    assertEquals(pass == 1, settings.isBootLaunchEnabled)
+                    assertEquals(pass < 3, settings.isPowerLaunchEnabled)
                     assertTrue(settings.showLogControls)
                     assertTrue(settings.isAutoLoggingEnabled)
                     assertTrue(settings.isBinaryLogFormatEnabled)
@@ -101,7 +104,11 @@ class UserPrefsMigrationTest {
                     assertEquals("saved design", stored[layout])
                     assertEquals(settings.connectionRetries, stored[intPreferencesKey("connection_retries")])
                     assertEquals(8_000, stored[intPreferencesKey("fuel_pulses_per_litre")])
-                    if (pass == 1) prefs.setConnectionRetries(4)
+                    if (pass == 1) {
+                        prefs.setConnectionRetries(4)
+                        prefs.setBootLaunchEnabled(false)
+                    }
+                    if (pass == 2) prefs.resetAutoLaunchSettings()
                 } finally {
                     job.cancelAndJoin()
                 }
@@ -109,6 +116,30 @@ class UserPrefsMigrationTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    @Test
+    fun legacyLaunchOnlyFillsMissingChoices() = runBlocking {
+        val old = booleanPreferencesKey("auto_launch_enabled")
+        val boot = booleanPreferencesKey("boot_launch_enabled")
+        val power = booleanPreferencesKey("power_launch_enabled")
+        val choices = listOf(null, false, true)
+        for (legacy in choices) for (bootChoice in choices) for (powerChoice in choices) {
+            val saved = mutablePreferencesOf()
+            if (legacy != null) saved[old] = legacy
+            if (bootChoice != null) saved[boot] = bootChoice
+            if (powerChoice != null) saved[power] = powerChoice
+            assertEquals(legacy != null, migration.shouldMigrate(saved))
+            val migrated = migration.migrate(saved)
+            assertFalse(migrated.contains(old))
+            assertEquals(bootChoice ?: legacy, migrated[boot])
+            assertEquals(powerChoice ?: legacy, migrated[power])
+            assertFalse(migration.shouldMigrate(migrated))
+            assertEquals(migrated, migration.migrate(migrated))
+        }
+        val invalid = mutablePreferencesOf(stringPreferencesKey("auto_launch_enabled") to "true")
+        assertTrue(migration.shouldMigrate(invalid))
+        assertEquals(emptyPreferences(), migration.migrate(invalid))
     }
 
     @Test

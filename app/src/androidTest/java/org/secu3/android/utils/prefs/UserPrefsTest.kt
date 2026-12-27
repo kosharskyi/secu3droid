@@ -90,7 +90,12 @@ class UserPrefsTest {
         val fixture = IsolatedUserPrefs(context, UUID.randomUUID().toString())
         try {
             val prefs = fixture.prefs
+            val defaults = prefs.settings.first()
+            assertFalse(defaults.isBootLaunchEnabled)
+            assertFalse(defaults.isPowerLaunchEnabled)
             prefs.setPowerLaunchEnabled(true)
+            assertTrue(prefs.settings.first().isPowerLaunchEnabled)
+            assertFalse(fixture.dataStore.data.first().contains(booleanPreferencesKey("auto_launch_enabled")))
             assertFalse(prefs.settings.first().isBootLaunchEnabled)
             assertFalse(prefs.settings.first().isAutoConnectEnabled)
             prefs.setBootLaunchEnabled(true)

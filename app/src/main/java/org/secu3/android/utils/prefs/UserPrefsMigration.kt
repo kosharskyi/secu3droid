@@ -47,6 +47,9 @@ internal class UserPrefsMigration(context: Context) : DataMigration<Preferences>
         stringPreferencesKey("bluetoothDeviceAddress") to address,
         stringPreferencesKey("appearanceMode") to stringPreferencesKey(context.getString(R.string.pref_appearance_mode_key)),
     )
+    private val oldLaunch = booleanPreferencesKey("auto_launch_enabled")
+    private val bootLaunch = booleanPreferencesKey(context.getString(R.string.pref_boot_launch_key))
+    private val powerLaunch = booleanPreferencesKey(context.getString(R.string.pref_power_launch_key))
     private val oldRetries = stringPreferencesKey("connectionRetries")
     private val retries = intPreferencesKey(context.getString(R.string.pref_connection_retries_key))
     private val oldPulses = stringPreferencesKey("fuel_flow_pulses_per_litre")
@@ -54,7 +57,7 @@ internal class UserPrefsMigration(context: Context) : DataMigration<Preferences>
 
     override suspend fun shouldMigrate(currentData: Preferences): Boolean =
         flags.keys.any { currentData.contains(it) } || strings.keys.any { currentData.contains(it) } ||
-            currentData.contains(oldRetries) || currentData.contains(oldPulses)
+            currentData.contains(oldLaunch) || currentData.contains(oldRetries) || currentData.contains(oldPulses)
 
     override suspend fun migrate(currentData: Preferences): Preferences {
         val saved = currentData.asMap()
@@ -73,6 +76,11 @@ internal class UserPrefsMigration(context: Context) : DataMigration<Preferences>
                 // A pending Android observation belongs only to the original adapter.
                 updated.remove(UserPrefs.legacyBluetoothAutoLaunchKey)
             }
+        }
+        updated.remove(oldLaunch)
+        (saved[oldLaunch] as? Boolean)?.let { enabled ->
+            if (!updated.contains(bootLaunch)) updated[bootLaunch] = enabled
+            if (!updated.contains(powerLaunch)) updated[powerLaunch] = enabled
         }
         updated.remove(oldRetries)
         (saved[oldRetries] as? String)?.toIntOrNull()?.let { value ->

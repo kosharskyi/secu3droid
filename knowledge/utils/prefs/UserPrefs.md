@@ -4,6 +4,10 @@ Only the user DataStore has a migration. Move each renamed entry and remove its 
 
 Use separate integer keys for `connection_retries` and `fuel_pulses_per_litre` because DataStore identifies keys by name across types. Preserve the old effective limit of 30 for larger positive Int values. Invalid strings leave the destination absent so normal defaults apply.
 
+## The v1.4.0 launch choice seeds both triggers once
+
+`auto_launch_enabled` controlled both boot and charger launch. Intermediate builds reused it for charger launch alone, so an absent boot choice is indistinguishable from a v1.4.0 upgrade. Preserve each explicit destination independently and remove the old key in the same edit. Keeping it would let a section reset reactivate both triggers on the next launch.
+
 ## DataStore owns settings reads and writes
 
 Settings consumers use the single `Settings` snapshot so multi-key observations stay coherent, and writes are suspending. Long-lived observers use `observeSettings` to report an I/O failure and retry centrally; one-shot reads and writes still propagate failures to their caller. Do not add synchronous accessors or treat failed reads as defaults.
