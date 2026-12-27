@@ -66,6 +66,7 @@ internal fun FirmwareIoRoute(vm: FirmwareEditorViewModel, onBack: () -> Unit) {
     }
     val ready = step === EditorStep.Ready
     BackHandler(enabled = !ready) {}
+    var showGuide by rememberSaveable(document) { mutableStateOf(false) }
     var choosing by rememberSaveable(document) { mutableStateOf<Int?>(null) }
     val pins = io.catalog.pins
     val (inputs, outputs) = remember(pins) { pins.partition { it.isInput } }
@@ -73,6 +74,11 @@ internal fun FirmwareIoRoute(vm: FirmwareEditorViewModel, onBack: () -> Unit) {
         SecuTopAppBar(
             title = stringResource(R.string.editor_io_remapping), titleMaxLines = 2,
             onNavigateUp = onBack.takeIf { ready },
+            actions = {
+                IconButton(onClick = { showGuide = true }) {
+                    Icon(painterResource(R.drawable.ic_info), stringResource(R.string.io_help_guide))
+                }
+            },
         )
     }) { padding ->
         Box(
@@ -112,7 +118,7 @@ internal fun FirmwareIoRoute(vm: FirmwareEditorViewModel, onBack: () -> Unit) {
                     }
                     items(group, key = { it.slot.id }) { pin ->
                         IoPin(
-                            pin, ready, onChoose = { choosing = pin.slot.id },
+                            pin, io.isSecu3T, ready, onChoose = { choosing = pin.slot.id },
                             onInvert = { vm.setIoInverted(document, pin.slot.id, it) },
                         )
                     }
@@ -120,6 +126,7 @@ internal fun FirmwareIoRoute(vm: FirmwareEditorViewModel, onBack: () -> Unit) {
             }
         }
     }
+    if (showGuide) FirmwareIoGuide { showGuide = false }
     val pin = choosing?.let { pins.getOrNull(it) }
     if (pin != null) {
         val dismiss = { choosing = null }
@@ -139,7 +146,7 @@ internal fun FirmwareIoRoute(vm: FirmwareEditorViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun IoPin(pin: FirmwareIoCatalog.Pin, ready: Boolean, onChoose: () -> Unit, onInvert: (Boolean) -> Unit) {
+private fun IoPin(pin: FirmwareIoCatalog.Pin, secu3T: Boolean, ready: Boolean, onChoose: () -> Unit, onInvert: (Boolean) -> Unit) {
     val plug = pin.slot.plugId
     val assignment = when {
         plug == null -> stringResource(R.string.editor_io_free)
@@ -156,6 +163,7 @@ private fun IoPin(pin: FirmwareIoCatalog.Pin, ready: Boolean, onChoose: () -> Un
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(pin.name, style = MaterialTheme.typography.titleMedium)
+                    Text(ioPinDescription(pin.name, secu3T), style = MaterialTheme.typography.bodySmall)
                     Text(
                         assignment, style = MaterialTheme.typography.bodyMedium,
                         color = if (pin.slot.isDefault || plug == null) MaterialTheme.colorScheme.onSurfaceVariant
@@ -177,6 +185,12 @@ private fun IoPin(pin: FirmwareIoCatalog.Pin, ready: Boolean, onChoose: () -> Un
                 Checkbox(checked = pin.slot.inverted, enabled = pin.inversionEnabled, onCheckedChange = null)
                 Text(invert, Modifier.alpha(if (pin.inversionEnabled) 1f else 0.38f), style = MaterialTheme.typography.labelSmall)
             }
+        }
+        ioPinHint(pin.name, secu3T)?.let { hint ->
+            Text(
+                hint, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -461,6 +461,24 @@ class FirmwareEditorRouteTest {
         compose.runOnIdle { assertEquals(1, exits) }
     }
 
+    @Test fun ioGuideAndPinHintsSurviveRecreationWithoutEditing() {
+        runBlocking { session.openDump(ioSource(secu3T = true)) }
+        val original = session.state.value
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { SecuComposeTheme { FirmwareIoRoute(vm) {} } }
+        val grid = compose.onNodeWithTag("io-pins")
+        grid.performScrollToKey(5)
+        compose.onNodeWithTag("io-pin-5").assertTextContains(context.getString(R.string.io_help_spark, 6))
+        compose.onAllNodesWithText(context.getString(R.string.io_help_pwm_hint)).onFirst().assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.io_help_guide)).performClick()
+        compose.onNodeWithText("OTS_I").performScrollTo().assertIsDisplayed()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("OTS_I").assertIsDisplayed()
+        answer(R.string.close)
+        compose.onNode(isDialog()).assertDoesNotExist()
+        assertSame(original, session.state.value)
+    }
+
     @Test fun ioGridKeepsBothGroupsAndRestrictedControlsAccessibleAcrossWindowSizes() {
         val bytes = ioSource(secu3T = false).apply {
             this[112024 + 214] = 99
@@ -479,6 +497,9 @@ class FirmwareEditorRouteTest {
         }
         val grid = compose.onNodeWithTag("io-pins")
         compose.onNodeWithText("107", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Довідник функцій I/O").performClick()
+        compose.onNodeWithText("Виходи запалювання").assertIsDisplayed()
+        compose.onNodeWithText("Закрити").performClick()
         for (window in listOf(
             DpSize(280.dp, 480.dp), DpSize(360.dp, 800.dp), DpSize(800.dp, 360.dp),
             DpSize(800.dp, 1280.dp), DpSize(1280.dp, 800.dp),
@@ -491,6 +512,7 @@ class FirmwareEditorRouteTest {
             grid.performScrollToKey(31)
             compose.onNodeWithTag("io-pin-31").assertIsDisplayed().assertIsNotEnabled()
             compose.onNodeWithTag("io-invert-31").assertIsNotEnabled()
+            compose.onNodeWithText("TPIC8101", substring = true).assertIsDisplayed()
             grid.performScrollToKey(38)
             compose.onNodeWithTag("io-pin-38").assertIsDisplayed().assertIsEnabled()
             compose.onNodeWithTag("io-invert-38").assertIsNotEnabled()
