@@ -43,6 +43,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performImeAction
@@ -96,6 +98,7 @@ class DashboardSettingsScreenTest {
                 onErrorHoldChange = {
                     state.value = state.value.copy(errorHoldMillis = it, dialog = DashboardSettingsDialog.General, saveFailed = false)
                 },
+                onSavePages = { state.value = state.value.copy(pages = it, dialog = DashboardSettingsDialog.General) },
                 onSaveName = { name ->
                     submittedNames.add(name)
                     state.value = state.value.copy(saveFailed = true)
@@ -107,6 +110,23 @@ class DashboardSettingsScreenTest {
                 onExport = { id, _ -> exported = id },
                 onNavigateUp = {},
             )
+        }
+    }
+
+    @Test fun pagesDialogSelectsAndReordersDesigns() {
+        show(main, track)
+        compose.onNodeWithTag("dashboard-general").performClick()
+        compose.onNodeWithTag("dashboard-pages").performScrollTo().performClick()
+        compose.onNodeWithTag("pages-enabled").performScrollTo().performClick()
+        compose.onNodeWithTag("pages-item-$DEFAULT_DESIGN_ID").performScrollTo().performClick()
+        compose.onNodeWithTag("pages-item-track").performScrollTo().performClick()
+        compose.onNodeWithTag("pages-drag-track").performScrollTo().performTouchInput {
+            swipe(center, center.copy(y = center.y - height * 1.4f))
+        }
+        compose.onNodeWithTag("pages-save").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("track", DEFAULT_DESIGN_ID), state.value.pages.designIds)
+            assertEquals(true, state.value.pages.enabled)
         }
     }
 

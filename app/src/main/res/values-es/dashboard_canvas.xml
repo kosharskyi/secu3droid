@@ -93,4 +93,20 @@
     <string name="dashboard_session_hint">Solo para esta sesión</string>
     <string name="dashboard_view_design">Vista previa de «%1$s»</string>
     <string name="dashboard_all_designs">Para todos los diseños</string>
+    <string name="dashboard_pages">Páginas del tablero</string>
+    <string name="dashboard_pages_enabled">Deslizar para cambiar de página</string>
+    <string name="dashboard_pages_gesture">Gesto de deslizamiento</string>
+    <string name="dashboard_pages_one">Un dedo</string>
+    <string name="dashboard_pages_two">Dos dedos</string>
+    <string name="dashboard_pages_threshold">Umbral de cambio</string>
+    <string name="dashboard_pages_light">Bajo (20%)</string>
+    <string name="dashboard_pages_normal">Normal (30%)</string>
+    <string name="dashboard_pages_firm">Alto (40%)</string>
+    <string name="dashboard_pages_vibration">Respuesta háptica</string>
+    <string name="dashboard_pages_indicator">Indicador de página</string>
+    <string name="dashboard_pages_cyclic">Cambio cíclico</string>
+    <string name="dashboard_pages_order">Orden de páginas</string>
+    <string name="dashboard_pages_hint">Selecciona al menos dos diseños para cambiar de página.</string>
+    <string name="dashboard_pages_up">Subir página</string>
+    <string name="dashboard_pages_down">Bajar página</string>
 </resources>

@@ -41,16 +41,21 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-internal class DashboardTelemetrySession(layout: DashboardLayout) {
-    private val thresholds = layout.elements.filter { it.systemSignal == DashboardSignal.FuelReserve }
-        .map { it.reserveThreshold }.toSet()
-    private val reserve = if (layout.fuelAverageSeconds > 0 && thresholds.isNotEmpty()) {
-        DashboardWindow(DashboardSource(GaugeType.FUEL_LEVEL), layout.fuelAverageSeconds * 1000)
-    } else null
-    private val windows = layout.elements.mapNotNull { it.traceWindow }.toSet() + listOfNotNull(reserve)
-    private val graphs = layout.elements.filter { it.kind == DashboardKind.Graph }
+internal class DashboardTelemetrySession(private val layouts: Map<String, DashboardLayout>) {
+    constructor(layout: DashboardLayout) : this(mapOf(DashboardLayoutRepository.DEFAULT_DESIGN_ID to layout))
+
+    private val elements = layouts.values.flatMap { it.elements }
+    private val thresholds = layouts.mapValues { (_, layout) ->
+        layout.elements.filter { it.systemSignal == DashboardSignal.FuelReserve }.map { it.reserveThreshold }.toSet()
+    }.filterValues { it.isNotEmpty() }
+    private val reserves = thresholds.keys.associateWith { id ->
+        val seconds = layouts.getValue(id).fuelAverageSeconds
+        if (seconds > 0) DashboardWindow(DashboardSource(GaugeType.FUEL_LEVEL), seconds * 1000) else null
+    }
+    private val windows = elements.mapNotNull { it.traceWindow }.toSet() + reserves.values.filterNotNull()
+    private val graphs = elements.filter { it.kind == DashboardKind.Graph }
     private val historyMillis = buildMap<DashboardWindow, Long> {
-        for (layer in layout.elements) {
+        for (layer in elements) {
             val window = layer.traceWindow ?: continue
             val duration = layer.sparkline?.historySeconds?.times(1000L)
                 ?: if (layer.kind == DashboardKind.Graph) SensorChartSession.WINDOW_MILLIS else continue
@@ -62,29 +67,50 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
     }
     private val rawGraphs = graphs.filter { it.window == null }.mapNotNull { it.source }.toSet()
 
-    private val instruments = layout.elements.filter { it.peakHold != null }
+    private val instruments = layouts.mapValues { (_, layout) -> layout.elements.filter { it.peakHold != null } }
+        .filterValues { it.isNotEmpty() }
 
     fun observe(
         samples: Flow<DashboardTelemetry>,
         charts: SensorChartSession,
-        peaks: DashboardPeakSession = DashboardPeakSession(),
-        designId: String = DashboardLayoutRepository.DEFAULT_DESIGN_ID,
-        timingMode: InjectionTimingMode = InjectionTimingMode.Default,
         automaticTrip: AutomaticTripSession = AutomaticTripSession(),
-        showSummary: Boolean = false,
-    ): Flow<DashboardTelemetry> = flow {
-        val needsTrip = instruments.any { it.peakHold?.holdSeconds == null }
+    ): Flow<DashboardTelemetry> {
+        val id = layouts.keys.single()
+        return observePages(samples, charts, kotlinx.coroutines.flow.flowOf(id), mutableMapOf(),
+            InjectionTimingMode.Default, automaticTrip, false).map { it.getValue(id) }
+    }
+
+    fun observePages(
+        samples: Flow<DashboardTelemetry>,
+        charts: SensorChartSession,
+        active: Flow<String>,
+        peaks: MutableMap<String, DashboardPeakSession>,
+        timingMode: InjectionTimingMode,
+        automaticTrip: AutomaticTripSession,
+        showSummary: Boolean,
+    ): Flow<Map<String, DashboardTelemetry>> = flow {
+        val needsTrip = elements.any { it.peakHold != null && it.peakHold.holdSeconds == null }
         coroutineScope {
             if (showSummary || needsTrip) launch { automaticTrip.monitor(samples, showSummary) }
             else automaticTrip.clear()
-            peaks.configure(designId, instruments, timingMode)
-            val processed = if (windows.isEmpty() && thresholds.isEmpty()) samples else process(samples)
-            val withPeaks = when {
-                instruments.isEmpty() -> processed
-                needsTrip -> combine(processed, automaticTrip.startedAt) { sample, start -> peaks.update(sample, start) }
-                else -> processed.map { peaks.update(it, null) }
+            peaks.keys.retainAll(instruments.keys)
+            instruments.forEach { (id, layers) ->
+                peaks.getOrPut(id) { DashboardPeakSession() }.configure(id, layers, timingMode)
             }
-            emitAll(withCharts(withPeaks, charts))
+            val lamps = thresholds.mapValues { (id, levels) -> Reserve(levels, reserves[id]) }
+            val processed = if (windows.isEmpty()) samples else process(samples)
+            val readings = withCharts(processed, charts)
+            fun pages(sample: DashboardTelemetry, current: String, start: Long?) = layouts.keys.associateWith { id ->
+                val reading = lamps[id]?.applyTo(sample) ?: sample
+                peaks[id]?.update(reading, start, current == id) ?: reading
+            }
+            // A single cold flow must retain every sample, even with finite replay sources.
+            val results = when {
+                layouts.size == 1 && !needsTrip -> readings.map { pages(it, layouts.keys.first(), null) }
+                needsTrip -> combine(readings, active, automaticTrip.startedAt, ::pages)
+                else -> combine(readings, active) { sample, id -> pages(sample, id, null) }
+            }
+            emitAll(results)
         }
     }
 
@@ -97,9 +123,6 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
 
     private fun process(samples: Flow<DashboardTelemetry>) = flow {
         val buffers = windows.associateWith { Buffer(it, historyMillis[it] ?: 0L) }
-        val lowSince = mutableMapOf<Float, Long>()
-        var reserveActive = emptyMap<Float, Boolean>()
-        var lastFuelSample: Long? = null
         var previous: TripState? = null
         samples.collect { sample ->
             val trip = sample.trip
@@ -117,25 +140,33 @@ internal class DashboardTelemetrySession(layout: DashboardLayout) {
                     else sample.value(source)
                 buffer.update(sample.sampledAtMillis, value?.takeIf(Float::isFinite), if (calibrated) trip.correction else 1f)
             }
-            if (thresholds.isNotEmpty()) {
-                val level = if (reserve == null) sample.value(GaugeType.FUEL_LEVEL) else averages[reserve]?.value
-                val now = sample.sampledAtMillis
-                val last = lastFuelSample
-                if (level == null) {
-                    lowSince.clear()
-                    reserveActive = emptyMap()
-                    lastFuelSample = null
-                } else if (now != last) {
-                    if (last != null && now - last >= RESERVE_GAP_MS) lowSince.clear()
-                    lastFuelSample = now
-                    reserveActive = thresholds.associateWith { threshold ->
-                        if (level > threshold) lowSince.remove(threshold)
-                        if (reserveActive[threshold] == true) level <= threshold + RESERVE_HYSTERESIS_L
-                        else level <= threshold && now - lowSince.getOrPut(threshold) { now } >= RESERVE_DELAY_MS
-                    }
+            emit(sample.copy(averages = averages))
+        }
+    }
+
+    private class Reserve(private val thresholds: Set<Float>, private val reserve: DashboardWindow?) {
+        private val lowSince = mutableMapOf<Float, Long>()
+        private var reserveActive = emptyMap<Float, Boolean>()
+        private var lastFuelSample: Long? = null
+
+        fun applyTo(sample: DashboardTelemetry): DashboardTelemetry {
+            val level = if (reserve == null) sample.value(GaugeType.FUEL_LEVEL) else sample.averages[reserve]?.value
+            val now = sample.sampledAtMillis
+            val last = lastFuelSample
+            if (level == null) {
+                lowSince.clear()
+                reserveActive = emptyMap()
+                lastFuelSample = null
+            } else if (now != last) {
+                if (last != null && now - last >= RESERVE_GAP_MS) lowSince.clear()
+                lastFuelSample = now
+                reserveActive = thresholds.associateWith { threshold ->
+                    if (level > threshold) lowSince.remove(threshold)
+                    if (reserveActive[threshold] == true) level <= threshold + RESERVE_HYSTERESIS_L
+                    else level <= threshold && now - lowSince.getOrPut(threshold) { now } >= RESERVE_DELAY_MS
                 }
             }
-            emit(sample.copy(averages = averages, reserveActive = reserveActive))
+            return sample.copy(reserveActive = reserveActive)
         }
     }
 

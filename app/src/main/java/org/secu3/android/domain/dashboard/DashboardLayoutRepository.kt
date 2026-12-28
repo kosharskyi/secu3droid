@@ -64,10 +64,45 @@ data class DashboardDesign(
     @SerializedName("name") val name: String? = null,
 )
 
+@androidx.annotation.Keep
+data class DashboardPages(
+    val enabled: Boolean = false,
+    val designIds: List<String> = emptyList(),
+    val twoFingers: Boolean = true,
+    val thresholdPercent: Int = 30,
+    val hapticFeedback: Boolean = true,
+    val showIndicator: Boolean = true,
+    val cyclic: Boolean = false,
+) {
+    val available get() = enabled && designIds.size >= 2
+
+    fun neighbor(current: String, next: Boolean): String? {
+        if (!available) return null
+        val index = designIds.indexOf(current)
+        if (index < 0) return if (next) designIds.first() else designIds.last()
+        val target = index + if (next) 1 else -1
+        return designIds.getOrNull(target) ?: if (!cyclic) null else if (next) designIds.first() else designIds.last()
+    }
+}
+
+data class DashboardDeck(
+    val activeId: String,
+    val pages: DashboardPages,
+    val layouts: Map<String, DashboardLayout>,
+    val names: Map<String, String?>,
+) {
+    val layout get() = layouts.getValue(activeId)
+}
+
 data class DashboardDesignCatalog(
     @SerializedName("designs") val designs: List<DashboardDesign>,
     @SerializedName("activeDesignId") val activeDesignId: String,
+    @SerializedName("pages") private val pageSettings: DashboardPages? = null,
 ) {
+    val pages get() = pageSettings ?: DashboardPages()
+
+    fun withPages(value: DashboardPages) = copy(pageSettings = value.takeUnless { it == DashboardPages() })
+
     val activeDesign: DashboardDesign get() = designs.first { it.id == activeDesignId }
 }
 
@@ -99,17 +134,44 @@ class DashboardLayoutRepository @Inject constructor(
 
     val designCatalog = store.data.map(::readCatalog).distinctUntilChanged()
 
-    val designGallery = store.data.map { preferences ->
+    val gallerySettings = store.data.map { preferences ->
         val catalog = readCatalog(preferences)
-        catalog.designs.map { design ->
+        catalog.pages to catalog.designs.map { design ->
             DashboardDesignPreview(design, readPreview(preferences, design.id), design.id == catalog.activeDesignId)
         }
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
+    val designGallery = gallerySettings.map { it.second }.distinctUntilChanged()
+
     val activeLayout = store.data.map { preferences ->
-        val design = readCatalog(preferences).activeDesign
-        DashboardDesignPreview(design, readLayout(preferences, design.id), active = true)
-    }.distinctUntilChanged()
+        val catalog = readCatalog(preferences)
+        val active = catalog.activeDesignId
+        val layouts = mutableMapOf(active to readLayout(preferences, active))
+        val pages = catalog.pages
+        if (pages.available) {
+            for (id in pages.designIds) {
+                if (id != active) readPreview(preferences, id)?.let { layouts[id] = it }
+            }
+        }
+        val readable = pages.copy(designIds = pages.designIds.filter { it in layouts })
+        if (!readable.available) layouts.keys.retainAll(setOf(active))
+        DashboardDeck(active, readable, layouts, catalog.designs.associate { it.id to it.name })
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    suspend fun savePages(pages: DashboardPages) {
+        store.edit { preferences ->
+            val catalog = readCatalog(preferences)
+            val ids = pages.designIds
+            if (ids.distinct() != ids || pages.thresholdPercent !in listOf(20, 30, 40)) {
+                throw IOException("Invalid dashboard pages")
+            }
+            for (id in ids) {
+                requireDesign(catalog, id)
+                readLayout(preferences, id)
+            }
+            preferences[catalogKey] = gson.toJson(catalog.withPages(pages))
+        }
+    }
 
     fun isValidDesignName(name: String) = name.isNotBlank()
 
@@ -145,10 +207,12 @@ class DashboardLayoutRepository @Inject constructor(
         }
     }
 
-    suspend fun selectDesign(id: String) {
+    suspend fun selectDesign(id: String, fromPage: String? = null) {
         store.edit { preferences ->
             val catalog = readCatalog(preferences)
             requireDesign(catalog, id)
+            if (fromPage != null && (catalog.activeDesignId != fromPage || !catalog.pages.available ||
+                    id !in catalog.pages.designIds)) throw IOException("Dashboard pages changed")
             if (catalog.activeDesignId != id) {
                 readLayout(preferences, id)
                 preferences[catalogKey] = gson.toJson(catalog.copy(activeDesignId = id))
@@ -162,11 +226,17 @@ class DashboardLayoutRepository @Inject constructor(
             requireDesign(catalog, id)
             if (catalog.designs.size == 1) throw IOException("Cannot delete the last dashboard design")
             val remaining = catalog.designs.filterNot { it.id == id }
+            val pages = catalog.pages
+            val index = pages.designIds.indexOf(id)
             val activeId = if (catalog.activeDesignId == id) {
-                remaining.firstOrNull { readPreview(preferences, it.id) != null }?.id
+                val preferred = if (pages.enabled) {
+                    pages.designIds.drop(index + 1) + pages.designIds.take(index.coerceAtLeast(0)).asReversed()
+                } else emptyList()
+                (preferred + remaining.map { it.id }).distinct().firstOrNull { readPreview(preferences, it) != null }
                     ?: throw IOException("No readable replacement dashboard design")
             } else catalog.activeDesignId
-            preferences[catalogKey] = gson.toJson(DashboardDesignCatalog(remaining, activeId))
+            val updated = catalog.copy(designs = remaining, activeDesignId = activeId)
+            preferences[catalogKey] = gson.toJson(updated.withPages(pages.copy(designIds = pages.designIds - id)))
             preferences.remove(layoutKey(id))
         }
         pruneIcons(snapshot, readCatalog(snapshot))
@@ -209,6 +279,9 @@ class DashboardLayoutRepository @Inject constructor(
                 })
                 val ids = designs.map { it.id }.toSet()
                 require(ids.size == designs.size && catalog.activeDesignId in ids)
+                val pages = catalog.pages
+                require(pages.thresholdPercent in listOf(20, 30, 40))
+                require(pages.designIds.distinct() == pages.designIds && ids.containsAll(pages.designIds))
             }
         } catch (failure: RuntimeException) {
             throw IOException("Invalid dashboard design catalog", failure)

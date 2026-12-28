@@ -92,4 +92,20 @@
     <string name="dashboard_session_hint">For this session only</string>
     <string name="dashboard_view_design">Preview %1$s</string>
     <string name="dashboard_all_designs">For all designs</string>
+    <string name="dashboard_pages">Dashboard pages</string>
+    <string name="dashboard_pages_enabled">Swipe between pages</string>
+    <string name="dashboard_pages_gesture">Swipe gesture</string>
+    <string name="dashboard_pages_one">One finger</string>
+    <string name="dashboard_pages_two">Two fingers</string>
+    <string name="dashboard_pages_threshold">Switching threshold</string>
+    <string name="dashboard_pages_light">Light (20%)</string>
+    <string name="dashboard_pages_normal">Normal (30%)</string>
+    <string name="dashboard_pages_firm">Firm (40%)</string>
+    <string name="dashboard_pages_vibration">Haptic feedback</string>
+    <string name="dashboard_pages_indicator">Page indicator</string>
+    <string name="dashboard_pages_cyclic">Wrap around</string>
+    <string name="dashboard_pages_order">Page order</string>
+    <string name="dashboard_pages_hint">Select at least two designs to switch pages.</string>
+    <string name="dashboard_pages_up">Move page up</string>
+    <string name="dashboard_pages_down">Move page down</string>
 </resources>

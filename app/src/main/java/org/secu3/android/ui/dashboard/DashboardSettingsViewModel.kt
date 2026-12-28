@@ -41,11 +41,13 @@ import org.secu3.android.domain.dashboard.DashboardDesignPreview
 import org.secu3.android.domain.dashboard.DashboardDesignSource
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository
 import org.secu3.android.domain.dashboard.DashboardTemplate
+import org.secu3.android.domain.dashboard.DashboardPages
 import org.secu3.android.utils.prefs.UserPrefs
 import org.secu3.android.ui.sensors.GaugeDialRenderer
 import org.secu3.android.ui.sensors.models.SensorPresentationCatalog
 
 internal sealed interface DashboardSettingsDialog {
+    data class Pages(val draft: DashboardPages) : DashboardSettingsDialog
     data object General : DashboardSettingsDialog
     data object ErrorHold : DashboardSettingsDialog
     data class AddDesign(val source: DashboardDesignSource = DashboardTemplate.Classic) : DashboardSettingsDialog
@@ -54,6 +56,7 @@ internal sealed interface DashboardSettingsDialog {
 }
 
 internal data class DashboardSettingsState(
+    val pages: DashboardPages = DashboardPages(),
     val errorHoldMillis: Int? = null,
     val gallery: List<DashboardDesignPreview>? = null,
     val loadFailed: Boolean = false,
@@ -79,13 +82,13 @@ internal class DashboardSettingsViewModel @Inject constructor(
                 .collect { settings -> mutableState.update { it.copy(errorHoldMillis = settings.dashboardErrorHoldMillis) } }
         }
         viewModelScope.launch {
-            repository.designGallery.retryWhen { failure, _ ->
+            repository.gallerySettings.retryWhen { failure, _ ->
                 if (failure !is IOException) return@retryWhen false
                 mutableState.update { it.copy(loadFailed = true) }
                 delay(1_000)
                 true
-            }.collect { gallery ->
-                mutableState.update { it.copy(gallery = gallery, loadFailed = false) }
+            }.collect { (pages, gallery) ->
+                mutableState.update { it.copy(pages = pages, gallery = gallery, loadFailed = false) }
             }
         }
     }
@@ -103,6 +106,8 @@ internal class DashboardSettingsViewModel @Inject constructor(
             else -> Unit
         }
     }
+
+    fun savePages(pages: DashboardPages) = save(DashboardSettingsDialog.General) { repository.savePages(pages) }
 
     fun setErrorHold(millis: Int) = save(DashboardSettingsDialog.General) { prefs.setDashboardErrorHoldMillis(millis) }
 

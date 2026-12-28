@@ -93,4 +93,20 @@
     <string name="dashboard_session_hint">Nur für diese Sitzung</string>
     <string name="dashboard_view_design">Vorschau von „%1$s“</string>
     <string name="dashboard_all_designs">Für alle Designs</string>
+    <string name="dashboard_pages">Instrumentenseiten</string>
+    <string name="dashboard_pages_enabled">Seiten durch Wischen wechseln</string>
+    <string name="dashboard_pages_gesture">Wischgeste</string>
+    <string name="dashboard_pages_one">Ein Finger</string>
+    <string name="dashboard_pages_two">Zwei Finger</string>
+    <string name="dashboard_pages_threshold">Wischschwelle</string>
+    <string name="dashboard_pages_light">Leicht (20%)</string>
+    <string name="dashboard_pages_normal">Normal (30%)</string>
+    <string name="dashboard_pages_firm">Hoch (40%)</string>
+    <string name="dashboard_pages_vibration">Haptisches Feedback</string>
+    <string name="dashboard_pages_indicator">Seitenanzeige</string>
+    <string name="dashboard_pages_cyclic">Zyklischer Wechsel</string>
+    <string name="dashboard_pages_order">Seitenreihenfolge</string>
+    <string name="dashboard_pages_hint">Zum Wechseln mindestens zwei Designs auswählen.</string>
+    <string name="dashboard_pages_up">Seite nach oben</string>
+    <string name="dashboard_pages_down">Seite nach unten</string>
 </resources>

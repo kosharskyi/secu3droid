@@ -36,12 +36,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.retryWhen
 import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.R
+import org.secu3.android.domain.dashboard.DashboardLayout
 import org.secu3.android.domain.dashboard.DashboardTelemetrySession
-import org.secu3.android.domain.dashboard.DashboardDesignPreview
+import org.secu3.android.domain.dashboard.DashboardDeck
 import org.secu3.android.domain.dashboard.DashboardPeakSession
 import org.secu3.android.models.InjectionTimingMode
 import org.secu3.android.domain.dashboard.DashboardLayoutRepository
@@ -64,14 +65,14 @@ class DashboardViewModel @Inject constructor(
     sensorPacketObserver: SensorPacketObserver,
     warningSession: DashboardWarningSession,
     private val chartSession: SensorChartSession,
-    repository: DashboardLayoutRepository,
+    private val repository: DashboardLayoutRepository,
     userPrefs: UserPrefs,
     internal val tripComputer: TripComputer,
     val presentationCatalog: SensorPresentationCatalog,
     val gaugeDialRenderer: GaugeDialRenderer,
     val barRenderer: DashboardBarRenderer,
 ) : ViewModel() {
-    val layout = repository.activeLayout.map<DashboardDesignPreview, Result<DashboardDesignPreview>> { Result.success(it) }
+    val layout = repository.activeLayout.map<DashboardDeck, Result<DashboardDeck>> { Result.success(it) }
         .retryWhen { failure, _ ->
             if (failure !is IOException) return@retryWhen false
             emit(Result.failure(failure))
@@ -87,7 +88,7 @@ class DashboardViewModel @Inject constructor(
 
     private val automaticTrip = AutomaticTripSession()
     internal val summary = automaticTrip.summary
-    private val peaks = DashboardPeakSession()
+    private val peaks = mutableMapOf<String, DashboardPeakSession>()
     internal fun dismissSummary() = automaticTrip.dismiss()
 
     internal val trip = samples.map { it.trip }.distinctUntilChanged()
@@ -109,8 +110,13 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    internal fun telemetry(design: DashboardDesignPreview, timing: InjectionTimingMode, showSummary: Boolean) =
-        DashboardTelemetrySession(requireNotNull(design.layout))
-            .observe(samples, chartSession, peaks, design.design.id, timing, automaticTrip, showSummary)
-            .onStart { emit(DashboardTelemetry()) }
+    internal suspend fun selectPage(from: String, to: String) = repository.selectDesign(to, from)
+
+    internal fun telemetry(
+        layouts: Map<String, DashboardLayout>,
+        active: Flow<String>,
+        timing: InjectionTimingMode,
+        showSummary: Boolean,
+    ) = DashboardTelemetrySession(layouts)
+        .observePages(samples, chartSession, active, peaks, timing, automaticTrip, showSummary)
 }

@@ -508,7 +508,7 @@ private fun DataProperties(
 }
 
 @Composable
-private fun <T> Choice(
+internal fun <T> Choice(
     label: String,
     options: List<T>,
     selected: T?,

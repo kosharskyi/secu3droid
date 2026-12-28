@@ -93,4 +93,20 @@
     <string name="dashboard_session_hint">Tylko w tej sesji</string>
     <string name="dashboard_view_design">Podgląd projektu „%1$s”</string>
     <string name="dashboard_all_designs">Dla wszystkich projektów</string>
+    <string name="dashboard_pages">Strony deski rozdzielczej</string>
+    <string name="dashboard_pages_enabled">Zmiana stron przesunięciem</string>
+    <string name="dashboard_pages_gesture">Gest przesunięcia</string>
+    <string name="dashboard_pages_one">Jednym palcem</string>
+    <string name="dashboard_pages_two">Dwoma palcami</string>
+    <string name="dashboard_pages_threshold">Próg zmiany strony</string>
+    <string name="dashboard_pages_light">Niski (20%)</string>
+    <string name="dashboard_pages_normal">Normalny (30%)</string>
+    <string name="dashboard_pages_firm">Wysoki (40%)</string>
+    <string name="dashboard_pages_vibration">Wibracje</string>
+    <string name="dashboard_pages_indicator">Wskaźnik stron</string>
+    <string name="dashboard_pages_cyclic">Przełączanie cykliczne</string>
+    <string name="dashboard_pages_order">Kolejność stron</string>
+    <string name="dashboard_pages_hint">Wybierz co najmniej dwa projekty do przełączania.</string>
+    <string name="dashboard_pages_up">Przenieś stronę w górę</string>
+    <string name="dashboard_pages_down">Przenieś stronę w dół</string>
 </resources>

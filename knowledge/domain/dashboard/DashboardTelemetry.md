@@ -57,3 +57,7 @@ Trip peaks belong to the dashboard entry across observation restarts. A missing 
 A raw Sparkline uses a DashboardWindow with zero milliseconds to share the same 100 ms packet cadence as the number. The element's averaging window remains null so neither its reading nor the full-rate Graph subscription is redefined. Reserve history only for consumers that plot it.
 
 For the same source and averaging interval, keep the longest requested history once. Slice at the consumer boundary using the latest packet timestamp, including the left endpoint. An averaged Graph still sees ten seconds when a Sparkline sharing its buffer requests sixty. Repeated timestamps replace the endpoint and a non-finite point separates runs.
+
+## Switching the active page must not restart telemetry
+
+The subscription depends on the set of designs and their layouts. The active ID changes separately, including when two designs have identical layers. Share each averaging window and the longest trace once. Fuel lamps still use the owning design’s fuel interval and per-threshold debounce. Layer IDs can collide between copies, so keep peak records per design. A hidden page continues collecting trip peaks but loses its short timers.

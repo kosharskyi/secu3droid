@@ -92,4 +92,20 @@
     <string name="dashboard_session_hint">Для текущего сеанса</string>
     <string name="dashboard_view_design">Просмотреть дизайн «%1$s»</string>
     <string name="dashboard_all_designs">Для всех дизайнов</string>
+    <string name="dashboard_pages">Страницы приборной панели</string>
+    <string name="dashboard_pages_enabled">Переключение страниц свайпом</string>
+    <string name="dashboard_pages_gesture">Жест переключения</string>
+    <string name="dashboard_pages_one">Одним пальцем</string>
+    <string name="dashboard_pages_two">Двумя пальцами</string>
+    <string name="dashboard_pages_threshold">Порог переключения</string>
+    <string name="dashboard_pages_light">Лёгкий (20%)</string>
+    <string name="dashboard_pages_normal">Обычный (30%)</string>
+    <string name="dashboard_pages_firm">Усиленный (40%)</string>
+    <string name="dashboard_pages_vibration">Виброотклик</string>
+    <string name="dashboard_pages_indicator">Индикатор страниц</string>
+    <string name="dashboard_pages_cyclic">Циклическое переключение</string>
+    <string name="dashboard_pages_order">Порядок страниц</string>
+    <string name="dashboard_pages_hint">Для переключения выберите хотя бы два дизайна.</string>
+    <string name="dashboard_pages_up">Переместить страницу вверх</string>
+    <string name="dashboard_pages_down">Переместить страницу вниз</string>
 </resources>

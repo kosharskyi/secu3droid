@@ -92,4 +92,20 @@
     <string name="dashboard_session_hint">Для поточного сеансу</string>
     <string name="dashboard_view_design">Переглянути дизайн «%1$s»</string>
     <string name="dashboard_all_designs">Для всіх дизайнів</string>
+    <string name="dashboard_pages">Сторінки приборки</string>
+    <string name="dashboard_pages_enabled">Перемикання сторінок свайпом</string>
+    <string name="dashboard_pages_gesture">Жест перемикання</string>
+    <string name="dashboard_pages_one">Одним пальцем</string>
+    <string name="dashboard_pages_two">Двома пальцями</string>
+    <string name="dashboard_pages_threshold">Поріг перемикання</string>
+    <string name="dashboard_pages_light">Легкий (20%)</string>
+    <string name="dashboard_pages_normal">Нормальний (30%)</string>
+    <string name="dashboard_pages_firm">Посилений (40%)</string>
+    <string name="dashboard_pages_vibration">Вібровідгук</string>
+    <string name="dashboard_pages_indicator">Індикатор сторінок</string>
+    <string name="dashboard_pages_cyclic">Циклічне перемикання</string>
+    <string name="dashboard_pages_order">Порядок сторінок</string>
+    <string name="dashboard_pages_hint">Для перемикання виберіть щонайменше два дизайни.</string>
+    <string name="dashboard_pages_up">Перемістити сторінку вгору</string>
+    <string name="dashboard_pages_down">Перемістити сторінку вниз</string>
 </resources>

@@ -6,9 +6,9 @@ The catalog defaults to the main design when `dashboard_designs_v1` is absent. T
 
 Only the default ID may have a missing name, which asks the UI for the localized main label. After a rename it has a normal user-entered name but still uses the original layout key and factory fallback.
 
-## Deleting the active design selects the first readable remaining design atomically
+## Deleting the active design selects a readable replacement atomically
 
-Remove the document and update the catalog in the same transaction. Skip corrupt replacements, and abort if none can be opened. The stored catalog remains authoritative when the main design is removed. Keep the confirmation open until the settings ViewModel observes the new gallery so the previous list cannot offer another deletion.
+Remove the document and update the catalog in the same transaction. With pages enabled, search forward through selected designs, then backward, then in gallery order. Skip corrupt replacements and abort if none can be opened. Remove the deleted ID from the page order in the same transaction. The stored catalog remains authoritative when the main design is removed. Keep the confirmation open until the settings ViewModel observes the new gallery so the previous list cannot offer another deletion.
 
 ## Gallery reads must never prune icons
 
@@ -49,3 +49,7 @@ Never resolve an incoming icon ID against the device's private files. Multiple l
 ## An identical design copy starts with independent peaks
 
 Read the active design identity and layout from the same preferences snapshot. Comparing layouts alone drops a switch to an identical clone, while independent flows can transiently associate the old instruments with the new design.
+
+## Page order refers to local catalog IDs
+
+Older catalogs omit the page settings object entirely. Default to disabled without rewriting them. Page membership stays local across .s3dd import, export and duplication. Filter unreadable layouts from the live order without rewriting preferences or discarding their gallery entries. An active design outside the order can enter it from either end.

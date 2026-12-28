@@ -33,3 +33,7 @@ A large system font can truncate the tachometer value inside a reduced 16:9 prev
 ## Check the emulator taskbar before diagnosing a missing navigation bar
 
 On the API 35 tablet emulator, changing between phone and tablet display sizes can leave no navigationBars inset source even on the launcher after wm size reset. If the orientation test reports only the status bar, check dumpsys window on the launcher. Reboot the emulator if the navigation bar source is missing before repeating the test.
+
+## Keep the page draft in the dialog state
+
+The general settings dialog and the pages dialog replace one another. Keep the ordered IDs and gesture choices in a draft until Save, including during recreation or a write failure. The handle reorders selected IDs only. Its pointer handler survives option edits, so commit a drop against the latest draft.

@@ -87,6 +87,7 @@ internal fun DashboardSettingsRoute(
         onShowDialog = viewModel::showDialog,
         isValidDesignName = viewModel::isValidDesignName,
         onErrorHoldChange = viewModel::setErrorHold,
+        onSavePages = viewModel::savePages,
         onSaveName = viewModel::saveName,
         onSelectDesign = viewModel::selectDesign,
         onDeleteDesign = viewModel::deleteDesign,

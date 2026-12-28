@@ -70,6 +70,61 @@ class DashboardTelemetryTest {
 
     private val unusedCharts = SensorChartSession(emptyFlow(), { error("Unexpected chart subscription") }, System::nanoTime)
 
+    @Test fun pageNeighborsRespectOrderEdgesAndUnlistedDesigns() {
+        val pages = DashboardPages(true, listOf("b", "a", "c"))
+        assertNull(pages.neighbor("b", false))
+        assertNull(pages.neighbor("c", true))
+        assertEquals("a", pages.neighbor("b", true))
+        assertEquals("c", pages.copy(cyclic = true).neighbor("b", false))
+        assertEquals("b", pages.copy(cyclic = true).neighbor("c", true))
+        assertEquals("b", pages.neighbor("external", true))
+        assertEquals("c", pages.neighbor("external", false))
+        assertNull(pages.copy(enabled = false).neighbor("b", true))
+        assertNull(pages.copy(designIds = listOf("a")).neighbor("a", true))
+    }
+
+    @Test fun pagesShareSamplesButKeepIndependentTripPeaksTimersAndReserveLamps() = runBlocking {
+        val layer = DashboardElement("same", DashboardKind.Bar, DashboardBounds(0f, 0f, 1f, 1f),
+            gauge = GaugeType.RPM, averageMillis = 1000, peakHold = DashboardPeakHold(DashboardPeakMode.Maximum, null))
+        val timer = layer.copy(id = "timer", peakHold = DashboardPeakHold(DashboardPeakMode.Maximum))
+        val layouts = mapOf(
+            "a" to DashboardLayout(listOf(layer, timer, reserveLamp), fuelAverageSeconds = 0),
+            "b" to DashboardLayout(listOf(layer.copy(gauge = GaugeType.TEMPERATURE), timer, reserveLamp), fuelAverageSeconds = 60),
+        )
+        val samples = MutableStateFlow(DashboardTelemetry())
+        val current = MutableStateFlow("a")
+        val state = MutableStateFlow(emptyMap<String, DashboardTelemetry>())
+        val peaks = mutableMapOf<String, DashboardPeakSession>()
+        val job = launch {
+            DashboardTelemetrySession(layouts).observePages(samples, unusedCharts, current, peaks,
+                org.secu3.android.models.InjectionTimingMode.Default, AutomaticTripSession(), false).collect { state.value = it }
+        }
+        withTimeout(3000) {
+            fun packet(ms: Long, rpm: Int, temp: Float, litres: Float) =
+                DashboardTelemetry(SensorsPacket(rpm = rpm, temperature = temp, ftls = litres), Connected, sampledAtMillis = ms)
+            samples.value = packet(100, 3000, 33f, 60f)
+            state.first { it["a"]?.peaks?.get("same")?.maximum?.value == 3000f }
+            samples.value = packet(200, 1000, 95f, 4f)
+            state.first { it["b"]?.peaks?.get("same")?.maximum?.value == 95f }
+            current.value = "b"
+            val switched = state.first { it["b"]?.peaks?.get("timer") != null }
+            assertEquals(2000f, switched.getValue("a").value(layer))
+            assertEquals(1000f, switched.getValue("b").peaks["timer"]?.maximum?.value)
+            assertNull(switched.getValue("a").peaks["timer"])
+            for (time in 1200L..5200L step 1000) {
+                samples.value = packet(time, 4200, 80f, 4f)
+                state.first { it["a"]?.sampledAtMillis == time }
+            }
+            current.value = "a"
+            val back = state.first { it["a"]?.peaks?.get("timer") != null }
+            assertEquals(4200f, back.getValue("a").peaks["same"]?.maximum?.value)
+            assertEquals(95f, back.getValue("b").peaks["same"]?.maximum?.value)
+            assertEquals(DashboardCondition.Active, back.getValue("a").condition(reserveLamp))
+            assertEquals(DashboardCondition.Inactive, back.getValue("b").condition(reserveLamp))
+        }
+        job.cancelAndJoin()
+    }
+
     @Test fun tripPeaksSurviveSettingsAndShortLossThenExpireWithSummaryDisabled() = runBlocking {
         val item = DashboardElement("rpm", DashboardKind.Bar, DashboardBounds(0f, 0f, 1f, 1f),
             gauge = GaugeType.RPM, peakHold = DashboardPeakHold(DashboardPeakMode.Maximum, null))

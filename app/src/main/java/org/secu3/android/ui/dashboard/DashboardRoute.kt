@@ -34,6 +34,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -83,18 +84,25 @@ internal fun DashboardRoute(
     )
     val saved by viewModel.layout.collectAsStateWithLifecycle(initialValue = null)
     val timingMode = viewModel.timingMode.collectAsStateWithLifecycle(initialValue = null).value
-    val design = saved?.getOrNull()
-    val layout = design?.layout
+    val deck = saved?.getOrNull()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var telemetry by remember(design?.design?.id, layout, timingMode) { mutableStateOf(DashboardTelemetry()) }
+    // Keep the same subscription on the first swipe from an unlisted gallery design.
+    val selected = remember(deck) {
+        if (deck?.pages?.available == true) deck.layouts.filterKeys { it in deck.pages.designIds }
+        else deck?.layouts
+    }
+    val layouts = remember(selected, isCurrent) { deck?.layouts }
+    var readings by remember(layouts, isCurrent, timingMode) { mutableStateOf(emptyMap<String, DashboardTelemetry>()) }
+    val telemetry = readings[deck?.activeId] ?: DashboardTelemetry()
     val summary by viewModel.summary.collectAsStateWithLifecycle()
-    LaunchedEffect(lifecycle, design?.design?.id, layout, timingMode, viewModel, isCurrent, showTripSummary) {
-        if (!isCurrent || design == null || layout == null || timingMode == null) return@LaunchedEffect
+    LaunchedEffect(lifecycle, layouts, timingMode, viewModel, isCurrent, showTripSummary) {
+        if (!isCurrent || layouts == null || timingMode == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
-                viewModel.telemetry(design, timingMode, showTripSummary).collect { telemetry = it }
+                val active = snapshotFlow { saved?.getOrNull()?.activeId ?: layouts.keys.first() }
+                viewModel.telemetry(layouts, active, timingMode, showTripSummary).collect { readings = it }
             } finally {
-                telemetry = DashboardTelemetry()
+                readings = emptyMap()
             }
         }
     }
@@ -113,11 +121,15 @@ internal fun DashboardRoute(
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    layout != null && timingMode != null -> DashboardCanvas(
-                        layout, viewModel.presentationCatalog, viewModel.gaugeDialRenderer, viewModel.barRenderer,
-                        Modifier.fillMaxSize(),
-                        telemetry = telemetry, timingMode = timingMode,
-                    )
+                    deck != null && timingMode != null -> DashboardPager(
+                        deck, enabled = isCurrent && !restricted, onSelect = viewModel::selectPage,
+                    ) { id ->
+                        DashboardCanvas(
+                            deck.layouts.getValue(id), viewModel.presentationCatalog, viewModel.gaugeDialRenderer,
+                            viewModel.barRenderer, Modifier.fillMaxSize(),
+                            telemetry = readings[id] ?: DashboardTelemetry(), timingMode = timingMode,
+                        )
+                    }
                     saved == null || timingMode == null -> CircularProgressIndicator()
                     else -> Text(stringResource(R.string.dashboard_editor_load_error))
                 }

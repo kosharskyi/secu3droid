@@ -160,6 +160,7 @@ internal fun DashboardSettingsScreen(
     onShowDialog: (DashboardSettingsDialog?) -> Unit,
     isValidDesignName: (String) -> Boolean,
     onErrorHoldChange: (Int) -> Unit,
+    onSavePages: (org.secu3.android.domain.dashboard.DashboardPages) -> Unit,
     onSaveName: (String) -> Unit,
     onSelectDesign: (String) -> Unit,
     onDeleteDesign: (String) -> Unit,
@@ -301,6 +302,10 @@ internal fun DashboardSettingsScreen(
             }
         }
         when (val dialog = state.dialog) {
+            is DashboardSettingsDialog.Pages -> DashboardPagesDialog(
+                state, dialog.draft, { onShowDialog(DashboardSettingsDialog.Pages(it)) },
+                { onShowDialog(DashboardSettingsDialog.General) }, { onSavePages(dialog.draft) },
+            )
             DashboardSettingsDialog.General -> GeneralSettingsDialog(
                 state, dark, onDarkThemeChange, onShowDialog, onOpenTrip,
             )
@@ -363,6 +368,15 @@ private fun GeneralSettingsDialog(
                     }
                     Switch(checked = dark, onCheckedChange = null)
                 }
+                Text(
+                    stringResource(R.string.dashboard_pages),
+                    Modifier.fillMaxWidth().testTag("dashboard-pages").clickable(enabled = state.gallery != null) {
+                        val readable = state.gallery.orEmpty().filter { it.layout != null }.map { it.design.id }
+                        onShowDialog(DashboardSettingsDialog.Pages(state.pages.copy(
+                            designIds = state.pages.designIds.filter { it in readable },
+                        )))
+                    }.padding(vertical = 14.dp),
+                )
                 if (onOpenTrip != null) {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("dashboard-trip")
@@ -853,7 +867,7 @@ private fun DashboardSettingsStorageError() {
 }
 
 @Composable
-private fun dashboardDesignName(design: DashboardDesign): String =
+internal fun dashboardDesignName(design: DashboardDesign): String =
     design.name ?: stringResource(R.string.dashboard_default_design)
 
 @Composable

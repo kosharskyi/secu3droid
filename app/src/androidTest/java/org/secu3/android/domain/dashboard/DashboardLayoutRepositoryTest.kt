@@ -61,6 +61,47 @@ import java.nio.file.Files
 
 @RunWith(AndroidJUnit4::class)
 class DashboardLayoutRepositoryTest {
+    @Test fun pageOrderPersistsSkipsDamageAndFollowsDeletion() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val directory = Files.createTempDirectory(app.cacheDir.toPath(), "dashboard-pages").toFile()
+        val context = object : ContextWrapper(app) {
+            override fun getCacheDir() = directory
+            override fun getFilesDir() = directory
+        }
+        val fixture = IsolatedUserPrefs(context, "dashboard-pages")
+        try {
+            val repo = DashboardLayoutRepository(fixture.dataStore, context)
+            assertEquals(DashboardPages(), repo.designCatalog.first().pages)
+            for (name in listOf("B", "C", "D")) repo.createDesign(name, DashboardTemplate.Empty)
+            val (main, b, c, d) = repo.designCatalog.first().designs.map { it.id }
+            val pages = DashboardPages(true, listOf(c, main, b, d), false, 40, false, false, true)
+            repo.savePages(pages)
+            repo.renameDesign(b, "Renamed")
+            repo.selectDesign(b, main)
+            val restored = DashboardLayoutRepository(fixture.dataStore, context)
+            val deck = restored.activeLayout.first()
+            assertEquals(pages, deck.pages)
+            assertEquals("Renamed", deck.names[b])
+            assertEquals(b, deck.activeId)
+            for (invalid in listOf(pages.copy(thresholdPercent = 21), pages.copy(designIds = listOf(b, b)),
+                pages.copy(designIds = listOf("unknown")))) {
+                assertTrue(runCatching { repo.savePages(invalid) }.exceptionOrNull() is IOException)
+            }
+            assertTrue(runCatching { repo.selectDesign(c, main) }.exceptionOrNull() is IOException)
+            repo.deleteDesign(b)
+            assertEquals(d, repo.activeLayout.first().activeId)
+            fixture.dataStore.edit { it[stringPreferencesKey("dashboard_layout_v1")] = "{bad" }
+            assertEquals(listOf(c, d), repo.activeLayout.first().pages.designIds)
+            repo.deleteDesign(d)
+            assertEquals(c, repo.activeLayout.first().activeId)
+            assertEquals(listOf(c, main), repo.designCatalog.first().pages.designIds)
+            assertTrue(!repo.activeLayout.first().pages.available)
+        } finally {
+            fixture.close()
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun tripUsesFreshCountersAcrossRestartsAndHandlesWrapAndReset() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

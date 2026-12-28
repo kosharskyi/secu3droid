@@ -59,7 +59,7 @@ internal class DashboardPeakSession {
         }
     }
 
-    fun update(sample: DashboardTelemetry, start: Long?): DashboardTelemetry {
+    fun update(sample: DashboardTelemetry, start: Long?, active: Boolean = true): DashboardTelemetry {
         val trip = sample.trip
         val last = previousTrip
         val reset = sample.packet != null && !trip.storageError && last != null &&
@@ -69,6 +69,10 @@ internal class DashboardPeakSession {
         val values = buildMap {
             for ((id, record) in records) {
                 val wholeTrip = record.hold.holdSeconds == null
+                if (!active && !wholeTrip) {
+                    record.clear()
+                    continue
+                }
                 val source = record.source
                 if (wholeTrip && start != tripStart ||
                     source.trip && (reset || calibrated && source.gauge != GaugeType.DISTANCE)) record.clear()
