@@ -444,7 +444,7 @@ private fun DataProperties(
                 val defaults = remember(source, timingMode) { GaugeScale(source.gauge, presentation, timingMode) }
                 DashboardScaleField(element, defaults, stringResource(presentation.units), onChange)
             }
-            DashboardLimitField(element, presentation, cardIcon, onChange)
+            DashboardLimitField(element, catalog, cardIcon, onChange)
         }
     }
     if (element.kind == DashboardKind.Icon) {

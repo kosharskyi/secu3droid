@@ -441,6 +441,10 @@ class DashboardLayoutRepositoryTest {
             val original = DashboardLayout.factory()
             val bar = DashboardElement("bar", DashboardKind.Bar, DashboardBounds(.1f, .2f, .3f, .4f),
                 gauge = GaugeType.RPM, barVertical = true, barReversed = true, barStyle = DashboardBarStyle.Segmented,
+                limits = DashboardLimits(listOf(DashboardLimit(DashboardBand.High, 4000f)),
+                    advanced = AdvancedLimits(50f, 500, 1000, condition = LimitCondition(
+                        DashboardSource(GaugeType.DISTANCE, true), LimitComparison.AtLeast, 1f),
+                        warning = LimitFeedback(LimitEffect.Pulse, LimitSound.Repeat, 3000))),
                 peakHold = DashboardPeakHold(DashboardPeakMode.Both, null, true, 0L, 0xffabcdef),
                 barThickness = 100, barSegments = 3, barColorZones = true, barFromZero = true,
                 barShowValue = false, barShowTicks = false, barShowMarker = false)
@@ -466,6 +470,8 @@ class DashboardLayoutRepositoryTest {
                 icon.copy(sparkline = spark), number.copy(sparkline = spark.copy(range = null)),
                 number.copy(sparkline = spark.copy(historySeconds = 12)), number.copy(sparkline = spark.copy(opacity = 0)),
                 number.copy(sparkline = spark.copy(lineWidth = 5f)), number.copy(sparkline = spark.copy(color = -1L)),
+                bar.copy(limits = DashboardLimits.coolant.copy(advanced = AdvancedLimits(hysteresis = 5f))),
+                bar.copy(limits = DashboardLimits.coolant.copy(advanced = AdvancedLimits(delayMillis = 42))),
                 icon.copy(peakHold = bar.peakHold), bar.copy(peakHold = DashboardPeakHold(DashboardPeakMode.Minimum, 2)),
                 bar.copy(peakHold = DashboardPeakHold(DashboardPeakMode.Both, maximumColor = -1L)),
                 icon.copy(barReversed = true), bar.copy(iconRotation = 90), icon.copy(barStyle = DashboardBarStyle.Led),

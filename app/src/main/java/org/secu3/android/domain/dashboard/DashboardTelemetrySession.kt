@@ -88,6 +88,7 @@ internal class DashboardTelemetrySession(private val layouts: Map<String, Dashbo
         timingMode: InjectionTimingMode,
         automaticTrip: AutomaticTripSession,
         showSummary: Boolean,
+        onSound: (DashboardBand) -> Unit = {},
     ): Flow<Map<String, DashboardTelemetry>> = flow {
         val needsTrip = elements.any { it.peakHold != null && it.peakHold.holdSeconds == null }
         coroutineScope {
@@ -97,12 +98,14 @@ internal class DashboardTelemetrySession(private val layouts: Map<String, Dashbo
             instruments.forEach { (id, layers) ->
                 peaks.getOrPut(id) { DashboardPeakSession() }.configure(id, layers, timingMode)
             }
+            val limits = layouts.mapValues { (_, layout) -> DashboardLimitSession(layout, timingMode) }
             val lamps = thresholds.mapValues { (id, levels) -> Reserve(levels, reserves[id]) }
             val processed = if (windows.isEmpty()) samples else process(samples)
             val readings = withCharts(processed, charts)
             fun pages(sample: DashboardTelemetry, current: String, start: Long?) = layouts.keys.associateWith { id ->
                 val reading = lamps[id]?.applyTo(sample) ?: sample
-                peaks[id]?.update(reading, start, current == id) ?: reading
+                val page = peaks[id]?.update(reading, start, current == id) ?: reading
+                limits.getValue(id).applyTo(page, current == id, onSound)
             }
             // A single cold flow must retain every sample, even with finite replay sources.
             val results = when {

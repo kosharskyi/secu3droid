@@ -18,4 +18,26 @@
     <string name="dashboard_limits_off">Alle Schwellen deaktivieren</string>
     <string name="dashboard_limits_background">Hintergrund</string>
     <string name="dashboard_icon_fuel_outline">Kraftstoffstand (Umriss)</string>
+    <string name="dashboard_alert_advanced">Erweiterte Einstellungen</string>
+    <string name="dashboard_alert_hysteresis">Hysterese</string>
+    <string name="dashboard_alert_invalid">Eine nicht negative Hysterese ohne überlappende Rückschaltbereiche eingeben.</string>
+    <string name="dashboard_alert_delay">Einschaltverzögerung</string>
+    <string name="dashboard_alert_hold">Haltezeit</string>
+    <string name="dashboard_alert_average">Mittelwert verwenden</string>
+    <string name="dashboard_alert_condition">Aktivierungsbedingung</string>
+    <string name="dashboard_alert_always">Immer</string>
+    <string name="dashboard_alert_operator">Vergleich</string>
+    <string name="dashboard_alert_threshold">Schwellenwert</string>
+    <string name="dashboard_alert_warning">Warnung</string>
+    <string name="dashboard_alert_critical">Kritische Warnung</string>
+    <string name="dashboard_alert_effect">Effekt</string>
+    <string name="dashboard_alert_steady">Dauerhaft</string>
+    <string name="dashboard_alert_blink">Blinken</string>
+    <string name="dashboard_alert_pulse">Pulsieren</string>
+    <string name="dashboard_alert_sound">Ton</string>
+    <string name="dashboard_alert_once">Einmal</string>
+    <string name="dashboard_alert_repeat">Wiederholt</string>
+    <string name="dashboard_alert_interval">Wiederholungsintervall</string>
+    <string name="dashboard_alert_listen">Ton abspielen</string>
+    <string name="dashboard_alert_condition_invalid">Einen Zahlenwert für die Aktivierungsbedingung eingeben.</string>
 </resources>

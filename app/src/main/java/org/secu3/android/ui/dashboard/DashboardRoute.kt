@@ -95,13 +95,20 @@ internal fun DashboardRoute(
     var readings by remember(layouts, isCurrent, timingMode) { mutableStateOf(emptyMap<String, DashboardTelemetry>()) }
     val telemetry = readings[deck?.activeId] ?: DashboardTelemetry()
     val summary by viewModel.summary.collectAsStateWithLifecycle()
+    val player = rememberAlertPlayer()
     LaunchedEffect(lifecycle, layouts, timingMode, viewModel, isCurrent, showTripSummary) {
         if (!isCurrent || layouts == null || timingMode == null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
                 val active = snapshotFlow { saved?.getOrNull()?.activeId ?: layouts.keys.first() }
-                viewModel.telemetry(layouts, active, timingMode, showTripSummary).collect { readings = it }
+                viewModel.telemetry(layouts, active, timingMode, showTripSummary) { band ->
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) player.play(band)
+                }.collect {
+                    if (it[saved?.getOrNull()?.activeId]?.alerts.isNullOrEmpty()) player.stop()
+                    readings = it
+                }
             } finally {
+                player.stop()
                 readings = emptyMap()
             }
         }
@@ -128,6 +135,7 @@ internal fun DashboardRoute(
                             deck.layouts.getValue(id), viewModel.presentationCatalog, viewModel.gaugeDialRenderer,
                             viewModel.barRenderer, Modifier.fillMaxSize(),
                             telemetry = readings[id] ?: DashboardTelemetry(), timingMode = timingMode,
+                            animateAlerts = id == deck.activeId && isCurrent,
                         )
                     }
                     saved == null || timingMode == null -> CircularProgressIndicator()

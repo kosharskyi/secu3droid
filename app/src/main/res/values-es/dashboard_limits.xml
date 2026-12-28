@@ -18,4 +18,26 @@
     <string name="dashboard_limits_off">Desactivar todos los umbrales</string>
     <string name="dashboard_limits_background">Fondo</string>
     <string name="dashboard_icon_fuel_outline">Nivel de combustible (contorno)</string>
+    <string name="dashboard_alert_advanced">Ajustes avanzados</string>
+    <string name="dashboard_alert_hysteresis">Histéresis</string>
+    <string name="dashboard_alert_invalid">Introduce una histéresis no negativa sin solapar los intervalos de retorno.</string>
+    <string name="dashboard_alert_delay">Retardo de activación</string>
+    <string name="dashboard_alert_hold">Tiempo de retención</string>
+    <string name="dashboard_alert_average">Usar el promedio</string>
+    <string name="dashboard_alert_condition">Condición de activación</string>
+    <string name="dashboard_alert_always">Siempre</string>
+    <string name="dashboard_alert_operator">Comparación</string>
+    <string name="dashboard_alert_threshold">Umbral</string>
+    <string name="dashboard_alert_warning">Aviso</string>
+    <string name="dashboard_alert_critical">Aviso crítico</string>
+    <string name="dashboard_alert_effect">Efecto</string>
+    <string name="dashboard_alert_steady">Fijo</string>
+    <string name="dashboard_alert_blink">Parpadeo</string>
+    <string name="dashboard_alert_pulse">Pulsación</string>
+    <string name="dashboard_alert_sound">Sonido</string>
+    <string name="dashboard_alert_once">Una vez</string>
+    <string name="dashboard_alert_repeat">Periódico</string>
+    <string name="dashboard_alert_interval">Intervalo de repetición</string>
+    <string name="dashboard_alert_listen">Reproducir sonido</string>
+    <string name="dashboard_alert_condition_invalid">Introduce un umbral numérico para la condición de activación.</string>
 </resources>

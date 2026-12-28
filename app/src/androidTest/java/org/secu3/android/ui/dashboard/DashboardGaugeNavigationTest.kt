@@ -609,6 +609,40 @@ class DashboardGaugeNavigationTest {
     }
 
     @Test
+    fun advancedLimitEffectsAndSoundsUndoAsOneEdit() {
+        openDialProperties()
+        fun field(id: Int) = composeRule.onNodeWithText(composeRule.activity.getString(id))
+        fun openLimits() {
+            composeRule.onNodeWithTag("dashboard-properties-tab-0").performClick()
+            composeRule.onNodeWithTag("dashboard-limits").performScrollTo().performClick()
+        }
+        fun history(command: String) {
+            composeRule.onNodeWithTag("dashboard-properties-close").performClick()
+            action(command).performClick()
+            composeRule.onNodeWithTag("dashboard-edit-element").performClick()
+            openLimits()
+        }
+        openLimits()
+        val high = composeRule.onNodeWithTag("dashboard-limit-High")
+        high.performScrollTo().performTextReplacement("4500")
+        composeRule.onNodeWithTag("alert-advanced").performScrollTo().performClick()
+        field(R.string.dashboard_alert_effect).performScrollTo().performClick()
+        field(R.string.dashboard_alert_pulse).performClick()
+        field(R.string.dashboard_alert_sound).performScrollTo().performClick()
+        field(R.string.dashboard_alert_repeat).performClick()
+        field(R.string.dashboard_alert_interval).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-limits-apply").performClick()
+        history("undo")
+        composeRule.onNodeWithTag("alert-advanced").assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard-catalog-close").performClick()
+        history("redo")
+        high.assertTextContains("4500")
+        composeRule.onNodeWithTag("alert-advanced").performScrollTo().performClick()
+        field(R.string.dashboard_alert_pulse).assertExists()
+        field(R.string.dashboard_alert_repeat).assertExists()
+    }
+
+    @Test
     fun peakHoldModeDurationAndColorsFollowUndo() {
         openDialProperties()
         fun field(id: Int) = composeRule.onNodeWithText(composeRule.activity.getString(id))

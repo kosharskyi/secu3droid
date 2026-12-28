@@ -17,4 +17,26 @@
     <string name="dashboard_limits_off">Отключить все пороги</string>
     <string name="dashboard_limits_background">Фон</string>
     <string name="dashboard_icon_fuel_outline">Уровень топлива (контур)</string>
+    <string name="dashboard_alert_advanced">Дополнительные настройки</string>
+    <string name="dashboard_alert_hysteresis">Гистерезис</string>
+    <string name="dashboard_alert_invalid">Введите неотрицательное значение, при котором зоны возврата не пересекаются.</string>
+    <string name="dashboard_alert_delay">Задержка срабатывания</string>
+    <string name="dashboard_alert_hold">Удержание</string>
+    <string name="dashboard_alert_average">Учитывать усреднение</string>
+    <string name="dashboard_alert_condition">Условие активации</string>
+    <string name="dashboard_alert_always">Всегда</string>
+    <string name="dashboard_alert_operator">Сравнение</string>
+    <string name="dashboard_alert_threshold">Порог</string>
+    <string name="dashboard_alert_warning">Предупреждение</string>
+    <string name="dashboard_alert_critical">Критическое предупреждение</string>
+    <string name="dashboard_alert_effect">Эффект</string>
+    <string name="dashboard_alert_steady">Постоянный</string>
+    <string name="dashboard_alert_blink">Мигание</string>
+    <string name="dashboard_alert_pulse">Пульсация</string>
+    <string name="dashboard_alert_sound">Звук</string>
+    <string name="dashboard_alert_once">Однократный</string>
+    <string name="dashboard_alert_repeat">Периодический</string>
+    <string name="dashboard_alert_interval">Интервал повтора</string>
+    <string name="dashboard_alert_listen">Прослушать сигнал</string>
+    <string name="dashboard_alert_condition_invalid">Введите числовой порог для условия активации.</string>
 </resources>

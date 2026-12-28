@@ -18,4 +18,26 @@
     <string name="dashboard_limits_off">Wyłącz wszystkie progi</string>
     <string name="dashboard_limits_background">Tło</string>
     <string name="dashboard_icon_fuel_outline">Poziom paliwa (obrys)</string>
+    <string name="dashboard_alert_advanced">Ustawienia zaawansowane</string>
+    <string name="dashboard_alert_hysteresis">Histereza</string>
+    <string name="dashboard_alert_invalid">Wprowadź nieujemną histerezę bez nakładania się zakresów powrotu.</string>
+    <string name="dashboard_alert_delay">Opóźnienie aktywacji</string>
+    <string name="dashboard_alert_hold">Czas podtrzymania</string>
+    <string name="dashboard_alert_average">Uwzględnij uśrednianie</string>
+    <string name="dashboard_alert_condition">Warunek aktywacji</string>
+    <string name="dashboard_alert_always">Zawsze</string>
+    <string name="dashboard_alert_operator">Porównanie</string>
+    <string name="dashboard_alert_threshold">Próg</string>
+    <string name="dashboard_alert_warning">Ostrzeżenie</string>
+    <string name="dashboard_alert_critical">Ostrzeżenie krytyczne</string>
+    <string name="dashboard_alert_effect">Efekt</string>
+    <string name="dashboard_alert_steady">Stały</string>
+    <string name="dashboard_alert_blink">Miganie</string>
+    <string name="dashboard_alert_pulse">Pulsowanie</string>
+    <string name="dashboard_alert_sound">Dźwięk</string>
+    <string name="dashboard_alert_once">Jednorazowy</string>
+    <string name="dashboard_alert_repeat">Okresowy</string>
+    <string name="dashboard_alert_interval">Odstęp powtórzeń</string>
+    <string name="dashboard_alert_listen">Odtwórz dźwięk</string>
+    <string name="dashboard_alert_condition_invalid">Wprowadź próg liczbowy dla warunku aktywacji.</string>
 </resources>

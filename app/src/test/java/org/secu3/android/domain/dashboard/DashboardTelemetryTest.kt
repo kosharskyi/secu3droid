@@ -125,6 +125,20 @@ class DashboardTelemetryTest {
         job.cancelAndJoin()
     }
 
+    @Test fun confirmedAlertsUseTheAveragedWindowAndExpireWithoutNewPackets() = runBlocking {
+        val limits = DashboardLimits.coolant.copy(advanced = AdvancedLimits(useAverage = true, delayMillis = 500))
+        val layer = DashboardElement("temp", DashboardKind.Dial, DashboardBounds(0f, 0f, 1f, 1f),
+            gauge = GaugeType.TEMPERATURE, averageMillis = 1000, limits = limits)
+        fun sample(time: Long, value: Float) =
+            DashboardTelemetry(SensorsPacket(temperature = value), Connected, sampledAtMillis = time)
+        val last = sample(500, 98f)
+        val readings = DashboardTelemetrySession(DashboardLayout(listOf(layer)))
+            .observe(flowOf(sample(0, 104f), last, last.copy(fresh = false)), unusedCharts).toList()
+        assertTrue(readings.first().alerts.isEmpty())
+        assertEquals(DashboardBand.High, readings[1].alerts["temp"]?.band)
+        assertTrue(readings.last().alerts.isEmpty())
+    }
+
     @Test fun tripPeaksSurviveSettingsAndShortLossThenExpireWithSummaryDisabled() = runBlocking {
         val item = DashboardElement("rpm", DashboardKind.Bar, DashboardBounds(0f, 0f, 1f, 1f),
             gauge = GaugeType.RPM, peakHold = DashboardPeakHold(DashboardPeakMode.Maximum, null))

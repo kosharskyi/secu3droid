@@ -21,3 +21,7 @@ Freeze the factor and the unformatted trip litres together. A second calibration
 ## Instrument defaults must not move the trip baseline
 
 The correction key belongs to the same atomic edit as pulse calibration and timing mode. Removing that key rescales the current trip from raw counters, so the reset must never call the trip reset operation.
+
+## Keep packet freshness separate from the last displayed packet
+
+The same two-second timeout that expires trip readings must also publish a stale sample for advanced alerts. Retain the packet for ordinary dashboard consumers. A silent connected adapter can otherwise leave a periodic alert active without new ECU data.

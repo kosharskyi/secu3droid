@@ -61,3 +61,9 @@ For the same source and averaging interval, keep the longest requested history o
 ## Switching the active page must not restart telemetry
 
 The subscription depends on the set of designs and their layouts. The active ID changes separately, including when two designs have identical layers. Share each averaging window and the longest trace once. Fuel lamps still use the owning design’s fuel interval and per-threshold debounce. Layer IDs can collide between copies, so keep peak records per design. A hidden page continues collecting trip peaks but loses its short timers.
+
+## Confirm advanced limits before chart and page redraws can replay a signal
+
+Each observed design owns its own threshold timers, even when two designs have identical layer IDs. Only a distinct packet timestamp advances confirmation or re-arms a periodic signal. An inactive page still consumes its transitions, so opening it cannot replay a one-shot sound. A trip baseline or calibration change can invalidate affected states on the very same timestamp.
+
+For an advanced rule, absence from the confirmed alert map means no alert. Falling back to the instantaneous match bypasses delay, hysteresis and the secondary condition. Only the layer reading can opt into averaging. Its condition always compares the unrounded source in display units.

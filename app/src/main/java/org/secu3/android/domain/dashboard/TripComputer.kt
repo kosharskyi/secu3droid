@@ -165,7 +165,7 @@ class TripComputer @Inject constructor(
         return combine(fresh, connections, firmware, settings) { (sample, valid), connection, info, prefs ->
             val trip = if (prefs == null) TripState(storageError = true)
                 else prefs.at(sample.packet.takeIf { valid && connection == Connected }, info)
-            sample.copy(connection = connection, firmware = info, trip = trip)
+            sample.copy(connection = connection, firmware = info, trip = trip, fresh = valid)
         }
     }
 

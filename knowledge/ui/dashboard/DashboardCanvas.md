@@ -142,3 +142,7 @@ Auto bounds use the displayed samples before numeric rounding, including the inj
 ## DSEG dots and inactive segments share the digit origin
 
 Both bundled DSEG faces place the zero-advance decimal point on the preceding digit’s right edge. Keep tracking out of that gap. The complete segment mask is `8` in Digital 7 and `~` in Digital 14, where `8` omits the diagonal strokes. Never send the missing-value dash or unit suffix through this font. Accessibility descriptions use the original formatted reading without decorative padding.
+
+## A confirmed alert and a static scale zone can disagree
+
+Use the confirmed band for the readout, card, eligible icon and leading segment whenever advanced options are present. Keep the scale zones based on instantaneous thresholds. Only the chosen highlight targets blink or pulse. The shared clock should sleep between blink edges and stop for invisible layers, hidden parents and inactive pages. Preview samples stay static.

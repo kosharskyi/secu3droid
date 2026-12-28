@@ -1387,7 +1387,7 @@ class DashboardContentTest {
         val changes = mutableListOf<DashboardElement>()
         compose.setContent {
             SecuComposeTheme {
-                DashboardLimitField(reading, SensorPresentationCatalog().gauge(GaugeType.TEMPERATURE),
+                DashboardLimitField(reading, SensorPresentationCatalog(),
                     DashboardLayout.factory().elements.single { it.id == "coolant-icon" }) {
                     changes.add(it)
                 }
@@ -1400,6 +1400,36 @@ class DashboardContentTest {
         high.performTextReplacement("97,5")
         compose.onNodeWithTag("dashboard-limits-apply").performClick()
         compose.runOnIdle { assertEquals(97.5f, changes.single().limits?.rules?.first()?.threshold) }
+    }
+
+    @Test
+    fun advancedLimitsValidateMarginsAndSaveOneCombinedChange() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val reading = DashboardLayout.factory().elements.single { it.id == "coolant-value" }
+        val changes = mutableListOf<DashboardElement>()
+        compose.setContent {
+            SecuComposeTheme {
+                DashboardLimitField(reading, SensorPresentationCatalog(), null) { changes.add(it) }
+            }
+        }
+        compose.onNodeWithTag("dashboard-limits").performClick()
+        compose.onNodeWithTag("alert-advanced").performScrollTo().performClick()
+        val margin = compose.onNodeWithTag("alert-hysteresis")
+        margin.performScrollTo().performTextReplacement("5")
+        compose.onNodeWithTag("dashboard-limits-apply").assertIsNotEnabled()
+        margin.performTextReplacement("1,5")
+        fun choose(id: Int) = compose.onNodeWithText(context.getString(id)).performScrollTo().performClick()
+        choose(R.string.dashboard_alert_condition)
+        compose.onNodeWithText(context.getString(R.string.dashboard_editor_sensor)).performClick()
+        compose.onNodeWithTag("dashboard-limits-apply").assertIsNotEnabled()
+        compose.onNodeWithTag("alert-threshold").performScrollTo().performTextReplacement("800")
+        compose.onNodeWithTag("dashboard-limits-apply").performClick()
+        compose.runOnIdle {
+            val advanced = requireNotNull(changes.single().limits?.advanced)
+            assertEquals(1.5f, advanced.hysteresis)
+            assertEquals(800f, advanced.condition?.threshold)
+            assertEquals(GaugeType.RPM, advanced.condition?.source?.gauge)
+        }
     }
 
     @Test

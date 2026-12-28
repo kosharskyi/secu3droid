@@ -150,6 +150,7 @@ data class DashboardPeakHold(
 @Keep enum class DashboardBarStyle { Solid, Segmented, Led, Marker }
 @Keep enum class DashboardKind { Dial, Bar, Graph, Value, Text, Caption, Unit, Indicator, Icon, Group }
 
+@Keep
 data class DashboardSource(val gauge: GaugeType, val trip: Boolean = false)
 
 @Keep enum class DashboardSignal { OilPressure, Connection, HotCoolant, Overheat, LowVoltage, CriticalVoltage, HotOil, CriticalOilTemperature, Knock, FuelReserve, SpeedThreshold }

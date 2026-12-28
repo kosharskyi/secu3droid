@@ -17,4 +17,26 @@
     <string name="dashboard_limits_off">Вимкнути всі пороги</string>
     <string name="dashboard_limits_background">Тло</string>
     <string name="dashboard_icon_fuel_outline">Рівень пального (контур)</string>
+    <string name="dashboard_alert_advanced">Додаткові налаштування</string>
+    <string name="dashboard_alert_hysteresis">Гістерезис</string>
+    <string name="dashboard_alert_invalid">Введіть невід’ємне значення, за якого зони повернення не перекриваються.</string>
+    <string name="dashboard_alert_delay">Затримка спрацювання</string>
+    <string name="dashboard_alert_hold">Утримання</string>
+    <string name="dashboard_alert_average">Враховувати усереднення</string>
+    <string name="dashboard_alert_condition">Умова активації</string>
+    <string name="dashboard_alert_always">Завжди</string>
+    <string name="dashboard_alert_operator">Порівняння</string>
+    <string name="dashboard_alert_threshold">Поріг</string>
+    <string name="dashboard_alert_warning">Попередження</string>
+    <string name="dashboard_alert_critical">Критичне попередження</string>
+    <string name="dashboard_alert_effect">Ефект</string>
+    <string name="dashboard_alert_steady">Постійний</string>
+    <string name="dashboard_alert_blink">Миготіння</string>
+    <string name="dashboard_alert_pulse">Пульсація</string>
+    <string name="dashboard_alert_sound">Звук</string>
+    <string name="dashboard_alert_once">Одноразовий</string>
+    <string name="dashboard_alert_repeat">Періодичний</string>
+    <string name="dashboard_alert_interval">Інтервал повтору</string>
+    <string name="dashboard_alert_listen">Прослухати сигнал</string>
+    <string name="dashboard_alert_condition_invalid">Введіть числовий поріг для умови активації.</string>
 </resources>

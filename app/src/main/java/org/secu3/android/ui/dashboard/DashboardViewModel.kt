@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.retryWhen
 import org.secu3.android.connection.Secu3ConnectionManager
 import org.secu3.android.R
 import org.secu3.android.domain.dashboard.DashboardLayout
+import org.secu3.android.domain.dashboard.DashboardBand
 import org.secu3.android.domain.dashboard.DashboardTelemetrySession
 import org.secu3.android.domain.dashboard.DashboardDeck
 import org.secu3.android.domain.dashboard.DashboardPeakSession
@@ -117,6 +118,7 @@ class DashboardViewModel @Inject constructor(
         active: Flow<String>,
         timing: InjectionTimingMode,
         showSummary: Boolean,
+        onSound: (DashboardBand) -> Unit,
     ) = DashboardTelemetrySession(layouts)
-        .observePages(samples, chartSession, active, peaks, timing, automaticTrip, showSummary)
+        .observePages(samples, chartSession, active, peaks, timing, automaticTrip, showSummary, onSound)
 }

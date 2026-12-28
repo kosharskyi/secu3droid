@@ -26,6 +26,9 @@ package org.secu3.android.ui.dashboard
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.lerp
+import org.secu3.android.domain.dashboard.LimitEffect
+import org.secu3.android.domain.dashboard.DashboardLimit
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -161,6 +164,7 @@ internal fun DashboardCanvas(
     onEditElement: ((String) -> Unit)? = null,
     protectedControl: DashboardControlPosition? = null,
     showBounds: Boolean = false,
+    animateAlerts: Boolean = true,
     selectionOverlay: (@Composable BoxScope.(DashboardBounds?) -> Unit)? = null,
 ) {
     val peakClock = if (telemetry.peaks.isEmpty()) null else rememberPeakClock(telemetry.peaks)
@@ -173,6 +177,9 @@ internal fun DashboardCanvas(
     val transform by rememberUpdatedState(onTransform)
     val endTransform by rememberUpdatedState(onTransformEnd)
     val hidden = layout.elements.filterNot { it.isVisible(preview ?: telemetry.condition(it)) }.mapTo(mutableSetOf()) { it.id }
+    val alertClock = if (animateAlerts && preview == null && telemetry.alerts.isNotEmpty()) {
+        rememberAlertClock(layout, hidden, telemetry.alerts)
+    } else null
     val layers = remember(layout, hidden) { DashboardLayers(layout, hidden) }
     val currentLayers by rememberUpdatedState(layers)
     var alignment by remember { mutableStateOf<DashboardLayers.Alignment?>(null) }
@@ -304,7 +311,7 @@ internal fun DashboardCanvas(
                 key(element.id) {
                     DashboardLayer(
                         element, layers.children[element.id].orEmpty(), width, height, fontScale,
-                        presentationCatalog, gaugeDialRenderer, barRenderer, telemetry, peakClock, timingMode, preview, null,
+                        presentationCatalog, gaugeDialRenderer, barRenderer, telemetry, peakClock, alertClock, timingMode, preview, null,
                     )
                 }
             }
@@ -641,6 +648,35 @@ private fun dashboardReading(
     return raw?.let { catalog.displayValue(gauge, it, timingMode) }?.takeIf(Float::isFinite)
 }
 
+@Composable
+private fun rememberAlertClock(
+    layout: DashboardLayout,
+    hidden: Set<String>,
+    alerts: Map<String, DashboardLimit>,
+): State<Long>? {
+    val effect = remember(layout, hidden, alerts) {
+        var mode = LimitEffect.Steady
+        for (layer in layout.elements) {
+            val match = alerts[layer.id] ?: continue
+            if (layer.id in hidden || layer.parentId in hidden) continue
+            val feedback = layer.limits?.advanced?.feedback(match.band) ?: continue
+            if (feedback.effect == LimitEffect.Steady) continue
+            mode = feedback.effect
+            if (mode == LimitEffect.Pulse) break
+        }
+        mode
+    }
+    if (effect == LimitEffect.Steady) return null
+    return produceState(0L, effect) {
+        // A blinking page only needs two ticks per second. Pulse frames use the same time base.
+        while (true) {
+            val now = System.nanoTime() / 1_000_000
+            value = now
+            if (effect == LimitEffect.Blink) delay(500 - now % 500) else withFrameNanos { }
+        }
+    }
+}
+
 // All markers on a dashboard share a single clock. Only draw callbacks read its frame updates.
 @Composable
 private fun rememberPeakClock(peaks: Map<String, DashboardPeaks>): State<Long> {
@@ -696,6 +732,7 @@ private fun DashboardLayer(
     barRenderer: DashboardBarRenderer,
     telemetry: DashboardTelemetry,
     peakClock: State<Long>?,
+    alertClock: State<Long>?,
     timingMode: InjectionTimingMode,
     preview: DashboardCondition?,
     inherited: Color?,
@@ -713,15 +750,26 @@ private fun DashboardLayer(
     val target = card ?: element
     val actual = if (target.numeric) dashboardReading(target, catalog, telemetry, timingMode, preview) else null
     val limits = target.limits
-    val match = limits?.match(actual)
+    val match = if (preview == null && limits?.advanced != null) telemetry.alerts[target.id] else limits?.match(actual)
     val value = if (preview == null && target.window != null) {
         telemetry.value(target)?.let { catalog.displayValue(requireNotNull(target.gauge), it, timingMode) }
     } else actual
     val alert = match?.let { dashboardLimitColor(it.band, it.color) }
     val severity = if (element.numeric && match != null) limitLabel(match.band) else null
-    val highlight = alert?.takeIf { limits.highlightValue || (!hasIcon && !limits.highlightBackground) }
+    val effect = match?.let { limits?.advanced?.feedback(it.band)?.effect }
+    val strength = when {
+        alertClock == null -> 1f
+        effect == LimitEffect.Blink -> if (alertClock.value % 1000 < 500) 1f else 0f
+        effect == LimitEffect.Pulse -> (.5 + .5 * kotlin.math.cos(alertClock.value % 1500 * Math.PI / 750)).toFloat()
+        else -> 1f
+    }
     val foreground = override ?: iconAlert ?: element.foreground?.let(::Color) ?: inherited
     val color = foreground ?: MaterialTheme.colorScheme.onSurface
+    val normalReading = if (element.kind == DashboardKind.Bar || element.kind == DashboardKind.Graph) {
+        element.readingColor?.let(::Color) ?: inherited ?: MaterialTheme.colorScheme.onSurface
+    } else color
+    val highlight = alert?.takeIf { limits != null && (limits.highlightValue || (!hasIcon && !limits.highlightBackground)) }
+        ?.let { if (strength == 1f) it else lerp(normalReading, it, strength) }
     val bound = element.bounds
     val w = parentWidth * bound.width
     val h = parentHeight * bound.height
@@ -737,8 +785,8 @@ private fun DashboardLayer(
     val surface = (stateBackground ?: element.background)?.let(::Color) ?: if (element.themeSurface == true) {
         MaterialTheme.colorScheme.surfaceContainer
     } else Color.Transparent
-    val background = if (alert != null && limits.highlightBackground && !cardBackground) {
-        alert.copy(alpha = alert.alpha * .24f).compositeOver(surface)
+    val background = if (alert != null && limits?.highlightBackground == true && !cardBackground) {
+        alert.copy(alpha = alert.alpha * .24f * strength).compositeOver(surface)
     } else surface
     Box(
         Modifier.absoluteOffset(parentWidth * bound.x, parentHeight * bound.y).size(w, h)
@@ -752,13 +800,15 @@ private fun DashboardLayer(
         Box(Modifier.fillMaxSize().padding(horizontal = insetX, vertical = insetY),
             contentAlignment = if (element.kind == DashboardKind.Group) AbsoluteAlignment.TopLeft else itemAlignment) {
             if (element.kind == DashboardKind.Group) {
-                val tintIcon = alert?.takeIf { limits.highlightIcon }
+                val tintIcon = alert?.takeIf { limits?.highlightIcon == true }
                 val hasCardIcon = card != null && children.any { it.canHighlightIcon }
                 for (child in children) key(child.id) {
                     DashboardLayer(
                         child, emptyList(), parentWidth * content.width, parentHeight * content.height, fontScale, catalog,
-                        renderer, barRenderer, telemetry, peakClock, timingMode, preview, foreground,
-                        iconAlert = tintIcon?.takeIf { child.canHighlightIcon },
+                        renderer, barRenderer, telemetry, peakClock, alertClock, timingMode, preview, foreground,
+                        iconAlert = tintIcon?.takeIf { child.canHighlightIcon }?.let {
+                            if (strength == 1f) it else lerp(child.foreground?.let(::Color) ?: color, it, strength)
+                        },
                         cardBackground = child == card && child.background == null && child.themeSurface != true,
                         hasIcon = hasCardIcon && child == card,
                     )
@@ -783,7 +833,7 @@ private fun DashboardLayer(
                 val fontSize = (element.fontSize * fontScale).sp
                 when (kind) {
                     DashboardKind.Dial -> if (scale != null) DashboardDial(
-                        element, scale, renderer, foreground, value, formatted, label, unit, fontScale, align, override ?: highlight, actual, markers,
+                        element, scale, renderer, foreground, value, formatted, label, unit, fontScale, align, override ?: highlight, actual, markers, match,
                     )
                     DashboardKind.Bar, DashboardKind.Graph -> {
                         val trace = telemetry.trace(element)
@@ -1027,6 +1077,7 @@ internal fun DashboardDial(
     highlight: Color? = null,
     actual: Float? = value,
     markers: (() -> List<GaugePeak>)? = null,
+    match: DashboardLimit? = element.limits?.match(actual),
 ) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -1039,7 +1090,7 @@ internal fun DashboardDial(
     if (limits != null) {
         val normal = foreground ?: LocalSecuPalette.current.success
         ranges = rememberLimitRanges(scale, limits, normal)
-        active = limits.match(actual)?.let { dashboardLimitColor(it.band, it.color) } ?: normal
+        active = match?.let { dashboardLimitColor(it.band, it.color) } ?: normal
     } else {
         val sections = rememberGaugeRanges(scale)
         ranges = if (element.gaugeStyle == DashboardGaugeStyle.Sport && foreground != null) emptyList() else sections

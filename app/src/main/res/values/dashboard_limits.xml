@@ -17,4 +17,26 @@
     <string name="dashboard_limits_off">Disable all thresholds</string>
     <string name="dashboard_limits_background">Background</string>
     <string name="dashboard_icon_fuel_outline">Fuel level (outline)</string>
+    <string name="dashboard_alert_advanced">Advanced settings</string>
+    <string name="dashboard_alert_hysteresis">Hysteresis</string>
+    <string name="dashboard_alert_invalid">Enter a non-negative hysteresis that keeps the return ranges separate.</string>
+    <string name="dashboard_alert_delay">Activation delay</string>
+    <string name="dashboard_alert_hold">Hold time</string>
+    <string name="dashboard_alert_average">Use averaged reading</string>
+    <string name="dashboard_alert_condition">Activation condition</string>
+    <string name="dashboard_alert_always">Always</string>
+    <string name="dashboard_alert_operator">Comparison</string>
+    <string name="dashboard_alert_threshold">Threshold</string>
+    <string name="dashboard_alert_warning">Warning</string>
+    <string name="dashboard_alert_critical">Critical warning</string>
+    <string name="dashboard_alert_effect">Effect</string>
+    <string name="dashboard_alert_steady">Steady</string>
+    <string name="dashboard_alert_blink">Blink</string>
+    <string name="dashboard_alert_pulse">Pulse</string>
+    <string name="dashboard_alert_sound">Sound</string>
+    <string name="dashboard_alert_once">Once</string>
+    <string name="dashboard_alert_repeat">Repeat</string>
+    <string name="dashboard_alert_interval">Repeat interval</string>
+    <string name="dashboard_alert_listen">Play sound</string>
+    <string name="dashboard_alert_condition_invalid">Enter a numeric threshold for the activation condition.</string>
 </resources>

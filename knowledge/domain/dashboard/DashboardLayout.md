@@ -61,3 +61,7 @@ The optional Sparkline owns its range separately from scaleRange, which is inval
 ## Only the integer part uses the minimum digit count
 
 Count positions in the formatted reading after rounding so a carry can remove a leading position. The sign, fraction and missing-value dash never consume a reserved digit. A null number style selects the original text layout, including the saved size of a digital dial while its analog style is selected.
+
+## An absent advanced block preserves the instantaneous limit path
+
+Older designs have no advanced options. The editor drops the block when all values return to their defaults. A condition stores the full secondary source including the trip flag and is independent of the layer’s visibility binding. Switching the primary source clears the whole limits object.
