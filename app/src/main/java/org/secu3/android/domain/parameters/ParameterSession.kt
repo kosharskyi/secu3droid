@@ -83,9 +83,10 @@ data class ParameterSaveState(
     val changed: Boolean = false,
     val saving: Boolean = false,
     val unconfirmed: Boolean = false,
-    val writeFailed: Boolean = false,
+    val failedPages: Set<ParameterPage> = emptySet(),
 ) {
-    val needsConfirmation get() = changed || pendingConfiguration > 0 || unconfirmed
+    val writeFailed get() = failedPages.isNotEmpty()
+    val needsConfirmation get() = writeFailed || changed || pendingConfiguration > 0 || unconfirmed
     val canSave get() = !saving && pendingWrites == 0
 }
 
@@ -98,7 +99,9 @@ sealed interface ParameterSessionEvent {
     data class PageLoaded(val page: ParameterPage, val result: ParameterReadResult) : ParameterSessionEvent
     data class PageFailed(val page: ParameterPage) : ParameterSessionEvent
     data object ConnectionLost : ParameterSessionEvent
-    data class SaveFinished(val result: EepromSaveResult, val allChangesConfirmed: Boolean) : ParameterSessionEvent
+    enum class SaveFinished : ParameterSessionEvent {
+        Confirmed, WriteErrors, NewChanges, Unconfirmed
+    }
 }
 
 /** Owns parameter page reads, cache validity, command ordering, and session cleanup. */
@@ -145,7 +148,6 @@ class ParameterSession internal constructor(
     private val mutableSaveState = MutableStateFlow(ParameterSaveState())
     override val saveState = mutableSaveState.asStateFlow()
     private var configurationRevision = 0L
-    private val failedPages = mutableSetOf<ParameterPage?>()
     private var writeSession = 0L
     private var writeRevision = 0L
 
@@ -227,17 +229,39 @@ class ParameterSession internal constructor(
             is GasDoseParamPacket -> parameters.snapshotWithManualPosition(0)
             else -> Snapshot(parameters)
         }
-        return sendPacket(snapshot, kind)
+        val page = when (parameters) {
+            is StarterParamPacket -> ParameterPage.STARTER
+            is AnglesParamPacket -> ParameterPage.ANGLES
+            is IdlingParamPacket -> ParameterPage.IDLING
+            is TemperatureParamPacket -> ParameterPage.TEMPERATURE
+            is CarburParamPacket -> ParameterPage.FUEL_CUTOFF
+            is CkpsParamPacket -> ParameterPage.CKPS
+            is AdcCorrectionsParamPacket -> ParameterPage.ADC_ERRORS
+            is KnockParamPacket -> ParameterPage.KNOCK
+            is LambdaParamPacket -> ParameterPage.LAMBDA_CONTROL
+            is AccelerationParamPacket -> ParameterPage.ACCELERATION
+            is LtftParamPacket -> ParameterPage.LTFT
+            is FunSetParamPacket -> ParameterPage.FUNCTIONS
+            is MiscellaneousParamPacket -> ParameterPage.MISCELLANEOUS
+            is SecurityParamPacket -> ParameterPage.SECURITY
+            is ChokeControlParPacket -> ParameterPage.CHOKE_CONTROL
+            is GasDoseParamPacket -> ParameterPage.GAS_DOSE
+            is DbwParamPacket -> ParameterPage.EL_THROTTLE
+            is InjctrParPacket -> ParameterPage.FUEL_INJECTION
+            is UniOutParamPacket -> ParameterPage.UNIVERSAL_OUTPUTS
+            else -> return false
+        }
+        return sendPacket(snapshot, kind, page)
     }
 
-    override fun sendCommand(snapshot: OutputPacket): Boolean = sendPacket(snapshot, ParameterWrite.Operational)
+    override fun sendCommand(snapshot: OutputPacket): Boolean = sendPacket(snapshot, ParameterWrite.Operational, null)
 
     internal class Snapshot(packet: OutputPacket) : OutputPacket {
         private val bytes = packet.pack().copyOf()
         override fun pack() = bytes.copyOf()
     }
 
-    private fun sendPacket(packet: OutputPacket, kind: ParameterWrite): Boolean {
+    private fun sendPacket(packet: OutputPacket, kind: ParameterWrite, page: ParameterPage?): Boolean {
         val scope = scope ?: return false
         val result = if (canOperate()) sendPacketToEcu(packet) else null
         if (result == null) {
@@ -245,8 +269,7 @@ class ParameterSession internal constructor(
             return false
         }
         val session = writeSession
-        val page = activePage
-        val configuration = kind != ParameterWrite.Operational
+        val configuration = page != null
         val count = if (configuration) 1 else 0
         val state = saveState.value
         mutableSaveState.value = state.copy(
@@ -257,20 +280,17 @@ class ParameterSession internal constructor(
             val outcome = result.await()
             if (session != writeSession) return@launch
             val written = outcome == WriteOutcome.Written
-            if (configuration) {
-                if (written) {
-                    configurationRevision++
-                    failedPages.remove(page)
-                } else {
-                    failedPages.add(page)
-                }
-            }
+            if (configuration && written) configurationRevision++
             val current = saveState.value
             mutableSaveState.value = current.copy(
                 pendingWrites = current.pendingWrites - 1,
                 pendingConfiguration = current.pendingConfiguration - count,
                 changed = current.changed || (configuration && written),
-                writeFailed = failedPages.isNotEmpty(),
+                failedPages = when {
+                    page == null -> current.failedPages
+                    written -> current.failedPages - page
+                    else -> current.failedPages + page
+                },
             )
             if (!written) eventHandler?.invoke(ParameterSessionEvent.WriteFailed)
         }
@@ -303,10 +323,13 @@ class ParameterSession internal constructor(
                     unconfirmed = !confirmed,
                 )
                 val state = saveState.value
-                eventHandler?.invoke(ParameterSessionEvent.SaveFinished(
-                    result = result,
-                    allChangesConfirmed = confirmed && !state.needsConfirmation && !state.writeFailed,
-                ))
+                val outcome = when {
+                    !confirmed -> ParameterSessionEvent.SaveFinished.Unconfirmed
+                    state.writeFailed -> ParameterSessionEvent.SaveFinished.WriteErrors
+                    state.needsConfirmation -> ParameterSessionEvent.SaveFinished.NewChanges
+                    else -> ParameterSessionEvent.SaveFinished.Confirmed
+                }
+                eventHandler?.invoke(outcome)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } finally {
@@ -348,7 +371,7 @@ class ParameterSession internal constructor(
             mutableDbwSupport.value = null
             writeRevision++
             cancelPendingWork()
-            if (saveState.value.needsConfirmation || saveState.value.writeFailed) {
+            if (saveState.value.needsConfirmation) {
                 eventHandler?.invoke(ParameterSessionEvent.ConnectionLost)
             }
             resetWrites()
@@ -358,7 +381,6 @@ class ParameterSession internal constructor(
 
     private fun resetWrites() {
         writeSession++
-        failedPages.clear()
         mutableSaveState.value = ParameterSaveState()
     }
 

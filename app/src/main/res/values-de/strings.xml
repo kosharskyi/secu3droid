@@ -450,6 +450,9 @@
     <string name="sensor_gauge_style_thin_needle">Dünner Zeiger</string>
     <string name="parameter_eeprom_save">Im EEPROM speichern</string>
     <string name="parameter_eeprom_confirmed">Die ECU hat die Speicherung der Parameter im EEPROM bestätigt.</string>
+    <string name="parameter_eeprom_partial">Das Steuergerät hat das Speichern im EEPROM bestätigt. Einige Änderungen konnten jedoch nicht gesendet werden. Prüfen Sie die markierten Registerkarten.</string>
+    <string name="parameter_eeprom_new_changes">Das Steuergerät hat das Speichern im EEPROM bestätigt. Neue Änderungen müssen noch gespeichert werden.</string>
+    <string name="parameter_eeprom_exit_failed">Änderungen auf diesen Registerkarten konnten nicht gesendet werden:\n\n%1$s\n\nDas Steuergerät speichert nur empfangene Parameter. Prüfen Sie diese Registerkarten und senden Sie die Änderungen erneut. Bereits gesendete Änderungen bleiben beim Verlassen wirksam.</string>
     <string name="parameter_eeprom_lost">Verbindung verloren. Es ist unklar, ob die Parameter im EEPROM gespeichert wurden.</string>
     <string name="parameter_eeprom_exit_title">Parameter im EEPROM speichern?</string>
     <string name="parameter_eeprom_exit_message">Beim Ausschalten der ECU können Änderungen verloren gehen. Beim Verlassen bleiben gesendete Änderungen wirksam.</string>

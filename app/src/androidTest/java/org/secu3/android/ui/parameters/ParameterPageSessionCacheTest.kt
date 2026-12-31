@@ -146,6 +146,39 @@ class ParameterPageSessionCacheTest {
         }
     }
 
+    @Test fun failedConfigurationKeepsExitGuardUntilResentAndSaved() = runBlocking {
+        val vm = paramsViewModel()
+        val usb = installFakeUsb(vm, failFirstStarterWrite = true)
+        fun saves() = usb.writes.count { it.getOrNull(1)?.toInt() == 'u'.code && it.getOrNull(3)?.toInt() == 1 }
+        try {
+            activate(vm, R.string.params_tab_start_title)
+            usb.awaitReadRequest('o', 1)
+            usb.emit(StarterParamPacket(starterOff = 120))
+            await { vm.starterControl.values.value != null }
+            compose.runOnUiThread { vm.editStarterInt(StarterNumber.STARTER_OFF, 140) }
+            await { vm.saveState.value.writeFailed }
+            compose.runOnUiThread { vm.savePacket(leaveAfterSave = true) }
+            await { saves() == 1 }
+            usb.emit(OpCompNc(opCode = 1))
+            await { !vm.saveState.value.saving }
+            compose.runOnUiThread {
+                assertFalse(vm.exitConfirmed)
+                assertTrue(vm.saveState.value.needsConfirmation)
+                assertEquals(listOf(R.string.params_tab_start_title), vm.failedPageTitles(vm.saveState.value))
+                vm.editStarterInt(StarterNumber.STARTER_OFF, 140)
+            }
+            await { vm.saveState.value.changed && !vm.saveState.value.writeFailed }
+            compose.runOnUiThread { vm.savePacket(leaveAfterSave = true) }
+            await { saves() == 2 }
+            usb.emit(OpCompNc(opCode = 1))
+            await { vm.exitConfirmed }
+            assertFalse(vm.saveState.value.needsConfirmation)
+        } finally {
+            usb.close()
+            compose.runOnUiThread { vm.clearPageState() }
+        }
+    }
+
     @Test fun saveAndExitRequiresMatchingEepromReplyAndNoNewerEdit() = runBlocking {
         val vm = paramsViewModel()
         val usb = installFakeUsb(vm)
@@ -2777,7 +2810,7 @@ class ParameterPageSessionCacheTest {
         }
     }
 
-    private suspend fun installFakeUsb(vm: ParamsViewModel, firmwareOptions: Int = 0): FakeUsbTransport {
+    private suspend fun installFakeUsb(vm: ParamsViewModel, firmwareOptions: Int = 0, failFirstStarterWrite: Boolean = false): FakeUsbTransport {
         compose.waitForIdle()
         try {
             withTimeout(3_000) { while (!compose.runOnUiThread { compose.activity.hasWindowFocus() }) delay(10) }
@@ -2798,6 +2831,7 @@ class ParameterPageSessionCacheTest {
             val requests = ConcurrentHashMap<Char, AtomicInteger>()
             val writes = CopyOnWriteArrayList<ByteArray>()
             val nextWriteBarrier = AtomicReference<WriteBarrier?>(null)
+            var failStarter = failFirstStarterWrite
             val fakePort = Proxy.newProxyInstance(UsbSerialPort::class.java.classLoader, arrayOf(UsbSerialPort::class.java)) { _, method, args ->
                 when (method.name) {
                     "isOpen" -> true
@@ -2806,6 +2840,10 @@ class ParameterPageSessionCacheTest {
                         nextWriteBarrier.getAndSet(null)?.let { barrier ->
                             barrier.entered.countDown()
                             if (!barrier.release.await(3, TimeUnit.SECONDS)) throw AssertionError("write barrier timed out")
+                        }
+                        if (failStarter && bytes?.getOrNull(1)?.toInt() == 'o'.code) {
+                            failStarter = false
+                            throw java.io.IOException("Simulated Starter write failure")
                         }
                         if (bytes != null) writes += bytes.copyOf()
                         if (bytes != null && bytes.size >= 3 && bytes[0].toInt() == '!'.code && bytes[1].toInt() == 'h'.code) {

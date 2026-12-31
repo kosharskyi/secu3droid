@@ -55,6 +55,8 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -158,6 +160,7 @@ internal fun ParametersRoute(
             onBack = if (editor == null) onNavigateUp else viewModel::applyFirmware,
             applying = viewModel.applyingFirmware || viewModel.exitConfirmed,
             saveState = saveState,
+            failedPageTitles = viewModel.failedPageTitles(saveState),
             onSave = { viewModel.savePacket() },
             onSaveAndExit = { viewModel.savePacket(leaveAfterSave = true) },
             onOpenSettings = onOpenSettings,
@@ -191,6 +194,7 @@ internal fun ParametersScreen(
     onEditDismiss: (Long) -> Unit = {},
     onPageUnsettled: () -> Unit = {},
     saveState: ParameterSaveState = ParameterSaveState(),
+    failedPageTitles: List<Int> = emptyList(),
     onSaveAndExit: () -> Unit = onSave,
     ready: Boolean = connectionState == Connected,
     hasEcuActions: Boolean = true,
@@ -213,7 +217,13 @@ internal fun ParametersScreen(
             onDismissRequest = { confirmExit = false },
             title = { Text(stringResource(R.string.parameter_eeprom_exit_title)) },
             text = {
-                Text(stringResource(R.string.parameter_eeprom_exit_message), Modifier.verticalScroll(rememberScrollState()))
+                val message = if (failedPageTitles.isEmpty()) {
+                    stringResource(R.string.parameter_eeprom_exit_message)
+                } else {
+                    val names = failedPageTitles.map { stringResource(it) }.joinToString("\n") { "• $it" }
+                    stringResource(R.string.parameter_eeprom_exit_failed, names)
+                }
+                Text(message, Modifier.verticalScroll(rememberScrollState()))
             },
             confirmButton = {
                 FlowRow(horizontalArrangement = Arrangement.End) {
@@ -290,6 +300,15 @@ internal fun ParametersScreen(
             onSelected = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
             scrollable = true,
             testTag = "parameters-tabs",
+            badge = { index ->
+                if (hasEcuActions && pageKeys.getOrNull(index) in failedPageTitles) {
+                    val error = stringResource(R.string.parameter_write_failed)
+                    Badge(
+                        modifier = Modifier.padding(4.dp).semantics { contentDescription = error },
+                        containerColor = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
         )
         HorizontalPager(
             state = pagerState,

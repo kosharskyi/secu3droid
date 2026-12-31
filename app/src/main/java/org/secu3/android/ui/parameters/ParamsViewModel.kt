@@ -44,7 +44,7 @@ import org.secu3.android.ui.PARAMETERS_ROUTE
 import org.secu3.android.ui.FIRMWARE_PARAMETERS_ROUTE
 import org.secu3.android.domain.firmware.FirmwareEditorSession
 import org.secu3.android.domain.parameters.FirmwareParameterSource
-import org.secu3.android.domain.parameters.EepromSaveResult
+import org.secu3.android.domain.parameters.ParameterSessionEvent.SaveFinished
 import org.secu3.android.domain.parameters.ParameterPage
 import org.secu3.android.domain.parameters.ParameterCapabilities
 import org.secu3.android.domain.parameters.ParameterReadResult
@@ -183,6 +183,8 @@ class ParamsViewModel @Inject constructor(
     internal val connectionState = source.ecu?.connectionStates
     internal val hasEcuActions get() = source.ecu != null
     val capabilities = source.capabilities.stateIn(viewModelScope, SharingStarted.Eagerly, source.currentCapabilities)
+
+    internal fun failedPageTitles(state: ParameterSaveState) = parameterPageCatalog.titlesFor(state.failedPages)
 
     internal fun parameterPages(capabilities: ParameterCapabilities): List<ParameterPageSpec> =
         parameterPageCatalog.pages(capabilities)
@@ -853,12 +855,15 @@ class ParamsViewModel @Inject constructor(
                 UiMessageDuration.LONG,
             )
             ParameterSessionEvent.WriteFailed -> showUiMessage(R.string.parameter_write_failed, UiMessageDuration.LONG)
-            is ParameterSessionEvent.SaveFinished -> {
-                val confirmed = event.result == EepromSaveResult.Confirmed
-                exitConfirmed = leaveOnConfirmation && event.allChangesConfirmed
+            is SaveFinished -> {
+                exitConfirmed = leaveOnConfirmation && event == SaveFinished.Confirmed
                 leaveOnConfirmation = false
-                if (confirmed) showUiMessage(R.string.parameter_eeprom_confirmed, UiMessageDuration.SHORT)
-                else showUiMessage(R.string.parameter_save_unconfirmed, UiMessageDuration.LONG)
+                when (event) {
+                    SaveFinished.Confirmed -> showUiMessage(R.string.parameter_eeprom_confirmed, UiMessageDuration.SHORT)
+                    SaveFinished.WriteErrors -> showUiMessage(R.string.parameter_eeprom_partial, UiMessageDuration.LONG)
+                    SaveFinished.NewChanges -> showUiMessage(R.string.parameter_eeprom_new_changes, UiMessageDuration.LONG)
+                    SaveFinished.Unconfirmed -> showUiMessage(R.string.parameter_save_unconfirmed, UiMessageDuration.LONG)
+                }
             }
         }
     }

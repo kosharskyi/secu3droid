@@ -476,6 +476,9 @@
     <string name="sensor_gauge_style_thin_needle">Тонкая стрелка</string>
     <string name="parameter_eeprom_save">Сохранить в EEPROM</string>
     <string name="parameter_eeprom_confirmed">ЭБУ подтвердил сохранение параметров в EEPROM.</string>
+    <string name="parameter_eeprom_partial">ЭБУ подтвердил запись в EEPROM, но часть изменений не удалось передать. Проверьте отмеченные вкладки.</string>
+    <string name="parameter_eeprom_new_changes">ЭБУ подтвердил запись в EEPROM. Новые изменения ещё нужно сохранить.</string>
+    <string name="parameter_eeprom_exit_failed">Не удалось передать изменения на вкладках:\n\n%1$s\n\nЭБУ сохранит только полученные параметры. Проверьте указанные вкладки и передайте изменения повторно. Выход не отменит уже переданные изменения.</string>
     <string name="parameter_eeprom_lost">Связь потеряна. Неизвестно, сохранены ли параметры в EEPROM.</string>
     <string name="parameter_eeprom_exit_title">Сохранить параметры в EEPROM?</string>
     <string name="parameter_eeprom_exit_message">Изменения могут быть потеряны после отключения питания ЭБУ. Выход не отменит уже переданные изменения.</string>

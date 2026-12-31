@@ -25,6 +25,7 @@
 package org.secu3.android.ui.parameters
 
 import android.view.KeyEvent
+import org.secu3.android.domain.parameters.ParameterPage
 import org.secu3.android.domain.parameters.ParameterSaveState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -174,6 +175,37 @@ class ParamsScreenTest {
         compose.runOnIdle { assertEquals(1, saves); connection.value = Connected }
         save.assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(2, saves) }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun failedPageMarkerAndExitWarningSurviveWindowChanges() {
+        val sizes = listOf(360 to 800, 800 to 360, 800 to 1280, 1280 to 800, 320 to 480)
+        val size = mutableStateOf(sizes.first())
+        val title = R.string.params_tab_start_title
+        val name = context.getString(title)
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(size.value.first.dp, size.value.second.dp))) {
+                SecuComposeTheme {
+                    ParametersScreen(
+                        titles = listOf(name), pageKeys = listOf(title), connectionState = Connected,
+                        onBack = { error("Exit must be guarded") }, onSave = {}, onPageSettled = {},
+                        saveState = ParameterSaveState(failedPages = setOf(ParameterPage.STARTER)),
+                        failedPageTitles = listOf(title),
+                        pageContent = { _, _, _ -> Box(Modifier.fillMaxSize()) },
+                    )
+                }
+            }
+        }
+        sizes.forEachIndexed { index, window ->
+            compose.runOnIdle { size.value = window }
+            compose.onNodeWithContentDescription(context.getString(R.string.parameter_write_failed)).assertIsDisplayed()
+            compose.onNodeWithTag("parameter-eeprom-badge", useUnmergedTree = true).assertIsDisplayed()
+            if (index % 2 == 0) compose.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+            else InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            compose.onNodeWithText(context.getString(R.string.parameter_eeprom_exit_failed, "• $name")).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.save)).assertIsEnabled()
+            compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
+        }
     }
 
     @Test fun eepromMarkerAndExitChoicesFollowPendingSaveAndTimeout() {

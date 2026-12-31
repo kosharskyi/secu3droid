@@ -654,6 +654,9 @@
     <string name="sensor_gauge_style_thin_needle">Thin needle</string>
     <string name="parameter_eeprom_save">Save to EEPROM</string>
     <string name="parameter_eeprom_confirmed">The ECU confirmed that parameters were saved to EEPROM.</string>
+    <string name="parameter_eeprom_partial">The ECU confirmed the EEPROM save, but some changes could not be sent. Check the marked tabs.</string>
+    <string name="parameter_eeprom_new_changes">The ECU confirmed the EEPROM save. New changes still need to be saved.</string>
+    <string name="parameter_eeprom_exit_failed">Changes could not be sent for these tabs:\n\n%1$s\n\nOnly parameters received by the ECU will be saved. Check these tabs and send the changes again. Leaving does not undo changes already sent.</string>
     <string name="parameter_eeprom_lost">Connection lost. It is unclear whether the parameters were saved to EEPROM.</string>
     <string name="parameter_eeprom_exit_title">Save parameters to EEPROM?</string>
     <string name="parameter_eeprom_exit_message">Changes may be lost when the ECU is powered off. Leaving does not undo changes already sent.</string>

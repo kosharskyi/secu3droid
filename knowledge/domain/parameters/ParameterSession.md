@@ -39,3 +39,7 @@ Firmware may persist settings independently. The marker means this session lacks
 ## Capture outgoing bytes synchronously at the ECU boundary
 
 Edit controls lend mutable typed fields to `write`. Capture the complete packed frame, including the unknown tail, before queue admission. Return a fresh byte array for each transport pack. Ordinary choke and gas-dose changes force a zero movement delta even if the received model contains a nonzero delta. Keep operational snapshots separate so a credential or a movement does not increment the EEPROM revision.
+
+## A confirmed EEPROM operation can leave a page in error
+
+Firmware copies its current parameters to EEPROM and reports only the operation code. That reply cannot resolve a failed transport write. Attribute the failure to the original configuration packet type before snapshotting loses its type, independently of the selected tab. A successful full write of that page supersedes its failure and starts a new change requiring EEPROM confirmation. Reads, transient commands and writes to other pages cannot clear it. The session retains page identities only, so retry requires editing the values again.

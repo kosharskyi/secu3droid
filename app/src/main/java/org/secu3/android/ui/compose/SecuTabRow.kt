@@ -24,6 +24,7 @@
  */
 package org.secu3.android.ui.compose
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
@@ -56,6 +58,7 @@ internal fun SecuTabRow(
     scrollable: Boolean,
     modifier: Modifier = Modifier,
     testTag: String,
+    badge: (@Composable (Int) -> Unit)? = null,
 ) {
     val selected = selectedIndex.coerceIn(0, (titles.size - 1).coerceAtLeast(0))
     val content: @Composable () -> Unit = {
@@ -66,7 +69,10 @@ internal fun SecuTabRow(
                 selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 text = {
-                    FractionalTabPill(index, title, titles.size, selectionPosition, "$testTag-pill-$index")
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        FractionalTabPill(index, title, titles.size, selectionPosition, "$testTag-pill-$index")
+                        badge?.invoke(index)
+                    }
                 },
             )
         }

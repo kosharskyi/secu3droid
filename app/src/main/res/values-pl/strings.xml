@@ -450,6 +450,9 @@
     <string name="sensor_gauge_style_thin_needle">Cienka wskazówka</string>
     <string name="parameter_eeprom_save">Zapisz w EEPROM</string>
     <string name="parameter_eeprom_confirmed">ECU potwierdziło zapis parametrów w EEPROM.</string>
+    <string name="parameter_eeprom_partial">ECU potwierdziło zapis w EEPROM, ale nie udało się wysłać części zmian. Sprawdź oznaczone karty.</string>
+    <string name="parameter_eeprom_new_changes">ECU potwierdziło zapis w EEPROM. Nowe zmiany nadal wymagają zapisania.</string>
+    <string name="parameter_eeprom_exit_failed">Nie udało się wysłać zmian z następujących kart:\n\n%1$s\n\nECU zapisze tylko otrzymane parametry. Sprawdź te karty i wyślij zmiany ponownie. Wyjście nie cofnie już wysłanych zmian.</string>
     <string name="parameter_eeprom_lost">Utracono połączenie. Nie wiadomo, czy parametry zapisano w EEPROM.</string>
     <string name="parameter_eeprom_exit_title">Zapisać parametry w EEPROM?</string>
     <string name="parameter_eeprom_exit_message">Po wyłączeniu zasilania ECU zmiany mogą zostać utracone. Wyjście nie cofnie już wysłanych zmian.</string>

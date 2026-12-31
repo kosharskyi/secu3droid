@@ -181,7 +181,7 @@ class ParameterSessionTest {
         withTimeout(1_000) {
             while (harness.events.filterIsInstance<ParameterSessionEvent.SaveFinished>().isEmpty()) yield()
         }
-        assertEquals(EepromSaveResult.Confirmed, harness.events.filterIsInstance<ParameterSessionEvent.SaveFinished>().single().result)
+        assertEquals(ParameterSessionEvent.SaveFinished.Confirmed, harness.events.filterIsInstance<ParameterSessionEvent.SaveFinished>().single())
     }
 
     @Test
@@ -325,6 +325,60 @@ class ParameterSessionTest {
         assertEquals(1, harness.events.count { it == ParameterSessionEvent.WriteFailed })
     }
 
+    @Test fun configurationFailuresAreIndependentAndDoNotIncludeOperationalCommands() = runBlocking {
+        val h = newHarness()
+        h.start()
+        val session = h.session
+        val state = session.saveState
+        h.write = CompletableDeferred(WriteOutcome.Failed)
+        session.sendCommand(StarterParamPacket())
+        assertFalse(state.value.needsConfirmation)
+        session.write(StarterParamPacket())
+        session.write(StarterParamPacket())
+        session.write(AnglesParamPacket())
+        assertEquals(setOf(ParameterPage.STARTER, ParameterPage.ANGLES), state.value.failedPages)
+        session.pause()
+        session.activatePage(ParameterPage.STARTER)
+        h.awaitLoaded(ParameterPage.STARTER)
+        assertTrue(state.value.needsConfirmation)
+        h.write = CompletableDeferred(WriteOutcome.Written)
+        session.write(AnglesParamPacket())
+        assertEquals(setOf(ParameterPage.STARTER), state.value.failedPages)
+        h.connectionStates.emit(Disconnected)
+        h.connectionStates.emit(Connected)
+        assertEquals(ParameterSaveState(), state.value)
+    }
+
+    @Test fun partialSaveRequiresResendingFailedPageThenSavingAgain() = runBlocking {
+        val h = newHarness()
+        h.start()
+        val session = h.session
+        val state = session.saveState
+        session.activatePage(ParameterPage.STARTER)
+        session.write(StarterParamPacket())
+        h.write = CompletableDeferred(WriteOutcome.Failed)
+        session.write(AnglesParamPacket())
+        session.save()
+        h.awaitRequest(Task.Secu3OpComSaveEeprom)
+        h.packets.emit(OpCompNc(opCode = 1))
+        withTimeout(2_000) { state.first { !it.saving } }
+        assertTrue(state.value.needsConfirmation)
+        assertEquals(setOf(ParameterPage.ANGLES), state.value.failedPages)
+        assertEquals(ParameterSessionEvent.SaveFinished.WriteErrors, h.events.last())
+        assertFalse(state.value.changed)
+        h.write = CompletableDeferred(WriteOutcome.Written)
+        session.write(StarterParamPacket())
+        assertTrue(state.value.writeFailed)
+        session.write(AnglesParamPacket())
+        assertFalse(state.value.writeFailed)
+        assertTrue(state.value.needsConfirmation)
+        session.save()
+        h.awaitRequest(Task.Secu3OpComSaveEeprom, 2)
+        h.packets.emit(OpCompNc(opCode = 1))
+        withTimeout(2_000) { state.first { !it.saving } }
+        assertEquals(ParameterSaveState(), state.value)
+    }
+
     @Test fun pendingWritesBlockSaveAndAConfirmationCoversOnlyEarlierChanges() = runBlocking {
         val h = newHarness()
         h.start()
@@ -353,8 +407,8 @@ class ParameterSessionTest {
         withTimeout(2_000) { state.first { !it.saving } }
         assertEquals(ParameterSaveState(), state.value)
         assertEquals(
-            listOf(false, true),
-            h.events.filterIsInstance<ParameterSessionEvent.SaveFinished>().map { it.allChangesConfirmed },
+            listOf(ParameterSessionEvent.SaveFinished.NewChanges, ParameterSessionEvent.SaveFinished.Confirmed),
+            h.events.filterIsInstance<ParameterSessionEvent.SaveFinished>(),
         )
     }
 

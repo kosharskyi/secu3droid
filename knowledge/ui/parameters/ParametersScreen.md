@@ -37,3 +37,7 @@ Collect the live connection once. Two independent collectors can briefly leave a
 ## Firmware Back must reach the working document from both entry points
 
 Handle system Back as well as Up for local edits, including while application is pending. A bare navigation pop would clear the child ViewModel and lose the draft. Initial local unavailability is a binding interval and carries no ECU connection status.
+
+## Failed-page labels must outlive the visible tab list
+
+A capability change can hide a failed page while the same ECU session remains active. Resolve the exit warning against the complete page catalog. Match badges by title resource key because tab indices can move. A page read may have replaced the edited values, so the warning asks the user to check and resend them.

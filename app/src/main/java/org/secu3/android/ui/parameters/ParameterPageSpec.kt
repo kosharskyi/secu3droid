@@ -57,6 +57,9 @@ class ParameterPageCatalog @Inject constructor() {
         ParameterPageSpec(ParameterPage.EL_THROTTLE, R.string.params_tab_el_throttle_title),
     )
 
+    internal fun titlesFor(pages: Set<ParameterPage>): List<Int> =
+        orderedPages.filter { it.page in pages }.map { it.titleRes }
+
     internal fun pageForTitle(titleRes: Int): ParameterPage? =
         orderedPages.firstOrNull { it.titleRes == titleRes }?.page
 

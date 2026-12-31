@@ -450,6 +450,9 @@
     <string name="sensor_gauge_style_thin_needle">Aguja fina</string>
     <string name="parameter_eeprom_save">Guardar en EEPROM</string>
     <string name="parameter_eeprom_confirmed">La ECU confirmó que los parámetros se guardaron en la EEPROM.</string>
+    <string name="parameter_eeprom_partial">La ECU confirmó el guardado en la EEPROM, pero no se pudieron enviar algunos cambios. Revise las pestañas marcadas.</string>
+    <string name="parameter_eeprom_new_changes">La ECU confirmó el guardado en la EEPROM. Aún hay cambios nuevos por guardar.</string>
+    <string name="parameter_eeprom_exit_failed">No se pudieron enviar los cambios de estas pestañas:\n\n%1$s\n\nLa ECU solo guardará los parámetros recibidos. Revise estas pestañas y vuelva a enviar los cambios. Salir no deshará los cambios ya enviados.</string>
     <string name="parameter_eeprom_lost">Se perdió la conexión. No se sabe si se guardaron los parámetros en la EEPROM.</string>
     <string name="parameter_eeprom_exit_title">¿Guardar parámetros en la EEPROM?</string>
     <string name="parameter_eeprom_exit_message">Los cambios pueden perderse al apagar la ECU. Salir no deshace los cambios ya enviados.</string>

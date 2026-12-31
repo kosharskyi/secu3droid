@@ -78,3 +78,7 @@ The page can be paused or invalidated while the editor lock is held. Keep a succ
 ## Keep the typed FLASH key separate from its padded display form
 
 The firmware draft receives the pair on every valid change. Replacing the text with the padded value during typing would leave no room for subsequent digits. Preserve the original input until validation because uppercasing can expand a non-ASCII ligature into valid hex digits.
+
+## Only the session’s full confirmation permits exit
+
+A successful EEPROM reply can leave either failed pages or newer edits. Use the same SaveFinished outcome for the message and the pending exit action. Consume the exit request even on partial success so a later toolbar save cannot navigate unexpectedly.
