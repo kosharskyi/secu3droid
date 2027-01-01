@@ -97,6 +97,10 @@ internal data class TripState(
 class TripComputer @Inject constructor(
     @Named(UserPrefs.USER_PREFS_DATASTORE) private val store: DataStore<Preferences>,
 ) {
+    internal companion object {
+        const val SAMPLE_INTERVAL_MS = 100L
+    }
+
     private val distanceKey = floatPreferencesKey("trip_start_km")
     private val fuelKey = floatPreferencesKey("trip_start_litres")
     private val buttonKey = intPreferencesKey("trip_reset_button")

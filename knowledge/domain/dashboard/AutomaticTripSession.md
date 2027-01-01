@@ -9,3 +9,9 @@ The editor, gallery and stopped Activity can all release the sensor subscription
 ## Trip peaks need the automatic trip even with summaries disabled
 
 The summary preference controls publication of the result. A dashboard with a trip peak still needs the same positive-RPM start and silence timeout. Publish the start timestamp independently so expiration can clear the peak even if no further packet arrives.
+
+## Five seconds of missing sensor samples precede the Bluetooth watchdog
+
+When the same Bluetooth connection is still silent, defer expiry until its six-second watchdog resolves. Compare connectedSince and openedAt against the sample timestamp using the same monotonic clock. A physical loss or unsuccessful reopen releases the wait even if automatic retries continue. Valid traffic after the sensor deadline on the original socket ends the wait too.
+
+A watchdog reopen can publish Connected and firmware before the first sampled sensor reading. Keep the original trip start and counters through that gap. Require traffic across a normal observation window on each reopened socket. A lone firmware response followed by another silence must still allow recovery. Wait two sampling intervals before publishing a traffic-based summary so the frame breaking silence can reach the dashboard. Only real samples advance duration and counters. The manual reset window remains two seconds.

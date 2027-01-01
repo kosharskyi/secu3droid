@@ -27,18 +27,24 @@ package org.secu3.android.domain.dashboard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
+import org.secu3.android.connection.BluetoothLiveness
 import org.secu3.android.connection.Connected
 
 internal data class TripSummary(val trip: TripState, val durationMillis: Long) {
     val averageSpeed = trip.distance?.takeIf { durationMillis > 0 }?.let { it * 3_600_000f / durationMillis }
 }
 
-internal class AutomaticTripSession(private val timeoutMillis: Long = 5_000) {
+internal class AutomaticTripSession(
+    private val timeoutMillis: Long = 5_000,
+    private val bluetooth: StateFlow<BluetoothLiveness?>? = null,
+) {
     private val completed = MutableStateFlow<TripSummary?>(null)
     val summary = completed.asStateFlow()
 
@@ -68,10 +74,28 @@ internal class AutomaticTripSession(private val timeoutMillis: Long = 5_000) {
                 sample.packet?.let { record(sample, it.rpm) }
                 val trip = current ?: return@collectLatest
                 delay(timeoutMillis)
+                awaitBluetoothRecovery()
                 if (showSummary) completed.value = TripSummary(trip, lastMillis - requireNotNull(started.value))
                 current = null
                 started.value = null
             }
+    }
+
+    private suspend fun awaitBluetoothRecovery() {
+        val status = bluetooth ?: return
+        // One firmware frame after a reopen can itself be followed by another timeout.
+        // Require traffic across a full sensor window on each replacement socket.
+        var windowStart = lastMillis
+        val active = status.first { link ->
+            if (link == null || link.connectedSince > lastMillis) return@first true
+            val frame = link.lastFrameAt ?: return@first false
+            if (link.retrying) return@first false
+            if (link.openedAt > windowStart) windowStart = frame
+            frame - windowStart >= timeoutMillis
+        } ?: return
+        if (active.connectedSince > lastMillis) return
+        // The frame that ended silence may still be in the parser or dashboard sampler.
+        delay(2 * TripComputer.SAMPLE_INTERVAL_MS)
     }
 
     private fun record(sample: DashboardTelemetry, rpm: Int) {

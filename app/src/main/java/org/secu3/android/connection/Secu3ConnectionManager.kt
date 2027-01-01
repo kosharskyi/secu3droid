@@ -72,6 +72,7 @@ class Secu3ConnectionManager @Inject constructor(
     @Volatile var currentConnectionState: ConnectionState = Disconnected
         private set
     val connectionStateFlow = _connectionState.asSharedFlow()
+    internal val bluetoothLiveness = btConnection.bluetoothLiveness
     private val _firmwareInfo = MutableStateFlow<FirmwareInfoPacket?>(null)
     val firmwareInfo = _firmwareInfo.asStateFlow()
     val fwInfo: FirmwareInfoPacket? get() = firmwareInfo.value

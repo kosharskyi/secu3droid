@@ -39,6 +39,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.secu3.android.connection.BluetoothLiveness
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.Disconnected
 import org.secu3.android.domain.sensors.DashboardWarnings
@@ -139,10 +140,11 @@ class DashboardTelemetryTest {
         assertTrue(readings.last().alerts.isEmpty())
     }
 
-    @Test fun tripPeaksSurviveSettingsAndShortLossThenExpireWithSummaryDisabled() = runBlocking {
+    @Test fun tripPeaksSurviveSettingsAndWatchdogRecoveryThenExpireWithSummaryDisabled() = runBlocking {
         val item = DashboardElement("rpm", DashboardKind.Bar, DashboardBounds(0f, 0f, 1f, 1f),
             gauge = GaugeType.RPM, peakHold = DashboardPeakHold(DashboardPeakMode.Maximum, null))
-        val automatic = AutomaticTripSession(timeoutMillis = 300)
+        val link = MutableStateFlow<BluetoothLiveness?>(BluetoothLiveness(1, lastFrameAt = 99))
+        val automatic = AutomaticTripSession(timeoutMillis = 300, bluetooth = link)
         val session = DashboardTelemetrySession(DashboardLayout(listOf(item)))
         val samples = MutableStateFlow(DashboardTelemetry())
         val state = MutableStateFlow(DashboardTelemetry())
@@ -160,12 +162,15 @@ class DashboardTelemetryTest {
         samples.value = DashboardTelemetry(connection = Disconnected, sampledAtMillis = 200)
         val resumed = watch()
         awaitPeak(200, null)
-        samples.value = sample(300, 1000)
-        awaitPeak(300, 4200f)
-        awaitPeak(300, null)
+        withTimeout(2_000) { link.subscriptionCount.first { it > 0 } }
+        link.value = BluetoothLiveness(7_000, connectedSince = 1, lastFrameAt = 7_010)
+        samples.value = sample(7_100, 1000)
+        awaitPeak(7_100, 4200f)
+        link.value = null
+        awaitPeak(7_100, null)
         assertNull(automatic.summary.value)
-        samples.value = sample(400, 1300)
-        awaitPeak(400, 1300f)
+        samples.value = sample(7_400, 1300)
+        awaitPeak(7_400, 1300f)
         resumed.cancelAndJoin()
     }
 

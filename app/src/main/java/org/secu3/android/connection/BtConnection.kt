@@ -29,6 +29,8 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.util.Log
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import org.secu3.android.models.RawPacket
 import org.secu3.android.utils.prefs.UserPrefs
@@ -37,11 +39,79 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Only a watchdog retry retains the original connected time across socket opens. */
+internal data class BluetoothLiveness(
+    val openedAt: Long,
+    val connectedSince: Long = openedAt,
+    val lastFrameAt: Long? = null,
+    val retrying: Boolean = false,
+) {
+    fun remainingMillis(now: Long) = 6_000L - (now - (lastFrameAt ?: openedAt))
+}
+
+/** Open, frame acceptance and loss share the transport's lock with expiry. */
+internal class BluetoothWatchdog(
+    private val connectionLock: Any,
+    private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L },
+) {
+    private val status = MutableStateFlow<BluetoothLiveness?>(null)
+    val liveness = status.asStateFlow()
+
+    fun opened() {
+        val now = nowMillis()
+        status.value = BluetoothLiveness(now, status.value?.connectedSince ?: now)
+    }
+
+    fun clear() {
+        status.value = null
+    }
+
+    fun received(): Boolean {
+        val now = nowMillis()
+        val active = status.value ?: return false
+        if (active.retrying || active.remainingMillis(now) <= 0) return false
+        status.value = active.copy(lastFrameAt = now)
+        return true
+    }
+
+    suspend fun watch(isCurrent: () -> Boolean, invalidate: () -> Unit, close: () -> Unit) {
+        while (true) {
+            val remaining = synchronized(connectionLock) {
+                if (!isCurrent()) return
+                val active = status.value ?: return
+                val wait = active.remainingMillis(nowMillis())
+                if (wait <= 0) {
+                    status.value = active.copy(retrying = true)
+                    invalidate()
+                }
+                wait
+            }
+            if (remaining <= 0) {
+                close()
+                return
+            }
+            delay(remaining)
+        }
+    }
+}
+
 @Singleton
 class BtConnection @Inject constructor(
     private val prefs: UserPrefs,
     bluetoothManager: BluetoothManager,
 ) : Connection<BluetoothSocket>() {
+    private val watchdog = BluetoothWatchdog(connectionLock)
+    internal val bluetoothLiveness = watchdog.liveness
+
+    override fun stopConnection() = synchronized(connectionLock) {
+        watchdog.clear()
+        super.stopConnection()
+    }
+
+    private fun clearLiveness(job: Job) = synchronized(connectionLock) {
+        if (isCurrent(job)) watchdog.clear()
+    }
+
     internal fun stopIfPending(): Boolean = synchronized(connectionLock) {
         if (currentConnectionState == Connected) return false
         stopConnection()
@@ -72,6 +142,9 @@ class BtConnection @Inject constructor(
                 finishAttempt(job, ConnectionFailed(failure), ConnectionEvent.End.STOPPED)
                 prepared.completeExceptionally(failure)
             } finally {
+                synchronized(connectionLock) {
+                    if (connectionJob === job) watchdog.clear()
+                }
                 if (!prepared.isCompleted) prepared.cancel()
             }
         }
@@ -91,6 +164,7 @@ class BtConnection @Inject constructor(
                 } catch (failure: IOException) {
                     currentCoroutineContext().ensureActive()
                     if (!isCurrent(job)) return
+                    clearLiveness(job)
                     publishState(job, ConnectionFailed(failure))
                     delay(RETRY_DELAY_MS)
                     continue
@@ -108,6 +182,7 @@ class BtConnection @Inject constructor(
             val socket = try { connectToDevice(job, address) } catch (failure: IOException) {
                 currentCoroutineContext().ensureActive()
                 if (!isCurrent(job)) return
+                clearLiveness(job)
                 finishAttempt(job, ConnectionFailed(failure))
                 if (!awaitRetry(prefs, automatic, attempts)) {
                     publishState(job, Disconnected)
@@ -116,9 +191,12 @@ class BtConnection @Inject constructor(
                 }
                 continue
             }
-            if (!isCurrent(job)) return
-            requestFirmware()
-            publishState(job, Connected)
+            synchronized(connectionLock) {
+                if (!isCurrent(job)) return
+                watchdog.opened()
+                requestFirmware()
+                publishState(job, Connected)
+            }
             established = true
             try {
                 readSocket(job, socket)
@@ -126,7 +204,10 @@ class BtConnection @Inject constructor(
             } catch (failure: IOException) {
                 currentCoroutineContext().ensureActive()
                 if (!isCurrent(job)) return
-                finishAttempt(job, Reconnecting, ConnectionEvent.End.RETRYING)
+                if (currentConnectionState == Connected) {
+                    clearLiveness(job)
+                    finishAttempt(job, Reconnecting, ConnectionEvent.End.RETRYING)
+                }
                 attempts = 0
             }
         }
@@ -161,14 +242,31 @@ class BtConnection @Inject constructor(
     }
 
     private suspend fun readSocket(job: Job, socket: BluetoothSocket) {
+        val timer = scope.launch {
+            watchdog.watch(
+                isCurrent = { isCurrent(job) && isCurrentEndpoint(socket) },
+                invalidate = { invalidateAttempt(job, Reconnecting, ConnectionEvent.End.RETRYING) },
+                close = { closeEndpoint(socket) },
+            )
+        }
+        try {
+            readFrames(job, socket)
+        } finally {
+            timer.cancelAndJoin()
+        }
+    }
+
+    private suspend fun readFrames(job: Job, socket: BluetoothSocket) {
         if (!isCurrentEndpoint(socket) || !isCurrent(job)) return
         val receiver = PacketReceiver()
         val input = socket.inputStream.buffered()
         while (isCurrentEndpoint(socket) && isCurrent(job)) {
             val packet = receiver.readNext(input)
             currentCoroutineContext().ensureActive()
-            if (!isCurrentEndpoint(socket) || !isCurrent(job)) return
-            enqueuePacket(RawPacket(packet))
+            synchronized(connectionLock) {
+                if (!isCurrentEndpoint(socket) || !isCurrent(job)) return
+                if (watchdog.received()) enqueuePacket(RawPacket(packet))
+            }
         }
     }
 

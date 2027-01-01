@@ -83,11 +83,11 @@ class DashboardViewModel @Inject constructor(
     val timingMode = userPrefs.observeSettings { }.map { it.injectionTimingMode }.distinctUntilChanged()
 
     private val samples = combine(
-        tripComputer.observe(sensorPacketObserver.observeSensors(100L), manager.connectionStateFlow, manager.firmwareInfo),
+        tripComputer.observe(sensorPacketObserver.observeSensors(TripComputer.SAMPLE_INTERVAL_MS), manager.connectionStateFlow, manager.firmwareInfo),
         warningSession.observe { manager.sendNewTask(Task.Secu3ReadSensors) },
     ) { sample, warnings -> sample.copy(warnings = warnings) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), DashboardTelemetry())
 
-    private val automaticTrip = AutomaticTripSession()
+    private val automaticTrip = AutomaticTripSession(bluetooth = manager.bluetoothLiveness)
     internal val summary = automaticTrip.summary
     private val peaks = mutableMapOf<String, DashboardPeakSession>()
     internal fun dismissSummary() = automaticTrip.dismiss()

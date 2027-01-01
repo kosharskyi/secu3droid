@@ -25,3 +25,7 @@ The correction key belongs to the same atomic edit as pulse calibration and timi
 ## Keep packet freshness separate from the last displayed packet
 
 The same two-second timeout that expires trip readings must also publish a stale sample for advanced alerts. Retain the packet for ordinary dashboard consumers. A silent connected adapter can otherwise leave a periodic alert active without new ECU data.
+
+## Keep the sampled timestamp on the Bluetooth watchdog clock
+
+The automatic trip compares sampledAtMillis with the socket open time and valid frame times. Use System.nanoTime in milliseconds for both. Keep the dashboard sampler interval and the trip's allowance for delivery in sync.

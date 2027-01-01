@@ -73,3 +73,7 @@ Returning to Start after a timeout can immediately rediscover the attached adapt
 ## Resetting retries and background work must share the policy lock
 
 A section reset can race a background toggle. Keep the single preferences edit and the wait for observed policy under the same mutex as a direct toggle. Service reconciliation must not disconnect a visible session.
+
+## Bluetooth frame activity can change without a connection state change
+
+The Bluetooth liveness flow belongs to the transport. Forward it directly so a fast watchdog retry followed by Connected remains distinguishable from physical replacement. Keep the ordered connection outcomes unchanged for logging, navigation and service policy.

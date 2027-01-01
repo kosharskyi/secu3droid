@@ -25,12 +25,18 @@
 package org.secu3.android.domain.dashboard
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.secu3.android.connection.BluetoothLiveness
 import org.secu3.android.connection.Connected
 import org.secu3.android.connection.Disconnected
 import org.secu3.android.connection.Reconnecting
@@ -43,6 +49,114 @@ class AutomaticTripSessionTest {
     private fun sample(time: Long, km: Float, litres: Float, rpm: Int = 800): DashboardTelemetry {
         val packet = SensorsPacket(rpm = rpm, distance = km, cons_fuel = litres)
         return DashboardTelemetry(packet, Connected, sampledAtMillis = time, trip = TripState().at(packet, null))
+    }
+
+    @Test fun watchdogReopensBeforeSensorsResumeWithoutSplittingCountersOrElapsedTime() = runBlocking {
+        val initial = BluetoothLiveness(10, lastFrameAt = 99)
+        val link = MutableStateFlow<BluetoothLiveness?>(initial)
+        val automatic = AutomaticTripSession(timeoutMillis = 50, bluetooth = link)
+        withTimeout(2_000) {
+            automatic.monitor(flow {
+                emit(sample(100, 12f, 1f))
+                link.subscriptionCount.first { it > 0 } // The ordinary trip deadline passed.
+                link.value = initial.copy(retrying = true)
+                emit(DashboardTelemetry(connection = Reconnecting))
+                val reopened = BluetoothLiveness(7_000, connectedSince = 10)
+                link.value = reopened
+                emit(DashboardTelemetry(connection = Connected))
+                yield()
+                assertNull(automatic.summary.value)
+                assertEquals(100L, automatic.startedAt.value)
+                link.value = reopened.copy(lastFrameAt = 7_010) // Firmware before sensors.
+                yield()
+                assertNull(automatic.summary.value)
+                emit(sample(8_100, 14f, 1.5f, rpm = 0))
+                link.value = null
+            })
+        }
+        val summary = requireNotNull(automatic.summary.value)
+        assertEquals(8_000L, summary.durationMillis)
+        assertEquals(2f, summary.trip.distance)
+        assertEquals(.5f, summary.trip.fuel)
+    }
+
+    @Test fun failedWatchdogOpenAndPhysicalReplacementReleasePendingTrip() = runBlocking {
+        val initial = BluetoothLiveness(10, lastFrameAt = 100)
+        for (loss in listOf(null, BluetoothLiveness(7_000))) {
+            val link = MutableStateFlow<BluetoothLiveness?>(initial)
+            val automatic = AutomaticTripSession(timeoutMillis = 10, bluetooth = link)
+            withTimeout(2_000) {
+                automatic.monitor(flow {
+                    emit(sample(100, 12f, 1f))
+                    link.subscriptionCount.first { it > 0 }
+                    link.value = initial.copy(retrying = true)
+                    yield()
+                    assertNull(automatic.summary.value)
+                    link.value = loss
+                })
+            }
+            assertEquals(0L, automatic.summary.value?.durationMillis)
+        }
+    }
+
+    @Test fun firstFrameAfterSensorDeadlineCanItselfBeTheNextSensorSample() = runBlocking {
+        val link = MutableStateFlow<BluetoothLiveness?>(BluetoothLiveness(10, lastFrameAt = 100))
+        val automatic = AutomaticTripSession(timeoutMillis = 10, bluetooth = link)
+        withTimeout(2_000) {
+            automatic.monitor(flow {
+                emit(sample(100, 12f, 1f))
+                link.subscriptionCount.first { it > 0 }
+                link.value = BluetoothLiveness(10, lastFrameAt = 5_200)
+                delay(TripComputer.SAMPLE_INTERVAL_MS)
+                assertNull(automatic.summary.value)
+                emit(sample(5_300, 14f, 1.5f))
+                link.value = null
+            })
+        }
+        assertEquals(5_200L, automatic.summary.value?.durationMillis)
+    }
+
+    @Test fun firmwareThenSilenceOnFirstReopenPreservesTripUntilSecondReopen() = runBlocking {
+        val initial = BluetoothLiveness(10, lastFrameAt = 100)
+        val link = MutableStateFlow<BluetoothLiveness?>(initial)
+        val automatic = AutomaticTripSession(timeoutMillis = 10, bluetooth = link)
+        withTimeout(2_000) {
+            automatic.monitor(flow {
+                emit(sample(100, 12f, 1f))
+                link.subscriptionCount.first { it > 0 }
+                val first = BluetoothLiveness(7_000, connectedSince = 10, lastFrameAt = 7_010)
+                link.value = first
+                delay(3 * TripComputer.SAMPLE_INTERVAL_MS)
+                assertNull(automatic.summary.value)
+                link.value = first.copy(retrying = true)
+                yield()
+                link.value = BluetoothLiveness(14_000, connectedSince = 10, lastFrameAt = 14_010)
+                delay(50)
+                assertEquals(100L, automatic.startedAt.value)
+                emit(sample(14_100, 14f, 1.5f))
+                link.value = null
+            })
+        }
+        assertEquals(14_000L, automatic.summary.value?.durationMillis)
+    }
+
+    @Test fun nonSensorTrafficCannotHoldTheTripOpenEvenAfterRecovery() = runBlocking {
+        for (openedAt in listOf(10L, 7_000L)) {
+            val initial = BluetoothLiveness(openedAt, connectedSince = 10, lastFrameAt = openedAt + 1)
+            val link = MutableStateFlow(initial)
+            val automatic = AutomaticTripSession(timeoutMillis = 50, bluetooth = link)
+            withTimeout(2_000) {
+                automatic.monitor(flow {
+                    emit(sample(100, 12f, 1f))
+                    link.subscriptionCount.first { it > 0 }
+                    for (offset in 10L..200L step 10) {
+                        link.value = initial.copy(lastFrameAt = openedAt + offset)
+                        yield()
+                    }
+                })
+            }
+            assertEquals(0L, automatic.summary.value?.durationMillis)
+        }
     }
 
     @Test fun tripBoundariesRemainAvailableWithSummariesDisabled() = runBlocking {
