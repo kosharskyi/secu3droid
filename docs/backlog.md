@@ -1,16 +1,12 @@
-# Відкладені задачі
+# Backlog
 
-## Лічильник добового пробігу
+## Trip meter
 
-- Перевірити на автомобілі повідомлену розбіжність у 10–15% між лічильником ЕБУ та фактичним об’ємом заправленого пального. Масштаб лічильника збігається у прошивці, Secu3Man і Secu3droid (1024 одиниці на літр). Точність миттєвих показників перевірити окремо.
-- Перевірити на автомобілі, які події Android отримує від кнопок на кермі. Упевнитися, що призначена кнопка скидає лічильник після утримання щонайменше дві секунди й відпускання, а коротке натискання не скидає його.
+- Check the reported 10–15% discrepancy between the ECU fuel counter and the actual volume of fuel added to the vehicle. The firmware, Secu3Man and Secu3droid all use the same scale of 1,024 units per litre. Check the accuracy of instantaneous readings separately.
+- Check which Android key events the steering wheel buttons generate in the vehicle. Verify that holding the assigned button for at least two seconds and then releasing it resets the trip meter. A short press must leave the trip meter unchanged.
 
-## Захист незбереженого дизайну приладової панелі
+## Auto-launch and automatic connection on real hardware
 
-- Коли режим приладової панелі вимкнено, після втрати зв’язку й вичерпання спроб підключення застосунок автоматично повертається на стартовий екран. Перехід обходить діалог виходу з редактора. Захистити чернетку від втрати й перевірити, що користувач може відновити або зберегти зміни без підключення до ЕБУ.
-
-## Автозапуск і автоматичне підключення на реальному обладнанні
-
-- Перевірити запуск після перезавантаження Android і першого розблокування, а також при підключенні зарядки з увімкненим і вимкненим екраном.
-- Перевірити виявлення вибраного Bluetooth-адаптера, який сам встановлює з’єднання або передає BLE-оголошення. Повторити кілька циклів увімкнення й вимкнення запалювання та перевірити відновлення потоку даних ЕБУ.
-- Перевірити пріоритет USB, коли адаптер підключено до запуску застосунку або під час автоматичних спроб підключення через Bluetooth.
+- Verify that the app launches after the first unlock following an Android reboot. Also test connecting a charger with the screen on and with the screen off.
+- Cycle the ignition several times and verify that both the Bluetooth connection and the ECU data stream recover.
+- Verify that USB takes priority when the adapter is connected before the app starts or during automatic Bluetooth connection attempts.

@@ -60,6 +60,7 @@ Do not put display-state ownership into a connection manager: no latest-packet c
 
 ## Working Rules For Agents
 
+- All project documentation must be written in English, including specifications, backlog entries, knowledge files, release notes, and code comments.
 - Start every new Kotlin file, including tests, with the complete GPL header from `app/src/main/java/org/secu3/android/models/packets/input/SensorsPacket.kt`. Use the current year for SecuDroid and `2007-<current year>` for SECU-3. Keep both credits, the license text, contacts, and formatting intact.
 
 - Before implementing a non-trivial task, write and present an implementation specification and wait for the user's explicit approval. Include the problem, scope, expected behavior and edge cases, affected files and components, shared contracts and consumers, risks, acceptance criteria, and validation steps. For trivial tasks, get approval for a brief description of the change. Read-only investigation is allowed before approval. Do not edit project files or delegate implementation before approval.

@@ -1,150 +1,150 @@
-# Специфікація калібрування витраченого за поїздку пального
+# Trip fuel calibration specification
 
-**Статус — підготовлено до погодження реалізації.** Універсальне усереднення й округлення Dashboard реалізовано в коміті `8aa63975`. Специфікацію звірено з цим комітом. Калібрування є окремою зміною.
+**Status at the time of writing — ready for implementation approval.** Commit `8aa63975` introduced general-purpose averaging and rounding for the Dashboard. This specification was checked against that commit. Calibration is a separate change.
 
-## Мета й погоджена область дії
+## Goal and agreed scope
 
-Дати користувачу змогу компенсувати сталу відносну розбіжність між показниками бортового комп’ютера (БК) та об’ємом пального, залитого між двома заправками до повного бака. Коефіцієнт можна ввести вручну або розрахувати за результатами заправки. Корекція діє локально в застосунку.
+Let users compensate for a consistent percentage difference between the trip meter reading and the amount of fuel added between two full tanks. Users can enter a correction factor manually or calculate it from refuelling data. The correction applies only within the app.
 
-**[Задача з беклогу](backlog.md#лічильник-добового-пробігу) охоплює лише витрачені за поїздку літри та середню витрату за цю поїздку.** Миттєва витрата в л/год і л/100 км залишається без змін за будь-якого коефіцієнта.
+**The [backlog item](backlog.md#trip-meter) covers only the litres used during a trip and the average fuel consumption for that trip.** Instantaneous consumption in L/h and L/100 km remains unchanged for every factor.
 
-## Параметри й область дії
+## Settings and scope
 
-| Параметр | Значення |
+| Setting | Value |
 |---|---|
-| Назва | Коефіцієнт корекції витраченого пального |
-| Діапазон | 0,500–1,500 включно |
-| Початкове значення | 1,000 |
-| Точність | Три знаки після коми |
-| Область дії | Один коефіцієнт для всіх дизайнів Dashboard у застосунку |
-| Збереження | DataStore, незалежно від підключення до ЕБУ |
+| Name | Trip fuel correction factor |
+| Range | 0.500–1.500 inclusive |
+| Default | 1.000 |
+| Precision | Three decimal places |
+| Scope | One factor shared by all Dashboard designs in the app |
+| Storage | DataStore, independent of the ECU connection |
 
-Коефіцієнт застосовувати один раз до різниці лічильників пального. Середню витрату за поїздку обчислювати зі скоригованих літрів. Показники БК, прилади, графіки й пороги цих двох джерел мають використовувати узгоджені значення.
+Apply the factor once to the difference between fuel counter readings. Calculate the trip average from the corrected litres. The trip meter, gauges, charts and thresholds must use consistent values for both readings.
 
-Залишити без змін загальний лічильник ЕБУ, частоту потоку в Гц, рівень і резерв пального, пробіг, екрани датчиків, діагностику, CSV/S3L та параметри впорскування. Не змінювати прошивку, SECU-3 Manager, протокол, SensorsPacket, транспорт, частоту пакетів або формат дизайнів.
+Leave the ECU fuel total, fuel flow frequency in Hz, fuel level and reserve, distance, sensor screens, diagnostics, CSV/S3L logs and injection parameters unchanged. Keep the existing firmware, SECU-3 Manager, protocol, `SensorsPacket`, transport, packet rate and design format unchanged.
 
-## Взаємодія з користувачем
+## User interaction
 
-### Точки входу
+### Entry points
 
-1. У загальних налаштуваннях поруч з «Імпульсів на літр пального» показати «Коефіцієнт корекції витраченого пального» і поточне значення з відсотком, наприклад «1,110 (+11,0%)». Відкриття налаштувань не запускає отримання пакетів датчиків.
-2. У діалозі БК поруч зі скиданням поїздки показати поточний коефіцієнт і дію «Калібрувати витрату за поїздку». Зберегти наявне скидання поїздки й призначення апаратної кнопки.
+1. In general settings, show “Trip fuel correction factor” next to “Pulses per litre of fuel”. Display the current value and percentage, for example “1.110 (+11.0%)”. Opening settings must not start collecting sensor packets.
+2. In the trip meter dialog, show the current factor and the “Calibrate trip fuel” action alongside the trip reset control. Keep the existing trip reset and hardware button assignment.
 
-Обидві точки входу відкривають спільний діалог Material3 без нового маршруту навігації.
+Both entry points open the same Material3 dialog without adding a navigation route.
 
-### Ручне налаштування
+### Manual adjustment
 
-- Заповнити поле поточним коефіцієнтом. Показати діапазон та оновлювати відсоток за формулою `(K − 1) × 100%`.
-- «Відновити 1,000» змінює лише чернетку. «Розрахувати за заправкою» відкриває розрахунок на основі чинного збереженого коефіцієнта.
-- «Застосувати» зберігає валідне значення. «Скасувати» або закриття без підтвердження залишає збережені дані незмінними.
+- Prefill the field with the current factor. Show the allowed range and update the percentage using `(K − 1) × 100%`.
+- “Restore 1.000” changes only the draft. “Calculate from refuelling” opens the calculation using the currently saved factor.
+- “Apply” saves a valid value. Cancelling or dismissing the dialog without confirmation leaves the saved data unchanged.
 
-### Розрахунок за заправкою
+### Calculation from refuelling
 
-Показати коротку інструкцію. Заправити повний бак, скинути поїздку, після наступної заправки до повного бака ввести об’єм із чека до чергового скидання. Обидва значення мають охоплювати той самий інтервал. Якщо були проміжні дозаправки, врахувати їх у сумарному об’ємі.
+Show brief instructions. Fill the tank and reset the trip meter. The next time you fill the tank, enter the volume from the receipt before resetting the trip meter again. Both readings must cover the same interval. Include any partial fills during that interval in the total volume.
 
-| Поле | Поведінка |
+| Field | Behaviour |
 |---|---|
-| Витрачено за даними БК, л | Підставити поточні скориговані літри поїздки, якщо доступні. Дозволити редагування або ручне введення без з’єднання |
-| Фактично заправлено, л | Спочатку порожнє поле |
-| Поточний коефіцієнт | Збережене значення, за якого отримано показник БК |
-| Новий коефіцієнт | Перераховувати під час введення |
-| Корекція | Відсоток нового коефіцієнта відносно 1,000 |
+| Trip fuel used (L) | Prefill with the current corrected trip litres when available. Allow editing and manual entry while offline. |
+| Fuel added (L) | Leave empty initially. |
+| Current factor | Show the saved factor used to produce the trip meter reading. |
+| New factor | Recalculate as the user types. |
+| Correction | Show the percentage change from 1.000 for the new factor. |
 
-Зафіксувати показник і коефіцієнт разом при відкритті розрахунку. Нові пакети, розрив зв’язку або поворот екрана не мають перезаписувати поля. Для незміненого автоматичного значення використовувати точні літри до екранного округлення й усереднення. Після редагування використовувати введене число.
+Capture the reading and factor together when the calculation opens. New packets, a lost connection or screen rotation must not overwrite the fields. If the user leaves the prefilled reading unchanged, use the exact volume before display rounding and averaging. Once the user edits the field, use the entered number.
 
-«Застосувати» зберігає новий коефіцієнт без автоматичного скидання поїздки. Перевірити, що K досі відповідає зафіксованому значенню, у тій самій транзакції DataStore, яка записує результат. Якщо K змінився, запропонувати повторити розрахунок з актуальними даними. Збереження K незалежне від кнопки «Зберегти» для призначення клавіші скидання БК. Не змінювати призначену клавішу або її чернетку під час калібрування.
+“Apply” saves the new factor without resetting the trip. In the same DataStore transaction that writes the result, verify that K still matches the captured value. If K has changed, prompt the user to repeat the calculation with current data. Saving K is independent of the “Save” button for the trip reset key assignment. Calibration must leave both the assigned key and any draft assignment unchanged.
 
-### Валідація й адаптивність
+### Validation and adaptive layout
 
-- Приймати кому та крапку як десятковий роздільник. Відхиляти некоректні, нескінченні значення та NaN. Обидва об’єми мають бути додатними.
-- Поки дані порожні або невалідні, вимкнути застосування. Пояснити помилку біля відповідного поля. Коефіцієнт поза межами діапазону не підміняти граничним значенням.
-- Якщо запис у DataStore не вдався, зберегти введені дані, показати помилку й дозволити повторну спробу.
-- Використати десяткову клавіатуру, прокручування та врахувати екранну клавіатуру. Обмежити ширину діалогу на великих вікнах, зберегти доступність усіх дій у вузьких. Локалізувати англійською, українською та російською.
+- Accept a comma or a period as the decimal separator. Reject malformed input, infinities and NaN. Both volumes must be positive.
+- Disable “Apply” while any required input is empty or invalid. Explain each error next to the relevant field. Reject out-of-range factors without clamping them to the nearest limit.
+- If a DataStore write fails, retain the input, show an error and allow a retry.
+- Use a decimal keyboard and scrollable content. Keep controls accessible when the on-screen keyboard is open. Limit the dialog width in large windows and keep all actions accessible in narrow windows. Provide English, Ukrainian and Russian translations.
 
-## Обчислення
+## Calculations
 
-Розрахунок калібрування виконувати в `Double`. Зберігати кінцевий коефіцієнт із точністю до трьох десяткових знаків.
+Use `Double` for calibration calculations. Store the final factor to three decimal places.
 
-    Kновий = Kпоточний × Vзаправлено / Vпоказано_БК
-    Vскориговано = Vза_поїздку_до_корекції × K
+    K_new = K_current × V_added / V_trip_meter
+    V_corrected = V_raw_trip × K
 
-При першому калібруванні K дорівнює одиниці. Для повторного калібрування користувач вводить уже скориговане значення БК. Не множити на поточний K повторно, якщо для внутрішнього розрахунку використано оригінальну різницю лічильників.
+For the first calibration, K is 1.000. For subsequent calibrations, the user enters the already corrected trip meter reading. If the internal calculation uses the raw counter difference, avoid applying the current K a second time.
 
-| Поточний K | БК, л | Заправлено, л | Новий K |
+| Current K | Trip meter (L) | Fuel added (L) | New K |
 |---:|---:|---:|---:|
-| 1,000 | 36,04 | 40,00 | 1,110 |
-| 1,110 | 39,50 | 40,00 | 1,124 |
-| 1,124 | 40,00 | 40,00 | 1,124 |
-| 1,124 | 40,50 | 40,00 | 1,110 |
+| 1.000 | 36.04 | 40.00 | 1.110 |
+| 1.110 | 39.50 | 40.00 | 1.124 |
+| 1.124 | 40.00 | 40.00 | 1.124 |
+| 1.124 | 40.50 | 40.00 | 1.110 |
 
-### Поїздка
+### Trip readings
 
-Обчислити різницю оригінальних лічильників з урахуванням переходу через 10 000 л і 100 000 км. Лише після цього помножити літри на K. Середню витрату обчислювати як `скориговані літри × 100 / км` для додатної відстані. Повторно K не застосовувати.
+Calculate the raw counter differences, accounting for wraparound at 10,000 L and 100,000 km. Then multiply the litres by K. For a positive distance, calculate average fuel consumption as `corrected litres × 100 / kilometres`. Apply K only once.
 
-Зміна коефіцієнта перераховує всю поточну поїздку. Початкові показники, пробіг і стан скидання не змінюються. Скидання зберігає оригінальні лічильники та залишає K незмінним. Зберегти чинну обробку недоступних показників і двосекундне вікно актуальності даних для скидання. Оновлення налаштувань не поновлює це вікно.
+Changing the factor recalculates the entire current trip. The baseline readings, distance and reset state remain unchanged. Resetting the trip stores the raw counters and preserves K. Keep the existing handling of unavailable readings and the two-second freshness window for resetting the trip. Settings updates must not extend that window.
 
-### Миттєва витрата
+### Instantaneous consumption
 
-Зберегти чинний розрахунок л/год і л/100 км, налаштування імпульсів на літр та недоступність л/100 км при нульовій швидкості. Зміна K не впливає на значення, усереднення, округлення, історію графіків або пороги миттєвої витрати.
+Keep the existing L/h and L/100 km calculations, the pulses-per-litre setting and the rule that L/100 km is unavailable at zero speed. Changing K has no effect on instantaneous readings, averaging, rounding, chart history or thresholds.
 
-Для обох паливних показників поїздки перевіряти пороги за скоригованим значенням до усереднення й округлення.
+For both trip fuel readings, evaluate thresholds against the corrected value before averaging and rounding.
 
-### Інтеграція з усередненням у `8aa63975`
+### Integration with averaging in `8aa63975`
 
-Для обох паливних показників поїздки діє лінійна залежність `середнє(K × x) = K × середнє(x)` за одного чинного K на все вікно. Тому зберігати в буфері вихідні значення, а до готового середнього й кожної точки видимої історії застосовувати поточний K рівно один раз. Це дозволяє перерахувати історію без очікування нових пакетів.
+For both trip fuel readings, `mean(K × x) = K × mean(x)` when one factor applies to the entire window. Store raw values in the buffer. Apply the current K exactly once to the resulting mean and each point in the visible history. This allows the app to recalculate history without waiting for new packets.
 
-| Шлях даних | Правило |
+| Data path | Rule |
 |---|---|
-| `TripState` і діалог БК | Зберігати вихідні різниці лічильників. Для буфера надавати літри й середню витрату до корекції. Через `trip.value(gauge)` повертати скоригований результат. Дані для калібрування брати з поїздки до форматування, без налаштувань елементів Dashboard |
-| `DashboardTelemetry.value(source)` | Зберегти делегування `trip.value` для джерел поїздки без повторного множення. Решта джерел використовує наявні показники ЕБУ без K |
-| `DashboardTelemetrySession.average` | Для двох паливних джерел поїздки передавати в `Buffer` вихідні значення з чинними перевірками доступності. Для інших джерел зберегти `sample.value(window.source)` |
-| `DashboardAverage` | Під час формування результату для вікна одного з двох паливних показників поїздки застосовувати K до середнього та видимих точок у тому самому проході, який створює знімок історії. Не змінювати буфер на місці. `value(element)` та `trace(element)` повертають готовий результат |
-| `DashboardTelemetry.chartReadings` | Зберегти повну частоту `SensorChartSession`. Для поїздки використовувати `trip.at(...).historyValue(...)` з актуальним K та перевіркою межі скидання за вихідними лічильниками. Шлях `reading` для даних ЕБУ залишити без змін |
-| `DashboardCanvas` | Зберегти наявне розділення поточного значення для порогів, усередненого для приладу та `element.rounded(value)` для тексту. Не множити в Compose. Демонстраційні значення редактора залишити незмінними |
+| `TripState` and the trip meter dialog | Retain the raw counter differences. Supply uncorrected litres and trip average to the buffer. Return the corrected result through `trip.value(gauge)`. Use unformatted trip data for calibration, independent of Dashboard element settings. |
+| `DashboardTelemetry.value(source)` | Keep delegating trip sources to `trip.value` without multiplying again. Other sources continue to use existing ECU readings without K. |
+| `DashboardTelemetrySession.average` | Pass raw values for the two trip fuel sources to `Buffer` with the existing availability checks. Keep `sample.value(window.source)` for other sources. |
+| `DashboardAverage` | For either trip fuel reading, apply K to the mean and visible points in the same pass that creates the history snapshot. Leave the buffer unchanged. Return the final result from `value(element)` and `trace(element)`. |
+| `DashboardTelemetry.chartReadings` | Preserve the full sampling rate of `SensorChartSession`. For trip data, use `trip.at(...).historyValue(...)` with the current K and check the reset boundary against the raw counters. Leave the `reading` path for ECU data unchanged. |
+| `DashboardCanvas` | Keep using the current value for thresholds, the averaged value for the gauge and `element.rounded(value)` for text. Do not multiply in Compose. Keep the editor preview values unchanged. |
 
-Правило вибору визначити один раз у доменному коді за повним `DashboardSource`. Корекція діє лише за `trip = true` для `CONSUMED_FUEL` і `FUEL_CONSUMPTION`. Ті самі типи з `trip = false` означають загальний лічильник ЕБУ та миттєву витрату на 100 км відповідно. Вони, як і `FUEL_CONSUMPTION_HOURLY` та відстань поїздки, не залежать від K.
+Define the selection rule once in the domain layer using the full `DashboardSource`. Apply the correction only to `CONSUMED_FUEL` and `FUEL_CONSUMPTION` with `trip = true`. With `trip = false`, the same types represent the ECU fuel total and instantaneous consumption per 100 km respectively. Both are independent of K, as are `FUEL_CONSUMPTION_HOURLY` and trip distance.
 
-Зміна K оновлює наявну телеметрію через потік налаштувань `TripComputer.observe` без зміни `sampledAtMillis`. Зберегти ключ `DashboardWindow(source, millis)`, вибірки з кроком 100 мс, поточну тривалість вікон і 10 секунд видимої історії. Не додавати K до ключа вікна або дизайну. Не перезапускати сесію й не очищати вікна при зміні K. Повторна подія з тією самою міткою не додає вибірки. Зміна `startKm` або `startLitres` і далі очищає лише вікна поїздки. Зберегти пропуски `NaN`, недоступні значення, справжні нулі та поведінку при відключенні.
+Changes to K update existing telemetry through the settings flow in `TripComputer.observe` without changing `sampledAtMillis`. Keep the `DashboardWindow(source, millis)` key, 100 ms sampling interval, existing window durations and 10 seconds of visible history. Keep K out of the window key and the design. Changing K must neither restart the session nor clear the windows. Repeated events with the same timestamp must not add samples. Changes to `startKm` or `startLitres` continue to clear only trip windows. Preserve `NaN` gaps, unavailable readings, genuine zeros and the existing disconnect behaviour.
 
-## Збереження та сумісність
+## Storage and compatibility
 
-Використати новий ключ DataStore `fuel_consumption_correction`. За відсутності або некоректності значення використовувати 1,000. Читати K разом з початковими лічильниками з одного знімка. Загальним налаштуванням надати той самий K через потік без підписки на пакети. Відрізняти помилку читання від відсутнього ключа. При помилці не дозволяти запис за непідтвердженим K, показати помилку й зберегти наявну повторну спробу читання.
+Use the new DataStore key `fuel_consumption_correction`. Default to 1.000 if the value is missing or invalid. Read K and the baseline counters from a single snapshot. Expose the same K to general settings through a flow without subscribing to packets. Distinguish a read failure from a missing key. On failure, prevent writes based on an unverified K, show an error and retain the existing read retry behaviour.
 
-Попередній ключ `trip_fuel_correction` ігнорувати. Вилучена у коміті `66d0a187` функція допускала значення до 2,0. Автоматичне відновлення старого коефіцієнта могло б несподівано змінити показники поїздки. Не переписувати початкові лічильники та документи дизайнів. Міграція Room не потрібна.
+Ignore the old `trip_fuel_correction` key. The feature removed in commit `66d0a187` allowed values up to 2.0. Restoring the old factor automatically could unexpectedly change trip readings. Leave baseline counters and design documents untouched. No Room migration is required.
 
-## Компоненти та контракти
+## Components and contracts
 
-| Компонент | Зміни |
+| Component | Changes |
 |---|---|
-| `domain/dashboard/TripComputer.kt` | Читання й запис K у наявному DataStore, розбір і валідація вводу, розрахунок за заправкою. Надати доступ до K окремо від потоку датчиків |
-| `TripState` | Додати `correction` з початковим значенням 1. Зберегти оригінальну різницю лічильників, застосувати K до літрів перед розрахунком середньої |
-| `DashboardTelemetry.kt` | Зберегти поділ джерел ЕБУ та поїздки. Перевірити отримання скоригованих даних з `TripState` для показників і графіків поїздки |
-| `DashboardTelemetrySession.kt` | Розділити вихідні вибірки буфера та скориговані результати вікон. Перевірити наявні шляхи відображення у `DashboardCanvas.kt` без додавання розрахунків у UI |
-| `DashboardViewModel.kt`, `DashboardTrip.kt` | Додати вхід із БК, передавати доступні дані поїздки та дії користувача |
-| `SettingsViewModel.kt`, `SettingsScreen.kt`, `SettingsRoute.kt` | Показувати K у загальних налаштуваннях, підключити спільний діалог без запуску збору телеметрії |
-| `FuelCalibrationDialog.kt` | Спільний компонент Compose для ручного налаштування й розрахунку |
-| `values*/appearance.xml`, `values*/dashboard_canvas.xml` | Рядки інтерфейсу, підказки та помилки |
-| `DashboardTelemetryTest.kt`, тести DataStore, налаштувань і Dashboard | Перевірити обчислення, збереження й обидві точки входу |
-| `knowledge/domain/dashboard/TripComputer.md`, `DashboardTelemetry.md` | Після реалізації оновити правила збереження оригінальних лічильників і застосування K |
+| `domain/dashboard/TripComputer.kt` | Read and write K in the existing DataStore, parse and validate input, and calculate the factor from refuelling data. Expose K separately from the sensor stream. |
+| `TripState` | Add `correction` with a default of 1. Preserve the raw counter differences and apply K to litres before calculating the trip average. |
+| `DashboardTelemetry.kt` | Keep ECU and trip sources separate. Verify that trip readings and charts receive corrected data from `TripState`. |
+| `DashboardTelemetrySession.kt` | Keep raw buffer samples separate from corrected window results. Verify the existing display paths in `DashboardCanvas.kt` without adding calculations to the UI. |
+| `DashboardViewModel.kt`, `DashboardTrip.kt` | Add the trip meter entry point and pass through available trip data and user actions. |
+| `SettingsViewModel.kt`, `SettingsScreen.kt`, `SettingsRoute.kt` | Display K in general settings and open the shared dialog without starting telemetry collection. |
+| `FuelCalibrationDialog.kt` | Provide a shared Compose component for manual adjustment and calculation. |
+| `values*/appearance.xml`, `values*/dashboard_canvas.xml` | Supply UI strings, hints and error messages. |
+| `DashboardTelemetryTest.kt`, DataStore, settings and Dashboard tests | Verify calculations, persistence and both entry points. |
+| `knowledge/domain/dashboard/TripComputer.md`, `DashboardTelemetry.md` | After implementation, update the rules for storing raw counters and applying K. |
 
-Формули й правила калібрування належать доменному компоненту. ViewModel координують виклики та надають стан для відображення. Не додавати окремий менеджер, репозиторій або сервіс для коефіцієнта.
+The domain component owns calibration formulas and rules. ViewModels coordinate calls and expose presentation state. Do not add a separate manager, repository or service for the factor.
 
-## Критерії приймання та перевірки
+## Acceptance criteria and validation
 
-- [ ] K = 1,000 зберігає наявні показники. Старий ключ не активується, нове значення переживає перезапуск і перемикання дизайну.
-- [ ] Обидві точки входу дають однаковий результат. Працюють ручне введення, відновлення 1,000, скасування й повторна спроба після помилки запису.
-- [ ] Перевірено всі чотири приклади повторного калібрування, обидва роздільники, нульові та від’ємні літри, порожній ввід, нечислові значення, межі 0,500 і 1,500 та вихід за них.
-- [ ] При K = 1,130 за 500 км вихідні 40 л дають 45,2 л і 9,04 л/100 км. За незмінного пакета миттєві 0,8 л/год і 6 л/100 км залишаються без змін.
-- [ ] Перехід 9998 → 2 л при K = 1,100 дає 4,4 л. Перевірено переповнення пробігу, нульову швидкість, нульову відстань і недоступний лічильник.
-- [ ] Зміна K оновлює обидва паливні показники поїздки, їхні графіки та пороги без подвійної корекції. Скидання не змінює K. Зміна K не скидає поїздку.
-- [ ] У `DashboardTelemetryTest` подати дві вибірки поїздки з вихідною середньою витратою 6 і 10 л/100 км у моменти 0 і 100 мс при K = 1,000 й вікні 1 с. На тій самій мітці 100 мс змінити K на 1,100. Очікувати поточне значення 11, усереднене 8,8, точки графіка без усереднення [6,6; 11] та з усередненням [6,6; 8,8]. Поріг 10,5 спрацьовує за 11. Перевірити з допуском для Float.
-- [ ] Одночасно вивести обидва варіанти `FUEL_CONSUMPTION` та `CONSUMED_FUEL`, а також `FUEL_CONSUMPTION_HOURLY`. Перевірити два інтервали усереднення, розриви графіків і повернення K до 1,000 без нового пакета. Лише показники поїздки та їхня історія перераховуються. Значення, графіки й пороги обох миттєвих витрат та загального лічильника ЕБУ незмінні, вікна RPM і резерву збережені.
-- [ ] Зміна K не подовжує двосекундну актуальність поїздки. Перевірити конфлікт запису, помилку читання DataStore та незалежність збереження K від призначення клавіші скидання.
-- [ ] Логи, датчики, параметри ЕБУ й оригінальні лічильники незмінні. Загальні налаштування не створюють запитів до ЕБУ.
-- [ ] Перевірено втрату зв’язку, редагування автоматично заповненого поля, зміну K під час розрахунку, поворот екрана та екранну клавіатуру.
-- [ ] Перевірено телефони й планшети в обох орієнтаціях та вузький режим Split Screen. Зафіксовано неперевірені конфігурації.
+- [ ] K = 1.000 preserves existing readings. The old key remains inactive. The new value survives app restarts and design changes.
+- [ ] Both entry points produce the same result. Verify manual entry, restoring 1.000, cancellation and retrying a failed write.
+- [ ] Verify all four calibration examples, both decimal separators, zero and negative volumes, empty and non-numeric input, the limits of 0.500 and 1.500, and values outside those limits.
+- [ ] With K = 1.130 over 500 km, a raw volume of 40 L gives 45.2 L and 9.04 L/100 km. For the same packet, instantaneous readings of 0.8 L/h and 6 L/100 km remain unchanged.
+- [ ] A wrap from 9,998 to 2 L with K = 1.100 gives 4.4 L. Verify odometer wraparound, zero speed, zero distance and an unavailable counter.
+- [ ] Changing K updates both trip fuel readings, their charts and their thresholds without double correction. Resetting the trip preserves K. Changing K preserves the trip.
+- [ ] In `DashboardTelemetryTest`, supply two trip samples with raw average consumption of 6 and 10 L/100 km at 0 and 100 ms, using K = 1.000 and a one-second window. At the same 100 ms timestamp, change K to 1.100. Expect a current value of 11, a mean of 8.8, unaveraged chart points `[6.6, 11]` and averaged points `[6.6, 8.8]`. The value 11 triggers a threshold of 10.5. Allow for `Float` precision.
+- [ ] Display both variants of `FUEL_CONSUMPTION` and `CONSUMED_FUEL` alongside `FUEL_CONSUMPTION_HOURLY`. Test two averaging intervals, chart gaps and restoring K to 1.000 without a new packet. Only trip fuel readings and their history are recalculated. Both instantaneous readings and the ECU fuel total retain their values, charts and thresholds. The RPM and fuel reserve windows remain intact.
+- [ ] Changing K does not extend the two-second freshness window for trip data. Verify write conflicts, DataStore read failures and the independence of saving K from assigning the reset key.
+- [ ] Logs, sensors, ECU parameters and raw counters remain unchanged. General settings send no requests to the ECU.
+- [ ] Test connection loss, editing the prefilled field, changing K during calculation, screen rotation and the on-screen keyboard.
+- [ ] Test phones and tablets in both orientations and narrow split-screen windows. Record any untested configurations.
 
-Команди для етапу реалізації
+### Implementation validation commands
 
 ```sh
 ./gradlew :app:testDebugUnitTest
@@ -153,6 +153,6 @@
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-## Поза першою реалізацією
+## Outside the initial scope
 
-Окремі коефіцієнти для бензину й газу, профілі автомобілів, журнал і статистика заправок, автоматичне об’єднання кількох калібрувань, запис корекції в ЕБУ та зміна продуктивності форсунок. При переході на інший автомобіль користувачу потрібно перевірити спільний коефіцієнт.
+Separate factors for petrol and gas, vehicle profiles, refuelling history and statistics, automatic combination of multiple calibrations, writing the correction to the ECU and changing injector flow rates are outside the initial scope. Users switching vehicles need to check the shared factor.
